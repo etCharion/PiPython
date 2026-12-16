@@ -99,6 +99,18 @@ export class Pico{
  this.log('Uloženo a ověřeno · '+name)
  }
  async dependencies(code:string){
+ if(/^\s*(from pie_i2c |import pie_i2c\b)/m.test(code)){
+ const check="from pie_i2c import SHT31, BH1750"
+ const result=await this.raw("try:\n "+check+"\n print('ano')\nexcept ImportError:\n print('ne')")
+ if(!result.endsWith('ano')){
+ if((await this.files()).includes('pie_i2c.py'))throw Error('Soubor pie_i2c.py už na Pico je, ale nelze načíst oba ovladače. Před výměnou ho zálohuj.')
+ if(!confirm('V Pico chybí pie_i2c.py pro SHT31 a BH1750. Nainstalovat?'))throw Error('Instalace zrušena.')
+ const resp=await fetch('./pie_i2c.py')
+ if(!resp.ok)throw Error('Ovladače I²C nelze načíst.')
+ await this.upload('pie_i2c.py',new Uint8Array(await resp.arrayBuffer()))
+ await this.raw(check)
+ }
+ }
  if(!/^(from tm1637 |import tm1637)/m.test(code))return
  const result=await this.raw("try:\n import tm1637\n print('ano')\nexcept ImportError:\n print('ne')")
  if(result.endsWith('ano'))return

@@ -1,6 +1,7 @@
 import * as B from 'blockly/core'
 import * as cs from 'blockly/msg/cs'
 import { useEffect, useRef, useState } from 'react'
+import { methods, sensors } from './sensors'
 import { defs, imports, matchLine } from './python'
 import { state, categories, initBlocks, palette, codeOf, kind, adjustField } from './values'
 import { compile, join, links, captions, paint, refreshNames, restore, type Port } from './flow'
@@ -65,6 +66,8 @@ export function Blocks({ project, change, select, line, version, visible }) {
       const sample = defs[b.getFieldValue('unit') || id]?.pattern || codeOf(b)
       const deps = imports(available + '\n' + sample)
       const method = (b as any).shape?.op === 'method' && (b as any).shape.name
+      const sensor = methods[method || (id.startsWith('sense_') ? id.slice(6) : '')]
+      if (sensor) deps.push(...imports(available + '\n' + (sensors[sensor.type]?.model || 'I2C') + '('))
       if (['on','off','toggle','write','read','analog','freq','duty','percent'].includes(id) || ['read_u16','value'].includes(method)) {
         const member = id === 'analog' || method === 'read_u16' ? 'ADC' : ['freq','duty','percent'].includes(id) ? 'PWM' : 'Pin'
         deps.push(...imports(available + '\n' + member + '('))

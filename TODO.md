@@ -2,6 +2,29 @@
 
 Aktualizováno 16. 12. 2026. Úkoly zpracovávej shora dolů podle priority. Před začátkem označ položku jako rozpracovanou a přidej jméno pracovníka. Po dokončení připoj odkaz na změnu a konkrétní test. Postup ověření je v [AGENTS.md](AGENTS.md).
 
+## I²C a senzory • Codex, implementace dokončena
+
+[Registr](src/sensors.ts), [ovladač](public/pie_i2c.py) a [testy](src/sensors.test.ts) pokrývají první sadu. Lokálně prošlo 68 testů, sestavení, smoke a journey v Chrome na Windows. Ověřená změna hodnot za běhu, adresa mimo program, odpojené čidlo, kolize, lampička, offline načtení ovladače a přetažení měření. Před nasazením ve škole ověřit na Pico W a WH a fyzickém touchpadu. Další fáze jsou události a asynchronní úlohy.
+
+**Cíl hodiny.** Student připojí dvě čidla na jednu sběrnici, najde jejich adresy, pojmenuje je a v podmínce otestuje, kdy rozsvítit LED. V simulaci změní prostředí a podle chyb odhalí špatné zapojení.
+
+| Čidlo | Výukový přínos | Rozhodnutí |
+| --- | --- | --- |
+| SHT31 | Teplota a relativní vlhkost ve třídě, sledování změn a mezních hodnot | První sada. Dvě veličiny na jedné adrese. |
+| BH1750 | Osvětlenost v luxech, srovnání s ADC a automatická lampička | První sada. Snadná změna vstupu zastíněním. |
+| BME280 | Tlak vzduchu a počasí | Později. Přidat po ověření kompenzace měření na desce. |
+| LIS3DH | Náklon, tři osy, průměrování | Později. Navrhnout ovládání orientace modelu a kalibraci. |
+| VL53L0X | Vzdálenost, překážky a graf závislosti | Později. Ověřit ovladač a chování mimo dosah. |
+
+1. Přidat pojmenovaný I²C řadič, scan, definice čidel a měření jako vložitelné hodnoty i přiřazení. Společný registr určí vývody, adresy a jednotky.
+2. Na poli ukázat VCC, GND, SDA a SCL. Kontrolovat správnou dvojici GPIO, napájení a kolize adres. Posuvníky mění prostředí při běhu.
+3. Použít stejnou knihovnu pro Pico i simulátor. Simulovat komunikaci a chyby chybějícího modulu. Připravit instalaci po potvrzení a režim offline.
+4. Ověřit ukázky, vadné zapojení, obnovu projektu, Chrome a po vydání GitHub Pages. Fyzickou desku ověřit zvlášť.
+
+## Události a souběžné úlohy • Codex, rozpracováno
+
+Cílem je vyvolat akci jednou při stisku nebo uvolnění, pravidelně spouštět úlohu a nechat další kód běžet během čekání. Sestavit bloky pro pojmenovanou úlohu, registraci událostí, spuštění a čekání. Ověřit souběžné čtení čidla, reakci na tlačítko a zastavení.
+
 ## P0 • Intuitivní bloky (Codex, první etapa dokončena)
 
 1. Rozdělit knihovnu podle postupu práce. U každého příkazu rozlišit příkaz a hodnotu, povinné vstupy, varianty, import a krátký příklad. Začít logikou 0/1, větvemi, spojkami, kolekcemi a náhodným výběrem.
@@ -19,7 +42,7 @@ Aktualizováno 16. 12. 2026. Úkoly zpracovávej shora dolů podle priority. Př
 
 **Vydání.** [Kontroly commitu 36dca26](https://github.com/etCharion/PiPython/actions/runs/49856324397) na GitHubu prošly až po nahrání balíčku. Při nasazení ho služba Pages nenašla, přestože jej API následně zobrazilo. Opakované vydání má stejné zdroje aplikace i testy.
 
-Další krok po vydání je školní ověření P1. Spustit na Pico W a WH se samostatným wifi_config.py, vyzkoušet neúspěšné připojení, změřit PWM a ověřit displej. Chybí praktické ověření fyzickým touchpadem. Poté pokračovat I²C a senzory.
+Další krok po vydání je školní ověření P1. Spustit na Pico W a WH se samostatným wifi_config.py, vyzkoušet neúspěšné připojení, změřit PWM a ověřit displej. Chybí praktické ověření fyzickým touchpadem. I²C a senzory jsou popsány výše.
 
 ### Stav variant příkazů
 

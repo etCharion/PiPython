@@ -1,6 +1,7 @@
 import * as B from 'blockly/core'
 import { defs, imports, matchLine, inspect } from './python'
 import { codeOf, kind, state, symbols, expression } from './values'
+import { controller, methods, sensors } from './sensors'
 import { sections, setupMain, testCode } from './shapes'
 export type Port = 'next' | 'yes' | 'no'
 type Edge = { from: B.BlockSvg; to: B.BlockSvg; port: Port }
@@ -108,10 +109,35 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
   const pre = imports(lines.join('\n'))
   const pins = new Map<string, string>()
   const emptyLists = new Set<string>()
+  const i2cNames = new Map<string,string>()
+  const controllers = new Set<string>()
+  const addresses = new Set<string>()
   for (const id of visited) {
     const b = w.getBlockById(id)!
     const k = kind(b)
     const input = (i: number) => codeOf(b.getInputTargetBlock('f' + i))
+    if (k === 'i2c' || sensors[k]) {
+      const name = b.getFieldValue('f0')
+      if (name && i2cNames.has(name)) issues.push('Zvol odlišná jména pro sběrnice a senzory.')
+      if (k === 'i2c') {
+        const bus = b.getFieldValue('f1')
+        const sda = Number(input(2)), scl = Number(input(3))
+        if (Number.isFinite(sda) && Number.isFinite(scl) &&
+          (controller(sda,scl) < 0 || controller(sda,scl) !== Number(bus)))
+          issues.push('Nesprávné GPIO pro I²C. Pro 0 zkus SDA GP4 a SCL GP5, pro 1 GP2 a GP3.')
+        if (controllers.has(bus)) issues.push('Pro více čidel sdílej jednu definici I²C ' + bus + '.')
+        controllers.add(bus)
+      } else {
+        const bus = b.getFieldValue('f1')
+        const addr = Number(b.getFieldValue('f2'))
+        if (i2cNames.get(bus) !== 'i2c') issues.push('Nejdřív vytvoř sběrnici I²C s názvem ' + bus + '.')
+        if (!sensors[k].addresses.includes(addr)) issues.push('Zkontroluj adresu čidla ' + sensors[k].model + '.')
+        const key = bus + ':' + addr
+        if (addresses.has(key)) issues.push('Adresa čidla na sběrnici ' + bus + ' je už použitá.')
+        addresses.add(key)
+      }
+      i2cNames.set(name, k)
+    }
     if (k === 'rangeStep' && Number(input(3)) === 0)
       issues.push('Krok rozsahu nesmí být nula.')
     if (k === 'percent' && (Number(input(1)) < 0 || Number(input(1)) > 100))
@@ -126,6 +152,12 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
       issues.push('Nejdřív vytvoř stanici Wi-Fi s názvem ' + b.getFieldValue('f0') + '.')
     const validate = (node: B.Block) => {
       const shape = (node as any).shape
+      const method = shape?.op === 'method' ? shape.name : kind(node).slice(6)
+      const info = methods[method]
+      if (info && (shape?.op === 'method' || kind(node).startsWith('sense_'))) {
+        const name = node.getFieldValue(shape?.op === 'method' ? 'name' : 'f1')
+        if (i2cNames.get(name) !== info.type) issues.push('Nejdřív vytvoř ' + (sensors[info.type]?.model || 'I²C') + ' s názvem ' + name + '.')
+      }
       const arg = (i: number) => codeOf(node.getInputTargetBlock('a' + i))
       if (shape?.op === 'choice' && (['[]', '()', '""', "''"].includes(arg(0)) || emptyLists.has(arg(0))))
         issues.push('Pro náhodný výběr potřebuješ alespoň jednu možnost.')
@@ -228,7 +260,7 @@ export function restore(w: B.WorkspaceSvg, project: any) {
   for (let b = main.getNextBlock(); b; b = b.getNextBlock()) {
     const id = kind(b)
     const index = ['import', 'module'].includes(id) ? 0
-      : ['led', 'button', 'adc', 'tm', 'pwm', 'wifi_station'].includes(id) ? 1
+      : ['led', 'button', 'adc', 'tm', 'pwm', 'wifi_station', 'i2c', ...Object.keys(sensors)].includes(id) ? 1
       : ['set', 'dict', 'list', 'tuple'].includes(id) ? 2 : id === 'def' ? 3 : 4
     const next = index < section ? 4 : index
     if (section !== next) parts[next] = b

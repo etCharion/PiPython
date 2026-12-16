@@ -28,6 +28,18 @@
 - U čekání přepneš ms a s. Číslo v poli zůstává stejné. V ukázce **Čas bez čekání** bliká LED pomocí časových značek. Pro sestupnou řadu použij záporný krok. Konec rozsahu se nezapočítává.
 - Ukázka **Wi-Fi s limitem** čeká na spojení nejvýš 10 sekund. V simulaci používá cvičnou síť. Na Pico vyžaduje samostatný soubor `wifi_config.py` s proměnnými `SSID` a `PASSWORD`. Tento soubor si připrav pouze na desce. IDE ho nepřenáší ani nepřidává do exportu. U vkládání vlastních bloků vyber ve Wi-Fi import obou názvů a připojení s těmito proměnnými.
 
+## I²C a senzory
+
+V ukázce **I²C · Počasí ve třídě** spusť simulaci. V zapojení změň teplotu, vlhkost a osvětlenost. Výpis začíná seznamem adres `[35, 68]`. Jde o desetinný zápis adres 0x23 a 0x44. Uprav adresu SHT31 jen v zapojení a sleduj chybu. Potom ji sjednoť s adresou v bloku a spusť program znovu.
+
+1. V **I²C a senzory** vytvoř sběrnici a pojmenuj ji. Pro I²C 0 použij SDA na GP4 a SCL na GP5. Pro I²C 1 můžeš použít GP2 a GP3. Blok **Najdi adresy** můžeš vložit přímo do výpisu.
+2. V zapojení vyber modul. Postupně zadej jeho VCC, GND, SDA a SCL. V ukázkách mají oba moduly společné 3V3, GND a oba signálové vodiče. Na skutečném modulu zkontroluj pořadí podle popisků a použij moduly pro 3,3 V s pull-up rezistory na obou linkách k 3,3 V. Simulace neověřuje elektrické parametry.
+3. Připoj pojmenované čidlo ke sběrnici. Pro SHT31 zvol 0x44 nebo 0x45, pro BH1750 0x23 nebo 0x5C podle skutečného nastavení modulu. Adresa musí být na dané sběrnici jedinečná. Změna v simulátoru nepřenastaví fyzické čidlo.
+4. V **Čtení komponent** přetáhni měření do proměnné, porovnání nebo výpisu. V ukázce **I²C · Automatická lampička** se LED rozsvítí pod 200 lx. Vyzkoušej změnit mez a porovnej výsledek s hodnotou z fotorezistoru.
+5. Na Pico vyžaduje měření [pie_i2c.py](public/pie_i2c.py). IDE při přenosu nabídne instalaci chybějící knihovny. Při samostatném exportu Pythonu přenes na desku i tento soubor. Simulace podporuje scan a měřicí příkazy obou čidel.
+
+Podklady pro ovladač a zapojení jsou [MicroPython I²C](https://docs.micropython.org/en/latest/library/machine.I2C.html), [RP2](https://docs.micropython.org/en/latest/rp2/quickref.html), [SHT3x-DIS](https://sensirion.com/media/documents/213E6A3B/63A5A569/Datasheet_SHT3x_DIS.pdf) a [BH1750FVI](https://www.mouser.com/datasheet/2/348/bh1750fvi-e-186247.pdf).
+
 ## Soubory a provoz
 
 Stáhni si před zavřením celý soubor `.pipython`. Obsahuje i zapojení. Soubor `.py` obsahuje samotný kód. Aplikace nemá účty ani serverové úložiště. Spouštěj jen důvěryhodné projekty. Simulátor běží ve webovém workeru s MicroPythonem a jeho JavaScriptovým rozhraním.

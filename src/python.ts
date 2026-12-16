@@ -1,3 +1,4 @@
+import { sensors, sensorGroup, hex, methods } from './sensors'
 import { parser } from '@lezer/python'
 export function inspect(code: string) {
   const starts = new Set<number>(),
@@ -34,6 +35,7 @@ export function traced(code: string) {
 export const groups: Record<string, string> = {
   'Moje názvy': '#9e3365',
   Komponenty: '#087359',
+  [sensorGroup]: '#086b74',
   Ovládání: '#216189',
   Čas: '#b35c0c',
   Podmínky: '#7051bf',
@@ -74,6 +76,18 @@ export function add(
       '$',
   )
   defs[id] = { group, title, pattern, defaults, help, regex, body: pattern.endsWith(':') }
+}
+add('i2c', sensorGroup, '@ = I²C @ SDA GP @ SCL GP @', '@ = I2C(@, sda=Pin(@), scl=Pin(@), freq=100000)',
+  ['sbernice', '0', '4', '5'], 'Pojmenuj sběrnici. Pro I²C 0 zkus SDA na GP4 a SCL na GP5. Oba vodiče může sdílet více čidel s různými adresami.')
+for (const [id, spec] of Object.entries(sensors)) {
+  add(id, sensorGroup, '@ = ' + spec.model + ' na @ adresa @', '@ = ' + spec.model + '(@, @)',
+    [id === 'sht31' ? 'klima' : 'svetlo', 'sbernice', hex(spec.addresses[0])],
+    spec.title + '. Připoj VCC na 3V3, GND na zem a SDA a SCL na sběrnici. Adresy ' + spec.addresses.map(hex).join(' nebo ') + '. Vyžaduje pie_i2c.py.')
+}
+for (const [method, info] of Object.entries(methods)) {
+  add('sense_' + method, sensorGroup, '@ = ' + info.label + ' z @', '@ = @.' + method + '()',
+    [method === 'scan' ? 'adresy' : method === 'lux' ? 'luxy' : method === 'temperature' ? 'teplota' : 'vlhkost',
+     defs[info.type].defaults[0]], info.help)
 }
 add(
   'led',
@@ -328,7 +342,8 @@ export function matchLine(text: string) {
 }
 export function imports(code: string) {
   const needs = {
-    machine: ['Pin', 'ADC', 'PWM'],
+    machine: ['Pin', 'ADC', 'PWM', 'I2C'],
+    pie_i2c: ['SHT31', 'BH1750'],
     time: ['sleep', 'sleep_ms', 'ticks_ms', 'ticks_diff'],
     random: ['randint', 'choice', 'uniform'],
     tm1637: ['TM1637'],

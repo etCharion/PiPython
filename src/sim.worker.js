@@ -1,3 +1,5 @@
+import { controller, sensors } from './sensors'
+const addresses = Object.values(sensors).flatMap(s => s.addresses).sort((a,b) => a-b)
 let speed=1,paused=false,steps=0,values={},ticks=0,last=0,prints=0
 const send=(kind,data)=>postMessage({kind,data})
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
@@ -25,7 +27,13 @@ onmessage=async({data:d})=>{
  const {loadMicroPython}=await import(/* @vite-ignore */ d.base+'micropython.mjs')
  const mp=await loadMicroPython({url:d.base+'micropython.wasm',stdout:x=>{if(prints++<100)send('log',x)},stderr:x=>send('log',x)})
  setInterval(()=>prints=0,500)
- mp.registerJsModule('bridge',{checkpoint,input:(pin,def)=>values[pin]??def,output:(pin,type,value)=>send('out',{pin,type,value}),now:()=>Math.floor(performance.now())})
+ if (/\bpie_i2c\b/.test(d.code)) {
+   const resp=await fetch(d.base+'pie_i2c.py')
+   if(!resp.ok)throw Error('Chybí knihovna pie_i2c.py.')
+   mp.FS.writeFile('pie_i2c.py',await resp.text())
+ }
+ const sensor=(sda,scl,address,rh)=>values[sda+':'+scl+':'+address+(rh?':rh':'')]??-999
+ mp.registerJsModule('bridge',{controller,sensor,checkpoint,input:(pin,def)=>values[pin]??def,output:(pin,type,value)=>send('out',{pin,type,value}),now:()=>Math.floor(performance.now())})
  mp.runPython(setup)
  await mp.runPythonAsync("exec(compile("+JSON.stringify(d.code)+", 'main.py', 'exec'))")
  send('done',true)
@@ -130,7 +138,53 @@ class _Clock:
     ticks_ms=staticmethod(lambda:bridge.now())
     ticks_diff=staticmethod(lambda a,b:a-b)
     time=staticmethod(time.time)
+def _packet(value):
+    pair = bytes((value >> 8, value & 255))
+    crc = 255
+    for n in pair:
+        crc ^= n
+        for i in range(8):
+            crc = (crc * 2 ^ (49 if crc >= 128 else 0)) % 256
+    return pair + bytes((crc,))
+
+class I2C:
+    def __init__(self, id, *, sda=None, scl=None, freq=400000):
+        self.sda = sda.id if sda else (4 if id == 0 else 6)
+        self.scl = scl.id if scl else self.sda + 1
+        if id not in (0, 1) or bridge.controller(self.sda, self.scl) != id:
+            raise ValueError('Nesprávné GPIO pro I2C. Zkus I2C 0, SDA GP4 a SCL GP5.')
+        self.ready = {}
+
+    def scan(self):
+        return [a for a in ${JSON.stringify(addresses)} if bridge.sensor(self.sda, self.scl, a, False) != -999]
+
+    def _value(self, addr, rh=False):
+        v = bridge.sensor(self.sda, self.scl, addr, rh)
+        if v == -999:
+            raise OSError('I2C: na adrese %s nic neodpovídá. Zkontroluj napájení, SDA, SCL a adresu.' % hex(addr))
+        return v
+
+    def writeto(self, addr, buf):
+        self._value(addr)
+        if addr in ${JSON.stringify(sensors.sht31.addresses)} and bytes(buf) == bytes((36, 0)):
+            self.ready[addr] = 6
+        elif addr in ${JSON.stringify(sensors.bh1750.addresses)} and bytes(buf) == bytes((32,)):
+            self.ready[addr] = 2
+        else:
+            raise OSError('I2C: tento příkaz čidlo v simulaci nepodporuje.')
+        return len(buf)
+
+    def readfrom(self, addr, count):
+        v = self._value(addr)
+        if self.ready.pop(addr, None) != count:
+            raise OSError('I2C: nejprve spusť měření čidla.')
+        if count == 2:
+            raw = round(v * 1.2)
+            return bytes((raw >> 8, raw & 255))
+        return _packet(round((v + 45) * 65535 / 175)) + _packet(round(self._value(addr, True) * 65535 / 100))
+
 class _Machine:
+    I2C=I2C
     Pin=Pin
     ADC=ADC
     PWM=PWM

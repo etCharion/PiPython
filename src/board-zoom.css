@@ -29,3 +29,22 @@
   max-height: none;
   max-width: none;
 }
+
+.sensorPanel {
+  margin-bottom: 7px;
+  padding: 3px 9px 8px;
+  border: var(--border);
+  background: #fffcf6;
+  border-radius: 9px;
+}
+.sensorPanel .part {border: 0; flex-wrap: wrap}
+.sensorPanel .part small {display: block; font-size: 11px}
+.sensorPanel select {font-size: 12px; padding: 3px}
+.sensorReading {
+  display: grid;
+  grid-template-columns: 78px 1fr 65px;
+  align-items: center;
+  font-size: 12px;
+}
+.sensorReading input {width: 100%; padding: 0; accent-color: #08736b}
+.sensorReading output {text-align: right; font-weight: 650; color: #075d59}

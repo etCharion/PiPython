@@ -1,11 +1,12 @@
 import * as B from 'blockly/core'
+import { methods, sensors, sensorGroup, hex } from './sensors'
 import { parser } from '@lezer/python'
 import { defs, groups, render } from './python'
 
 import { applyContents, setupMain, conditionShape, collectionShape, collectionCode, testCode } from './shapes'
 
 export const categories = [
-  ['Importy knihoven', '#52647a'], ['Připojení komponent', groups.Komponenty],
+  ['Importy knihoven', '#52647a'], ['Připojení komponent', groups.Komponenty], [sensorGroup, groups[sensorGroup]],
   ['Kontejnery', groups.Proměnné], ['Moje názvy', groups['Moje názvy']], ['Vlastní', groups.Vlastní],
   ['Ovládání komponent', groups.Ovládání], ['Displej', groups.Displej], ['Wi-Fi', groups['Wi-Fi']],
   ['Čtení komponent', '#1165ab'], ['Čas', groups.Čas], ['Smyčky', groups.Smyčky],
@@ -21,7 +22,7 @@ function category(id: string) {
 }
 
 export const named = [
-  'wifi_station',
+  'wifi_station', 'i2c', ...Object.keys(sensors), ...Object.keys(methods).map(x => 'sense_' + x),
   'led',
   'button',
   'adc',
@@ -53,7 +54,11 @@ const targets: Record<string, [number, string]> = {
   duty: [0, 'pwm'],
   percent: [0, 'pwm'],
 }
+for (const type of Object.keys(sensors)) targets[type] = [1, 'i2c']
+for (const [method, info] of Object.entries(methods)) targets['sense_' + method] = [1, info.type]
 const labels = {
+  i2c: 'sběrnice I²C',
+  ...Object.fromEntries(Object.entries(sensors).map(([id,s]) => [id, s.model])),
   wifi_station: 'Wi-Fi stanice',
   led: 'výstup',
   button: 'vstup',
@@ -66,6 +71,7 @@ const labels = {
   def: 'funkce',
 }
 const colors = {
+  i2c: '#455d87', ...Object.fromEntries(Object.entries(sensors).map(([id,s]) => [id, s.color])),
   led: '#087759',
   button: '#1165ab',
   adc: '#087c81',
@@ -77,12 +83,13 @@ const colors = {
   def: '#824da5',
 }
 const modules = {
-  machine: ['Pin', 'ADC', 'PWM', 'Pin, ADC, PWM', 'Pin, PWM', 'Pin, ADC', 'I2C', 'SPI', 'UART', 'Timer'],
+  machine: ['Pin', 'ADC', 'PWM', 'Pin, ADC, PWM', 'Pin, PWM', 'Pin, ADC', 'I2C', 'Pin, I2C', 'SPI', 'UART', 'Timer'],
   time: ['sleep', 'sleep_ms', 'sleep, sleep_ms', 'ticks_ms', 'ticks_diff'],
   network: ['WLAN'],
   wifi_config: ['SSID, PASSWORD'],
   random: ['randint', 'choice', 'random', 'uniform'],
   tm1637: ['TM1637'],
+  pie_i2c: ['SHT31', 'BH1750', 'SHT31, BH1750'],
   math: ['sqrt', 'pi', 'sin', 'cos'],
   sys: ['version', 'platform'],
   os: ['listdir', 'remove'],
@@ -137,6 +144,8 @@ export function symbols(w: B.Workspace) {
 }
 function choices(b: B.Block, type: string) {
   const all = [...indexOf(b).values()]
+  if (type === 'controller') return ['0', '1']
+  if (type === 'address') return sensors[kind(b)].addresses.map(hex)
   if (type === 'module') return Object.keys(modules)
   if (type === 'member') return modules[b.getFieldValue('f0')] || []
   if (type === 'button' || type === 'led')
@@ -218,6 +227,8 @@ export function slot(id: string, i: number) {
     !(id === 'increase' && i === 1)
   )
     return ''
+  if (id === 'i2c') return i === 1 ? '' : 'Number'
+  if (sensors[id] && i === 2) return ''
   if (id === 'button' && i === 2) return ''
   if (id === 'pairs' && i < 2) return ''
   if (['range', 'rangeStep', 'for'].includes(id) && !i) return ''
@@ -255,7 +266,7 @@ function addInput(b: B.Block, name: string, check: string, label = '') {
 }
 const allTypes = ['Number', 'Boolean', 'String', 'List', 'Object']
 type Shape = { op: string; name: string; args: string[]; color?: string; output?: boolean; check?: string }
-const methodTarget = (name: string) => name === 'value' ? 'button' : name === 'read_u16' ? 'adc' : 'wifi_station'
+const methodTarget = (name: string) => methods[name]?.type || (name === 'value' ? 'button' : name === 'read_u16' ? 'adc' : 'wifi_station')
 function defineValue(b: B.Block, s: Shape) {
   const { op, name, args, output = true } = s
   if (op === 'call' && b.getInput('callEnd')) {
@@ -314,11 +325,15 @@ function defineValue(b: B.Block, s: Shape) {
     b.appendDummyInput('callEnd').appendField(')')
   } else if (op === 'method') {
     const input = b.appendDummyInput()
+    if (methods[name]) {
+      input.appendField(methods[name].label)
+      b.setTooltip(methods[name].help)
+    }
     if (name === 'isconnected') input.appendField('je připojena')
     if (name === 'ifconfig') input.appendField('IP adresa')
     input
       .appendField(new Choice(b, methodTarget(name), args[0]), 'name')
-      .appendField(name === 'ifconfig' ? '.ifconfig()[0]' : '.' + name + '()')
+    if (!methods[name]) input.appendField(name === 'ifconfig' ? '.ifconfig()[0]' : '.' + name + '()')
     if (name === 'isconnected')
       b.setTooltip('Vrátí True, jakmile se stanice připojí a dostane IP adresu. Předtím vrací False.')
     if (name === 'ifconfig')
@@ -398,6 +413,8 @@ export function initBlocks() {
                 const x = identifier(String(s))
                 return !x || isName(x) ? x : null
               })
+            if (id === 'i2c' && i === 1) field = new Choice(this, 'controller', def)
+            if (sensors[id] && i === 2) field = new Choice(this, 'address', def)
             if (ref?.[0] === i) field = new Choice(this, ref[1], def)
             if (id === 'button' && i === 2)
               field = new B.FieldDropdown([
@@ -477,7 +494,7 @@ export function expression(src: string, depth = 0): any {
   if (n.name === 'CallExpression') {
     const name = text(n.firstChild!),
       args: string[] = []
-    const method = name.match(/^(\w+)\.(value|read_u16|isconnected)$/)
+    const method = name.match(/^(\w+)\.(value|read_u16|isconnected|scan|temperature|humidity|lux)$/)
     for (let x = n.lastChild?.firstChild?.nextSibling; x?.nextSibling; x = x.nextSibling)
       if (x.name !== ',') args.push(text(x))
     if (method && !args.length)
@@ -485,8 +502,8 @@ export function expression(src: string, depth = 0): any {
         op: 'method',
         name: method[2],
         args: [method[1]],
-        color: groups[method[2] === 'isconnected' ? 'Wi-Fi' : 'Ovládání'],
-        check: method[2] === 'isconnected' ? 'Boolean' : 'Number',
+        color: colors[methods[method[2]]?.type] || groups[method[2] === 'isconnected' ? 'Wi-Fi' : 'Ovládání'],
+        check: method[2] === 'scan' ? 'List' : method[2] === 'isconnected' ? 'Boolean' : 'Number',
       })
     if (name === 'choice' && args.length === 1) {
       const options = args[0].startsWith('[') && args[0].endsWith(']')
@@ -647,6 +664,11 @@ export function palette(group: string, query: string, idx: Index) {
     if (include('Čtení komponent', method + ' ' + name))
       push(expression(name + '.' + method + '()'))
   }
+  for (const [method, info] of Object.entries(methods)) {
+    const name = [...idx.values()].find(x => x.id === info.type)?.name || defs[info.type].defaults[0]
+    if (include(sensorGroup, info.label + ' ' + method + ' ' + name) || group === 'Čtení komponent')
+      push(expression(name + '.' + method + '()'))
+  }
   const wifi = [...idx.values()].find((x) => x.id === 'wifi_station')?.name || 'wifi'
   if (!query && group === 'Wi-Fi') {
     push(state('wifi_station', ['']))
@@ -665,11 +687,14 @@ export function palette(group: string, query: string, idx: Index) {
     push(choice)
   }
   for (const [id, d] of Object.entries(defs)) {
-    if ((!query && id === 'sec') || ['call', 'elif', 'else', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) || !include(category(id), d.group + ' ' + d.title + d.help + d.pattern + (id === 'if' ? ' jinak elif else' : ''))) continue
+    const shared = (group === 'Připojení komponent' && (id === 'i2c' || sensors[id])) ||
+      (group === 'Čtení komponent' && id.startsWith('sense_'))
+    if (!shared && ((!query && id === 'sec') || ['call', 'elif', 'else', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) || !include(category(id), d.group + ' ' + d.title + d.help + d.pattern + (id === 'if' ? ' jinak elif else' : '')))) continue
     const a = d.defaults.map((v, i) => (slot(id, i) ? '' : v))
     const ref = id.startsWith('tm_') ? ([0, 'tm'] as [number, string]) : targets[id]
     if (ref) a[ref[0]] = [...idx.values()].find((x) => x.id === ref[1])?.name || a[ref[0]]
     if (named.includes(id)) a[0] = ''
+    if (id === 'i2c') a.splice(1, 3, '0', '4', '5')
     if (id === 'def') a[1] = ''
     if (id === 'wifi_active') a[1] = 'True'
     if (id === 'rangeStep') { a[1] = '0'; a[3] = '1' }
@@ -700,7 +725,7 @@ export function palette(group: string, query: string, idx: Index) {
     }
   }
   if (!query) {
-    const order = ['pi_set', 'pi_increase', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if', 'pi_ms', 'pi_range']
+    const order = ['pi_i2c', 'pi_sht31', 'pi_bh1750', 'pi_set', 'pi_increase', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if', 'pi_ms', 'pi_range']
     const rank = item => order.includes(item.type) ? order.indexOf(item.type) : order.length
     items.sort((a, b) => rank(a) - rank(b))
   }

@@ -1,5 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { kinds, rows, physical, type Circuit } from './model'
+import { busPins, hex, sensorAddress, sensors } from './sensors'
 import './board-zoom.css'
 export function point(id: string): number[] {
   if (id.startsWith('P')) {
@@ -115,6 +116,7 @@ export function Board({
         parts: [
           ...parts.filter((p) => p.id !== moving),
           {
+            ...parts.find(p => p.id === moving),
             type: tool,
             pins: a,
             id: moving || String(1 + Math.max(0, ...parts.map((p) => Number(p.id)))),
@@ -163,14 +165,26 @@ export function Board({
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [])
-  const controls = ({ p, pin, valid }) => (
-    <div className="part" key={p.id}>
+  function setSensor(id: string, patch: Partial<Circuit['parts'][number]>) {
+    change({ wires, parts: parts.map(p => p.id === id ? {...p, ...patch} : p) })
+  }
+  const controls = ({ p, pin, valid, gpio }) => (
+    <div className={sensors[p.type] ? 'sensorPanel' : ''} key={p.id}>
+    <div className="part">
       <i
         style={{ background: !valid ? '#e89437' : p.type === 'led' && out[pin]?.led ? '#ff423a' : '#0e9384' }}
       />
       <span>
-        {p.label || kinds[p.type][0]} <small>{pin >= 0 ? 'GP' + pin : p.pins.join('–')}</small>
+        {p.label || sensors[p.type]?.model || kinds[p.type][0]} <small>{sensors[p.type]
+          ? valid ? 'SDA ' + gpio[2] + ' · SCL ' + gpio[3] : 'Zkontroluj zapojení'
+          : pin >= 0 ? 'GP' + pin : p.pins.join('–')}</small>
       </span>
+      {sensors[p.type] && (
+        <select aria-label={'Adresa ' + sensors[p.type].model + ' ' + p.id} value={sensorAddress(p)}
+          onChange={e => setSensor(p.id, {address: Number(e.target.value)})}>
+          {sensors[p.type].addresses.map(addr => <option key={addr} value={addr}>{hex(addr)}</option>)}
+        </select>
+      )}
       {p.type === 'res' && (
         <>
           <input
@@ -230,6 +244,17 @@ export function Board({
       <button title="Odebrat" onClick={() => change({ wires, parts: parts.filter((x) => x !== p) })}>
         {menu?.id === p.id ? 'Odebrat' : '×'}
       </button>
+    </div>
+    {sensors[p.type]?.channels.map((channel, i) => {
+      const reading = (i ? p.humidity : p.value) ?? channel.initial
+      return <label className="sensorReading" key={channel.method}>
+        {channel.label}
+        <input type="range" min={channel.min} max={channel.max} step={channel.step} value={reading}
+          aria-label={channel.label + ' ' + (p.label || sensors[p.type].model) + ' ' + p.id}
+          onChange={e => setSensor(p.id, i ? {humidity: +e.target.value} : {value: +e.target.value})} />
+        <output>{reading.toLocaleString('cs-CZ')} {channel.unit}</output>
+      </label>
+    })}
     </div>
   )
   return (
@@ -398,8 +423,9 @@ export function Board({
             {analysis.links.map(({ p, pin, names, valid }) => {
               const [x, y] = point(p.pins[0]),
                 [u, v] = point(p.pins[1]),
-                a = (x + u) / 2,
-                b = (y + v) / 2
+                spec = sensors[p.type],
+                a = spec ? Math.min(458, Math.max(47, p.pins.reduce((sum,id) => sum + point(id)[0], 0) / 4)) : (x + u) / 2,
+                b = spec ? Math.min(408, Math.max(30, y + 31)) : (y + v) / 2
               const lit = valid && (names[0] === '3V3' ? !out[pin]?.led : out[pin]?.led)
               return (
                 <g
@@ -412,14 +438,17 @@ export function Board({
                     popup({
                       id: p.id,
                       x: Math.min(innerWidth - 360, e.clientX),
-                      y: Math.min(innerHeight - 190, e.clientY),
+                      y: Math.max(0, Math.min(innerHeight - (spec ? 290 : 190), e.clientY)),
                     })
                   }}
                 >
                   <title>{kinds[p.type][0]} · pravým tlačítkem upravíš součástku</title>
                   {p.pins.map((id, i) => {
                     const [px, py] = point(id)
-                    return <line key={i} x1={px} y1={py} x2={a} y2={b} stroke="#65707e" strokeWidth="3" />
+                    return spec ? <line key={i} x1={px} y1={py} x2={a - 30 + i * 20} y2={b - 14}
+                      stroke={['#cd3b45','#33465f','#137768','#6251aa'][i]} strokeWidth="2.5">
+                      <title>{busPins[i]} · {id}</title></line>
+                      : <line key={i} x1={px} y1={py} x2={a} y2={b} stroke="#65707e" strokeWidth="3" />
                   })}
                   <g transform={'translate(' + a + ' ' + b + ')'}>
                     {p.type === 'res' ? (
@@ -428,6 +457,18 @@ export function Board({
                         {bands(p.value).map((c, i) => (
                           <rect key={i} x={-8 + i * 5} y="-5" width="2.8" height="10" fill={c} />
                         ))}
+                      </g>
+                    ) : spec ? (
+                      <g textAnchor="middle" fill="white" fontWeight="bold">
+                        <rect x="-43" y="-19" width="86" height="38" rx="5" fill={spec.color}
+                          stroke={valid ? '#fff' : '#f24b40'} strokeWidth="2"/>
+                        {busPins.map((label, i) => <g key={label} transform={'translate(' + (i*20-30) + ',0)'}>
+                          <circle cy="-16" r="2.5" fill="#ffd27b"/>
+                          <text y="-5" fontSize="7">{label}</text>
+                        </g>)}
+                        <rect x="-37" y="0" width="13" height="13" rx="2" fill="#243044"/>
+                        <circle cx="-30.5" cy="6.5" r="3" fill={p.type === 'bh1750' ? '#fff1be' : '#a9bec3'}/>
+                        <text x="8" y="11" fontSize="11">{spec.model}</text>
                       </g>
                     ) : p.type === 'tm' ? (
                       <g>

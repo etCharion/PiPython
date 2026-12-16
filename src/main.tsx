@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { sensors } from './sensors'
 import { example, titles, analyze, inputs, Project, kinds } from './model'
 import { Pico } from './device'
 import { defs, checks, traced, imports, inspect } from './python'
@@ -239,6 +240,9 @@ function App() {
       data.circuit.parts.some(
         (x) =>
           !Object.hasOwn(kinds, x.type) ||
+          (sensors[x.type] && (!Number.isFinite(x.value) ||
+            (x.humidity != null && (!Number.isFinite(x.humidity) || x.humidity < 0 || x.humidity > 100)) ||
+            (x.address != null && !sensors[x.type].addresses.includes(x.address)))) ||
           x.pins?.length !== kinds[x.type][1].length ||
           !x.pins.every((id) => typeof id === 'string'),
       ) ||
