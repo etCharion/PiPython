@@ -1,9 +1,10 @@
 import * as B from 'blockly/core'
 import * as cs from 'blockly/msg/cs'
 import { useEffect, useRef, useState } from 'react'
-import { defs, groups } from './python'
-import { initBlocks, palette, codeOf, kind, adjustField } from './values'
+import { defs, imports } from './python'
+import { categories, initBlocks, palette, codeOf, kind, adjustField } from './values'
 import { compile, join, links, captions, paint, refreshNames, restore, type Port } from './flow'
+import { restoreSlots } from './shapes'
 B.setLocale(cs as any)
 initBlocks()
 type Tools = { open: (s: string, q: string) => void; connect: (p: Port) => void; cancel: () => void }
@@ -12,6 +13,7 @@ export function Blocks({ project, change, select, line, version, visible }) {
     workspace = useRef<B.WorkspaceSvg | null>(null)
   const [group, setGroup] = useState(''),
     [query, setQuery] = useState('')
+  const [hint, setHint] = useState('')
   const [issues, setIssues] = useState<string[]>([])
   const [notice, report] = useState(''),
     [detached, count] = useState(0),
@@ -56,10 +58,29 @@ export function Blocks({ project, change, select, line, version, visible }) {
       source: { from: B.BlockSvg; port: Port } | null = null
     let frame = 0,
       live = true
+    let available = ''
+    let needsHelp: B.Block | null = null
+    const required = (b: B.Block) => {
+      const id = kind(b)
+      const sample = defs[id]?.pattern || codeOf(b)
+      const deps = imports(available + '\n' + sample)
+      const method = (b as any).shape?.op === 'method' && (b as any).shape.name
+      if (['on','off','toggle','write','read','analog','freq','duty'].includes(id) || ['read_u16','value'].includes(method)) {
+        const member = id === 'analog' || method === 'read_u16' ? 'ADC' : ['freq','duty'].includes(id) ? 'PWM' : 'Pin'
+        deps.push(...imports(available + '\n' + member + '('))
+      }
+      if ((id.startsWith('wifi_') && id !== 'wifi_station') || ['isconnected','ifconfig'].includes(method))
+        deps.push(...imports(available + '\nnetwork.WLAN()'))
+      if (id.startsWith('tm_') && !/from tm1637 import .*TM1637/.test(available)) deps.push('from tm1637 import TM1637')
+      return deps.join(' · ')
+    }
     function draw() {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        if (live) paint(w, layer)
+        if (live) {
+          w.getCanvas().append(layer)
+          paint(w, layer, connect)
+        }
       })
     }
     function clear() {
@@ -100,6 +121,12 @@ export function Blocks({ project, change, select, line, version, visible }) {
           }
         }
       const result = compile(w, main)
+      available = result.code.split('\n').filter(line => /^(from |import )/.test(line)).join('\n')
+      if (needsHelp && (needsHelp.isDisposed() || result.visited.has(needsHelp.id) || !required(needsHelp))) {
+        needsHelp = null
+        if (!source) report('')
+      }
+      setHint(result.pre.length ? 'Doplněno automaticky · ' + result.pre.join(' · ') : '')
       if (save) mapping.current = result.mapping
       setIssues(result.issues)
       count(result.disconnected)
@@ -121,6 +148,7 @@ export function Blocks({ project, change, select, line, version, visible }) {
     }
     function connect(from: B.BlockSvg, port: Port) {
       close()
+      if (port === 'next' && kind(from) === 'main' && !links(from).next) from = (from.getInputTargetBlock('part4') as B.BlockSvg) || from
       if (port === 'next') {
         while (from.getNextBlock()) from = from.getNextBlock()!
       }
@@ -130,17 +158,24 @@ export function Blocks({ project, change, select, line, version, visible }) {
         generate()
         return
       }
+      if (port === 'no' && from.getInput('elseBody')) {
+        report('Větev Jinak už máš v bloku. Přetáhni do ní příkazy.')
+        return
+      }
       if (port === 'yes' && from.getInputTargetBlock('body')) {
         report('Větev Ano má vložené příkazy. Nejprve je odpoj.')
         return
       }
+      needsHelp = null
       source = { from, port }
       waiting(true)
       report('Vyber začátek volné skupiny · ' + captions[port])
     }
     function configure(b: B.BlockSvg) {
-      if (b.outputConnection) return
       b.customContextMenu = (opts) => {
+        const help = defs[kind(b)]?.help || b.getTooltip()?.toString() || 'Přetáhni do odpovídajícího pole.'
+        opts.unshift({ text: 'ⓘ  ' + help, enabled: true, callback: () => { mark(b); report(help) } })
+        if (b.outputConnection || b.isInFlyout) return
         const list: Port[] = kind(b) === 'if' ? ['next', 'yes', 'no'] : ['next']
         for (const port of list)
           opts.push({
@@ -158,6 +193,12 @@ export function Blocks({ project, change, select, line, version, visible }) {
         }
         const blocks = palette(g, q, refreshNames(w))
         fly.show(blocks)
+        for (const b of fly.getWorkspace().getTopBlocks(false)) {
+          configure(b)
+          const need = required(b)
+          b.getSvgRoot().classList.toggle('needsImport', !!need)
+          if (need) b.setTooltip('Potřebuješ ' + need + '. ' + (defs[kind(b)]?.help || b.getTooltip() || ''))
+        }
         setGroup(g)
         setQuery(q)
       },
@@ -202,6 +243,10 @@ export function Blocks({ project, change, select, line, version, visible }) {
     generate(false)
     const handle = (e: any) => {
       if (!live) return
+      if (e.element === 'section') {
+        draw()
+        return
+      }
       if (e.type === B.Events.SELECTED) {
         const b = w.getBlockById(e.newElementId)
         if (b && source) {
@@ -243,11 +288,20 @@ export function Blocks({ project, change, select, line, version, visible }) {
           configure(b)
         }
       }
+      if (e.type === B.Events.BLOCK_CREATE) {
+        const b = w.getBlockById(e.blockId)
+        const need = b && required(b)
+        if (need && b) {
+          needsHelp = b
+          report('Potřebuješ ' + need + '. Import se doplní po zapojení příkazu nebo definice součástky.')
+        }
+      }
       if (w.isDragging()) {
         draw()
         return
       }
       const b = w.getBlockById(e.blockId)
+      if (b && e.type === B.Events.BLOCK_CHANGE && e.element === 'mutation') restoreSlots(b)
       if (e.type === B.Events.BLOCK_CHANGE && e.element === 'field' && b && !e.isUiEvent) adjustField(b, e, w)
       if (current?.isDisposed()) mark(null)
       if (source?.from.isDisposed()) clear()
@@ -276,6 +330,7 @@ export function Blocks({ project, change, select, line, version, visible }) {
   function attached(port: Port) {
     let b = chosen || workspace.current?.getBlocksByType('pi_main', false)[0]
     if (!b || b.isDisposed()) return false
+    if (port === 'next' && kind(b) === 'main' && !links(b).next) b = b.getInputTargetBlock('part4') || b
     if (port === 'next') while (b.getNextBlock()) b = b.getNextBlock()!
     return !!links(b)[port]
   }
@@ -288,10 +343,10 @@ export function Blocks({ project, change, select, line, version, visible }) {
           value={query}
           onChange={(e) => tools.current?.open('', e.target.value)}
         />
-        {Object.entries(groups).map(([g, color]) => (
+        {categories.map(([g, color]) => (
           <button
             key={g}
-            className={group === g ? 'chosen' : ''}
+            className={(['Moje názvy', 'Vlastní', 'Wi-Fi', 'Displej'].includes(g) ? 'subgroup ' : '') + (group === g ? 'chosen' : '')}
             onClick={() => tools.current?.open(group === g ? '' : g, '')}
           >
             <i style={{ background: color }} />
@@ -301,7 +356,7 @@ export function Blocks({ project, change, select, line, version, visible }) {
       </div>
       <div className="blockStage">
         <div className="flowBar">
-          {notice ? (
+          {pending ? (
             <>
               <span>{notice}</span>
               <button onClick={() => tools.current?.cancel()}>Zrušit</button>
@@ -329,9 +384,12 @@ export function Blocks({ project, change, select, line, version, visible }) {
             </>
           )}
         </div>
+        {(hint || (!pending && notice)) && <div className="importHint" role="status">
+          {(!pending && notice) || hint}
+          {notice && !pending && <button onClick={() => report('')} aria-label="Zavřít radu">×</button>}
+        </div>}
         <div className={'canvas' + (pending ? ' linking' : '')} ref={host} />
-      </div>
-      <div className="zoom">
+        <div className="zoom">
         {[
           ['↶', 'Zpět', () => workspace.current?.undo(false)],
           ['↷', 'Znovu', () => workspace.current?.undo(true)],
@@ -344,6 +402,7 @@ export function Blocks({ project, change, select, line, version, visible }) {
             {label}
           </button>
         ))}
+        </div>
       </div>
     </div>
   )

@@ -94,6 +94,32 @@ class TM1637:
         for i in range(len(t)-3):
             self.show(t[i:i+4])
             _sleep_ms(delay)
+class _WLAN:
+    def __init__(self):
+        self._active = False
+        self._connected = False
+    def active(self, enabled=None):
+        if enabled is None:
+            return self._active
+        self._active = bool(enabled)
+        if not self._active:
+            self.disconnect()
+    def connect(self, ssid, password=None):
+        if not self._active:
+            raise OSError('Zapni stanici Wi-Fi pomocí active(True).')
+        self._connected = bool(ssid)
+    def isconnected(self):
+        return self._connected
+    def ifconfig(self):
+        if self._connected:
+            return ('192.0.2.2', '255.255.255.0', '192.0.2.1', '192.0.2.1')
+        return ('0.0.0.0',) * 4
+    def disconnect(self):
+        self._connected = False
+class _Network:
+    WLAN = staticmethod(lambda: _station)
+_station = _WLAN()
+sys.modules['network'] = _Network
 class _Clock:
     sleep_ms=staticmethod(_sleep_ms)
     sleep=staticmethod(lambda s:_sleep_ms(s*1000))

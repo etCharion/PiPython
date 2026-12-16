@@ -26,7 +26,23 @@ try {
   await page.locator('.modal').screenshot({ path: '.test-project.png' })
   await page.locator('.modal button').first().click()
   if (!process.env.QUICK) {
+    const zoom = page.getByRole('group', {name:'Měřítko zapojení'})
+    await zoom.getByLabel('Oddálit zapojení').click()
+    assert.match(await zoom.innerText(), /90 %/)
+    await page.locator('.schematic').hover()
+    await page.keyboard.down('Control')
+    await page.mouse.wheel(0, -90)
+    await page.keyboard.up('Control')
+    await zoom.getByText('100 %').waitFor()
     await click('Vedle sebe')
+    const foldImports = page.locator('.pieCanvas image').first()
+    await foldImports.click()
+    await page.locator('.pieCanvas').getByText('machine', {exact:true}).first().waitFor({state:'hidden'})
+    assert.match(await page.locator('.cm-content').innerText(), /from machine import Pin/)
+    await foldImports.click()
+    await page.locator('.canvas').hover()
+    await page.mouse.wheel(0, 210)
+    await page.waitForTimeout(300)
     await page.locator('.pieCanvas').getByText('500', { exact: true }).first().click()
     await page.keyboard.type('480')
     await page.keyboard.press('Enter')
@@ -89,6 +105,19 @@ try {
       console.log(name, 'OK')
       await click('■')
     }
+  }
+  if (!process.env.QUICK) {
+    await page.locator('input[accept=".pipython,.py"]').setInputFiles({
+      name:'wifi.py', mimeType:'text/plain', buffer:Buffer.from([
+        'import network', 'from random import choice', 'wifi = network.WLAN()', 'wifi.active(True)',
+        'wifi.connect("Demo", "Demo")', 'print(wifi.isconnected(), wifi.ifconfig()[0], choice(["A"]))',
+        'wifi.disconnect()', 'print(wifi.isconnected())',
+      ].join('\n')),
+    })
+    await page.getByText('stanice Wi-Fi', {exact:false}).first().waitFor()
+    await click('▶ Simulovat')
+    await page.locator('footer pre').filter({hasText:/True 192\.0\.2\.2 A\s+False/}).waitFor()
+    console.log('Wi-Fi a choice OK')
   }
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
   await page.context().setOffline(true)

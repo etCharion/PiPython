@@ -243,3 +243,21 @@ footer pre {
     overflow: auto;
   }
 }
+.palette button {white-space:normal;line-height:1.15;padding:6px 5px}
+.palette button.subgroup {padding-left:18px;font-size:12px;color:#674c5b}
+.palette button i {flex-shrink:0}
+.canvas .needsImport > .blocklyPath {filter:grayscale(.85);fill-opacity:.82}
+.importHint {font-size:12px;color:#72471b;background:#fff2d6;padding:4px 9px;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:space-between}
+.importHint button {padding:0 6px}
+.blocklyMenuItemContent {white-space:normal;max-width:320px}
+.flowConnect:hover circle {fill:#006b52}
+.blockStage .zoom {
+  position: static;
+  flex-wrap: wrap;
+  border: none;
+  border-top: var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 1px 5px;
+}
+.blockStage .zoom button {padding: 4px 8px}

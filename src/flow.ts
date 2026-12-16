@@ -1,6 +1,7 @@
 import * as B from 'blockly/core'
 import { defs, imports, matchLine, inspect } from './python'
 import { codeOf, kind, state, symbols, expression } from './values'
+import { sections, setupMain, testCode } from './shapes'
 export type Port = 'next' | 'yes' | 'no'
 type Edge = { from: B.BlockSvg; to: B.BlockSvg; port: Port }
 export const captions = { next: 'Pokračovat', yes: 'Ano', no: 'Ne' }
@@ -29,6 +30,7 @@ export function edges(w: B.WorkspaceSvg) {
 function branch(b: B.Block, port: Port) {
   if (port === 'next') return b.getNextBlock()
   if (port === 'yes') return b.getInputTargetBlock('body')
+  if (b.getInput('elseBody')) return b
   return ['else', 'elif'].includes(b.getNextBlock()?.type.slice(3) || '') ? b.getNextBlock() : null
 }
 export function join(w: B.WorkspaceSvg, from: B.BlockSvg, port: Port, to: B.BlockSvg | null) {
@@ -73,13 +75,28 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
       }
       visited.add(b.id)
       const key = kind(b)
-      if (key === 'main') continue
+      if (key === 'main') {
+        sections.forEach((_, i) => walk(b!.getInputTargetBlock('part' + i)))
+        continue
+      }
       emit(codeOf(b, missing), level, b)
       if (defs[key]?.body) {
         const body = b.getInputTargetBlock('body') || target(b, 'yes')
         if (body) walk(body, level + 1)
         else emit('pass', level + 1, b)
-        const no = target(b, 'no')
+        const terms = (b as any).form?.terms
+        for (let i = 1; i < terms?.length; i++) {
+          const condition = testCode(b, i, k => codeOf(b!.getInputTargetBlock(k), missing))
+          emit('elif ' + condition + ':', level, b)
+          const branch = b.getInputTargetBlock('elifBody' + i)
+          if (branch) walk(branch, level + 1)
+          else emit('pass', level + 1, b)
+        }
+        const no = b.getInputTargetBlock('elseBody') || target(b, 'no')
+        if (!no && b.getInput('elseBody')) {
+          emit('else:', level, b)
+          emit('pass', level + 1, b)
+        }
         if (no) {
           emit('else:', level, b)
           walk(no, level + 1)
@@ -108,7 +125,7 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
   if (missing.size) issues.push('Doplň bílá políčka v aktivních blocích (' + missing.size + ').')
   const disconnected = w.getTopBlocks(false).filter((b) => !visited.has(b.id)).length
   const spatial = all.length > 0 || disconnected > 0
-  return { code, mapping, visited, issues, disconnected, spatial }
+  return { code, mapping, visited, issues, disconnected, spatial, pre }
 }
 export function restore(w: B.WorkspaceSvg, project: any) {
   let mapping: Record<number, string> = {}
@@ -168,9 +185,29 @@ export function restore(w: B.WorkspaceSvg, project: any) {
     mapping[i + 1] = b.id
     prev = b
   })
+  // Rozděluj pouze souvislý úvod. Nikdy nepřesouvej příkazy před dřívější řádky.
+  const parts: B.BlockSvg[] = []
+  let section = -1
+  for (let b = main.getNextBlock(); b; b = b.getNextBlock()) {
+    const id = kind(b)
+    const index = ['import', 'module'].includes(id) ? 0
+      : ['led', 'button', 'adc', 'tm', 'pwm', 'wifi_station'].includes(id) ? 1
+      : ['set', 'dict', 'list', 'tuple'].includes(id) ? 2 : id === 'def' ? 3 : 4
+    const next = index < section ? 4 : index
+    if (section !== next) parts[next] = b
+    section = next
+  }
+  parts.forEach(b => b.previousConnection!.disconnect())
+  setupMain(main)
+  parts.forEach((b, i) => main.getInput('part' + i)!.connection!.connect(b.previousConnection!))
+  main.queueRender()
   return { main, mapping }
 }
-export function paint(w: B.WorkspaceSvg, root: SVGGElement) {
+export function paint(
+  w: B.WorkspaceSvg,
+  root: SVGGElement,
+  connect: (b: B.BlockSvg, port: Port) => void,
+) {
   root.replaceChildren()
   const svg = (tag: string, attrs: Record<string, string>) => {
     const n = document.createElementNS('http://www.w3.org/2000/svg', tag)
@@ -178,47 +215,121 @@ export function paint(w: B.WorkspaceSvg, root: SVGGElement) {
     root.append(n)
     return n
   }
+  const graph = new Map<B.BlockSvg, Partial<Record<Port, B.BlockSvg>>>()
   for (const { from, to, port } of edges(w)) {
-    const a = from.getBoundingRectangleWithoutChildren(),
-      b = to.getBoundingRectangleWithoutChildren()
-    const x = a.right,
-      y = a.top + (port === 'no' ? 42 : 19),
-      u = b.left,
-      v = b.top + 22
-    const color = { next: '#a11348', yes: '#06745a', no: '#be5713' }[port]
+    const targets = graph.get(from) || {}
+    targets[port] = to
+    graph.set(from, targets)
+  }
+  const visible = (b: B.BlockSvg) => {
+    for (let parent = b.getSurroundParent(); parent; parent = parent.getSurroundParent()) {
+      if (parent.isCollapsed()) return false
+      if (kind(parent) === 'main') {
+        let first = b
+        while (first.getPreviousBlock()) first = first.getPreviousBlock()!
+        if (parent.inputList.some(input => !input.isVisible() && input.connection?.targetBlock() === first)) return false
+      }
+      b = parent
+    }
+    return true
+  }
+  // Návraty vnějších smyček vedou až za nejširším vnořeným blokem.
+  const statements = w.getAllBlocks(false).filter(b => !b.outputConnection && visible(b))
+  const clearance = new Map<B.BlockSvg, number>()
+  for (const child of statements) {
+    let edge = child.getBoundingRectangleWithoutChildren().right
+    for (let parent = child.getSurroundParent(); parent; parent = parent.getSurroundParent()) {
+      clearance.set(parent, Math.max(clearance.get(parent) || 0, edge))
+      edge += 26
+    }
+  }
+  const colors = { next: '#a11348', yes: '#06745a', no: '#be5713' }
+  const arrow = (x: number, y: number, u: number, v: number, color: string, returning = false, clearance = 0) => {
     const bend = Math.max(42, Math.abs(x - u) * 0.35)
+    const lane = Math.max(x, u, clearance) + 35
+    const radius = Math.min(12, Math.abs(y - v) / 2)
+    const dy = Math.sign(v - y) * radius
     svg('path', {
-      d:
-        'M' +
-        x +
-        ' ' +
-        y +
-        ' C' +
-        (x + bend) +
-        ' ' +
-        y +
-        ' ' +
-        (u - bend) +
-        ' ' +
-        v +
-        ' ' +
-        (u - 5) +
-        ' ' +
-        v,
+      d: returning
+        ? `M${x} ${y} H${lane-radius} Q${lane} ${y} ${lane} ${y+dy} V${v-dy} Q${lane} ${v} ${lane-radius} ${v} H${u + 5}`
+        : `M${x} ${y} C${x + bend} ${y} ${u - bend} ${v} ${u - 5} ${v}`,
       fill: 'none',
       stroke: color,
-      'stroke-width': '3',
+      'stroke-width': returning ? '2' : '3',
+      ...(returning ? { 'stroke-dasharray': '5 4', class: 'flowReturn' } : {}),
     })
-    svg('path', { d: 'M' + u + ' ' + v + 'l-12 -7v14z', fill: color })
-    svg('circle', { cx: String(x), cy: String(y), r: '5', fill: color })
-    if (port !== 'next')
-      svg('text', {
-        x: String(x + 7),
-        y: String(y - 6),
-        fill: color,
+    svg('path', { d: `M${u} ${v} l${returning ? 10 : -12} -6 v12z`, fill: color })
+  }
+  const next = (b: B.BlockSvg) => b.getNextBlock() || graph.get(b)?.next
+  for (const b of statements) {
+    if (kind(b) === 'main' && b.getInput('part4')?.isVisible() === false) continue
+    const box = b.getBoundingRectangleWithoutChildren()
+    const endY = box.bottom - 9
+    const targets = graph.get(b)
+    for (const port of ports) {
+      const target = targets?.[port]
+      if (!target || !visible(target) || (port !== 'next' && b.isCollapsed())) continue
+      const dest = target.getBoundingRectangleWithoutChildren()
+      const y = port === 'next' ? endY : Math.min(endY, box.top + (port === 'no' ? 42 : 19))
+      arrow(box.right, y, dest.left, dest.top + 22, colors[port])
+      svg('circle', { cx: String(box.right), cy: String(y), r: '5', fill: colors[port] })
+      if (port !== 'next') {
+        svg('text', {
+          x: String(box.right + 7),
+          y: String(y - 6),
+          fill: colors[port],
+          'font-size': '14',
+          'font-weight': 'bold',
+        }).textContent = captions[port]
+      }
+    }
+    if ((b.nextConnection || (kind(b) === 'main' && !b.getInputTargetBlock('part4'))) && !next(b)) {
+      const x = box.right + 7
+      const button = svg('g', {
+        class: 'flowConnect',
+        role: 'button',
+        'aria-label': captions.next,
+        style: 'pointer-events: all; cursor: pointer',
+        transform: `translate(${x} ${endY})`,
+      })
+      const badge = svg('circle', { r: '9', fill: colors.next, stroke: '#fff', 'stroke-width': '1.5' })
+      const label = svg('text', {
+        y: '4.5',
+        'text-anchor': 'middle',
+        fill: '#fff',
         'font-size': '14',
         'font-weight': 'bold',
-      }).textContent = captions[port]
+        'pointer-events': 'none',
+      })
+      label.textContent = '+'
+      button.append(badge, label)
+      button.addEventListener('pointerdown', (event) => event.stopPropagation())
+      button.addEventListener('click', (event) => {
+        event.stopPropagation()
+        connect(b, 'next')
+      })
+    }
+    if (b.isCollapsed()) continue
+    const key = kind(b)
+    const loop = ['forever', 'while', 'range', 'for'].includes(key)
+    if (!loop && !['if', 'elif', 'else'].includes(key)) continue
+    const bodies = b.inputList
+      .filter(({ name }) => name === 'body' || name === 'elseBody' || /^elifBody\d+$/.test(name))
+      .map(({ name }) => b.getInputTargetBlock(name) as B.BlockSvg | null)
+    for (let last of [...bodies, targets?.yes, targets?.no]) {
+      if (!last) continue
+      const seen = new Set<B.BlockSvg>()
+      for (let following = next(last); following && !seen.has(last); following = next(last)) {
+        seen.add(last)
+        last = following
+      }
+      if (seen.has(last) || !visible(last) || ['ret', 'break', 'continue'].includes(kind(last)))
+        continue
+      const end = last.getBoundingRectangleWithoutChildren()
+      const point = loop ? box.top + 18 : endY
+      arrow(end.right + 15, end.bottom - 9, box.right + (loop ? 0 : 17), point,
+        loop ? colors.yes : colors.next, true, (clearance.get(b) || 0) + (loop ? 44 : 0))
+    }
   }
 }
 export function refreshNames(w: B.WorkspaceSvg) {

@@ -81,3 +81,50 @@ describe('vnořené výrazy', () => {
     expect(codeOf(block('from time import sleep_ms'))).toBe('from time import sleep_ms')
   })
 })
+
+describe('Skládání programu', () => {
+  it('nabídne jediný blok pokud a čtení přesune do samostatné skupiny', () => {
+    const { w } = scene()
+    const find = (name: string) => palette(name, '', symbols(w))
+    const conditions = find('Podmínky')
+    expect(conditions.filter(x => x.type !== 'pi_value').map(x => x.type)).toEqual(['pi_if'])
+    expect(conditions.filter(x => x.extraState?.op === 'boolean').map(x => x.extraState.name)).toEqual(['True', 'False'])
+    expect(conditions.some(x => x.extraState?.op === 'method')).toBe(false)
+    expect(find('Čtení komponent').filter(x => x.extraState?.op === 'method')).toHaveLength(2)
+  })
+  it('přijme digitální hodnotu v podmínce a zachová větve po obnově', () => {
+    const { main, build, then, append, w, block } = scene()
+    const t = append({
+      ...state('if', ['start.value()']),
+      extraState: { terms: [1, 0], otherwise: true },
+      fields: { op0_1: 'or' },
+      inputs: {
+        ...state('if', ['start.value()']).inputs,
+        term0_1: state('if', ['False']).inputs.f0,
+        elif1: state('if', ['1']).inputs.f0,
+      },
+    })
+    then(main, t)
+    t.getInput('elifBody1')!.connection!.connect(block('print(1)').previousConnection!)
+    then(t, block('print(2)'))
+    expect(kind(t.getInputTargetBlock('f0')!)).toBe('value')
+    const expected = 'if (start.value()) or (False):\n    pass\nelif 1:\n    print(1)\nelse:\n    pass\nprint(2)'
+    expect(build().code).toBe(expected)
+    const saved = B.serialization.workspaces.save(w)
+    w.clear()
+    B.serialization.workspaces.load(saved, w)
+    expect(compile(w, w.getBlocksByType('pi_main', false)[0] as B.BlockSvg).code).toBe(expected)
+  })
+  it.each(['a = []', 'ceny = {}', 'a = [1, 2, foo(x, y)]', 'a = {"a": 1, "b": [3, 5]}', 'a = [x for x in xs]', 'a = [1,2,3]'])('zachová %s', src => {
+    const { block } = scene()
+    expect(codeOf(block(src))).toBe(src)
+  })
+  it('projde všechny části main v pořadí a vynechá odloženou skupinu', () => {
+    const { w, append, block } = scene()
+    const main = append({ type: 'pi_main', extraState: { sections: true } })
+    for (const [i, line] of ['from machine import Pin', 'led = Pin(0, Pin.OUT)', 'x = 0', 'def f():', 'led.value(True)'].entries())
+      main.getInput('part' + i)!.connection!.connect(block(line).previousConnection!)
+    block('print(99)')
+    expect(compile(w, main).code).toBe('from machine import Pin\nled = Pin(0, Pin.OUT)\nx = 0\ndef f():\n    pass\nled.value(True)')
+  })
+})

@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { kinds, rows, physical, type Circuit } from './model'
+import './board-zoom.css'
 export function point(id: string): number[] {
   if (id.startsWith('P')) {
     const n = Number(id.slice(1))
@@ -16,6 +17,7 @@ const holes = rows.flatMap((r) =>
   Array.from({ length: 30 }, (_, i) => r + ('+-−'.includes(r[0]) ? ':' : '') + (i + 1)),
 )
 const pins = physical.map((_, i) => 'P' + (i + 1))
+const zoomLevels = [60, 75, 90, 100, 125, 150, 175, 200, 250]
 export function Board({
   circuit,
   change,
@@ -33,9 +35,57 @@ export function Board({
   const [tool, t] = useState('wire'),
     [picked, pick] = useState<string[]>([]),
     [color, paint] = useState('#2683d5'),
-    [zoom, setZoom] = useState(1),
+    [zoomIndex, setZoomIndex] = useState(3),
     [hover, show] = useState(''),
     [moving, move] = useState('')
+  const schematic = useRef<HTMLDivElement>(null)
+  const drawing = useRef<SVGSVGElement>(null)
+  const zoomAnchor = useRef<{ x: number; y: number; offsetX: number; offsetY: number } | null>(null)
+  const zoom = zoomLevels[zoomIndex]
+
+  function changeZoom(next: number, cursor?: { clientX: number; clientY: number }) {
+    const viewport = schematic.current
+    const svg = drawing.current
+    if (!viewport || !svg || next === zoomIndex || next < 0 || next >= zoomLevels.length) return
+    const windowRect = viewport.getBoundingClientRect()
+    const bounds = svg.getBoundingClientRect()
+    const x = cursor?.clientX ?? windowRect.left + viewport.clientWidth / 2
+    const y = cursor?.clientY ?? windowRect.top + viewport.clientHeight / 2
+    zoomAnchor.current = {
+      x: (x - bounds.left) / bounds.width,
+      y: (y - bounds.top) / bounds.height,
+      offsetX: x - windowRect.left,
+      offsetY: y - windowRect.top,
+    }
+    setZoomIndex(next)
+  }
+
+  useLayoutEffect(() => {
+    const viewport = schematic.current
+    const svg = drawing.current
+    const anchor = zoomAnchor.current
+    if (!viewport || !svg || !anchor) return
+    const bounds = svg.getBoundingClientRect()
+    const windowRect = viewport.getBoundingClientRect()
+    viewport.scrollBy({
+      left: bounds.left + anchor.x * bounds.width - windowRect.left - anchor.offsetX,
+      top: bounds.top + anchor.y * bounds.height - windowRect.top - anchor.offsetY,
+      behavior: 'instant',
+    })
+    zoomAnchor.current = null
+  }, [zoomIndex])
+
+  useEffect(() => {
+    const viewport = schematic.current
+    if (!viewport) return
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey || !event.deltaY) return
+      event.preventDefault()
+      changeZoom(zoomIndex + (event.deltaY < 0 ? 1 : -1), event)
+    }
+    viewport.addEventListener('wheel', onWheel, { passive: false })
+    return () => viewport.removeEventListener('wheel', onWheel)
+  }, [zoomIndex])
   function choose(k: string) {
     t(k)
     pick([])
@@ -202,7 +252,32 @@ export function Board({
             style={{ background: c, outline: color === c ? '2px solid #8795ae' : '' }}
           />
         ))}
-        <button onClick={() => setZoom(zoom === 1 ? 1.6 : 1)}>{zoom === 1 ? '＋' : '−'}</button>
+        <div className="boardZoom" role="group" aria-label="Měřítko zapojení">
+          <button
+            type="button"
+            aria-label="Oddálit zapojení"
+            disabled={zoomIndex === 0}
+            onClick={() => changeZoom(zoomIndex - 1)}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            aria-label={`Měřítko ${zoom} %, obnovit výchozí měřítko`}
+            title="Obnovit měřítko"
+            onClick={() => changeZoom(3)}
+          >
+            {zoom} %
+          </button>
+          <button
+            type="button"
+            aria-label="Přiblížit zapojení"
+            disabled={zoomIndex === zoomLevels.length - 1}
+            onClick={() => changeZoom(zoomIndex + 1)}
+          >
+            +
+          </button>
+        </div>
       </div>
       <div className="hint">
         {tool === 'erase'
@@ -215,8 +290,8 @@ export function Board({
         <b>{hover?.startsWith('P') ? hover + ' ' + physical[Number(hover.slice(1)) - 1] : hover}</b>
         {!!picked.length && <button onClick={() => pick([])}>Zrušit</button>}
       </div>
-      <div className="schematic">
-        <svg viewBox="0 0 505 435" width={zoom * 100 + '%'} aria-label="Pico W a nepájivé pole">
+      <div className="schematic" ref={schematic}>
+        <svg ref={drawing} viewBox="0 0 505 435" width={zoom + '%'} aria-label="Pico W a nepájivé pole">
           <rect
             x="44"
             y="16"

@@ -43,6 +43,7 @@ export const groups: Record<string, string> = {
   Matematika: '#287c52',
   Seznamy: '#a34c3b',
   Displej: '#14738e',
+  'Wi-Fi': '#155c9b',
   Python: '#52647a',
   Vlastní: '#8c49b4',
 }
@@ -156,6 +157,14 @@ for (const [id, args, help] of [
   ['write', '[63], 0', 'Bitové masky segmentů a pozice'],
 ])
   add('tm_' + id, 'Displej', '@ ' + id + ' ( @ )', '@.' + id + '(@)', ['displej', args], help)
+add('wifi_station', 'Wi-Fi', '@ = stanice Wi-Fi', '@ = network.WLAN()', ['wifi'],
+  'Vytvoří stanici Wi-Fi pro Pico W nebo WH. Potom zapni rozhraní. Simulátor používá virtuální stanici.')
+add('wifi_active', 'Wi-Fi', 'nastav Wi-Fi @ na @', '@.active(@)', ['wifi', 'True'],
+  'True zapne rozhraní, False ho vypne. Například wifi.active(True).')
+add('wifi_connect', 'Wi-Fi', 'připoj @ k síti @ s heslem @', '@.connect(@, @)', ['wifi', '"NÁZEV_SÍTĚ"', '"HESLO"'],
+  'Zapni stanici a zadej název sítě i heslo v uvozovkách. Heslo se uloží do projektu i Pythonu. Soubor s heslem nesdílej.')
+add('wifi_disconnect', 'Wi-Fi', 'odpoj Wi-Fi @', '@.disconnect()', ['wifi'],
+  'Ukončí připojování nebo spojení se sítí. Rozhraní zůstane zapnuté.')
 add('ms', 'Čas', 'čekej @ ms', 'sleep_ms(@)', ['500'], 'Pauza v milisekundách. 1000 ms je jedna sekunda.')
 add('sec', 'Čas', 'čekej @ s', 'sleep(@)', ['1'], 'Čekání v sekundách.')
 add('ticks', 'Čas', '@ = čas v ms', '@ = ticks_ms()', ['zacatek'], 'Časovač používej s ticks_diff().')
@@ -281,10 +290,20 @@ export const render = (d: Def, fields = d.defaults) => {
   return d.pattern.replace(/@/g, () => fields[i++] ?? '')
 }
 export function matchLine(text: string) {
+  const connect = text.match(/^(\w+)\.connect\(/)
+  if (connect) {
+    const call = parser.parse(text).topNode.firstChild?.firstChild
+    const argList = call?.getChild('ArgList')
+    const fields = [connect[1]]
+    for (let arg = argList?.firstChild?.nextSibling; arg?.nextSibling; arg = arg.nextSibling)
+      if (arg.name !== ',') fields.push(text.slice(arg.from, arg.to))
+    if (fields.length === 3 && !fields.includes('=') && render(defs.wifi_connect, fields) === text)
+      return { id: 'wifi_connect', fields }
+  }
   const dict = text.match(defs.dict.regex)
   if (dict) return { id: 'dict', fields: dict.slice(1) }
   for (const [id, d] of Object.entries(defs)) {
-    if (id === 'raw' || id === 'call' || id === 'dict') continue
+    if (id === 'raw' || id === 'call' || id === 'dict' || id === 'wifi_connect') continue
     const m = text.match(d.regex)
     if (m && render(d, m.slice(1)) === text) return { id, fields: m.slice(1) }
   }
@@ -294,7 +313,7 @@ export function imports(code: string) {
   const needs = {
     machine: ['Pin', 'ADC', 'PWM'],
     time: ['sleep', 'sleep_ms', 'ticks_ms', 'ticks_diff'],
-    random: ['randint'],
+    random: ['randint', 'choice'],
     tm1637: ['TM1637'],
   }
   const missing: string[] = []
@@ -306,6 +325,8 @@ export function imports(code: string) {
     )
     if (required.length) missing.push('from ' + module + ' import ' + required.join(', '))
   }
+  if (/\bnetwork\.WLAN\s*\(/.test(code) && !/^\s*import\s+(?:[^#\n]+,\s*)?network(?=\s*(?:,|#|$))/m.test(code))
+    missing.push('import network')
   return missing
 }
 export function checks(code: string) {
