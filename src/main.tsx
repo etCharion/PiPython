@@ -92,7 +92,7 @@ function App(){
  if(data.format!==1||typeof data.name!=='string'||typeof data.code!=='string'||!Array.isArray(data.circuit?.parts)||!Array.isArray(data.circuit?.wires)||data.circuit.parts.some(x=>!Object.hasOwn(kinds,x.type)||x.pins?.length!==kinds[x.type][1].length||!x.pins.every(id=>typeof id==='string'))||data.circuit.wires.some(w=>typeof w.a!=='string'||typeof w.b!=='string'))throw Error('Neplatný projekt b(M)acke the Pie.')
  replace(data)
  }
- const projectText=()=>JSON.stringify({...p,format:1},null,2)
+ const projectText=()=>JSON.stringify({...p,circuit:{...p.circuit,parts:p.circuit.parts.map(x=>x.type==='button'?{...x,value:0}:x)},format:1},null,2)
  const save=()=>{download(p.name+'.pipython',projectText());dirty.current=false;modal('')}
  const files=async()=>list(await pico.files())
  const send=(action:string)=>attempt(async()=>{
@@ -116,7 +116,7 @@ function App(){
  const btn=(s:string,selected:string,fn:any)=><button key={s} className={s===selected?'selected':''} onClick={()=>fn(s)}>{s}</button>
  return <main>
  <header><button className="brand" onClick={()=>modal('Projekt')}><img src="./pie.png" alt=""/><strong>b<em>(M)</em>acke <span>the Pie</span></strong></button>
- <button className="project" onClick={()=>modal('Projekt')}>{p.name} ▾</button>
+ <button title="Ukázky, otevřít projekt, stáhnout Python" className="project" onClick={()=>modal('Projekt')}>{p.name} ▾</button>
  <button title="Stáhnout celý projekt" onClick={save}>↓ Uložit</button>
  <div className="spacer"/>
  <button className="primary" onClick={()=>{if(!active)simulate();else{worker.current?.postMessage({paused:!paused});pauseSet(!paused)}}}>{active?paused?'▶ Pokračovat':'Ⅱ Pauza':'▶ Simulovat'}</button>
@@ -134,7 +134,7 @@ function App(){
  {focus?.code&&<div className="snippet"><code>{focus.code}</code><span>{defs[focus.id]?.help}</span><button onClick={()=>select(undefined)}>×</button></div>}
  </section>
  <aside><nav>{['Zapojení','Nápověda'].map(s=>btn(s,right,panel))}<div className="spacer"/><button title="Zvětšit panel" onClick={()=>expand(!wide)}>{wide?'↙':'⛶'}</button></nav>
- {right==='Zapojení'?<Board key={p.name} circuit={p.circuit} change={circuit=>modify({circuit})} analysis={analysis} out={out} active={active}/>:<Help insert={s=>{const code=(p.code+'\n'+s).trim();text(imports(code).concat(code).join('\n'));expand(false)}}/>}
+ {right==='Zapojení'?<Board key={p.name} circuit={p.circuit} change={(circuit,interactive)=>{if(interactive&&circuit.parts.some((x,i)=>x.type==='button'&&p.circuit.parts[i]?.value!==x.value))set(prev=>({...prev,circuit}));else modify({circuit})}} analysis={analysis} out={out} active={active}/>:<Help insert={s=>{const code=(p.code+'\n'+s).trim();text(imports(code).concat(code).join('\n'));expand(false)}}/>}
  </aside></section>
  <footer className={collapsed?'closed':''}><nav>{['Terminál','Chyby','Proměnné','Diagnostika'].map(s=>btn(s==='Chyby'&&warnings.length?s+' ('+warnings.length+')':s,tab==='Chyby'&&warnings.length?tab+' ('+warnings.length+')':tab,(n:string)=>{show(n.split(' ')[0]);collapse(false)}))}<div className="spacer"/><button onClick={()=>write('')}>Vyčistit</button><button onClick={()=>collapse(!collapsed)}>{collapsed?'▴':'▾'}</button></nav>
  {!collapsed&&<><pre ref={scroll}>{tab==='Terminál'?log||'› Připraveno. Spusť simulaci nebo připoj Pico přes USB.':tab==='Chyby'?warnings.join('\n')||'Bez zjištěných chyb.':tab==='Proměnné'?trace.vars||'Spusť simulaci.':status+' · '+(navigator.serial?'Web Serial je dostupné.':'USB vyžaduje Chrome nebo Edge na HTTPS.')+'\nPokud chybí port, zkontroluj datový USB kabel, zavři Thonny a ověř školní oprávnění.\nPokud Pico vidíš jako disk RPI-RP2, nainstaluj MicroPython pomocí průvodce Připojit Pico.'}</pre>
@@ -143,9 +143,9 @@ function App(){
  <input hidden ref={file} type="file" accept=".pipython,.py" onChange={e=>{const f=e.target.files?.[0];if(f)void attempt(async()=>open(f.name,await f.text()));e.target.value=''}}/>
  <input hidden ref={lib} type="file" accept=".py,.mpy" onChange={e=>{const f=e.target.files?.[0];if(f)void attempt(async()=>{if(usb.includes(f.name)&&!confirm('Přepsat '+f.name+'?'))return;await pico.upload(f.name,new Uint8Array(await f.arrayBuffer()));await files()});e.target.value=''}}/>
  {dialog&&<div className="shade" onMouseDown={e=>{if(e.target===e.currentTarget)modal('')}}><section className="modal">
- <button style={{float:'right'}} onClick={()=>modal('')}>×</button><h2>{dialog}</h2>
+ <button style={{float:'right'}} onClick={()=>modal('')}>×</button><h2>{dialog==='Projekt'?<><span className="titlePie">b(M)acke <em>the Pie</em></span> · Projekt</>:dialog}</h2>
  {dialog==='Projekt'?<>
- <div className="photo"><img src="./pie.png" alt=""/><strong>b(M)acke the Pie</strong></div><label>Název projektu<input value={p.name} onChange={e=>modify({name:e.target.value})}/></label>
+ <img className="photo" src="./pie.jpg" alt="Malinový koláč s deskou Raspberry Pi Pico uprostřed"/><label>Název projektu<input value={p.name} onChange={e=>modify({name:e.target.value})}/></label>
  <p>Pracuješ bez účtu. Před zavřením stránky stáhni celý projekt včetně zapojení.</p>
  <button className="primary" onClick={save}>Stáhnout projekt</button><button onClick={()=>download(p.name+'.py',p.code)}>Stáhnout .py</button><button onClick={()=>file.current?.click()}>Otevřít z PC</button>
  <h4>Ukázky a nový projekt</h4>{titles.map((s,i)=><button key={i} onClick={()=>replace(example(i))}>{s}</button>)}

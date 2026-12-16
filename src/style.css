@@ -6,7 +6,7 @@ header .brand strong{font: bold 23px Georgia,serif;color:#790b2d;letter-spacing:
 .brand em{color:#bc123e;font-style:normal}
 .brand span{font-style:italic;color:#0a6a55}
 header{border-top:3px solid #a40d38}
-.photo{width:100%;height:104px;display:flex;align-items:center;gap:15px;justify-content:center;color:#85092d;background:#fff2d6;font:italic 24px Georgia,serif;border-radius:12px;margin-bottom:12px}.photo img{width:85px}
+.photo{display:block;width:100%;height:auto;border-radius:12px;margin-bottom:16px}.titlePie{font:bold 23px Georgia,serif;color:#790b2d}.titlePie em{color:#0a6a55}
 .invalid .blockPanel{pointer-events:none;opacity:.65}
 @media(max-width:1110px){header .brand strong{font-size:18px;margin-right:0}header .brand img{width:57px;height:57px}.project{max-width:107px!important}}
 @media(max-width:920px){header .brand strong{line-height:1}.brand span{display:block}header button.connect{font-size:11px}}

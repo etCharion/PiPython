@@ -10,9 +10,9 @@ self.addEventListener('fetch',e=>{
  if(e.request.method!=='GET'||!e.request.url.startsWith(self.registration.scope))return
  e.respondWith((async()=>{
  const c=await caches.open(cache)
- const cached=await c.match(e.request,{ignoreSearch:true})
+ const cached=await c.match(e.request,{ignoreSearch:true,ignoreVary:true})
  if(e.request.mode==='navigate'){
- try{return await fetch(e.request)}catch{return cached||await c.match('./index.html')}
+ try{return await fetch(e.request)}catch{return cached||await c.match('./',{ignoreVary:true})}
  }
  return cached||fetch(e.request)
  })())
