@@ -2,7 +2,16 @@
 
 České prostředí pro Raspberry Pi Pico W / WH. [Otevřít aplikaci](https://etcharion.github.io/PiPython/)
 
-V nabídce pod logem vyber projekt. Blok přidáš kliknutím v kategorii a přemístíš tažením. Kliknutí na blok zobrazí jeho Python. Při zapojování vyber součástku a postupně klikni na její vývody v poli. Tlačítko můžeš podržet přímo v zapojení.
+## Začínáme
+
+1. Zvol **＋ Nový projekt** pro čistou plochu. Pod logem nebo názvem projektu najdeš ukázky a otevření souboru z PC.
+2. Vyber kategorii a přetáhni příkaz pod **main**. Kliknutí na blok ukáže jeho Python. Odpojené bloky zůstanou v projektu, ale nevykonají se.
+3. Do bílého pole napiš hodnotu nebo přetáhni výraz. V **Moje názvy** jsou pojmenované objekty. Tlačítko je vstup, pro zjištění jeho stavu použij value(). Výstupní pin lze přepínat pomocí toggle().
+4. Ve **Funkce** vytvoř definici, pojmenuj ji a přidej parametry oddělené čárkou. Do jejího těla přetáhni **vrať**. Ve **Vlastní** najdeš volání jako příkaz i jako hodnotu do jiného bloku. Zapoj definici do programu před použitím.
+5. Pro pokračování šipkou vyber zdrojový blok, nad plochou zvol **Pokračovat** a klikni na první příkaz samostatné skupiny. U podmínky lze stejným způsobem zapojit **Ano** a **Ne**. Po větvi následuje společné pokračování. Pro opakování použij smyčku.
+6. V zapojení vyber součástku a postupně její vývody v poli. Pravým tlačítkem na těle součástky otevřeš její nastavení. Tlačítko můžeš držet přímo v zapojení. Křížky skryjí panel zapojení nebo terminál, znovu je otevřeš nad editorem.
+
+## Soubory a provoz
 
 Stáhni si před zavřením celý soubor `.pipython`. Obsahuje i zapojení. Soubor `.py` obsahuje samotný kód. Aplikace nemá účty ani serverové úložiště. Spouštěj jen důvěryhodné projekty. Simulátor běží ve webovém workeru s MicroPythonem a jeho JavaScriptovým rozhraním.
 
@@ -11,6 +20,8 @@ Použij aktuální desktopový Chrome nebo Edge s WebAssembly JSPI a Web Serial.
 ## Vývoj
 
 Node 24, `npm ci`, `npm run dev`. Testy spustí `npm test`, produkční sestavení `npm run build`. Po sestavení lze s nainstalovaným Chrome použít `node smoke.mjs` nebo předat URL nasazeného webu. GitHub Actions publikuje větev main na Pages.
+
+Před změnami přečti [průvodce pro agenty](AGENTS.md) a [živý seznam úkolů](TODO.md). Interakce myší ověří `node journey.mjs`.
 
 Katalog bloků je v src/python.ts, model obvodů a projekty v src/model.ts. Přidání nového hardwaru vyžaduje doplnění jeho vývodů, chování v simulátoru, generování kódu a případných knihoven. Budoucí sdílení a správa tříd nejsou součástí aktuální verze.
 

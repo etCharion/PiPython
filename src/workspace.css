@@ -1,0 +1,245 @@
+.work {
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: 'editor side' 'term side';
+  row-gap: 6px;
+}
+.left {
+  grid-area: editor;
+}
+aside {
+  grid-area: side;
+}
+.work.noSide {
+  grid-template-columns: 1fr;
+  grid-template-areas: 'editor' 'term';
+}
+.noSide aside,
+.wide footer,
+footer.closed {
+  display: none;
+}
+footer {
+  grid-area: term;
+  height: clamp(90px, 14vh, 185px);
+  border-radius: 11px;
+  resize: none;
+}
+footer nav {
+  padding: 0 6px;
+}
+footer nav button {
+  padding: 6px;
+  font-size: 12px;
+}
+footer pre {
+  padding: 7px 12px;
+}
+.newProject {
+  color: #8f133b;
+  background: #fff7f9;
+  border-color: #efc6d0;
+}
+.blockStage {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.flowBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  min-height: 36px;
+  border-bottom: var(--border);
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.flowBar button {
+  font-size: 12px;
+  padding: 4px 7px;
+  background: #fff5e3;
+  color: #8e2638;
+}
+.flowBar small {
+  margin-left: auto;
+}
+.canvas .blocklyFlyout .blocklyEditableField rect {
+  stroke-width: 1px;
+}
+.blockStage .blocklySvg {
+  overflow: hidden;
+}
+@media (max-width: 1100px) {
+  header .brand strong {
+    font-size: 16px;
+  }
+  header .brand img {
+    width: 45px;
+    height: 45px;
+  }
+  header .project {
+    max-width: 90px !important;
+  }
+  header .newProject {
+    font-size: 12px;
+  }
+}
+.canvas .blocklyToolbox {
+  display: none !important;
+}
+.canvas .blocklyFlyoutBackground {
+  fill: #fff6e8;
+  fill-opacity: 0.98;
+}
+.canvas .blocklyEditableField > rect {
+  fill: #fff !important;
+  fill-opacity: 1 !important;
+  stroke-width: 1px;
+}
+.canvas .blocklyEditableField .blocklyText {
+  fill: #263653 !important;
+}
+.canvas .blocklyEditableField .blocklyDropdownText {
+  fill: #263653 !important;
+}
+.canvas .blocklyDropdownField image {
+  filter: brightness(0.3);
+}
+.canvas .blocklyDropdownField path {
+  fill: #324259 !important;
+}
+.canvas .blocklyEditableField .blocklyFieldRect {
+  fill: white !important;
+}
+.canvas .blocklyEditableField text {
+  fill: #263653 !important;
+}
+.canvas .blocklyFlyout {
+  z-index: 5;
+}
+.blocklyDraggable.outside > .blocklyPath {
+  stroke-dasharray: 6 3;
+  stroke: #9b785e;
+  stroke-width: 2;
+  fill-opacity: 0.67;
+}
+.linking .blocklyDraggable {
+  cursor: crosshair;
+}
+.linking .outside:hover > .blocklyPath {
+  stroke: #156d58;
+  stroke-width: 5;
+}
+.notice {
+  color: #773a08;
+  background: #fff1ce;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.legend {
+  display: flex;
+  gap: 7px 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  position: sticky;
+  top: 0;
+  background: white;
+  z-index: 1;
+  padding: 9px 0;
+}
+.role-literal {
+  font-weight: bold;
+  color: #822044;
+}
+.role-name {
+  color: #0a598e;
+  font-weight: bold;
+}
+.role-value {
+  color: #01674f;
+}
+.role-optional {
+  color: #854605;
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+.contextShade {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+}
+.partMenu {
+  position: fixed;
+  padding: 16px;
+  border: var(--border);
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 10px 38px #34283a35;
+  width: 350px;
+}
+.partMenu .part {
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.partMenu input {
+  max-width: 185px;
+}
+.partMenu button {
+  font-size: 12px;
+  padding: 4px;
+}
+.partMenu > button {
+  padding: 1px 5px;
+}
+.snippet {
+  max-height: 80px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1170px) {
+  header {
+    gap: 4px;
+    padding: 0 7px;
+  }
+  header button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  header .brand strong {
+    font-size: 18px;
+    margin: 0;
+  }
+  header .brand img {
+    width: 53px;
+    height: 53px;
+  }
+}
+@media (max-width: 1050px) {
+  header .brand strong {
+    line-height: 1;
+  }
+  .brand span {
+    display: block;
+  }
+  .work:not(.noSide) .flowBar small {
+    display: none;
+  }
+  .work:not(.noSide) nav button {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .work:not(.noSide) .editors:has(.editor) .palette {
+    width: 112px;
+  }
+  .palette button {
+    padding: 7px 4px;
+    font-size: 12px;
+  }
+  .work:not(.noSide) .zoom button {
+    padding: 5px;
+  }
+  .work:not(.noSide) footer nav {
+    overflow: auto;
+  }
+}

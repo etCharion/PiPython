@@ -1,101 +1,323 @@
-import {parser} from '@lezer/python'
-export function inspect(code:string){
- const starts=new Set<number>(), errors:number[]=[]
- const tree=parser.parse(code)
- const line=(n:number)=>code.slice(0,n).split('\n').length
- tree.iterate({enter(n){
-   if(n.type.isError)errors.push(line(n.from))
-   if(n.name.endsWith('Statement')||n.name==='FunctionDefinition'||n.name==='ClassDefinition')starts.add(line(n.from))
- }})
- return {starts,errors}
+import { parser } from '@lezer/python'
+export function inspect(code: string) {
+  const starts = new Set<number>(),
+    errors: number[] = []
+  const tree = parser.parse(code)
+  const line = (n: number) => code.slice(0, n).split('\n').length
+  tree.iterate({
+    enter(n) {
+      if (n.type.isError) errors.push(line(n.from))
+      if (n.name.endsWith('Statement') || n.name === 'FunctionDefinition' || n.name === 'ClassDefinition')
+        starts.add(line(n.from))
+    },
+  })
+  return { starts, errors }
 }
-export function traced(code:string){
- const {starts}=inspect(code),map:number[]=[]
- const output:string[]=[]
- code.split('\n').forEach((s,i)=>{
- if(starts.has(i+1)&&!/^\s*(elif|else|except|finally|case|@|from __future__)\b/.test(s)&&!output.at(-1)?.trim().startsWith('@')){
- output.push(s.match(/^\s*/)![0]+'_step('+(i+1)+',locals())');map.push(i+1)
- }
- output.push(s);map.push(i+1)
- })
- return {code:output.join('\n'),map}
+export function traced(code: string) {
+  const { starts } = inspect(code),
+    map: number[] = []
+  const output: string[] = []
+  code.split('\n').forEach((s, i) => {
+    if (
+      starts.has(i + 1) &&
+      !/^\s*(elif|else|except|finally|case|@|from __future__)\b/.test(s) &&
+      !output.at(-1)?.trim().startsWith('@')
+    ) {
+      output.push(s.match(/^\s*/)![0] + '_step(' + (i + 1) + ',locals())')
+      map.push(i + 1)
+    }
+    output.push(s)
+    map.push(i + 1)
+  })
+  return { code: output.join('\n'), map }
 }
-export const groups:Record<string,string>={
- 'Komponenty':'#087359','Ovládání':'#216189','Čas':'#b35c0c','Podmínky':'#7051bf','Smyčky':'#ab1742','Proměnné':'#ad3f61','Funkce':'#8751ad','Matematika':'#287c52','Seznamy':'#a34c3b','Displej':'#14738e','Python':'#52647a','Vlastní':'#8c49b4'}
-type Def={group:string,title:string,pattern:string,defaults:string[],help:string,regex:RegExp,body:boolean}
-export const defs:Record<string,Def>={}
-export function add(id:string,group:string,title:string,pattern:string,defaults:string[],help:string){
- const regex=new RegExp('^'+pattern.split('@').map(x=>x.replace(/[.*+?^$()|[\]\\]/g,'\\$&')).join('(.+?)')+'$')
- defs[id]={group,title,pattern,defaults,help,regex,body:pattern.endsWith(':')}
+export const groups: Record<string, string> = {
+  'Moje názvy': '#9e3365',
+  Komponenty: '#087359',
+  Ovládání: '#216189',
+  Čas: '#b35c0c',
+  Podmínky: '#7051bf',
+  Smyčky: '#ab1742',
+  Proměnné: '#ad3f61',
+  Funkce: '#8751ad',
+  Matematika: '#287c52',
+  Seznamy: '#a34c3b',
+  Displej: '#14738e',
+  Python: '#52647a',
+  Vlastní: '#8c49b4',
 }
-add('led','Komponenty','@ = výstup GP @','@ = Pin(@, Pin.OUT)',['led','0'],'Digitální výstup pro LED. Zvol název a číslo GPIO.')
-add('button','Komponenty','@ = vstup GP @ s @','@ = Pin(@, Pin.IN, @)',['tlacitko','1','Pin.PULL_UP'],'Tlačítko s PULL_UP čte při stisku proti GND nulu. PULL_DOWN používá opačnou logiku.')
-add('adc','Komponenty','@ = analogový vstup GP @','@ = ADC(Pin(@))',['svetlo','26'],'Fotorezistor nebo potenciometr připoj k GP26, GP27 či GP28.')
-add('pwm','Komponenty','@ = PWM na GP @','@ = PWM(Pin(@))',['zvuk','15'],'Pulzně šířková modulace pro pasivní bzučák.')
-add('tm','Komponenty','@ = displej CLK @ DIO @','@ = TM1637(clk=Pin(@), dio=Pin(@))',['displej','16','17'],'Čtyřmístný displej potřebuje knihovnu tm1637.py.')
-for(const [id,title,help] of [['on','zapni','Nastaví vysokou úroveň.'],['off','vypni','Nastaví nízkou úroveň.'],['toggle','přepni','Obrátí stav výstupu.']])add(id,'Ovládání',title+' @','@.'+id+'()',['led'],help)
-add('read','Ovládání','@ = přečti @','@ = @.value()',['stav','tlacitko'],'Přečte logickou hodnotu 0 nebo 1.')
-add('write','Ovládání','nastav @ na @','@.value(@)',['led','1'],'Zapíše logickou hodnotu.')
-add('analog','Ovládání','@ = měření @','@ = @.read_u16()',['hodnota','svetlo'],'Přečte analogový vstup v rozsahu 0 až 65535.')
-add('freq','Ovládání','@ frekvence @ Hz','@.freq(@)',['zvuk','440'],'Frekvence určuje výšku tónu.')
-add('duty','Ovládání','@ střída @','@.duty_u16(@)',['zvuk','32768'],'0 vypne tón, 32768 je přibližně 50 % střída.')
-for(const [id,args,help] of [['number','42','Číslo'],['numbers','12, 30','Dvojice s dvojtečkou'],['temperature','25','Teplota'],['show','"AHOJ"','Krátký text'],['brightness','5','Jas 0–7'],['scroll','"PICO", delay=250','Posouvání textu'],['write','[63], 0','Bitové masky segmentů a pozice']])add('tm_'+id,'Displej','@ '+id+' ( @ )','@.'+id+'(@)',['displej',args],help)
-add('ms','Čas','čekej @ ms','sleep_ms(@)',['500'],'Pauza v milisekundách. 1000 ms je jedna sekunda.')
-add('sec','Čas','čekej @ s','sleep(@)',['1'],'Čekání v sekundách.')
-add('ticks','Čas','@ = čas v ms','@ = ticks_ms()',['zacatek'],'Časovač používej s ticks_diff().')
-add('diff','Čas','@ = uplynulo od @','@ = ticks_diff(ticks_ms(), @)',['doba','zacatek'],'Rozdíl časových značek v milisekundách.')
-add('if','Podmínky','pokud @','if @:',['tlacitko.value() == 0'],'Porovnávej pomocí ==, !=, <, >. Kombinuj pomocí and, or, not.')
-add('elif','Podmínky','jinak pokud @','elif @:',['x > 5'],'Další podmínka po if.')
-add('else','Podmínky','jinak','else:',[],'Větev pro nesplněné podmínky.')
-add('forever','Smyčky','opakuj stále','while True:',[],'Nekonečná smyčka. Dovnitř můžeš vložit čekání.')
-add('while','Smyčky','dokud platí @','while @:',['x < 10'],'Opakování, dokud podmínka platí.')
-add('range','Smyčky','pro @ v rozsahu @','for @ in range(@):',['i','5'],'range(5) vrátí postupně čísla 0 až 4.')
-add('for','Smyčky','pro @ v @','for @ in @:',['prvek','seznam'],'Projde seznam. Dvojice lze rozbalit jako frekvence, delka.')
-for(const key of ['break','continue'])add(key,'Smyčky',key,key,[],key==='break'?'Ukončí smyčku.':'Přejde na další opakování.')
-add('def','Funkce','definuj @ ( @ )','def @(@):',['moje_funkce',' '],'Vlastní funkce. Parametry odděl čárkou. Její volání najdeš ve Vlastní.')
-defs.def.regex=/^def (\w+)\((.*)\):$/
-add('ret','Funkce','vrať @','return @',['vysledek'],'Vrátí hodnotu volajícímu.')
-add('global','Funkce','globální @','global @',['stav'],'Umožní ve funkci změnit globální proměnnou.')
-add('rand','Matematika','@ = náhodně od @ do @','@ = randint(@, @)',['hod','1','6'],'Náhodné celé číslo včetně mezí.')
-add('map','Matematika','@ = převeď @ z 0–65535 na 0– @','@ = int(@ * @ / 65535)',['vysledek','x','100'],'Přepočet rozsahu ADC.')
-add('list','Seznamy','@ = seznam [ @ ]','@ = [@]',['seznam','1, 2, 3'],'Seznam hodnot nebo dvojic jako (440, 500). První prvek má index 0.')
-add('tuple','Seznamy','@ = dvojice ( @ , @ )','@ = (@, @)',['ton','440','500'],'Dvojice hodnot.')
-add('increase','Proměnné','zvyš @ o @','@ += @',['x','1'],'Přičte číslo k proměnné.')
-add('set','Proměnné','@ = @','@ = @',['x','0'],'Uloží číslo, text nebo výsledek výrazu. Použij +, -, *, /, //, %, int(x), str(x).')
-defs.set.regex=/^([A-Za-z_]\w*) = (.+)$/
-add('print','Python','vypiš @','print(@)',['"Ahoj!"'],'Vypíše hodnoty do terminálu.')
-add('import','Python','z @ importuj @','from @ import @',['machine','Pin'],'Importuje konkrétní názvy, lze použít as.')
-add('module','Python','importuj @','import @',['time'],'Načte modul, metody voláš pomocí tečky.')
-for(const key of ['try','except','finally'])add(key,'Python',key,key+':',[],'Ošetření výjimek. K try přidej except nebo finally.')
-add('comment','Python','# @','# @',['Poznámka'],'Komentář se nevykonává.')
-add('raw','Python','Python @','@',['pass'],'Vlastní řádek MicroPythonu.')
-export const render=(d:Def,fields=d.defaults)=>{let i=0;return d.pattern.replace(/@/g,()=>fields[i++]??'')}
-export function matchLine(text:string){
- for(const [id,d] of Object.entries(defs)){
- if(id==='raw')continue
- const m=text.match(d.regex)
- if(m&&render(d,m.slice(1))===text)return {id,fields:m.slice(1)}
- }
- return {id:'raw',fields:[text]}
+type Def = {
+  group: string
+  title: string
+  pattern: string
+  defaults: string[]
+  help: string
+  regex: RegExp
+  body: boolean
 }
-export function imports(code:string){
- const needs={machine:['Pin','ADC','PWM'],time:['sleep','sleep_ms','ticks_ms','ticks_diff'],random:['randint'],tm1637:['TM1637']}
- const missing:string[]=[]
- for(const [module,names] of Object.entries(needs)){
- const required=names.filter(name=>new RegExp('(?<![.\\w])'+name+'\\(').test(code)&&!new RegExp('^from '+module+' import .*\\b'+name+'\\b','m').test(code))
- if(required.length)missing.push('from '+module+' import '+required.join(', '))
- }
- return missing
+export const defs: Record<string, Def> = {}
+export function add(
+  id: string,
+  group: string,
+  title: string,
+  pattern: string,
+  defaults: string[],
+  help: string,
+) {
+  const regex = new RegExp(
+    '^' +
+      pattern
+        .split('@')
+        .map((x) => x.replace(/[.*+?^$()|[\]\\]/g, '\\$&'))
+        .join('(.+?)') +
+      '$',
+  )
+  defs[id] = { group, title, pattern, defaults, help, regex, body: pattern.endsWith(':') }
 }
-export function checks(code:string){
- const used=new Set<string>(),errors:string[]=[]
- for(const m of code.matchAll(/^(\w+)\s*=\s*(?:Pin|ADC|PWM|TM1637)\(.*$/gm)){
- for(const pin of m[0].matchAll(/\bPin\((\d+)/g)){
- if(used.has(pin[1]))errors.push('GP'+pin[1]+' má více přiřazení.')
- used.add(pin[1])
- if(m[0].includes('ADC(')&&!/^2[678]$/.test(pin[1]))errors.push('ADC vyžaduje GP26–GP28.')
- }
- }
- for(const s of inspect(code).errors)errors.push('Chyba syntaxe na řádku '+s)
- return [...new Set(errors)]
+add(
+  'led',
+  'Komponenty',
+  '@ = výstup GP @',
+  '@ = Pin(@, Pin.OUT)',
+  ['led', '0'],
+  'Digitální výstup pro LED. Zvol název a číslo GPIO.',
+)
+add(
+  'button',
+  'Komponenty',
+  '@ = vstup GP @ s @',
+  '@ = Pin(@, Pin.IN, @)',
+  ['tlacitko', '1', 'Pin.PULL_UP'],
+  'Tlačítko s PULL_UP čte při stisku proti GND nulu. PULL_DOWN používá opačnou logiku.',
+)
+add(
+  'adc',
+  'Komponenty',
+  '@ = analogový vstup GP @',
+  '@ = ADC(Pin(@))',
+  ['svetlo', '26'],
+  'Fotorezistor nebo potenciometr připoj k GP26, GP27 či GP28.',
+)
+add(
+  'pwm',
+  'Komponenty',
+  '@ = PWM na GP @',
+  '@ = PWM(Pin(@))',
+  ['zvuk', '15'],
+  'Pulzně šířková modulace pro pasivní bzučák.',
+)
+add(
+  'tm',
+  'Komponenty',
+  '@ = displej CLK @ DIO @',
+  '@ = TM1637(clk=Pin(@), dio=Pin(@))',
+  ['displej', '16', '17'],
+  'Čtyřmístný displej potřebuje knihovnu tm1637.py.',
+)
+for (const [id, title, help] of [
+  ['on', 'zapni', 'Nastaví vysokou úroveň.'],
+  ['off', 'vypni', 'Nastaví nízkou úroveň.'],
+  ['toggle', 'přepni', 'Obrátí stav výstupu.'],
+])
+  add(id, 'Ovládání', title + ' @', '@.' + id + '()', ['led'], help)
+add(
+  'read',
+  'Ovládání',
+  '@ = přečti @',
+  '@ = @.value()',
+  ['stav', 'tlacitko'],
+  'Přečte logickou hodnotu 0 nebo 1.',
+)
+add('write', 'Ovládání', 'nastav @ na @', '@.value(@)', ['led', '1'], 'Zapíše logickou hodnotu.')
+add(
+  'analog',
+  'Ovládání',
+  '@ = měření @',
+  '@ = @.read_u16()',
+  ['hodnota', 'svetlo'],
+  'Přečte analogový vstup v rozsahu 0 až 65535.',
+)
+add('freq', 'Ovládání', '@ frekvence @ Hz', '@.freq(@)', ['zvuk', '440'], 'Frekvence určuje výšku tónu.')
+add(
+  'duty',
+  'Ovládání',
+  '@ střída @',
+  '@.duty_u16(@)',
+  ['zvuk', '32768'],
+  '0 vypne tón, 32768 je přibližně 50 % střída.',
+)
+for (const [id, args, help] of [
+  ['number', '42', 'Číslo'],
+  ['numbers', '12, 30', 'Dvojice s dvojtečkou'],
+  ['temperature', '25', 'Teplota'],
+  ['show', '"AHOJ"', 'Krátký text'],
+  ['brightness', '5', 'Jas 0–7'],
+  ['scroll', '"PICO", delay=250', 'Posouvání textu'],
+  ['write', '[63], 0', 'Bitové masky segmentů a pozice'],
+])
+  add('tm_' + id, 'Displej', '@ ' + id + ' ( @ )', '@.' + id + '(@)', ['displej', args], help)
+add('ms', 'Čas', 'čekej @ ms', 'sleep_ms(@)', ['500'], 'Pauza v milisekundách. 1000 ms je jedna sekunda.')
+add('sec', 'Čas', 'čekej @ s', 'sleep(@)', ['1'], 'Čekání v sekundách.')
+add('ticks', 'Čas', '@ = čas v ms', '@ = ticks_ms()', ['zacatek'], 'Časovač používej s ticks_diff().')
+add(
+  'diff',
+  'Čas',
+  '@ = uplynulo od @',
+  '@ = ticks_diff(ticks_ms(), @)',
+  ['doba', 'zacatek'],
+  'Rozdíl časových značek v milisekundách.',
+)
+add(
+  'if',
+  'Podmínky',
+  'pokud @',
+  'if @:',
+  ['tlacitko.value() == 0'],
+  'Porovnávej pomocí ==, !=, <, >. Kombinuj pomocí and, or, not.',
+)
+add('elif', 'Podmínky', 'jinak pokud @', 'elif @:', ['x > 5'], 'Další podmínka po if.')
+add('else', 'Podmínky', 'jinak', 'else:', [], 'Větev pro nesplněné podmínky.')
+add('forever', 'Smyčky', 'opakuj stále', 'while True:', [], 'Nekonečná smyčka. Dovnitř můžeš vložit čekání.')
+add('while', 'Smyčky', 'dokud platí @', 'while @:', ['x < 10'], 'Opakování, dokud podmínka platí.')
+add(
+  'range',
+  'Smyčky',
+  'pro @ v rozsahu @',
+  'for @ in range(@):',
+  ['i', '5'],
+  'range(5) vrátí postupně čísla 0 až 4.',
+)
+add(
+  'for',
+  'Smyčky',
+  'pro @ v @',
+  'for @ in @:',
+  ['prvek', 'seznam'],
+  'Projde seznam. Dvojice lze rozbalit jako frekvence, delka.',
+)
+for (const key of ['break', 'continue'])
+  add(key, 'Smyčky', key, key, [], key === 'break' ? 'Ukončí smyčku.' : 'Přejde na další opakování.')
+add(
+  'def',
+  'Funkce',
+  'definuj @ ( @ )',
+  'def @(@):',
+  ['moje_funkce', ' '],
+  'Vlastní funkce. Parametry odděl čárkou. Její volání najdeš ve Vlastní.',
+)
+defs.def.regex = /^def (\w+)\((.*)\):$/
+add('ret', 'Funkce', 'vrať @', 'return @', ['vysledek'], 'Vrátí hodnotu volajícímu.')
+add('global', 'Funkce', 'globální @', 'global @', ['stav'], 'Umožní ve funkci změnit globální proměnnou.')
+add(
+  'rand',
+  'Matematika',
+  '@ = náhodně od @ do @',
+  '@ = randint(@, @)',
+  ['hod', '1', '6'],
+  'Náhodné celé číslo včetně mezí.',
+)
+add(
+  'map',
+  'Matematika',
+  '@ = převeď @ z 0–65535 na 0– @',
+  '@ = int(@ * @ / 65535)',
+  ['vysledek', 'x', '100'],
+  'Přepočet rozsahu ADC.',
+)
+add(
+  'list',
+  'Seznamy',
+  '@ = seznam [ @ ]',
+  '@ = [@]',
+  ['seznam', '1, 2, 3'],
+  'Seznam hodnot nebo dvojic jako (440, 500). První prvek má index 0.',
+)
+add('tuple', 'Seznamy', '@ = dvojice ( @ , @ )', '@ = (@, @)', ['ton', '440', '500'], 'Dvojice hodnot.')
+add('increase', 'Proměnné', 'zvyš @ o @', '@ += @', ['x', '1'], 'Přičte číslo k proměnné.')
+add(
+  'set',
+  'Proměnné',
+  '@ = @',
+  '@ = @',
+  ['x', '0'],
+  'Uloží číslo, text nebo výsledek výrazu. Použij +, -, *, /, //, %, int(x), str(x).',
+)
+defs.set.regex = /^([A-Za-z_]\w*) = (.+)$/
+add('print', 'Python', 'vypiš @', 'print(@)', ['"Ahoj!"'], 'Vypíše hodnoty do terminálu.')
+add(
+  'import',
+  'Python',
+  'z @ importuj @',
+  'from @ import @',
+  ['machine', 'Pin'],
+  'Importuje konkrétní názvy, lze použít as.',
+)
+add(
+  'dict',
+  'Seznamy',
+  '@ = slovník { @ }',
+  '@ = {@}',
+  ['barvy', '"r": 1'],
+  'Slovník spojuje klíče a hodnoty. Hodnotu přečteš jako barvy["r"].',
+)
+defs.dict.regex = /^(\w+) = \{(.*)\}$/
+defs.list.regex = /^(\w+) = \[(.*)\]$/
+add('module', 'Python', 'importuj @', 'import @', ['time'], 'Načte modul, metody voláš pomocí tečky.')
+for (const key of ['try', 'except', 'finally'])
+  add(key, 'Python', key, key + ':', [], 'Ošetření výjimek. K try přidej except nebo finally.')
+add('comment', 'Python', '# @', '# @', ['Poznámka'], 'Komentář se nevykonává.')
+add(
+  'call',
+  'Vlastní',
+  'zavolej @ ( @ )',
+  '@(@)',
+  ['funkce', ''],
+  'Volej vlastní pojmenovanou funkci s argumenty.',
+)
+defs.call.regex = /^([A-Za-z_]\w*)\((.*)\)$/
+add('raw', 'Python', 'Python @', '@', ['pass'], 'Vlastní řádek MicroPythonu.')
+export const render = (d: Def, fields = d.defaults) => {
+  let i = 0
+  return d.pattern.replace(/@/g, () => fields[i++] ?? '')
+}
+export function matchLine(text: string) {
+  const dict = text.match(defs.dict.regex)
+  if (dict) return { id: 'dict', fields: dict.slice(1) }
+  for (const [id, d] of Object.entries(defs)) {
+    if (id === 'raw' || id === 'call' || id === 'dict') continue
+    const m = text.match(d.regex)
+    if (m && render(d, m.slice(1)) === text) return { id, fields: m.slice(1) }
+  }
+  return { id: 'raw', fields: [text] }
+}
+export function imports(code: string) {
+  const needs = {
+    machine: ['Pin', 'ADC', 'PWM'],
+    time: ['sleep', 'sleep_ms', 'ticks_ms', 'ticks_diff'],
+    random: ['randint'],
+    tm1637: ['TM1637'],
+  }
+  const missing: string[] = []
+  for (const [module, names] of Object.entries(needs)) {
+    const required = names.filter(
+      (name) =>
+        new RegExp('(?<![.\\w])' + name + '\\(').test(code) &&
+        !new RegExp('^from ' + module + ' import .*\\b' + name + '\\b', 'm').test(code),
+    )
+    if (required.length) missing.push('from ' + module + ' import ' + required.join(', '))
+  }
+  return missing
+}
+export function checks(code: string) {
+  const used = new Set<string>(),
+    errors: string[] = []
+  for (const m of code.matchAll(/^(\w+)\s*=\s*(?:Pin|ADC|PWM|TM1637)\(.*$/gm)) {
+    for (const pin of m[0].matchAll(/\bPin\((\d+)/g)) {
+      if (used.has(pin[1])) errors.push('GP' + pin[1] + ' má více přiřazení.')
+      used.add(pin[1])
+      if (m[0].includes('ADC(') && !/^2[678]$/.test(pin[1])) errors.push('ADC vyžaduje GP26–GP28.')
+    }
+  }
+  for (const s of inspect(code).errors) errors.push('Chyba syntaxe na řádku ' + s)
+  return [...new Set(errors)]
 }

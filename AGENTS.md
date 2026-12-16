@@ -1,0 +1,37 @@
+# b(M)acke the Pie
+
+Výukové IDE pro MicroPython a Raspberry Pi Pico W / WH. Studenti pracují v češtině především na školních Chromeboocích, také v Chrome na macOS a v Chrome nebo Edge na Windows. Zachovej přesný název, logo malinového koláče s Pico a přístup bez přihlášení.
+
+## Než začneš
+
+1. Přečti README.md a TODO.md. Zkontroluj git status a současné změny uživatele. U rozpracované položky uveď v TODO.md stav a očekávaný výsledek.
+2. Pracuj s Node.js 24 a npm ci podle package-lock.json. Na Windows lze používat npm.cmd. Lokální vývoj spouští npm run dev. Produkční sestavení používá relativní cesty, protože web sídlí v /PiPython/.
+3. Rozhraní ověř v běžném Chromu. Při úpravě pracovního prostoru otestuj i úzké okno 1024 × 720, touchpad, otevřený terminál, režim Vedle sebe a skryté zapojení.
+4. Spusť npm test, npm run build, node smoke.mjs a node journey.mjs. Testy prohlížeče používají lokální Google Chrome přes Playwright a vlastní preview server. Spouštěj je postupně. Soubory .test-* jsou místní diagnostika a nepatří do repozitáře.
+5. U testů hardwaru napiš, kterou desku a operační systém jsi skutečně použil. Test náhradního sériového portu ani simulace nepotvrzuje funkčnost fyzické desky.
+6. Při vydání zkontroluj změny včetně nových souborů. Push do main spouští .github/workflows/pages.yml. Ověř úspěch běhu pro konkrétní SHA a proveď obě kontroly s URL https://etcharion.github.io/PiPython/ jako argumentem. Doplň TODO.md o výsledek, případné omezení a příští krok.
+
+## Kde hledat
+
+| Oblast | Kód | Při změnách hlídej |
+| --- | --- | --- |
+| Stav projektu a režimy | src/main.tsx | Nový projekt, import, export, upozornění na neuložené změny, spuštění |
+| Knihovna příkazů | src/python.ts | České popisky, vzor Pythonu, nápověda, automatické importy a diagnostika |
+| Výrazy a jména | src/values.ts | Druhy vstupů, převod výrazů přes Lezer, pojmenované objekty, volání funkcí, výběr importů |
+| Řízení programu | src/flow.ts | main, pořadí příkazů, větve a odkazy, načítání bloků, čísla řádků |
+| Blockly | src/Blocks.tsx | Nativní přetahování, šipky, události a obnova stavu |
+| Editor a rozložení | src/Editor.tsx, src/style.css, src/workspace.css | CodeMirror, nápověda, panely |
+| Součástky | src/model.ts, src/Board.tsx | Číslování fyzických vývodů a GPIO, řady pole, odporový dělič, nabídka pravým tlačítkem |
+| Simulace | src/sim.worker.js, vite.config.js | WebAssembly JSPI, virtuální machine/time/tm1637, mapování trasování na zdroj |
+| Pico | src/device.ts, public/tm1637.py | Raw REPL, časové limity, přenos po částech, kontrola zápisu, licence |
+| Offline režim | sw.template.js, vite.config.js, public/app.webmanifest | Ukládají se statické prostředky. Práce studentů zůstává v paměti do exportu |
+| Testy | src/core.test.ts, src/flow.test.ts, smoke.mjs, journey.mjs | Logika, simulace, obnova souboru, skutečné interakce myší |
+
+## Pravidla projektu
+
+- Projekt .pipython má format 1. Obsahuje code, name, circuit a případně layout. Serializace Blockly layout.version 2 používá jeden chráněný pi_main. Při chybějícím či starším rozložení se bloky obnovují ze zdrojového kódu. Soubor .py nese pouze program.
+- Spouštěj pouze příkazy dosažitelné z main. Odložené bloky musí přežít export .pipython. Šipky odkazují na ID bloků ve stejném projektu. Nepoužívej pořadí na ploše jako pořadí vykonávání.
+- Neztrať ručně psaný kód při převodu. Neznámé konstrukce zachovej jako text a rozšíření parseru vždy doprovoď testem převodu tam i zpět. Změna Pythonu může znovu sestavit celý graf, proto je u prostorových projektů potvrzení.
+- Student pojmenovává součástky. Při rozšíření přidej společně blok, generování Pythonu, nápovědu, simulaci, požadavky na knihovny a test. Nezaměňuj digitální vstup s výstupem.
+- Školní projekty, přístupové údaje a nevyžádané podklady nepatří do veřejného repozitáře. Uživatel výslovně schválil public/pie.jpg. Nevkládej do aplikace tokeny pro GitHub nebo budoucí účty.
+- Účty, správa tříd, online ukládání a sdílení bloků jsou závěrečná fáze. Udržuj možnost jednorázového použití bez účtu.
