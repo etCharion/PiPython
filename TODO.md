@@ -17,6 +17,8 @@ Aktualizováno 16. 12. 2026. Úkoly zpracovávej shora dolů podle priority. Př
 
 [Úpravy tvarů](src/shapes.ts) podporují odebrání vybrané větve, podmínky, položky či dvojice a aktualizaci argumentů. [Knihovna](src/values.ts) obsahuje nové varianty z přehledu níže. Přibyly [ukázky](src/model.ts) časování a připojení s limitem. Node 24, 61 testů, sestavení, [smoke](smoke.mjs) a [journey](journey.mjs) prošly. V Chromu na Windows včetně 1024 × 720 ověřeno Zpět, Znovu a opětovné načtení odloženého výrazu.
 
+**Vydání.** [Kontroly commitu 36dca26](https://github.com/etCharion/PiPython/actions/runs/49856324397) na GitHubu prošly až po nahrání balíčku. Při nasazení ho služba Pages nenašla, přestože jej API následně zobrazilo. Opakované vydání má stejné zdroje aplikace i testy.
+
 Další krok po vydání je školní ověření P1. Spustit na Pico W a WH se samostatným wifi_config.py, vyzkoušet neúspěšné připojení, změřit PWM a ověřit displej. Chybí praktické ověření fyzickým touchpadem. Poté pokračovat I²C a senzory.
 
 ### Stav variant příkazů
