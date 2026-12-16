@@ -23,6 +23,8 @@ Aktualizováno 16. 12. 2026. Úkoly zpracovávej shora dolů podle priority. Př
 
 ## Události a souběžné úlohy • Codex, implementace dokončena
 
+Lokálně prošlo všech 75 testů, produkční sestavení i oba průchody v Chromu na Windows. [První vydání událostí](https://github.com/etCharion/PiPython/actions/runs/49860831657) prošlo testy i sestavením, ale Pages při nasazení nenašly nahraný balíček. Po opakování ověřit na veřejné adrese oba průchody.
+
 [Knihovna událostí](public/pie_events.py) nabízí stisk, uvolnění, časovač, jednorázovou úlohu a společné spuštění. Obě čidla mají měření s await v [ovladači verze 2](public/pie_i2c.py). [Testy](src/events.test.ts) ověřují generování, importy, polaritu tlačítka a chyby ve skládání. Prostředí má 75 jednotkových testů. V Chrome na Windows jsou v [smoke](smoke.mjs) měření při držení tlačítka, pauza, pokračování, uložení a offline běh. [Journey](journey.mjs) mění PULL_UP na PULL_DOWN a kontroluje nabídku úloh i malé okno.
 
 **Omezení a další krok.** Vstup se vzorkuje a po změně ověřuje s prodlevou, krátké impulzy nemusí být zachyceny. Ověřit skutečnou desku s asyncio, stisk proti GND i 3V3, současná měření a časování. Na Chromebooku vyzkoušet s žáky, zda rozeznají běžné čekání od čekání v úloze. Následně vybrat další čidlo podle vybavení školy.
