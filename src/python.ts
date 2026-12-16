@@ -32,10 +32,12 @@ export function traced(code: string) {
   })
   return { code: output.join('\n'), map }
 }
+export const eventsGroup = 'Události a úlohy'
 export const groups: Record<string, string> = {
   'Moje názvy': '#9e3365',
   Komponenty: '#087359',
   [sensorGroup]: '#086b74',
+  [eventsGroup]: '#674097',
   Ovládání: '#216189',
   Čas: '#b35c0c',
   Podmínky: '#7051bf',
@@ -77,6 +79,23 @@ export function add(
   )
   defs[id] = { group, title, pattern, defaults, help, regex, body: pattern.endsWith(':') }
 }
+add('task', eventsGroup, 'úloha @', 'async def @():', ['blikni'],
+  'Pojmenuj úlohu a vlož do ní příkazy. Přidej její spuštění, časovač nebo reakci na tlačítko. Nakonec spusť události.')
+add('awaitMs', eventsGroup, 'v úloze počkej @ ms', 'await asyncio.sleep_ms(@)', ['250'],
+  'Pouze uvnitř úlohy. Během čekání se mohou spustit ostatní úlohy. V opakování takto pravidelně předávej řízení.')
+add('asyncLight', eventsGroup, '@ = počkej na lx z @', '@ = await @.lux_async()', ['luxy', 'svetlo'],
+  'Měří s BH1750 a mezitím nechá pokračovat jiné úlohy. Jedno čidlo obsluhuj z jedné úlohy.')
+add('asyncClimate', eventsGroup, '@ a @ = počkej na °C a % z @', '@, @ = await @.measure_async()', ['teplota','vlhkost','klima'],
+  'V úloze získá jednu dvojici hodnot SHT31. První je teplota ve °C, druhá relativní vlhkost v procentech.')
+add('schedule', eventsGroup, 'naplánuj úlohu @', 'schedule(@)', ['blikni'],
+  'Spustí úlohu jednou společně s ostatními. Pro průběžnou činnost vlož do úlohy smyčku s čekáním.')
+add('every', eventsGroup, 'po @ ms opakuj @', 'every(@, @)', ['500', 'blikni'],
+  'Počkej zadaný počet milisekund, proveď úlohu a po jejím skončení čekej znovu.')
+for (const [id,label] of [['on_press','stisku'],['on_release','uvolnění']])
+  add(id, eventsGroup, 'při ' + label + ' @ spusť @ stisk = @', id + '(@, @, @)', ['start', 'blikni', '0'],
+    'Reaguje jednou při změně stavu tlačítka. Pro PULL_UP je stisk 0, pro PULL_DOWN 1. Při držení se akce neopakuje.')
+add('runEvents',eventsGroup,'spusť události a úlohy','run_events()',[],
+  'Umísti na konec programu za všechny naplánované úlohy a události. Průběžné úlohy ukončíš tlačítkem Stop.')
 add('i2c', sensorGroup, '@ = I²C @ SDA GP @ SCL GP @', '@ = I2C(@, sda=Pin(@), scl=Pin(@), freq=100000)',
   ['sbernice', '0', '4', '5'], 'Pojmenuj sběrnici. Pro I²C 0 zkus SDA na GP4 a SCL na GP5. Oba vodiče může sdílet více čidel s různými adresami.')
 for (const [id, spec] of Object.entries(sensors)) {
@@ -344,6 +363,7 @@ export function imports(code: string) {
   const needs = {
     machine: ['Pin', 'ADC', 'PWM', 'I2C'],
     pie_i2c: ['SHT31', 'BH1750'],
+    pie_events: ['schedule', 'every', 'on_press', 'on_release', 'run_events'],
     time: ['sleep', 'sleep_ms', 'ticks_ms', 'ticks_diff'],
     random: ['randint', 'choice', 'uniform'],
     tm1637: ['TM1637'],
@@ -359,6 +379,7 @@ export function imports(code: string) {
   }
   if (/\bnetwork\.WLAN\s*\(/.test(code) && !/^\s*import\s+(?:[^#\n]+,\s*)?network(?=\s*(?:,|#|$))/m.test(code))
     missing.push('import network')
+  if (/\basyncio\./.test(code) && !/^import asyncio\b/m.test(code)) missing.push('import asyncio')
   return missing
 }
 export function checks(code: string) {

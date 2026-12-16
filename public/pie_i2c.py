@@ -1,4 +1,4 @@
-"""b(M)acke the Pie · ovladače SHT31 a BH1750 pro MicroPython, verze 1."""
+"""b(M)acke the Pie · ovladače SHT31 a BH1750 pro MicroPython, verze 2."""
 from time import sleep_ms
 
 
@@ -21,6 +21,15 @@ class SHT31:
     def measure(self):
         self.bus.writeto(self.address, b'\x24\x00')
         sleep_ms(20)
+        return self._result()
+
+    async def measure_async(self):
+        import asyncio
+        self.bus.writeto(self.address, b'\x24\x00')
+        await asyncio.sleep_ms(20)
+        return self._result()
+
+    def _result(self):
         data = self.bus.readfrom(self.address, 6)
         t = -45 + 175 * _word(data, 0) / 65535
         rh = 100 * _word(data, 3) / 65535
@@ -41,5 +50,14 @@ class BH1750:
     def lux(self):
         self.bus.writeto(self.address, b'\x20')
         sleep_ms(185)
+        return self._result()
+
+    async def lux_async(self):
+        import asyncio
+        self.bus.writeto(self.address, b'\x20')
+        await asyncio.sleep_ms(185)
+        return self._result()
+
+    def _result(self):
         data = self.bus.readfrom(self.address, 2)
         return round(((data[0] << 8) | data[1]) / 1.2, 1)

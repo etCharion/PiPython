@@ -151,6 +151,24 @@ try {
     await page.getByLabel(/^Teplota SHT31/).fill('-5')
     await reading(/-5(\.0)? °C 72(\.0)? %/)
     await click('■')
+    const downloadSensors = page.waitForEvent('download')
+    await click('↓ Uložit')
+    const climate = JSON.parse(await (await import('node:fs/promises')).readFile(await (await downloadSensors).path(),'utf8'))
+    delete climate.layout
+    climate.code = [
+      'from machine import Pin, I2C', 'from pie_i2c import SHT31', 'from pie_events import schedule, run_events',
+      'bus = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)', 'trida = SHT31(bus, 0x44)',
+      'async def zmer():', '    t, h = await trida.measure_async()', '    print(t, h)', 'schedule(zmer)', 'run_events()',
+    ].join('\n')
+    await page.locator('input[accept=".pipython,.py"]').setInputFiles({
+      name:'klima.pipython', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(climate)),
+    })
+    await page.locator('.pieCanvas').getByText(/počkej\s+na\s+°C/).first().waitFor()
+    await click('▶ Simulovat')
+    await reading(/-5(\.0)? 72(\.0)?/)
+    await reading(/Program skončil/)
+    await page.locator('.project').click()
+    await click('I²C · Počasí ve třídě')
     await page.getByLabel(/^Adresa SHT31/).selectOption('69')
     await click('▶ Simulovat')
     await reading(/\[35, 69\]/)
@@ -165,6 +183,43 @@ try {
     await page.locator('.schematic circle[fill="#ff372d"]').first().waitFor({state:'hidden'})
     await click('■')
     console.log('I²C, scan, změna adresy a živá čidla OK')
+    await page.locator('.project').click()
+    await click('Události · Měření a tlačítko')
+    await click('▶ Simulovat')
+    await reading(/Měření běží/)
+    await reading(/350(\.0)? lx/)
+    await page.getByLabel(/^Osvětlenost BH1750/).fill('525')
+    const press = page.getByText('Podržet', {exact:true}).first()
+    await press.hover()
+    await page.mouse.down()
+    try {
+      await reading(/Stisk/)
+      await reading(/Stisk[\s\S]*525(\.0)? lx/)
+      assert.equal((await page.locator('footer pre').innerText()).match(/Stisk/g)?.length, 1)
+      assert.ok(await page.locator('.schematic circle[fill="#ff372d"]').count())
+    } finally { await page.mouse.up() }
+    await reading(/Uvolnění/)
+    assert.equal(await page.locator('.schematic circle[fill="#ff372d"]').count(), 0)
+    await click('Ⅱ Pauza')
+    await page.waitForTimeout(140)
+    const pausedLog = await page.locator('footer pre').innerText()
+    await page.waitForTimeout(750)
+    assert.equal(await page.locator('footer pre').innerText(), pausedLog)
+    await click('▶ Pokračovat')
+    await page.getByLabel(/^Osvětlenost BH1750/).fill('635')
+    await reading(/635(\.0)? lx/)
+    await click('■')
+    const project = page.waitForEvent('download')
+    await click('↓ Uložit')
+    const restored = await (await import('node:fs/promises')).readFile(await (await project).path())
+    await page.locator('input[accept=".pipython,.py"]').setInputFiles({
+      name:'udalosti.pipython', mimeType:'application/json', buffer:restored,
+    })
+    await page.getByLabel(/^Osvětlenost BH1750/).waitFor()
+    await click('▶ Simulovat')
+    await reading(/635(\.0)? lx/)
+    await click('■')
+    console.log('Události, pauza, obnova a souběžné měření OK')
   }
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
   await page.context().setOffline(true)
@@ -178,6 +233,13 @@ try {
   await click('▶ Simulovat')
   await page.locator('footer pre').filter({hasText:/350(\.0)? lx/}).waitFor()
   console.log('Offline včetně I²C OK')
+  await click('■')
+  await page.locator('.project').click()
+  await click('Události · Měření a tlačítko')
+  await click('▶ Simulovat')
+  await page.locator('footer pre').filter({hasText:/350(\.0)? lx/}).waitFor()
+  await click('■')
+  console.log('Offline události OK')
 } finally {
   await browser.close()
   await server?.close()

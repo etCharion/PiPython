@@ -40,6 +40,16 @@ V ukázce **I²C · Počasí ve třídě** spusť simulaci. V zapojení změň t
 
 Podklady pro ovladač a zapojení jsou [MicroPython I²C](https://docs.micropython.org/en/latest/library/machine.I2C.html), [RP2](https://docs.micropython.org/en/latest/rp2/quickref.html), [SHT3x-DIS](https://sensirion.com/media/documents/213E6A3B/63A5A569/Datasheet_SHT3x_DIS.pdf) a [BH1750FVI](https://www.mouser.com/datasheet/2/348/bh1750fvi-e-186247.pdf).
 
+## Události a souběžné úlohy
+
+Otevři **Události · Měření a tlačítko** a spusť simulaci. Podrž tlačítko v zapojení. LED svítí a terminál dál vypisuje osvětlenost. Pusť tlačítko a sleduj, kolikrát se objevily zprávy o stisku a uvolnění. Zkus ještě změnit osvětlenost a prodloužit interval měření.
+
+1. V kategorii **Události a úlohy** vlož do části Funkce blok **úloha** a pojmenuj ho. Vlož do něj například zapnutí LED. Každá úloha je v Pythonu funkce `async def` bez parametrů.
+2. Do hlavního programu vlož **při stisku** nebo **při uvolnění**. Vyber vstup a úlohu. Stisk u PULL_UP odpovídá 0, u PULL_DOWN 1. Knihovna pravidelně čte vstup a změnu ověří ještě jednou po 20 ms. Kratší impulzy může přehlédnout.
+3. Pro jednorázovou práci použij **naplánuj úlohu**. Pro měření používej **po … ms opakuj**. Interval běží od dokončení předchozího měření. Dlouhá obsluha události může zmeškat další stisk.
+4. Na konec programu dej jednou **spusť události a úlohy**. Uvnitř úloh používej čekání s `await`, také pro měření SHT31 a BH1750. Při něm mohou pokračovat ostatní úlohy. Jedno čidlo nech měřit vždy jen jednou úlohou. Výpočet bez čekání v nekonečné smyčce zablokuje ostatní.
+5. Na desce použij MicroPython s [asyncio](https://docs.micropython.org/en/latest/library/asyncio.html). IDE nabízí instalaci [pie_events.py](public/pie_events.py) a pro měření [pie_i2c.py](public/pie_i2c.py) verze 2. Při ručním kopírování přenes s programem i potřebné knihovny. Před výměnou staršího souboru ho zálohuj, aktualizuj přes **Přidat .py / .mpy** a restartuj desku.
+
 ## Soubory a provoz
 
 Stáhni si před zavřením celý soubor `.pipython`. Obsahuje i zapojení. Soubor `.py` obsahuje samotný kód. Aplikace nemá účty ani serverové úložiště. Spouštěj jen důvěryhodné projekty. Simulátor běží ve webovém workeru s MicroPythonem a jeho JavaScriptovým rozhraním.

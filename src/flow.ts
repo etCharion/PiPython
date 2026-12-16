@@ -68,7 +68,10 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
     lines.push('    '.repeat(level) + text)
     ids[lines.length] = b.id
   }
-  function walk(first: B.Block | null, level = 0) {
+  const tasks = new Set<string>()
+  const buttons = new Map<string,string>()
+  let scheduled = 0, started = false
+  function walk(first: B.Block | null, level = 0, inTask = false) {
     for (let b: B.Block | null = first; b; b = b.getNextBlock() || target(b, 'next') || null) {
       if (visited.has(b.id)) {
         issues.push('Opakovaný odkaz. Zkontroluj šipky.')
@@ -80,17 +83,52 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
         sections.forEach((_, i) => walk(b!.getInputTargetBlock('part' + i)))
         continue
       }
+      if (key === 'task') {
+        const name = b.getFieldValue('f0')
+        if (tasks.has(name)) issues.push('Úloha ' + name + ' má více definic.')
+        tasks.add(name)
+      }
+      if (key === 'button') buttons.set(b.getFieldValue('f0'), b.getFieldValue('f2'))
+      if (['awaitMs','asyncLight','asyncClimate'].includes(key) && !inTask)
+        issues.push('Čekání s await patří dovnitř bloku úloha.')
+      if (['on_press','on_release','every','schedule'].includes(key)) {
+        const task = b.getFieldValue(key === 'schedule' ? 'f0' : 'f1')
+        if (!tasks.has(task)) issues.push('Nejdřív definuj úlohu ' + task + '.')
+        if (level || started) issues.push('Události plánuj v hlavním programu před spuštěním úloh.')
+        if (key.startsWith('on_')) {
+          const pin = b.getFieldValue('f0')
+          if (!buttons.has(pin)) issues.push('Nejdřív vytvoř vstup pro tlačítko ' + pin + '.')
+          else if ((buttons.get(pin) === 'Pin.PULL_UP' ? '0' : '1') !== b.getFieldValue('f2'))
+            issues.push('Zkontroluj hodnotu stisku tlačítka ' + pin + ' podle PULL_UP nebo PULL_DOWN.')
+        }
+        scheduled++
+      }
+      if (key === 'runEvents') {
+        if (!scheduled) issues.push('Před spuštěním přidej událost nebo naplánuj úlohu.')
+        if (started || level || b.getNextBlock() || target(b,'next'))
+          issues.push('Spusť události a úlohy jen jednou na konci hlavního programu.')
+        started = true
+      }
+      if (inTask && ['ms','sec'].includes(key)) issues.push('V úloze použij „v úloze počkej“, aby ostatní mohli pokračovat.')
+      if (['every','awaitMs'].includes(key)) {
+        const delay = Number(codeOf(b.getInputTargetBlock('f0')))
+        if (Number.isFinite(delay) && (!Number.isInteger(delay) || delay < (key === 'every' ? 1 : 0)))
+          issues.push('Čas v ms musí být celé číslo, pro opakování alespoň 1.')
+      }
       emit(codeOf(b, missing), level, b)
       if (defs[key]?.body) {
         const body = b.getInputTargetBlock('body') || target(b, 'yes')
-        if (body) walk(body, level + 1)
+        const start = lines.length
+        if (body) walk(body, level + 1, key === 'task' || (inTask && key !== 'def'))
         else emit('pass', level + 1, b)
+        if (inTask && key === 'forever' && !lines.slice(start).some(s => /\b(await|break|return)\b/.test(s)))
+          issues.push('V nekonečné smyčce úlohy použij čekání s await.')
         const terms = (b as any).form?.terms
         for (let i = 1; i < terms?.length; i++) {
           const condition = testCode(b, i, k => codeOf(b!.getInputTargetBlock(k), missing))
           emit('elif ' + condition + ':', level, b)
           const branch = b.getInputTargetBlock('elifBody' + i)
-          if (branch) walk(branch, level + 1)
+          if (branch) walk(branch, level + 1, inTask)
           else emit('pass', level + 1, b)
         }
         const no = b.getInputTargetBlock('elseBody') || target(b, 'no')
@@ -100,12 +138,13 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
         }
         if (no) {
           emit('else:', level, b)
-          walk(no, level + 1)
+          walk(no, level + 1, inTask)
         }
       }
     }
   }
   walk(main)
+  if (scheduled && !started) issues.push('Na konec přidej blok „spusť události a úlohy“.')
   const pre = imports(lines.join('\n'))
   const pins = new Map<string, string>()
   const emptyLists = new Set<string>()
@@ -137,6 +176,11 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
         addresses.add(key)
       }
       i2cNames.set(name, k)
+    }
+    if (k === 'asyncLight' || k === 'asyncClimate') {
+      const name = b.getFieldValue(k === 'asyncLight' ? 'f1' : 'f2')
+      const type = k === 'asyncLight' ? 'bh1750' : 'sht31'
+      if (i2cNames.get(name) !== type) issues.push('Nejdřív vytvoř ' + sensors[type].model + ' s názvem ' + name + '.')
     }
     if (k === 'rangeStep' && Number(input(3)) === 0)
       issues.push('Krok rozsahu nesmí být nula.')
@@ -261,7 +305,7 @@ export function restore(w: B.WorkspaceSvg, project: any) {
     const id = kind(b)
     const index = ['import', 'module'].includes(id) ? 0
       : ['led', 'button', 'adc', 'tm', 'pwm', 'wifi_station', 'i2c', ...Object.keys(sensors)].includes(id) ? 1
-      : ['set', 'dict', 'list', 'tuple'].includes(id) ? 2 : id === 'def' ? 3 : 4
+      : ['set', 'dict', 'list', 'tuple'].includes(id) ? 2 : ['def','task'].includes(id) ? 3 : 4
     const next = index < section ? 4 : index
     if (section !== next) parts[next] = b
     section = next

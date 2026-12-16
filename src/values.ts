@@ -1,7 +1,7 @@
 import * as B from 'blockly/core'
 import { methods, sensors, sensorGroup, hex } from './sensors'
 import { parser } from '@lezer/python'
-import { defs, groups, render } from './python'
+import { defs, eventsGroup, groups, render } from './python'
 
 import { applyContents, setupMain, conditionShape, collectionShape, collectionCode, testCode } from './shapes'
 
@@ -9,7 +9,7 @@ export const categories = [
   ['Importy knihoven', '#52647a'], ['Připojení komponent', groups.Komponenty], [sensorGroup, groups[sensorGroup]],
   ['Kontejnery', groups.Proměnné], ['Moje názvy', groups['Moje názvy']], ['Vlastní', groups.Vlastní],
   ['Ovládání komponent', groups.Ovládání], ['Displej', groups.Displej], ['Wi-Fi', groups['Wi-Fi']],
-  ['Čtení komponent', '#1165ab'], ['Čas', groups.Čas], ['Smyčky', groups.Smyčky],
+  ['Čtení komponent', '#1165ab'], ['Čas', groups.Čas], [eventsGroup, groups[eventsGroup]], ['Smyčky', groups.Smyčky],
   ['Podmínky', groups.Podmínky], ['Matematika', groups.Matematika], ['Další Python', groups.Python],
 ]
 function category(id: string) {
@@ -22,6 +22,7 @@ function category(id: string) {
 }
 
 export const named = [
+  'task', 'asyncLight', 'asyncClimate',
   'wifi_station', 'i2c', ...Object.keys(sensors), ...Object.keys(methods).map(x => 'sense_' + x),
   'led',
   'button',
@@ -41,6 +42,12 @@ export const named = [
   'diff',
 ]
 const targets: Record<string, [number, string]> = {
+  schedule: [0, 'task'],
+  every: [1, 'task'],
+  on_press: [0, 'buttonInput'],
+  on_release: [0, 'buttonInput'],
+  asyncLight: [1, 'bh1750'],
+  asyncClimate: [2, 'sht31'],
   wifi_active: [0, 'wifi_station'],
   wifi_connect: [0, 'wifi_station'],
   wifi_disconnect: [0, 'wifi_station'],
@@ -56,7 +63,13 @@ const targets: Record<string, [number, string]> = {
 }
 for (const type of Object.keys(sensors)) targets[type] = [1, 'i2c']
 for (const [method, info] of Object.entries(methods)) targets['sense_' + method] = [1, info.type]
+const refs = (id: string): [number, string][] => {
+  if (id.startsWith('tm_')) return [[0, 'tm']]
+  if (id === 'on_press' || id === 'on_release') return [targets[id], [1, 'task']]
+  return targets[id] ? [targets[id]] : []
+}
 const labels = {
+  task: 'úloha',
   i2c: 'sběrnice I²C',
   ...Object.fromEntries(Object.entries(sensors).map(([id,s]) => [id, s.model])),
   wifi_station: 'Wi-Fi stanice',
@@ -71,7 +84,7 @@ const labels = {
   def: 'funkce',
 }
 const colors = {
-  i2c: '#455d87', ...Object.fromEntries(Object.entries(sensors).map(([id,s]) => [id, s.color])),
+  task: groups[eventsGroup], i2c: '#455d87', ...Object.fromEntries(Object.entries(sensors).map(([id,s]) => [id, s.color])),
   led: '#087759',
   button: '#1165ab',
   adc: '#087c81',
@@ -89,6 +102,8 @@ const modules = {
   wifi_config: ['SSID, PASSWORD'],
   random: ['randint', 'choice', 'random', 'uniform'],
   tm1637: ['TM1637'],
+  asyncio: ['sleep_ms', 'gather', 'create_task'],
+  pie_events: ['schedule','every','on_press','on_release','run_events'],
   pie_i2c: ['SHT31', 'BH1750', 'SHT31, BH1750'],
   math: ['sqrt', 'pi', 'sin', 'cos'],
   sys: ['version', 'platform'],
@@ -106,7 +121,7 @@ const isName = (s: string) =>
   !/^(if|else|elif|for|in|while|def|try|except|finally|return|True|False|None|class|and|or|not|import|from|as|break|continue|pass|is|global|del|lambda|yield|raise|with|assert|async|await|nonlocal)$/.test(
     s,
   )
-export type SymbolInfo = { name: string; id: string; args: string[]; color: string; label: string }
+export type SymbolInfo = { pressed?: string; name: string; id: string; args: string[]; color: string; label: string }
 export type Index = Map<string, SymbolInfo>
 const indices = new WeakMap<B.Workspace, Index>()
 function indexOf(b: B.Block): Index {
@@ -118,7 +133,7 @@ export function symbols(w: B.Workspace) {
   for (const b of w.getAllBlocks(false)) {
     const id = kind(b)
     if (!named.includes(id) && !['range', 'rangeStep', 'pairs', 'for'].includes(id)) continue
-    for (const name of String(id === 'pairs' ? [b.getFieldValue('f0'), b.getFieldValue('f1')].join(',') : b.getFieldValue('f0') || '')
+    for (const name of String(id === 'pairs' || id === 'asyncClimate' ? [b.getFieldValue('f0'), b.getFieldValue('f1')].join(',') : b.getFieldValue('f0') || '')
       .split(',')
       .map((x) => x.trim())) {
       if (!name || !isName(name)) continue
@@ -134,6 +149,7 @@ export function symbols(w: B.Workspace) {
           id,
           name,
           args,
+          pressed: id === 'button' ? (b.getFieldValue('f2') === 'Pin.PULL_DOWN' ? '1' : '0') : undefined,
           label: labels[id] || 'proměnná',
           color: colors[id] || groups['Proměnné'],
         })
@@ -144,6 +160,7 @@ export function symbols(w: B.Workspace) {
 }
 function choices(b: B.Block, type: string) {
   const all = [...indexOf(b).values()]
+  if (type === 'buttonInput') return all.filter(x => x.id === 'button').map(x => x.name)
   if (type === 'controller') return ['0', '1']
   if (type === 'address') return sensors[kind(b)].addresses.map(hex)
   if (type === 'module') return Object.keys(modules)
@@ -227,6 +244,8 @@ export function slot(id: string, i: number) {
     !(id === 'increase' && i === 1)
   )
     return ''
+  if (['on_press','on_release','asyncClimate'].includes(id)) return ''
+  if (id === 'awaitMs' || (id === 'every' && i === 0)) return 'Number'
   if (id === 'i2c') return i === 1 ? '' : 'Number'
   if (sensors[id] && i === 2) return ''
   if (id === 'button' && i === 2) return ''
@@ -400,7 +419,7 @@ export function initBlocks() {
             continue
           }
           const i = index++,
-            ref = id.startsWith('tm_') ? ([0, 'tm'] as [number, string]) : targets[id],
+            ref = refs(id).find(([pos]) => pos === i),
             check = slot(id, i),
             def = d.defaults[i]
           if (check) addInput(this, 'f' + i, check, txt)
@@ -408,11 +427,13 @@ export function initBlocks() {
             const input = this.appendDummyInput('field' + i)
             if (txt.trim()) input.appendField(txt.trim())
             let field: B.Field = new Suggest(def)
-            if (!i && named.includes(id))
+            if ((!i && named.includes(id)) || (id === 'asyncClimate' && i === 1))
               field.setValidator((s) => {
                 const x = identifier(String(s))
                 return !x || isName(x) ? x : null
               })
+            if ((id === 'on_press' || id === 'on_release') && i === 2)
+              field = new B.FieldDropdown([['0 · PULL_UP','0'],['1 · PULL_DOWN','1']])
             if (id === 'i2c' && i === 1) field = new Choice(this, 'controller', def)
             if (sensors[id] && i === 2) field = new Choice(this, 'address', def)
             if (ref?.[0] === i) field = new Choice(this, ref[1], def)
@@ -610,7 +631,7 @@ export function codeOf(b: B.Block | null, missing?: Set<string>): string {
       const k = 'f' + i
       if (b.getInput(k)) return read(k)
       const v = b.getFieldValue(k)
-      if (!v && i === 0 && named.includes(id)) {
+      if (!v && ((i === 0 && named.includes(id)) || (id === 'asyncClimate' && i === 1))) {
         missing?.add(b.id)
         return '___'
       }
@@ -691,8 +712,10 @@ export function palette(group: string, query: string, idx: Index) {
       (group === 'Čtení komponent' && id.startsWith('sense_'))
     if (!shared && ((!query && id === 'sec') || ['call', 'elif', 'else', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) || !include(category(id), d.group + ' ' + d.title + d.help + d.pattern + (id === 'if' ? ' jinak elif else' : '')))) continue
     const a = d.defaults.map((v, i) => (slot(id, i) ? '' : v))
-    const ref = id.startsWith('tm_') ? ([0, 'tm'] as [number, string]) : targets[id]
-    if (ref) a[ref[0]] = [...idx.values()].find((x) => x.id === ref[1])?.name || a[ref[0]]
+    for (const [pos, type] of refs(id))
+      a[pos] = [...idx.values()].find(x => x.id === (type === 'buttonInput' ? 'button' : type))?.name || a[pos]
+    if (id === 'on_press' || id === 'on_release') a[2] = idx.get(a[0])?.pressed ?? '0'
+    if (id === 'every' || id === 'awaitMs') a[0] = d.defaults[0]
     if (named.includes(id)) a[0] = ''
     if (id === 'i2c') a.splice(1, 3, '0', '4', '5')
     if (id === 'def') a[1] = ''
@@ -743,6 +766,15 @@ export function palette(group: string, query: string, idx: Index) {
 export function adjustField(b: B.Block, e: any, w: B.WorkspaceSvg) {
   const id = kind(b)
   if (id === 'import' && e.name === 'f0' && modules[e.newValue]) b.setFieldValue(modules[e.newValue][0], 'f1')
+  if ((id === 'on_press' || id === 'on_release') && e.name === 'f0') {
+    const active = indexOf(b).get(e.newValue)?.pressed
+    if (active) b.setFieldValue(active, 'f2')
+  }
+  if (id === 'button' && e.name === 'f2') {
+    for (const x of w.getAllBlocks(false))
+      if (['on_press','on_release'].includes(kind(x)) && x.getFieldValue('f0') === b.getFieldValue('f0'))
+        x.setFieldValue(e.newValue === 'Pin.PULL_DOWN' ? '1' : '0', 'f2')
+  }
   const old = e.oldValue
   if (!named.includes(id) || e.name !== 'f0' || !old || !e.newValue || !isName(old)) return
   if (w.getAllBlocks(false).some((x) => x !== b && named.includes(kind(x)) && x.getFieldValue('f0') === old))
@@ -750,7 +782,7 @@ export function adjustField(b: B.Block, e: any, w: B.WorkspaceSvg) {
   for (const x of w.getAllBlocks(false)) {
     const key = kind(x)
     if (key === 'value' && x.getFieldValue('name') === old) x.setFieldValue(e.newValue, 'name')
-    const ref = key.startsWith('tm_') ? 0 : targets[key]?.[0]
-    if (ref !== undefined && x.getFieldValue('f' + ref) === old) x.setFieldValue(e.newValue, 'f' + ref)
+    for (const [pos] of refs(key))
+      if (x.getFieldValue('f' + pos) === old) x.setFieldValue(e.newValue, 'f' + pos)
   }
 }

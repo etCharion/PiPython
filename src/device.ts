@@ -98,19 +98,23 @@ export class Pico{
  await this.raw("import os\nos.rename("+tmp+","+JSON.stringify(name)+")")
  this.log('Uloženo a ověřeno · '+name)
  }
- async dependencies(code:string){
- if(/^\s*(from pie_i2c |import pie_i2c\b)/m.test(code)){
- const check="from pie_i2c import SHT31, BH1750"
- const result=await this.raw("try:\n "+check+"\n print('ano')\nexcept ImportError:\n print('ne')")
- if(!result.endsWith('ano')){
- if((await this.files()).includes('pie_i2c.py'))throw Error('Soubor pie_i2c.py už na Pico je, ale nelze načíst oba ovladače. Před výměnou ho zálohuj.')
- if(!confirm('V Pico chybí pie_i2c.py pro SHT31 a BH1750. Nainstalovat?'))throw Error('Instalace zrušena.')
- const resp=await fetch('./pie_i2c.py')
- if(!resp.ok)throw Error('Ovladače I²C nelze načíst.')
- await this.upload('pie_i2c.py',new Uint8Array(await resp.arrayBuffer()))
+ private async library(name:string,check:string){
+ const result=await this.raw("try:\n "+check+"\n print('ano')\nexcept (ImportError, AttributeError):\n print('ne')")
+ if(result.endsWith('ano'))return
+ if((await this.files()).includes(name))throw Error('Soubor '+name+' už na Pico je, ale neobsahuje potřebné funkce. Nejdřív ho zálohuj a přes Přidat .py nahraj aktuální verzi. Potom desku restartuj.')
+ if(!confirm('V Pico chybí '+name+'. Nainstalovat?'))throw Error('Instalace zrušena.')
+ const resp=await fetch('./'+name)
+ if(!resp.ok)throw Error('Soubor '+name+' nelze načíst.')
+ await this.upload(name,new Uint8Array(await resp.arrayBuffer()))
  await this.raw(check)
  }
+ async dependencies(code:string){
+ if(/^\s*(from pie_i2c |import pie_i2c\b)/m.test(code)){
+ const methods=/\.(measure|lux)_async\(/.test(code)?'; SHT31.measure_async; BH1750.lux_async':''
+ await this.library('pie_i2c.py','from pie_i2c import SHT31, BH1750'+methods)
  }
+ if(/^\s*(from pie_events |import pie_events\b)/m.test(code))
+ await this.library('pie_events.py','from pie_events import on_press, on_release, every, schedule, run_events')
  if(!/^(from tm1637 |import tm1637)/m.test(code))return
  const result=await this.raw("try:\n import tm1637\n print('ano')\nexcept ImportError:\n print('ne')")
  if(result.endsWith('ano'))return

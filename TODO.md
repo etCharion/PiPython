@@ -4,7 +4,7 @@ Aktualizováno 16. 12. 2026. Úkoly zpracovávej shora dolů podle priority. Př
 
 ## I²C a senzory • Codex, implementace dokončena
 
-[Registr](src/sensors.ts), [ovladač](public/pie_i2c.py) a [testy](src/sensors.test.ts) pokrývají první sadu. Lokálně prošlo 68 testů, sestavení, smoke a journey v Chrome na Windows. Ověřená změna hodnot za běhu, adresa mimo program, odpojené čidlo, kolize, lampička, offline načtení ovladače a přetažení měření. Před nasazením ve škole ověřit na Pico W a WH a fyzickém touchpadu. Další fáze jsou události a asynchronní úlohy.
+[Registr](src/sensors.ts), [ovladač](public/pie_i2c.py) a [testy](src/sensors.test.ts) pokrývají první sadu. Lokálně prošlo 68 testů, sestavení, smoke a journey v Chrome na Windows. Ověřená změna hodnot za běhu, adresa mimo program, odpojené čidlo, kolize, lampička, offline načtení ovladače a přetažení měření. Před nasazením ve škole ověřit na Pico W a WH a fyzickém touchpadu. [Vydání I²C 56a3ad2](https://github.com/etCharion/PiPython/actions/runs/49858925798) a obě kontroly veřejné verze prošly.
 
 **Cíl hodiny.** Student připojí dvě čidla na jednu sběrnici, najde jejich adresy, pojmenuje je a v podmínce otestuje, kdy rozsvítit LED. V simulaci změní prostředí a podle chyb odhalí špatné zapojení.
 
@@ -21,9 +21,11 @@ Aktualizováno 16. 12. 2026. Úkoly zpracovávej shora dolů podle priority. Př
 3. Použít stejnou knihovnu pro Pico i simulátor. Simulovat komunikaci a chyby chybějícího modulu. Připravit instalaci po potvrzení a režim offline.
 4. Ověřit ukázky, vadné zapojení, obnovu projektu, Chrome a po vydání GitHub Pages. Fyzickou desku ověřit zvlášť.
 
-## Události a souběžné úlohy • Codex, rozpracováno
+## Události a souběžné úlohy • Codex, implementace dokončena
 
-Cílem je vyvolat akci jednou při stisku nebo uvolnění, pravidelně spouštět úlohu a nechat další kód běžet během čekání. Sestavit bloky pro pojmenovanou úlohu, registraci událostí, spuštění a čekání. Ověřit souběžné čtení čidla, reakci na tlačítko a zastavení.
+[Knihovna událostí](public/pie_events.py) nabízí stisk, uvolnění, časovač, jednorázovou úlohu a společné spuštění. Obě čidla mají měření s await v [ovladači verze 2](public/pie_i2c.py). [Testy](src/events.test.ts) ověřují generování, importy, polaritu tlačítka a chyby ve skládání. Prostředí má 75 jednotkových testů. V Chrome na Windows jsou v [smoke](smoke.mjs) měření při držení tlačítka, pauza, pokračování, uložení a offline běh. [Journey](journey.mjs) mění PULL_UP na PULL_DOWN a kontroluje nabídku úloh i malé okno.
+
+**Omezení a další krok.** Vstup se vzorkuje a po změně ověřuje s prodlevou, krátké impulzy nemusí být zachyceny. Ověřit skutečnou desku s asyncio, stisk proti GND i 3V3, současná měření a časování. Na Chromebooku vyzkoušet s žáky, zda rozeznají běžné čekání od čekání v úloze. Následně vybrat další čidlo podle vybavení školy.
 
 ## P0 • Intuitivní bloky (Codex, první etapa dokončena)
 

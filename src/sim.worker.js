@@ -27,20 +27,36 @@ onmessage=async({data:d})=>{
  const {loadMicroPython}=await import(/* @vite-ignore */ d.base+'micropython.mjs')
  const mp=await loadMicroPython({url:d.base+'micropython.wasm',stdout:x=>{if(prints++<100)send('log',x)},stderr:x=>send('log',x)})
  setInterval(()=>prints=0,500)
- if (/\bpie_i2c\b/.test(d.code)) {
-   const resp=await fetch(d.base+'pie_i2c.py')
-   if(!resp.ok)throw Error('Chybí knihovna pie_i2c.py.')
-   mp.FS.writeFile('pie_i2c.py',await resp.text())
+ for (const name of ['pie_i2c','pie_events']) {
+   if (!d.code.includes(name)) continue
+   const resp=await fetch(d.base+name+'.py')
+   if(!resp.ok)throw Error('Chybí knihovna '+name+'.py.')
+   mp.FS.writeFile(name+'.py',await resp.text())
  }
  const sensor=(sda,scl,address,rh)=>values[sda+':'+scl+':'+address+(rh?':rh':'')]??-999
- mp.registerJsModule('bridge',{controller,sensor,checkpoint,input:(pin,def)=>values[pin]??def,output:(pin,type,value)=>send('out',{pin,type,value}),now:()=>Math.floor(performance.now())})
+ mp.registerJsModule('bridge',{controller,sensor,checkpoint,rate:()=>paused&&!steps?0:speed,input:(pin,def)=>values[pin]??def,output:(pin,type,value)=>send('out',{pin,type,value}),now:()=>Math.floor(performance.now())})
  mp.runPython(setup)
- await mp.runPythonAsync("exec(compile("+JSON.stringify(d.code)+", 'main.py', 'exec'))")
+ const run = "exec(compile("+JSON.stringify(d.code)+", 'main.py', 'exec'))"
+ const finish = "\nif 'pie_events' in sys.modules and sys.modules['pie_events']._pending:\n await sys.modules['pie_events']._main()"
+ await mp.runPythonAsync(run+(d.code.includes('pie_events') ? finish : ''))
  send('done',true)
  }catch(e){send('error',String(e))}
 }
 const setup=`
-import sys, bridge, jsffi, time, random
+import sys, bridge, jsffi, time, random, asyncio
+_wasm_delay = asyncio.sleep_ms
+async def _delay(ms):
+    while ms > 0 or not bridge.rate():
+        rate = bridge.rate()
+        if not rate:
+            await _wasm_delay(20)
+            continue
+        chunk = min(ms, 40 * rate)
+        await _wasm_delay(max(1, round(chunk / rate)))
+        ms -= chunk
+    if ms == 0:
+        await _wasm_delay(0)
+asyncio.sleep_ms = _delay
 def _sleep_ms(ms):
     jsffi.run_sync(bridge.checkpoint(ms,0,''))
 def _step(line, scope):

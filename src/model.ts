@@ -99,7 +99,7 @@ export function example(index:number):Project{
  if(index===3||index===4)buzz()
  if(index===3)for(const [i,n] of [[5,27],[13,26]]){wire('3V3','A'+i,'#e34d50');part('ldr','C'+i,'C'+(i+2));wire('GP'+n,'A'+(i+2));part('res','E'+(i+2),'H'+(i+2));c.parts.at(-1)!.value=10000;wire('GND','J'+(i+2),'#344459')}
  if(index===5){part('tm','E10','E11','E12','E13');['3V3','GND','GP16','GP17'].forEach((a,i)=>wire(a,'A'+(10+i),['#e34d50','#344459'][i]))}
- if(index===9||index===10){
+ if(index===9||index===10||index===11){
    const sensor=(type:string,start:number)=>{
      const pins=['3V3','GND','GP4','GP5']
      part(type,...pins.map((_,i)=>'E'+(start+i)))
@@ -107,11 +107,12 @@ export function example(index:number):Project{
    }
    if(index===9)sensor('sht31',8)
    else led(0,7)
-   sensor('bh1750',21)
+   sensor('bh1750',index===11 ? 16 : 21)
+   if(index===11)button(1)
  }
  return {name:titles[index],circuit:c,code:samples[index]}
 }
-export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt','Čas bez čekání','Wi-Fi s limitem','I²C · Počasí ve třídě','I²C · Automatická lampička']
+export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt','Čas bez čekání','Wi-Fi s limitem','I²C · Počasí ve třídě','I²C · Automatická lampička','Události · Měření a tlačítko']
 const samples=[
 `from machine import Pin
 from time import sleep_ms
@@ -241,4 +242,29 @@ while True:
     luxy = svetlo.lux()
     print(luxy, "lx")
     lampa.value(luxy < 200)
-    sleep_ms(200)`]
+    sleep_ms(200)`,
+`from machine import Pin, I2C
+from pie_i2c import BH1750
+from pie_events import every, on_press, on_release, schedule, run_events
+import asyncio
+sbernice = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
+svetlo = BH1750(sbernice, 0x23)
+start = Pin(1, Pin.IN, Pin.PULL_UP)
+lampa = Pin(0, Pin.OUT)
+async def mereni():
+    luxy = await svetlo.lux_async()
+    print(luxy, "lx")
+async def stisk():
+    lampa.on()
+    print("Stisk")
+async def uvolneni():
+    lampa.off()
+    print("Uvolnění")
+async def uvod():
+    await asyncio.sleep_ms(100)
+    print("Měření běží")
+schedule(uvod)
+every(400, mereni)
+on_press(start, stisk, 0)
+on_release(start, uvolneni, 0)
+run_events()`]
