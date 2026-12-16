@@ -1,0 +1,112 @@
+const sleep=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms))
+const enc=new TextEncoder()
+export function pack(bytes:Uint8Array){
+ let s=''
+ for(const v of bytes)s+=String.fromCharCode(v)
+ return btoa(s)
+}
+export const unpack=(s:string)=>Uint8Array.from(atob(s),x=>x.charCodeAt(0))
+export class Pico{
+ port?:SerialPort
+ reader?:ReadableStreamDefaultReader<Uint8Array>
+ buffer=''
+ capturing=false
+ busy=false
+ running=false
+ constructor(public log:(s:string)=>void,public status:(s:string)=>void){}
+ async connect(){
+ if(!navigator.serial)throw Error('USB vyžaduje Chrome nebo Edge na HTTPS. Na Macu použij Chrome.')
+ const port=await navigator.serial.requestPort()
+ try{await port.open({baudRate:115200})}catch{throw Error('Port se nepodařilo otevřít. Zavři Thonny a jiné karty s Pico, prověř oprávnění ChromeOS.')}
+ this.port=port
+ this.status('Ověřuji…')
+ this.listen(port)
+ try{
+ const info=await this.raw('import sys, os\nprint(sys.implementation.name,os.uname().machine,sys.version)')
+ if(!info.includes('micropython'))throw Error('Nepodařilo se ověřit MicroPython.')
+ this.status('Připojeno');this.log(info)
+ }catch(e){await this.close();throw e}
+ }
+ async listen(port:SerialPort){
+ const reader=port.readable!.getReader(),decoder=new TextDecoder()
+ this.reader=reader
+ try{while(true){
+ const r=await reader.read();if(r.done)break
+ const text=decoder.decode(r.value,{stream:true})
+ if(this.capturing)this.buffer+=text
+ else this.log(text)
+ }}catch{this.log('USB odpojeno. Zkontroluj datový kabel.')}
+ finally{reader.releaseLock();this.reader=undefined;if(this.port===port){this.port=undefined;this.status('Odpojeno')}}
+ }
+ async close(){const p=this.port;this.port=undefined;await this.reader?.cancel().catch(()=>{});await p?.close().catch(()=>{});this.status('Odpojeno')}
+ async send(data:string){
+ if(!this.port?.writable)throw Error('Připoj Pico přes USB.')
+ const w=this.port.writable.getWriter()
+ try{const bytes=enc.encode(data);for(let i=0;i<bytes.length;i+=128){
+ await w.write(bytes.slice(i,i+128));if(bytes.length>128)await sleep(8)
+ }}finally{w.releaseLock()}
+ }
+ async until(delim:string,ms=4000){
+ const end=Date.now()+ms
+ while(this.port&&Date.now()<end){
+ const i=this.buffer.indexOf(delim)
+ if(i>=0){const s=this.buffer.slice(0,i);this.buffer=this.buffer.slice(i+delim.length);return s}
+ await sleep(12)
+ }
+ throw Error('Pico neodpovídá. Zkontroluj MicroPython, port, BOOTSEL a datový kabel.')
+ }
+ async raw(code:string,run=false){
+ if(this.busy)throw Error('Probíhá přenos. Počkej na dokončení.')
+ if(/[\x01-\x05]/.test(code))throw Error('Nepovolený řídicí znak.')
+ this.busy=true;this.capturing=true;this.buffer=''
+ try{
+ await this.send('\r\x03\x03');await sleep(100);this.buffer=''
+ await this.send('\r\x01')
+ await this.until('raw REPL; CTRL-B to exit');await this.until('>')
+ await this.send(code);await this.send('\x04')
+ await this.until('OK')
+ if(run){
+ this.running=true
+ const text=this.buffer;this.buffer=''
+ if(text)this.log(text.replaceAll('\x04',''))
+ return ''
+ }
+ const data=await this.until('\x04',15000),err=await this.until('\x04')
+ if(err)throw Error(err)
+ return data.trim()
+ }finally{
+ if(!run||!this.running)await this.send('\x02').catch(()=>{})
+ this.capturing=false;this.busy=false
+ }
+ }
+ async stop(){this.running=false;await this.send('\x03\x03\r\x02')}
+ async files(){return JSON.parse(await this.raw("import os,json\nprint(json.dumps(os.listdir()))")) as string[]}
+ async read(name:string){
+ const src=await this.raw("import binascii\nwith open("+JSON.stringify(name)+",'rb') as f:\n while True:\n  b=f.read(384)\n  if not b: break\n  print(binascii.b2a_base64(b).decode().strip())")
+ return unpack(src.replace(/\s/g,''))
+ }
+ async upload(name:string,data:Uint8Array){
+ if(!/^[\w.-]+\.(m?py|pipython)$/.test(name))throw Error('Použij jednoduchý název .py, .mpy nebo .pipython.')
+ const tmp=JSON.stringify('.pipython-'+crypto.randomUUID().slice(0,8))
+ await this.raw("import os,binascii\ns=os.statvfs('/')\nif s[0]*s[3]<"+(data.length+1024)+": raise OSError('Nedostatek mista')\nf=open("+tmp+",'wb')\nf.close()")
+ for(let i=0;i<data.length;i+=1536){
+ const chunk=pack(data.slice(i,i+1536))
+ await this.raw("import binascii\nwith open("+tmp+",'ab') as f:\n f.write(binascii.a2b_base64('"+chunk+"'))")
+ }
+ const copy=await this.read(JSON.parse(tmp))
+ if(copy.length!==data.length||copy.some((x,i)=>data[i]!==x))throw Error('Kontrola zápisu selhala, původní soubor zůstal zachován.')
+ await this.raw("import os\nos.rename("+tmp+","+JSON.stringify(name)+")")
+ this.log('Uloženo a ověřeno · '+name)
+ }
+ async dependencies(code:string){
+ if(!/^(from tm1637 |import tm1637)/m.test(code))return
+ const result=await this.raw("try:\n import tm1637\n print('ano')\nexcept ImportError:\n print('ne')")
+ if(result.endsWith('ano'))return
+ if(!confirm('V Pico chybí knihovna TM1637. Nainstalovat?'))throw Error('Instalace zrušena.')
+ const resp=await fetch('./tm1637.py')
+ if(!resp.ok)throw Error('Ovladač nelze načíst.')
+ await this.upload('tm1637.py',new Uint8Array(await resp.arrayBuffer()))
+ await this.raw('from tm1637 import TM1637')
+ }
+ async compile(code:string){await this.raw("compile("+JSON.stringify(code)+",'main.py','exec')")}
+}

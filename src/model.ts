@@ -1,0 +1,155 @@
+export type Part={id:string,type:string,pins:string[],value:number,label?:string}
+export type Wire={a:string,b:string,color:string}
+export type Circuit={parts:Part[],wires:Wire[]}
+export type Project={name:string,code:string,circuit:Circuit,custom?:Record<string,string>,layout?:any}
+export const kinds:Record<string,[string,string[],number]>={
+ led:['LED',['+','−'],0],button:['Tlačítko',['A','B'],0],res:['Rezistor',['A','B'],330],
+ ldr:['Fotorezistor',['A','B'],50],pot:['Potenciometr',['+','S','−'],50],
+ buzz:['Bzučák',['+','−'],0],tm:['TM1637',['VCC','GND','CLK','DIO'],5]
+}
+export const rows=['+','−',...'ABCDE',...'FGHIJ','+2','−2']
+export const gp=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,26,27,28]
+export const physical=['GP0','GP1','GND','GP2','GP3','GP4','GP5','GND','GP6','GP7','GP8','GP9','GND','GP10','GP11','GP12','GP13','GND','GP14','GP15','GP16','GP17','GND','GP18','GP19','GP20','GP21','GND','GP22','RUN','GP26','GP27','AGND','GP28','ADC_VREF','3V3','3V3_EN','GND','VSYS','VBUS']
+export function net(id:string){
+ const key=physical[Number(id.slice(1))-1]
+ if(id.startsWith('P'))return key==='AGND'?'GND':key||id
+ return id.replace(/^[A-E](?=\d)/,'L').replace(/^[F-J](?=\d)/,'R').replace(/^([+−]2?):\d+$/,'$1')
+}
+export function analyze(c:Circuit,code:string){
+ const parent=new Map<string,string>()
+ function root(k:string):string{let n=net(k);while(parent.has(n))n=parent.get(n)!;return n}
+ for(const {a,b} of c.wires){const x=root(a),y=root(b);if(x!==y)parent.set(x,y)}
+ const power=['GND','3V3','VBUS','VSYS',...gp.map(n=>'GP'+n)]
+ const errors:string[]=[]
+ const used=new Set<string>()
+ for(const k of power){if(used.has(root(k)))errors.push('Přímé propojení pinů desky u '+k+' – zkontroluj zkrat.');used.add(root(k))}
+ function find(pin:string){return power.find(k=>root(k)===root(pin))}
+ function adjacent(pin:string){return c.parts.filter(p=>p.type==='res'&&p.pins.some(x=>root(x)===root(pin))).map(p=>({p,other:find(p.pins.find(x=>root(x)!==root(pin))||'')}))}
+ const links=c.parts.map(p=>{
+ const paths=p.pins.map(adjacent)
+ const names=p.pins.map((x,i)=>find(x)||paths[i][0]?.other)
+ const gpio=names.map(n=>n?.startsWith('GP')?Number(n.slice(2)):-1)
+ const pin=p.type==='tm'?gpio[2]:Math.max(...gpio)
+ const err=(s:string)=>errors.push((p.label||kinds[p.type][0])+' '+p.id+' · '+s)
+ if(new Set(p.pins.map(root)).size!==p.pins.length)err('Vývody jsou ve stejné vodivé řadě.')
+ if(p.type!=='res'&&pin<0)err('Chybí signál GPIO.')
+ if(p.type==='led'&&!paths.some((r,i)=>!find(p.pins[i])&&r.length))err('Přidej sériový rezistor.')
+ if(['led','buzz'].includes(p.type)&&!(gpio[0]>=0&&names[1]==='GND'||names[0]==='3V3'&&gpio[1]>=0))err('Zkontroluj polaritu a napájení.')
+ if(p.type==='button'&&!names.some(n=>n==='GND'||n==='3V3'))err('Připoj GND nebo 3V3.')
+ if(['pot','ldr'].includes(p.type)&&![26,27,28].includes(pin))err('Použij GP26, GP27 nebo GP28.')
+ if(p.type==='pot'&&!(names[0]==='3V3'&&gpio[1]>=0&&names[2]==='GND'))err('Zapoj 3V3, signál a GND.')
+ const divider=paths.flat().find(r=>r.other===(names.includes('3V3')?'GND':'3V3'))
+ if(p.type==='ldr'&&!divider)err('Doplň odporový dělič.')
+ if(p.type==='tm'&&(names[0]!=='3V3'||names[1]!=='GND'||gpio[3]<0))err('Zapoj VCC, GND, CLK a DIO.')
+ if(pin>=0&&code.trim()&&!new RegExp('Pin\\(\\s*'+pin+'\\b').test(code))err('GP'+pin+' v programu nenalezen.')
+ return {p,pin,names,gpio,divider,valid:errors.every(x=>!x.includes(' '+p.id+' · '))}
+ })
+ return {links,errors,root}
+}
+export function inputs(links:ReturnType<typeof analyze>['links']){
+ const values:Record<number,number>={}
+ for(const {p,pin,names,divider,valid} of links){
+ if(!valid)continue
+ if(p.type==='button'&&p.value)values[pin]=names.includes('3V3')?1:0
+ if(p.type==='pot')values[pin]=Math.round(65535*p.value/100)
+ if(p.type==='ldr'&&divider){const r=100000*Math.pow(.001,p.value/100),fixed=divider.p.value;values[pin]=Math.round(65535*(names.includes('3V3')?fixed:r)/(fixed+r))}
+ }
+ return values
+}
+export function example(index:number):Project{
+ const c:Circuit={parts:[],wires:[]}
+ const wire=(a:string,b:string,col='#2683d5')=>c.wires.push({a:a.startsWith('G')||a==='3V3'?'P'+(physical.indexOf(a)+1):a,b,color:col})
+ const part=(type:string,...pins:string[])=>c.parts.push({id:String(c.parts.length+1),type,pins,value:kinds[type][2]})
+ const led=(n:number,i:number)=>{wire('GP'+n,'A'+i);part('res','C'+i,'C'+(i+2));part('led','E'+(i+2),'F'+(i+2));wire('GND','J'+(i+2),'#344459')}
+ const button=(n:number)=>{wire('GP'+n,'A25');part('button','E25','F25');wire('GND','J25','#344459')}
+ const buzz=()=>{wire('GP15','A22');part('buzz','E22','F22');wire('GND','J22','#344459')}
+ if(index===0||index===1)led(0,8)
+ if(index===1)button(1)
+ if(index===2){for(let i=0;i<6;i++)led(i,i*4+1);button(6)}
+ if(index===3||index===4)buzz()
+ if(index===3)for(const [i,n] of [[5,27],[13,26]]){wire('3V3','A'+i,'#e34d50');part('ldr','C'+i,'C'+(i+2));wire('GP'+n,'A'+(i+2));part('res','E'+(i+2),'H'+(i+2));c.parts.at(-1)!.value=10000;wire('GND','J'+(i+2),'#344459')}
+ if(index===5){part('tm','E10','E11','E12','E13');['3V3','GND','GP16','GP17'].forEach((a,i)=>wire(a,'A'+(10+i),['#e34d50','#344459'][i]))}
+ return {name:titles[index],circuit:c,code:samples[index]}
+}
+export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt']
+const samples=[
+`from machine import Pin
+from time import sleep_ms
+
+majak = Pin(0, Pin.OUT)
+
+while True:
+    majak.on()
+    sleep_ms(500)
+    majak.off()
+    sleep_ms(500)`,
+`from machine import Pin
+from time import sleep_ms
+led = Pin(0, Pin.OUT)
+start = Pin(1, Pin.IN, Pin.PULL_UP)
+def pismeno(delka):
+    for i in range(3):
+        led.on()
+        sleep_ms(delka)
+        led.off()
+        sleep_ms(150)
+    sleep_ms(300)
+while True:
+    if start.value() == 0:
+        pismeno(150)
+        pismeno(450)
+        pismeno(150)
+        sleep_ms(600)
+    sleep_ms(20)`,
+`from machine import Pin
+from time import sleep_ms
+from random import randint
+${Array.from({length:6},(_,i)=>'led_'+(i+1)+' = Pin('+i+', Pin.OUT)').join('\n')}
+kostka = [led_1, led_2, led_3, led_4, led_5, led_6]
+start = Pin(6, Pin.IN, Pin.PULL_UP)
+while True:
+    if start.value() == 0:
+        hod = randint(1, 6)
+        print(hod)
+        for i in range(6):
+            kostka[i].value(i < hod)
+        sleep_ms(500)
+    sleep_ms(20)`,
+`from machine import Pin, ADC, PWM
+from time import sleep_ms
+zvuk = PWM(Pin(15))
+svetlo = ADC(Pin(27))
+uroven = ADC(Pin(26))
+def prepocet(x, dolni, horni):
+    return int(dolni + x * (horni - dolni) / 65535)
+while True:
+    vyska = prepocet(svetlo.read_u16(), 200, 2000)
+    zvuk.freq(vyska)
+    zvuk.duty_u16(prepocet(uroven.read_u16(), 0, 32768))
+    print(vyska)
+    sleep_ms(100)`,
+`from machine import Pin, PWM
+from time import sleep_ms
+zvuk = PWM(Pin(15))
+E4 = 330
+G4 = 392
+C4 = 262
+D4 = 294
+melodie = [(E4,300),(E4,300),(E4,600),(E4,300),(E4,300),(E4,600),(E4,150),(G4,150),(C4,450),(D4,150),(E4,1200)]
+def ton(frekvence, delka):
+    zvuk.freq(frekvence)
+    zvuk.duty_u16(32768)
+    sleep_ms(delka)
+    zvuk.duty_u16(0)
+    sleep_ms(25)
+for frekvence, delka in melodie:
+    ton(frekvence, delka)`,
+`from machine import Pin
+from tm1637 import TM1637
+from time import sleep_ms
+displej = TM1637(clk=Pin(16), dio=Pin(17))
+displej.brightness(5)
+for i in range(10):
+    displej.number(i)
+    sleep_ms(400)
+displej.scroll("AHOJ PICO", delay=250)`,'']

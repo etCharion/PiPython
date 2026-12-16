@@ -1,0 +1,172 @@
+import React,{useEffect,useMemo,useRef,useState} from 'react'
+import {createRoot} from 'react-dom/client'
+import {example,titles,analyze,inputs,Project,kinds} from './model'
+import {Pico} from './device'
+import {defs,checks,traced,imports,inspect} from './python'
+import {Editor,Help} from './Editor'
+import {Board} from './Board'
+import {Blocks} from './Blocks'
+import './style.css'
+
+function download(name:string,data:any){
+ const url=URL.createObjectURL(new Blob([data]))
+ const a=document.createElement('a');a.download=name;a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
+}
+const bytes=(s:string)=>new TextEncoder().encode(s)
+function App(){
+ const [p,set]=useState<Project>(()=>example(0))
+ const [mode,modeSet]=useState('Bloky'),[right,panel]=useState('Zapojení'),[tab,show]=useState('Terminál')
+ const [ver,reload]=useState(1),[focus,select]=useState<any>(),[log,write]=useState(''),[status,statusSet]=useState('Odpojeno')
+ const [active,runSet]=useState(false),[paused,pauseSet]=useState(false),[speed,rate]=useState(1),[trace,traceSet]=useState({line:0,vars:''})
+ const [out,outputs]=useState<any>({}),[usb,list]=useState<string[]>([]),[dialog,modal]=useState(''),[wide,expand]=useState(false),[collapsed,collapse]=useState(false)
+ const file=useRef<HTMLInputElement>(null),lib=useRef<HTMLInputElement>(null),dirty=useRef(false),scroll=useRef<HTMLPreElement>(null)
+ const worker=useRef<Worker|null>(null),audio=useRef<AudioContext|null>(null),voices=useRef(new Map<string,[OscillatorNode,GainNode]>())
+ const append=(s:string)=>write(prev=>(prev+s+'\n').slice(-16000))
+ const pico=useMemo(()=>new Pico(s=>write(prev=>(prev+s.replaceAll('\x04','')+(s.endsWith('\n')?'':'\n')).slice(-16000)),statusSet),[])
+ const connected=status==='Připojeno'
+ const analysis=useMemo(()=>analyze(p.circuit,p.code),[p.circuit,p.code])
+ const warnings=useMemo(()=>[...checks(p.code),...analysis.errors],[analysis])
+ const lastValid=useRef(p)
+ const invalid=useMemo(()=>!!inspect(p.code).errors.length,[p.code]);if(!invalid)lastValid.current=p
+ useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(dirty.current){e.preventDefault();e.returnValue=true}}
+ window.addEventListener('beforeunload',warn);return ()=>window.removeEventListener('beforeunload',warn)},[])
+ useEffect(()=>{if(scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight},[log])
+ useEffect(()=>{worker.current?.postMessage({values:inputs(analysis.links),speed})},[analysis,speed])
+ useEffect(()=>{
+ const ctx=audio.current
+ if(!ctx)return
+ for(const [id,[osc,gain]] of voices.current){gain.gain.value=0;if(!active){osc.stop();voices.current.delete(id)}}
+ if(active&&!paused)for(const {pin,p:part,valid} of analysis.links){
+ if(part.type!=='buzz'||!valid||!out[pin]?.duty)continue
+ if(!voices.current.has(part.id)){
+ const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='square';osc.connect(gain);gain.connect(ctx.destination);gain.gain.value=0;osc.start();voices.current.set(part.id,[osc,gain])
+ }
+ const [osc,gain]=voices.current.get(part.id)!
+ osc.frequency.value=Math.min(18000,Math.max(1,out[pin].hz||440))
+ gain.gain.value=.055*Math.sin(Math.PI*out[pin].duty/65535)
+ }
+ },[out,analysis,active,paused])
+ function stop(clear=true){
+ worker.current?.terminate();worker.current=null;runSet(false);pauseSet(false)
+ if(clear){outputs({});traceSet({line:0,vars:''})}
+ if(pico.running)void attempt(()=>pico.stop())
+ }
+ async function attempt(fn:()=>Promise<any>){
+ try{await fn()}catch(e:any){if(e.name==='NotFoundError')return;append('⚠ '+e.message);show('Terminál');collapse(false);modal('')}
+ }
+ function simulate(){
+ stop();show('Terminál');collapse(false);write('▶ Simulace · '+p.name+'\n')
+ const ctx=audio.current??=new AudioContext();void ctx.resume()
+ const w=worker.current=new Worker(new URL('./sim.worker.js',import.meta.url),{type:'module'})
+ if(!('Suspending' in WebAssembly)){append('Pro simulaci použij aktuální Chrome nebo Edge s podporou WebAssembly JSPI.');stop();return}
+ const {code,map}=traced(p.code)
+ runSet(true)
+ w.onerror=e=>{append('Chyba simulátoru: '+e.message);stop(false)}
+ w.onmessage=({data:{kind,data}})=>{
+ if(worker.current!==w)return
+ if(kind==='log')append(String(data))
+ if(kind==='trace')traceSet({line:map[data.line-1]||data.line,vars:String(data.vars)})
+ if(kind==='out')outputs(prev=>({...prev,[data.pin]:{...prev[data.pin],[data.type]:data.value}}))
+ if(kind==='error'){
+ const msg=String(data).replace(/main.py", line (\d+)/g,(_,n)=>'main.py", řádek '+(map[+n-1]||n))
+ append(msg);show('Terminál');stop(false)
+ const n=Number([...msg.matchAll(/řádek (\d+)/g)].at(-1)?.[1]);if(n){select({line:n,code:p.code.split('\n')[n-1]});traceSet({line:n,vars:''})}
+ }
+ if(kind==='done'){append('✓ Program skončil.');stop(false)}
+ }
+ w.postMessage({code,base:new URL('./',document.baseURI).href,values:inputs(analysis.links),speed})
+ }
+ function modify(data:Partial<Project>){dirty.current=true;set(prev=>({...prev,...data}))}
+ function text(code:string){modify({code,layout:undefined});if(!inspect(code).errors.length)reload(x=>x+1)}
+ function switchMode(m:string){
+ if(m==='Bloky'&&inspect(p.code).errors.length){show('Chyby');collapse(false);return}
+ modeSet(m)
+ }
+ function replace(next:Project){
+ if(dirty.current&&!confirm('Otevřením se zahodí neuložené změny. Pokračovat?'))return
+ stop();dirty.current=false;set(next);lastValid.current=next;reload(x=>x+1);select(undefined);modeSet(inspect(next.code).errors.length?'Python':'Bloky');modal('');write('');panel('Zapojení')
+ }
+ function open(name:string,source:string){
+ if(name.endsWith('.py'))return replace({name:name.slice(0,-3),code:source.replace(/\r\n/g,'\n'),circuit:{parts:[],wires:[]}})
+ const data=JSON.parse(source)
+ if(data.format!==1||typeof data.name!=='string'||typeof data.code!=='string'||!Array.isArray(data.circuit?.parts)||!Array.isArray(data.circuit?.wires)||data.circuit.parts.some(x=>!Object.hasOwn(kinds,x.type)||x.pins?.length!==kinds[x.type][1].length||!x.pins.every(id=>typeof id==='string'))||data.circuit.wires.some(w=>typeof w.a!=='string'||typeof w.b!=='string'))throw Error('Neplatný projekt b(M)acke the Pie.')
+ replace(data)
+ }
+ const projectText=()=>JSON.stringify({...p,format:1},null,2)
+ const save=()=>{download(p.name+'.pipython',projectText());dirty.current=false;modal('')}
+ const files=async()=>list(await pico.files())
+ const send=(action:string)=>attempt(async()=>{
+ modal('');collapse(false);show('Terminál')
+ if(!connected)throw Error('Nejprve připoj Pico.')
+ if(pico.running)await pico.stop()
+ if(action==='project'){
+ if((await pico.files()).includes('projekt.pipython')&&!confirm('Přepsat projekt.pipython na Pico?'))return
+ await pico.upload('projekt.pipython',bytes(projectText()));dirty.current=false;return
+ }
+ await pico.compile(p.code)
+ if(action==='compile'){append('✓ MicroPython kód úspěšně zkompiloval.');return}
+ if(warnings.length&&!confirm(warnings.join('\n')+'\nPokračovat na fyzickém Pico?'))return
+ await pico.dependencies(p.code)
+ if(action==='run'){stop();await pico.raw(p.code,true)}
+ else{
+ if((await pico.files()).includes('main.py')&&!confirm('Přepsat main.py na Pico? Při dalším startu se spustí nový program.'))return
+ await pico.upload('main.py',bytes(p.code))
+ }
+ })
+ const btn=(s:string,selected:string,fn:any)=><button key={s} className={s===selected?'selected':''} onClick={()=>fn(s)}>{s}</button>
+ return <main>
+ <header><button className="brand" onClick={()=>modal('Projekt')}><img src="./pie.png" alt=""/><strong>b<em>(M)</em>acke <span>the Pie</span></strong></button>
+ <button className="project" onClick={()=>modal('Projekt')}>{p.name} ▾</button>
+ <button title="Stáhnout celý projekt" onClick={save}>↓ Uložit</button>
+ <div className="spacer"/>
+ <button className="primary" onClick={()=>{if(!active)simulate();else{worker.current?.postMessage({paused:!paused});pauseSet(!paused)}}}>{active?paused?'▶ Pokračovat':'Ⅱ Pauza':'▶ Simulovat'}</button>
+ {active&&<><button title="Krok" onClick={()=>{pauseSet(true);worker.current?.postMessage({step:true})}}>↦</button><select value={speed} onChange={e=>rate(+e.target.value)}>{[.25,.5,1,2,4].map(v=><option key={v} value={v}>{v}×</option>)}</select></>}
+ <button title="Zastavit" onClick={()=>stop()} className="stop">■</button>
+ <button onClick={()=>modal('Pico W')} className="usb">⤒ Nahrát</button>
+ <button className="connect" onClick={()=>modal('Pico W')}><i style={{background:connected?'#1bb888':'#9aaabd'}}/>{connected?'Pico W':'Připojit Pico'}</button>
+ </header>
+ <section className={'work '+(wide?'wide':'')}>
+ <section className="left"><nav>{['Bloky','Python','Vedle sebe'].map(s=>btn(s,mode,switchMode))}<div className="spacer"/><small>{active?'● Běží simulace':'MicroPython'}</small></nav>
+ <div className={"editors"+(invalid?" invalid":"")}>
+ <Blocks visible={mode!=='Python'} project={lastValid.current} change={(code,layout)=>{if(!invalid)modify({code,layout})}} version={ver} select={select} line={active||trace.line?trace.line:focus?.line} />
+ {mode!=='Bloky'&&<Editor code={p.code} change={text} focus={focus}/>}
+ </div>
+ {focus?.code&&<div className="snippet"><code>{focus.code}</code><span>{defs[focus.id]?.help}</span><button onClick={()=>select(undefined)}>×</button></div>}
+ </section>
+ <aside><nav>{['Zapojení','Nápověda'].map(s=>btn(s,right,panel))}<div className="spacer"/><button title="Zvětšit panel" onClick={()=>expand(!wide)}>{wide?'↙':'⛶'}</button></nav>
+ {right==='Zapojení'?<Board key={p.name} circuit={p.circuit} change={circuit=>modify({circuit})} analysis={analysis} out={out} active={active}/>:<Help insert={s=>{const code=(p.code+'\n'+s).trim();text(imports(code).concat(code).join('\n'));expand(false)}}/>}
+ </aside></section>
+ <footer className={collapsed?'closed':''}><nav>{['Terminál','Chyby','Proměnné','Diagnostika'].map(s=>btn(s==='Chyby'&&warnings.length?s+' ('+warnings.length+')':s,tab==='Chyby'&&warnings.length?tab+' ('+warnings.length+')':tab,(n:string)=>{show(n.split(' ')[0]);collapse(false)}))}<div className="spacer"/><button onClick={()=>write('')}>Vyčistit</button><button onClick={()=>collapse(!collapsed)}>{collapsed?'▴':'▾'}</button></nav>
+ {!collapsed&&<><pre ref={scroll}>{tab==='Terminál'?log||'› Připraveno. Spusť simulaci nebo připoj Pico přes USB.':tab==='Chyby'?warnings.join('\n')||'Bez zjištěných chyb.':tab==='Proměnné'?trace.vars||'Spusť simulaci.':status+' · '+(navigator.serial?'Web Serial je dostupné.':'USB vyžaduje Chrome nebo Edge na HTTPS.')+'\nPokud chybí port, zkontroluj datový USB kabel, zavři Thonny a ověř školní oprávnění.\nPokud Pico vidíš jako disk RPI-RP2, nainstaluj MicroPython pomocí průvodce Připojit Pico.'}</pre>
+ {tab==='Terminál'&&connected&&<form onSubmit={e=>{e.preventDefault();const input=e.currentTarget.elements.namedItem('cmd') as HTMLInputElement;const s=input.value;input.value='';void attempt(async()=>{if(pico.running)await pico.stop();await pico.send(s+'\r')})}}><input name="cmd" placeholder=">>> Příkaz do Pico"/></form>}</>}
+ </footer>
+ <input hidden ref={file} type="file" accept=".pipython,.py" onChange={e=>{const f=e.target.files?.[0];if(f)void attempt(async()=>open(f.name,await f.text()));e.target.value=''}}/>
+ <input hidden ref={lib} type="file" accept=".py,.mpy" onChange={e=>{const f=e.target.files?.[0];if(f)void attempt(async()=>{if(usb.includes(f.name)&&!confirm('Přepsat '+f.name+'?'))return;await pico.upload(f.name,new Uint8Array(await f.arrayBuffer()));await files()});e.target.value=''}}/>
+ {dialog&&<div className="shade" onMouseDown={e=>{if(e.target===e.currentTarget)modal('')}}><section className="modal">
+ <button style={{float:'right'}} onClick={()=>modal('')}>×</button><h2>{dialog}</h2>
+ {dialog==='Projekt'?<>
+ <div className="photo"><img src="./pie.png" alt=""/><strong>b(M)acke the Pie</strong></div><label>Název projektu<input value={p.name} onChange={e=>modify({name:e.target.value})}/></label>
+ <p>Pracuješ bez účtu. Před zavřením stránky stáhni celý projekt včetně zapojení.</p>
+ <button className="primary" onClick={save}>Stáhnout projekt</button><button onClick={()=>download(p.name+'.py',p.code)}>Stáhnout .py</button><button onClick={()=>file.current?.click()}>Otevřít z PC</button>
+ <h4>Ukázky a nový projekt</h4>{titles.map((s,i)=><button key={i} onClick={()=>replace(example(i))}>{s}</button>)}
+ </>:<>
+ <p>{status} · Pico W / WH</p>
+ {!connected?<button className="primary" onClick={()=>attempt(async()=>{await pico.connect();await files()})}>Vybrat USB port</button>:<>
+ <button className="primary" onClick={()=>send('run')}>Spustit na Pico</button>
+ <button onClick={()=>send('compile')}>Ověřit kompilaci</button>
+ <button onClick={()=>send('save')}>Uložit main.py</button>
+ <button onClick={()=>send('project')}>Uložit celý projekt na Pico</button>
+ <button onClick={()=>attempt(()=>pico.close())}>Odpojit</button>
+ <h4>Soubory a knihovny</h4><button onClick={()=>attempt(files)}>Obnovit</button><button onClick={()=>lib.current?.click()}>Přidat .py / .mpy</button>
+ {usb.map(name=><div key={name}>{name} {/\.(py|pipython)$/.test(name)&&<button onClick={()=>attempt(async()=>open(name,new TextDecoder().decode(await pico.read(name))))}>Otevřít</button>}<button onClick={()=>attempt(async()=>download(name,await pico.read(name)))}>↓</button><button onClick={()=>attempt(async()=>{if(confirm('Smazat '+name+' z Pico?')){await pico.raw('import os\nos.remove('+JSON.stringify(name)+')');await files()}})}>×</button></div>)}
+ </>}
+ <h4>První instalace a aktualizace</h4>
+ <ol><li>Zálohuj soubory. Odpoj Pico a připoj ho se stisknutým BOOTSEL.</li><li>Stáhni stabilní <a href="https://micropython.org/download/RPI_PICO_W/" target="_blank" rel="noreferrer">firmware UF2 pro Pico W</a>.</li><li>Zkopíruj UF2 na jednotku RPI-RP2. Po restartu vyber USB port.</li></ol>
+ {connected&&<button onClick={()=>attempt(async()=>{if(confirm('Restartovat do režimu BOOTSEL?'))await pico.raw('import machine\nmachine.bootloader()',true)})}>Restart do BOOTSEL</button>}
+ <p>Pokud se port neukáže, zkus datový kabel a zavři Thonny. Na Chromebooku může připojení omezovat školní správa.</p>
+ </>}
+ </section></div>}
+ </main>
+}
+if(import.meta.env.PROD&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn)
+createRoot(document.getElementById('root')!).render(<App/>)
