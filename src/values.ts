@@ -2,7 +2,7 @@ import * as B from 'blockly/core'
 import { parser } from '@lezer/python'
 import { defs, groups, render } from './python'
 
-import { setupMain, conditionShape, collectionShape, collectionCode, testCode } from './shapes'
+import { applyContents, setupMain, conditionShape, collectionShape, collectionCode, testCode } from './shapes'
 
 export const categories = [
   ['Importy knihoven', '#52647a'], ['Připojení komponent', groups.Komponenty],
@@ -51,6 +51,7 @@ const targets: Record<string, [number, string]> = {
   analog: [1, 'adc'],
   freq: [0, 'pwm'],
   duty: [0, 'pwm'],
+  percent: [0, 'pwm'],
 }
 const labels = {
   wifi_station: 'Wi-Fi stanice',
@@ -79,6 +80,7 @@ const modules = {
   machine: ['Pin', 'ADC', 'PWM', 'Pin, ADC, PWM', 'Pin, PWM', 'Pin, ADC', 'I2C', 'SPI', 'UART', 'Timer'],
   time: ['sleep', 'sleep_ms', 'sleep, sleep_ms', 'ticks_ms', 'ticks_diff'],
   network: ['WLAN'],
+  wifi_config: ['SSID, PASSWORD'],
   random: ['randint', 'choice', 'random', 'uniform'],
   tm1637: ['TM1637'],
   math: ['sqrt', 'pi', 'sin', 'cos'],
@@ -108,8 +110,8 @@ export function symbols(w: B.Workspace) {
   const idx: Index = new Map()
   for (const b of w.getAllBlocks(false)) {
     const id = kind(b)
-    if (!named.includes(id) && !['range', 'for'].includes(id)) continue
-    for (const name of String(b.getFieldValue('f0') || '')
+    if (!named.includes(id) && !['range', 'rangeStep', 'pairs', 'for'].includes(id)) continue
+    for (const name of String(id === 'pairs' ? [b.getFieldValue('f0'), b.getFieldValue('f1')].join(',') : b.getFieldValue('f0') || '')
       .split(',')
       .map((x) => x.trim())) {
       if (!name || !isName(name)) continue
@@ -217,7 +219,9 @@ export function slot(id: string, i: number) {
   )
     return ''
   if (id === 'button' && i === 2) return ''
-  if (['range', 'for'].includes(id) && !i) return ''
+  if (id === 'pairs' && i < 2) return ''
+  if (['range', 'rangeStep', 'for'].includes(id) && !i) return ''
+  if (id === 'tm_pair' && i || ['tm_scrollDelay','tm_segments'].includes(id) && i === 2) return 'Number'
   if ((id.startsWith('tm_') && i === 0) || targets[id]?.[0] === i) return ''
   if (['if', 'elif', 'while', 'wifi_active', 'write'].includes(id)) return 'Boolean'
   if (
@@ -236,6 +240,8 @@ export function slot(id: string, i: number) {
       'ticks',
       'diff',
       'range',
+      'rangeStep',
+      'percent',
       'increase',
     ].includes(id)
   )
@@ -252,6 +258,21 @@ type Shape = { op: string; name: string; args: string[]; color?: string; output?
 const methodTarget = (name: string) => name === 'value' ? 'button' : name === 'read_u16' ? 'adc' : 'wifi_station'
 function defineValue(b: B.Block, s: Shape) {
   const { op, name, args, output = true } = s
+  if (op === 'call' && b.getInput('callEnd')) {
+    ;(b as any).shape = s
+    for (let i = args.length; b.getInput('a' + i); i++) b.removeInput('a' + i)
+    args.forEach((v, i) => {
+      const key = 'a' + i
+      if (!b.getInput(key)) {
+        b.appendValueInput(key)
+        b.moveInputBefore(key, 'callEnd')
+      }
+      const input = b.getInput(key)!
+      if (input.fieldRow.length) input.removeField('label' + i)
+      if (v) input.appendField(new B.FieldLabel(v), 'label' + i)
+    })
+    return
+  }
   if (op === 'collection' && b.getInput('open')) return collectionShape(b, s)
   ;(b as any).shape = s
   b.setTooltip(({symbol: 'Přečte aktuální hodnotu pojmenovaného objektu.', call: 'Zavolá funkci s hodnotami v závorkách.',
@@ -267,14 +288,30 @@ function defineValue(b: B.Block, s: Shape) {
     b.setNextStatement(true)
   }
   b.setInputsInline(true)
-  if (op === 'collection') collectionShape(b, s)
+  if (op === 'builtin') {
+    args.forEach((label, i) => addInput(b, 'a' + i,
+      name === 'not' ? 'Boolean' : ['randint', 'uniform'].includes(name) ? 'Number' : 'Any', label))
+    b.setTooltip({
+      get: 'Přečte klíč ze slovníku. Když chybí, vrátí náhradní hodnotu.',
+      not: 'Obrátí pravdu na nepravdu a naopak.',
+      randint: 'Vybere celé číslo včetně obou mezí.',
+      uniform: 'Vybere desetinné číslo mezi zadanými mezemi.',
+      ticks_ms: 'Časovou značku porovnej pomocí ticks_diff.',
+      ticks_diff: 'Uplynulý čas v milisekundách od uložené značky.',
+    }[name] || name)
+    if (!args.length) b.appendDummyInput().appendField('čas v ms')
+  }
+  else if (op === 'collection') collectionShape(b, s)
   else if (op === 'boolean') b.appendDummyInput().appendField(name)
   else if (op === 'symbol') {
     b.appendDummyInput().appendField(new B.FieldLabelSerializable(name), 'name')
   } else if (op === 'call') {
     b.appendDummyInput().appendField(new B.FieldLabelSerializable(name), 'name').appendField('(')
-    args.forEach((v, i) => addInput(b, 'a' + i, 'Any', v))
-    b.appendDummyInput().appendField(')')
+    args.forEach((v, i) => {
+      const input = b.appendValueInput('a' + i)
+      if (v) input.appendField(new B.FieldLabel(v), 'label' + i)
+    })
+    b.appendDummyInput('callEnd').appendField(')')
   } else if (op === 'method') {
     const input = b.appendDummyInput()
     if (name === 'isconnected') input.appendField('je připojena')
@@ -321,8 +358,9 @@ export function initBlocks() {
     saveExtraState() {
       return this.shape
     },
-    loadExtraState(s: Shape) {
-      defineValue(this, s)
+    loadExtraState({contents, ...s}) {
+      defineValue(this, s as Shape)
+      applyContents(this, contents)
     },
   }
   for (const check of ['Boolean', 'Number', 'Any']) {
@@ -372,6 +410,12 @@ export function initBlocks() {
           txt = ''
         }
         if (txt.trim()) this.appendDummyInput('tail').appendField(txt.trim())
+        if (id === 'ms' || id === 'sec') {
+          this.removeInput('tail')
+          this.appendDummyInput('unit').appendField(new B.FieldDropdown(
+            id === 'ms' ? [['ms', 'ms'], ['s', 'sec']] : [['s', 'sec'], ['ms', 'ms']]
+          ), 'unit')
+        }
         if (d.body) this.appendStatementInput('body')
         if (['if', 'while', 'elif'].includes(id)) conditionShape(this, { terms: [0], otherwise: false })
         this.setInputsInline(true)
@@ -381,15 +425,20 @@ export function initBlocks() {
         this.setTooltip(d.help + '\n' + render(d))
       },
       saveExtraState() { return this.form || this.shape || null },
-      loadExtraState(s) {
-        if (s.terms && ['if', 'while', 'elif'].includes(id)) conditionShape(this, s)
+      loadExtraState({contents, ...s}) {
+        if (s.terms && ['if', 'while', 'elif'].includes(id)) conditionShape(this, {terms: s.terms, otherwise: s.otherwise})
+        if (s.op === 'collection' && id === 'print') {
+          if (this.getInput('f0')) this.removeInput('f0')
+          collectionShape(this, s as Shape)
+        }
         if (s.op === 'collection' && ['list', 'dict'].includes(id)) {
           if (!this.getInput('open')) {
             for (const input of this.inputList.slice(1)) this.removeInput(input.name)
             this.getInput('field0').appendField(id === 'dict' ? '= slovník' : '= seznam')
           }
-          collectionShape(this, s)
+          collectionShape(this, s as Shape)
         }
+        applyContents(this, contents)
       },
     }
   }
@@ -511,7 +560,7 @@ export function codeOf(b: B.Block | null, missing?: Set<string>): string {
   const shape = (b as any).shape
   if (shape?.op === 'collection') {
     const code = collectionCode(shape, read)
-    if (id === 'value') return code
+    if (id === 'value' || id === 'print') return code
     const name = b.getFieldValue('f0')
     if (!name) missing?.add(b.id)
     return (name || '___') + ' = ' + code
@@ -522,6 +571,12 @@ export function codeOf(b: B.Block | null, missing?: Set<string>): string {
     const s: Shape = (b as any).shape,
       name = b.getFieldValue('name')
     if (s.op === 'method') return name + '.' + s.name + '()' + (s.name === 'ifconfig' ? '[0]' : '')
+    if (s.op === 'builtin') {
+      if (s.name === 'get') return '(' + read('a0') + ').get(' + read('a1') + ', ' + read('a2') + ')'
+      if (s.name === 'not') return '(not (' + read('a0') + '))'
+      if (s.name === 'ticks_diff') return 'ticks_diff(ticks_ms(), ' + read('a0') + ')'
+      return s.name + '(' + s.args.map((_, i) => read('a' + i)).join(', ') + ')'
+    }
     if (s.op === 'choice') return 'choice(' + read('a0') + ')'
     if (s.op === 'symbol') return name
     if (s.op === 'item') return read('a0') + '[' + read('a1') + ']'
@@ -531,7 +586,7 @@ export function codeOf(b: B.Block | null, missing?: Set<string>): string {
     }
     return name + '(' + s.args.map((_, i) => read('a' + i)).join(', ') + ')'
   }
-  const d = defs[id]
+  const d = defs[id === 'ms' || id === 'sec' ? b.getFieldValue('unit') : id]
   return render(
     d,
     d.defaults.map((_, i) => {
@@ -593,7 +648,11 @@ export function palette(group: string, query: string, idx: Index) {
       push(expression(name + '.' + method + '()'))
   }
   const wifi = [...idx.values()].find((x) => x.id === 'wifi_station')?.name || 'wifi'
-  if (!query && group === 'Wi-Fi') push(state('wifi_station', ['']))
+  if (!query && group === 'Wi-Fi') {
+    push(state('wifi_station', ['']))
+    push(state('import', ['wifi_config', 'SSID, PASSWORD']))
+    push(state('wifi_connect', [wifi, 'SSID', 'PASSWORD']))
+  }
   if (include('Wi-Fi', 'stav připojení isconnected ' + wifi)) push(expression(wifi + '.isconnected()'))
   if (include('Wi-Fi', 'IP adresa ifconfig ' + wifi)) push(expression(wifi + '.ifconfig()[0]'))
   if (include('Matematika', 'náhodný výběr ze seznamu choice')) push(expression('choice(seznam)'))
@@ -606,17 +665,33 @@ export function palette(group: string, query: string, idx: Index) {
     push(choice)
   }
   for (const [id, d] of Object.entries(defs)) {
-    if (['call', 'elif', 'else'].includes(id) || !include(category(id), d.group + ' ' + d.title + d.help + d.pattern + (id === 'if' ? ' jinak elif else' : ''))) continue
+    if ((!query && id === 'sec') || ['call', 'elif', 'else', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) || !include(category(id), d.group + ' ' + d.title + d.help + d.pattern + (id === 'if' ? ' jinak elif else' : ''))) continue
     const a = d.defaults.map((v, i) => (slot(id, i) ? '' : v))
     const ref = id.startsWith('tm_') ? ([0, 'tm'] as [number, string]) : targets[id]
     if (ref) a[ref[0]] = [...idx.values()].find((x) => x.id === ref[1])?.name || a[ref[0]]
     if (named.includes(id)) a[0] = ''
     if (id === 'def') a[1] = ''
     if (id === 'wifi_active') a[1] = 'True'
+    if (id === 'rangeStep') { a[1] = '0'; a[3] = '1' }
     if (id === 'list' || id === 'dict') {
       const args = id === 'list' ? [''] : ['', '']
       push({ ...value({ op: 'collection', name: id, args }, args), type: 'pi_' + id, fields: { f0: '' } })
     } else push(state(id, a))
+  }
+  if (include('Další Python', 'vypiš více hodnot oddělovač print sep')) {
+    push({ type: 'pi_print', extraState: { op: 'collection', name: 'print', args: ['', ''] },
+      inputs: { a0: argument(''), a1: argument(''), separator: argument('" "') } })
+  }
+  for (const [name, groupName, args, check] of [
+    ['get', 'Kontejnery', ['slovník', 'klíč', 'jinak'], ''],
+    ['not', 'Podmínky', ['neplatí'], 'Boolean'],
+    ['randint', 'Matematika', ['náhodně celé od', 'do'], 'Number'],
+    ['uniform', 'Matematika', ['náhodně desetinné od', 'do'], 'Number'],
+    ['ticks_ms', 'Čas', [], 'Number'],
+    ['ticks_diff', 'Čas', ['uplynulo v ms od'], 'Number'],
+  ] as [string, string, string[], string][]) {
+    if (include(groupName, name + ' ' + args.join(' ')))
+      push(value({ op: 'builtin', name, args, check, color: groups[groupName] || colors.dict }, args.map(() => '')))
   }
   for (const id of ['list', 'dict']) {
     if (include('Kontejnery', id === 'list' ? 'hodnota seznam' : 'hodnota slovník')) {
@@ -625,7 +700,7 @@ export function palette(group: string, query: string, idx: Index) {
     }
   }
   if (!query) {
-    const order = ['pi_set', 'pi_increase', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if']
+    const order = ['pi_set', 'pi_increase', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if', 'pi_ms', 'pi_range']
     const rank = item => order.includes(item.type) ? order.indexOf(item.type) : order.length
     items.sort((a, b) => rank(a) - rank(b))
   }

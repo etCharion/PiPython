@@ -9,20 +9,26 @@ Aktualizováno 16. 12. 2026. Úkoly zpracovávej shora dolů podle priority. Př
 3. Doplnit měřítko zapojení a Wi-Fi (stanice, připojení, stav, adresa, odpojení, simulace bez sítě). Ověřit generování, soubory a použití myší v Chrome.
 4. Další MicroPython po školním ověření: nejprve ukázka neblokujícího časování se stávajícími ticks_ms a ticks_diff, rozsahy s krokem, iterace přes dvojice a bezpečné čtení slovníku. Pak I²C a senzory, nakonec události a asynchronní úlohy. Pro každou variantu ověřit typy, výchozí hodnoty, prázdné vstupy, knihovnu, simulaci a příklad na desce.
 
-**Výsledek 16. 12. 2026.** [Tvary bloků](src/shapes.ts), [knihovna](src/values.ts), [tok programu](src/flow.ts) a [měřítko zapojení](src/Board.tsx) jsou připravené lokálně. Node 24, 42 testů a produkční sestavení prošly. [Smoke](smoke.mjs) ověřil sbalení, přiblížení, simulaci včetně Wi-Fi a offline režim. [Journey](journey.mjs) ověřil přetažení True, rozšíření větví, seznam a slovník, Zpět a Znovu, nápovědu a šipky. Chrome ve Windows včetně 1024 × 720 s terminálem a skrytým zapojením. Ověřená jsou simulovaná gesta kolečka, nikoli fyzický touchpad ani Pico. Verze nebyla nasazená.
+**Výsledek 16. 12. 2026.** [Tvary bloků](src/shapes.ts), [knihovna](src/values.ts), [tok programu](src/flow.ts) a [měřítko zapojení](src/Board.tsx) jsou připravené lokálně. Node 24, 42 testů a produkční sestavení prošly. [Smoke](smoke.mjs) ověřil sbalení, přiblížení, simulaci včetně Wi-Fi a offline režim. [Journey](journey.mjs) ověřil přetažení True, rozšíření větví, seznam a slovník, Zpět a Znovu, nápovědu a šipky. Chrome ve Windows včetně 1024 × 720 s terminálem a skrytým zapojením. Ověřená jsou simulovaná gesta kolečka, nikoli fyzický touchpad ani Pico. [Vydání první etapy](https://github.com/etCharion/PiPython/actions/runs/49854358360) pro 2d679e5 uspělo. Obě kontroly prošly i na GitHub Pages.
 
-**Omezení a další krok.** Starší uložené plochy ponechávají původní rozložení. Převod Pythonu zatím může zobrazit samostatné elif a else. Ověřit s žáky čitelnost hustých návratových šipek a práci na Chromebooku, potom doplnit odebírání jednotlivých položek a větví. Wi-Fi ověřit na skutečné desce mimo sdílený projekt.
+**Omezení a další krok.** Starší uložené plochy ponechávají původní rozložení. Převod Pythonu zatím může zobrazit samostatné elif a else. Ověřit s žáky čitelnost hustých návratových šipek a práci na Chromebooku, potom vyhodnotit ovládání jednotlivých položek a větví. Wi-Fi ověřit na skutečné desce mimo sdílený projekt.
 
-### Plán variant příkazů
+### Druhá etapa (Codex, implementace a lokální ověření dokončeny)
 
-| Skupina | Další krok | Ověření |
+[Úpravy tvarů](src/shapes.ts) podporují odebrání vybrané větve, podmínky, položky či dvojice a aktualizaci argumentů. [Knihovna](src/values.ts) obsahuje nové varianty z přehledu níže. Přibyly [ukázky](src/model.ts) časování a připojení s limitem. Node 24, 61 testů, sestavení, [smoke](smoke.mjs) a [journey](journey.mjs) prošly. V Chromu na Windows včetně 1024 × 720 ověřeno Zpět, Znovu a opětovné načtení odloženého výrazu.
+
+Další krok po vydání je školní ověření P1. Spustit na Pico W a WH se samostatným wifi_config.py, vyzkoušet neúspěšné připojení, změřit PWM a ověřit displej. Chybí praktické ověření fyzickým touchpadem. Poté pokračovat I²C a senzory.
+
+### Stav variant příkazů
+
+| Skupina | Implementováno | Další ověření |
 | --- | --- | --- |
-| Knihovny a součástky | Nabídnout jen importy vyžadované konkrétní definicí, přidat výběr existující stanice a kontrolu pořadí definic. | Změna názvu, chybějící definice, dva vstupy a jeden výstup. |
-| Kontejnery a funkce | Doplnit odebrání libovolného prvku bez ztráty vložené hodnoty, výběr dle klíče, get s výchozí hodnotou, úpravu počtu argumentů. | Prázdný seznam, duplicitní klíč, Zpět a obnova projektu. |
-| Čtení a ovládání | Sjednotit čtení jako vložený výraz i uložení do proměnné. U PWM oddělit procenta od duty_u16, u displeje rozdělit argumenty podle metody. | Shoda simulace a desky pro hraniční hodnoty. |
-| Čas, smyčky a podmínky | K čekání přidat volbu jednotky, k rozsahu začátek a krok, k logice negaci a odebrání konkrétní větve. | Nulový krok, vnořené větve a jejich návraty. |
-| Matematika | Vedle výběru ze seznamu a možností přidat randint jako hodnotu, desetinný rozsah a kontrolu prázdného výběru. | Stejná dolní a horní mez, jednoprvkový seznam. |
-| Další Python a Wi-Fi | Rozšířit výpis o více vstupů a oddělovač, přidat příklad časového limitu připojení. Před sdílením vyřešit oddělené zadávání hesla. | Výpadek sítě, odpojení, export bez tajných údajů. |
+| Knihovny a součástky | Přednostní nabídka potřebných importů, výběr stanice a kontrola pořadí Wi-Fi příkazů. | Změna názvu, chybějící definice, dva vstupy a jeden výstup. |
+| Kontejnery a funkce | Odebrání libovolného prvku bez ztráty vložené hodnoty, výběr dle klíče, get s výchozí hodnotou, úprava počtu argumentů. | Prázdný seznam, duplicitní klíč, Zpět a obnova projektu. |
+| Čtení a ovládání | Čtení jako výraz, přiřazení do proměnné, PWM v procentech i duty_u16, samostatné vstupy u metod displeje. | Shoda simulace a desky pro hraniční hodnoty. |
+| Čas, smyčky a podmínky | Čekání v ms nebo s, rozsah se začátkem a krokem, iterace přes dvojice, negace a odebrání větve. | Nulový krok, vnořené větve a jejich návraty. |
+| Matematika | Vedle výběru ze seznamu a možností také randint jako hodnota, desetinný rozsah a kontrola prázdného výběru. | Stejná dolní a horní mez, jednoprvkový seznam. |
+| Další Python a Wi-Fi | Výpis s více vstupy a oddělovačem, příklad časového limitu, volitelné oddělení hesla do wifi_config.py. | Výpadek sítě, odpojení, export bez tajných údajů. |
 
 ## 1. Ověření ve škole
 

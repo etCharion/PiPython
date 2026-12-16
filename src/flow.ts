@@ -107,6 +107,43 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
   walk(main)
   const pre = imports(lines.join('\n'))
   const pins = new Map<string, string>()
+  const emptyLists = new Set<string>()
+  for (const id of visited) {
+    const b = w.getBlockById(id)!
+    const k = kind(b)
+    const input = (i: number) => codeOf(b.getInputTargetBlock('f' + i))
+    if (k === 'rangeStep' && Number(input(3)) === 0)
+      issues.push('Krok rozsahu nesmí být nula.')
+    if (k === 'percent' && (Number(input(1)) < 0 || Number(input(1)) > 100))
+      issues.push('Střída v procentech musí být od 0 do 100.')
+    if (k === 'rand' && Number(input(1)) > Number(input(2)))
+      issues.push('Dolní mez náhodného čísla je větší než horní.')
+    if (k === 'list' && codeOf(b).endsWith(' = []')) emptyLists.add(b.getFieldValue('f0'))
+    else if (['set', 'list'].includes(k)) emptyLists.delete(b.getFieldValue('f0'))
+    if (k === 'raw') emptyLists.clear()
+    if (k === 'wifi_station') pins.set(b.getFieldValue('f0'), k)
+    if (k.startsWith('wifi_') && k !== 'wifi_station' && pins.get(b.getFieldValue('f0')) !== 'wifi_station')
+      issues.push('Nejdřív vytvoř stanici Wi-Fi s názvem ' + b.getFieldValue('f0') + '.')
+    const validate = (node: B.Block) => {
+      const shape = (node as any).shape
+      const arg = (i: number) => codeOf(node.getInputTargetBlock('a' + i))
+      if (shape?.op === 'choice' && (['[]', '()', '""', "''"].includes(arg(0)) || emptyLists.has(arg(0))))
+        issues.push('Pro náhodný výběr potřebuješ alespoň jednu možnost.')
+      if (shape?.op === 'builtin' && shape.name === 'randint' && Number(arg(0)) > Number(arg(1)))
+        issues.push('Dolní mez náhodného čísla je větší než horní.')
+      if (shape?.op === 'collection' && shape.name === 'dict') {
+        const keys = new Set<string>()
+        for (let i = 0; i < shape.args.length; i += 2) {
+          const key = arg(i)
+          if (!/^(?:".*"|'.*'|-?\d+)$/.test(key)) continue
+          if (keys.has(key)) issues.push('Slovník obsahuje stejný klíč dvakrát: ' + key)
+          keys.add(key)
+        }
+      }
+      for (const child of node.getChildren(false)) if (child.outputConnection) validate(child)
+    }
+    validate(b)
+  }
   for (const b of w.getAllBlocks(false)) {
     if (!visited.has(b.id)) continue
     if (['button', 'led', 'adc', 'tm', 'pwm'].includes(kind(b))) {
@@ -125,7 +162,7 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
   if (missing.size) issues.push('Doplň bílá políčka v aktivních blocích (' + missing.size + ').')
   const disconnected = w.getTopBlocks(false).filter((b) => !visited.has(b.id)).length
   const spatial = all.length > 0 || disconnected > 0
-  return { code, mapping, visited, issues, disconnected, spatial, pre }
+  return { code, mapping, visited, issues: [...new Set(issues)], disconnected, spatial, pre }
 }
 export function restore(w: B.WorkspaceSvg, project: any) {
   let mapping: Record<number, string> = {}

@@ -20,6 +20,14 @@
 - V zapojení mění **−** a **+** velikost celého nákresu. Kliknutí na procenta obnoví 100 %. Funguje i Ctrl s kolečkem.
 - Ve **Wi-Fi** vytvoř stanici, zapni ji a připoj k síti. Před čtením adresy ověř `isconnected()`. Simulace používá virtuální stanici bez skutečné sítě. **Heslo zadané přímo do programu je čitelné i v exportu. Projekt s heslem nesdílej.**
 
+### Úpravy a další ukázky
+
+- Pravým tlačítkem na bloku vyber číslo položky, dvojice, přidané podmínky nebo větve, kterou chceš odebrat. Vnořené bloky se odloží vedle programu. Zpět vrátí i ručně napsané hodnoty.
+- Změníš-li parametry funkce, klikni pravým tlačítkem na její volání a zvol **Aktualizovat parametry**. Shodné názvy mají přednost před pořadím. Doplň nová bílá políčka.
+- **Kontejnery** nabízejí čtení slovníku s náhradní hodnotou pro chybějící klíč. V **Další Python** najdeš také výpis s tlačítkem + a vlastním oddělovačem. Textové hodnoty zadávej v uvozovkách.
+- U čekání přepneš ms a s. Číslo v poli zůstává stejné. V ukázce **Čas bez čekání** bliká LED pomocí časových značek. Pro sestupnou řadu použij záporný krok. Konec rozsahu se nezapočítává.
+- Ukázka **Wi-Fi s limitem** čeká na spojení nejvýš 10 sekund. V simulaci používá cvičnou síť. Na Pico vyžaduje samostatný soubor `wifi_config.py` s proměnnými `SSID` a `PASSWORD`. Tento soubor si připrav pouze na desce. IDE ho nepřenáší ani nepřidává do exportu. U vkládání vlastních bloků vyber ve Wi-Fi import obou názvů a připojení s těmito proměnnými.
+
 ## Soubory a provoz
 
 Stáhni si před zavřením celý soubor `.pipython`. Obsahuje i zapojení. Soubor `.py` obsahuje samotný kód. Aplikace nemá účty ani serverové úložiště. Spouštěj jen důvěryhodné projekty. Simulátor běží ve webovém workeru s MicroPythonem a jeho JavaScriptovým rozhraním.

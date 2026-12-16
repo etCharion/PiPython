@@ -63,7 +63,7 @@ export function example(index:number):Project{
  const led=(n:number,i:number)=>{wire('GP'+n,'A'+i);part('res','C'+i,'C'+(i+2));part('led','E'+(i+2),'F'+(i+2));wire('GND','J'+(i+2),'#344459')}
  const button=(n:number)=>{wire('GP'+n,'A25');part('button','E25','F25');wire('GND','J25','#344459')}
  const buzz=()=>{wire('GP15','A22');part('buzz','E22','F22');wire('GND','J22','#344459')}
- if(index===0||index===1)led(0,8)
+ if(index===0||index===1||index===7)led(0,8)
  if(index===1)button(1)
  if(index===2){for(let i=0;i<6;i++)led(i,i*4+1);button(6)}
  if(index===3||index===4)buzz()
@@ -71,7 +71,7 @@ export function example(index:number):Project{
  if(index===5){part('tm','E10','E11','E12','E13');['3V3','GND','GP16','GP17'].forEach((a,i)=>wire(a,'A'+(10+i),['#e34d50','#344459'][i]))}
  return {name:titles[index],circuit:c,code:samples[index]}
 }
-export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt']
+export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt','Čas bez čekání','Wi-Fi s limitem']
 const samples=[
 `from machine import Pin
 from time import sleep_ms
@@ -152,4 +152,29 @@ displej.brightness(5)
 for i in range(10):
     displej.number(i)
     sleep_ms(400)
-displej.scroll("AHOJ PICO", delay=250)`,'']
+displej.scroll("AHOJ PICO", delay=250)`,'',
+`from machine import Pin
+from time import ticks_ms, ticks_diff
+led = Pin(0, Pin.OUT)
+zacatek = ticks_ms()
+while True:
+    doba = ticks_diff(ticks_ms(), zacatek)
+    if doba >= 500:
+        led.toggle()
+        zacatek = ticks_ms()`,
+`import network
+from wifi_config import SSID, PASSWORD
+from time import sleep_ms, ticks_ms, ticks_diff
+wifi = network.WLAN()
+wifi.active(True)
+wifi.connect(SSID, PASSWORD)
+zacatek = ticks_ms()
+while not wifi.isconnected():
+    doba = ticks_diff(ticks_ms(), zacatek)
+    if doba >= 10000:
+        wifi.disconnect()
+        print("Čas pro připojení vypršel")
+        break
+    sleep_ms(100)
+if wifi.isconnected():
+    print(wifi.ifconfig()[0])`]

@@ -1,10 +1,10 @@
 import * as B from 'blockly/core'
 import * as cs from 'blockly/msg/cs'
 import { useEffect, useRef, useState } from 'react'
-import { defs, imports } from './python'
-import { categories, initBlocks, palette, codeOf, kind, adjustField } from './values'
+import { defs, imports, matchLine } from './python'
+import { state, categories, initBlocks, palette, codeOf, kind, adjustField } from './values'
 import { compile, join, links, captions, paint, refreshNames, restore, type Port } from './flow'
-import { restoreSlots } from './shapes'
+import { removalOptions, restoreSlots, updateArguments } from './shapes'
 B.setLocale(cs as any)
 initBlocks()
 type Tools = { open: (s: string, q: string) => void; connect: (p: Port) => void; cancel: () => void }
@@ -62,11 +62,11 @@ export function Blocks({ project, change, select, line, version, visible }) {
     let needsHelp: B.Block | null = null
     const required = (b: B.Block) => {
       const id = kind(b)
-      const sample = defs[id]?.pattern || codeOf(b)
+      const sample = defs[b.getFieldValue('unit') || id]?.pattern || codeOf(b)
       const deps = imports(available + '\n' + sample)
       const method = (b as any).shape?.op === 'method' && (b as any).shape.name
-      if (['on','off','toggle','write','read','analog','freq','duty'].includes(id) || ['read_u16','value'].includes(method)) {
-        const member = id === 'analog' || method === 'read_u16' ? 'ADC' : ['freq','duty'].includes(id) ? 'PWM' : 'Pin'
+      if (['on','off','toggle','write','read','analog','freq','duty','percent'].includes(id) || ['read_u16','value'].includes(method)) {
+        const member = id === 'analog' || method === 'read_u16' ? 'ADC' : ['freq','duty','percent'].includes(id) ? 'PWM' : 'Pin'
         deps.push(...imports(available + '\n' + member + '('))
       }
       if ((id.startsWith('wifi_') && id !== 'wifi_station') || ['isconnected','ifconfig'].includes(method))
@@ -175,6 +175,17 @@ export function Blocks({ project, change, select, line, version, visible }) {
       b.customContextMenu = (opts) => {
         const help = defs[kind(b)]?.help || b.getTooltip()?.toString() || 'Přetáhni do odpovídajícího pole.'
         opts.unshift({ text: 'ⓘ  ' + help, enabled: true, callback: () => { mark(b); report(help) } })
+        if (!b.isInFlyout) opts.splice(1, 0, ...removalOptions(b))
+        const shape = (b as any).shape
+        if (!b.isInFlyout && shape?.op === 'call') {
+          const fn = refreshNames(w).get(b.getFieldValue('name'))
+          if (fn?.id === 'def' && JSON.stringify(fn.args) !== JSON.stringify(shape.args)) {
+            opts.splice(1, 0, {
+              text: 'Aktualizovat parametry · ' + fn.name + '(' + fn.args.join(', ') + ')',
+              enabled: true, callback: () => updateArguments(b, fn.args),
+            })
+          }
+        }
         if (b.outputConnection || b.isInFlyout) return
         const list: Port[] = kind(b) === 'if' ? ['next', 'yes', 'no'] : ['next']
         for (const port of list)
@@ -192,6 +203,12 @@ export function Blocks({ project, change, select, line, version, visible }) {
           return
         }
         const blocks = palette(g, q, refreshNames(w))
+        if (g === 'Importy knihoven') {
+          for (const line of compile(w, main).pre.reverse()) {
+            const { id, fields } = matchLine(line)
+            blocks.unshift({kind: 'block', ...state(id, fields), gap: 12})
+          }
+        }
         fly.show(blocks)
         for (const b of fly.getWorkspace().getTopBlocks(false)) {
           configure(b)
@@ -376,7 +393,7 @@ export function Blocks({ project, change, select, line, version, visible }) {
                 ))}
               <small title={issues.join(' ')}>
                 {issues.length
-                  ? 'Doplň pole'
+                  ? 'Zkontroluj bloky'
                   : detached
                     ? 'Mimo main · ' + detached
                     : 'Přetáhni blok pod main'}

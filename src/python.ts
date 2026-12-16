@@ -138,6 +138,8 @@ add(
   ['hodnota', 'svetlo'],
   'Přečte analogový vstup v rozsahu 0 až 65535.',
 )
+add('percent', 'Ovládání', '@ střída @ %', '@.duty_u16(round((@) * 65535 / 100))',
+  ['zvuk', '50'], 'Podíl času v zapnutém stavu. Zadej číslo od 0 do 100.')
 add('freq', 'Ovládání', '@ frekvence @ Hz', '@.freq(@)', ['zvuk', '440'], 'Frekvence určuje výšku tónu.')
 add(
   'duty',
@@ -147,6 +149,12 @@ add(
   ['zvuk', '32768'],
   '0 vypne tón, 32768 je přibližně 50 % střída.',
 )
+add('tm_pair', 'Displej', '@ dvojice @ a @', '@.numbers(@, @)', ['displej', '12', '30'],
+  'Vypíše dvojici čísel oddělených dvojtečkou. Každé zabere dvě místa.')
+add('tm_scrollDelay', 'Displej', '@ posuň @ po @ ms', '@.scroll(@, delay=@)', ['displej', '"AHOJ"', '250'],
+  'Posouvá zprávu po znacích. Čas určuje délku kroku.')
+add('tm_segments', 'Displej', '@ segmenty @ od pozice @', '@.write(@, @)', ['displej', '[63]', '0'],
+  'Zadej seznam masek segmentů a první pozici od 0 do 3.')
 for (const [id, args, help] of [
   ['number', '42', 'Číslo'],
   ['numbers', '12, 30', 'Dvojice s dvojtečkou'],
@@ -188,6 +196,10 @@ add('elif', 'Podmínky', 'jinak pokud @', 'elif @:', ['x > 5'], 'Další podmín
 add('else', 'Podmínky', 'jinak', 'else:', [], 'Větev pro nesplněné podmínky.')
 add('forever', 'Smyčky', 'opakuj stále', 'while True:', [], 'Nekonečná smyčka. Dovnitř můžeš vložit čekání.')
 add('while', 'Smyčky', 'dokud platí @', 'while @:', ['x < 10'], 'Opakování, dokud podmínka platí.')
+add('rangeStep', 'Smyčky', 'pro @ od @ před @ krok @', 'for @ in range(@, @, @):',
+  ['i', '0', '10', '2'], 'Konec se nezapočítá. Například od 5 před 0 s krokem −1 projde 5, 4, 3, 2, 1.')
+add('pairs', 'Smyčky', 'pro dvojici @ a @ v @', 'for @, @ in @:',
+  ['ton', 'delka', 'melodie'], 'Pro každou dvojici v seznamu pojmenuj obě její hodnoty.')
 add(
   'range',
   'Smyčky',
@@ -304,6 +316,11 @@ export function matchLine(text: string) {
   if (dict) return { id: 'dict', fields: dict.slice(1) }
   for (const [id, d] of Object.entries(defs)) {
     if (id === 'raw' || id === 'call' || id === 'dict' || id === 'wifi_connect') continue
+    // Rozdělení podle samotné čárky by poškodilo vnořená volání a text.
+    if (['tm_pair', 'tm_scrollDelay', 'tm_segments', 'rangeStep'].includes(id)) {
+      const match = text.match(d.regex)
+      if (!match || match.slice(2).some(x => inspect('v = ' + x).errors.length)) continue
+    }
     const m = text.match(d.regex)
     if (m && render(d, m.slice(1)) === text) return { id, fields: m.slice(1) }
   }
@@ -313,7 +330,7 @@ export function imports(code: string) {
   const needs = {
     machine: ['Pin', 'ADC', 'PWM'],
     time: ['sleep', 'sleep_ms', 'ticks_ms', 'ticks_diff'],
-    random: ['randint', 'choice'],
+    random: ['randint', 'choice', 'uniform'],
     tm1637: ['TM1637'],
   }
   const missing: string[] = []

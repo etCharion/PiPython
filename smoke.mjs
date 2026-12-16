@@ -118,6 +118,26 @@ try {
     await click('▶ Simulovat')
     await page.locator('footer pre').filter({hasText:/True 192\.0\.2\.2 A\s+False/}).waitFor()
     console.log('Wi-Fi a choice OK')
+    await page.locator('input[accept=".pipython,.py"]').setInputFiles({
+      name:'varianty.py', mimeType:'text/plain', buffer:Buffer.from([
+        'from random import uniform, randint', 'ceny = {"x": 10}',
+        'for i in range(3, 0, -1):', '    print(i, ceny.get("y", 7), randint(2, 2), uniform(1, 1), sep="-")'
+      ].join('\n')),
+    })
+    await page.locator('.pieCanvas').getByText('krok', {exact:true}).first().waitFor()
+    await click('▶ Simulovat')
+    await page.locator('footer pre').filter({hasText:/1-7-2-1/}).waitFor()
+    console.log('Rozsah, slovník, náhoda a výpis OK')
+    await page.locator('.project').click()
+    await click('Wi-Fi s limitem')
+    await click('▶ Simulovat')
+    await page.locator('footer pre').filter({hasText:'192.0.2.2'}).waitFor()
+    await page.locator('.project').click()
+    await click('Čas bez čekání')
+    await click('▶ Simulovat')
+    await page.locator('.schematic circle[fill="#ff372d"]').first().waitFor()
+    await click('■')
+    console.log('Obě nové ukázky OK')
   }
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
   await page.context().setOffline(true)

@@ -120,6 +120,10 @@ class _Network:
     WLAN = staticmethod(lambda: _station)
 _station = _WLAN()
 sys.modules['network'] = _Network
+class _DemoConfig:
+    SSID = 'Demo'
+    PASSWORD = ''
+sys.modules['wifi_config'] = _DemoConfig
 class _Clock:
     sleep_ms=staticmethod(_sleep_ms)
     sleep=staticmethod(lambda s:_sleep_ms(s*1000))

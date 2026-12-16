@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import * as B from 'blockly/core'
 import { compile, join } from './flow'
 import { initBlocks, codeOf, state, symbols, palette, kind } from './values'
+import { removalOptions, updateArguments } from './shapes'
 import { matchLine } from './python'
 initBlocks()
 function scene() {
@@ -15,6 +16,73 @@ function scene() {
   const then = (a: B.Block, b: B.Block) => a.nextConnection!.connect(b.previousConnection!)
   return { w, main, append, block, then, build: () => compile(w, main) }
 }
+describe('Úprava vstupů', () => {
+  it.each([
+    ['seznam = [1, 2, 3]', 'seznam = [1, 3]'],
+    ['seznam = [1, foo(x), 3]', 'seznam = [1, 3]'],
+    ['seznam = [1, 2, foo(x)]', 'seznam = [1, foo(x)]'],
+    ['a = {"a": 1, "b": 2, "c": 3}', 'a = {"a": 1, "c": 3}'],
+  ])('odebere prostřední prvek z %s', (source, expected) => {
+    const {w, block} = scene()
+    const b = block(source)
+    removalOptions(b)[1].callback()
+    expect(codeOf(b)).toBe(expected)
+    if (source.includes('foo(x),')) expect(w.getTopBlocks(false).some(x => codeOf(x) === 'foo(x)')).toBe(true)
+  })
+  it('přesune následující větev i její tělo a nechá prvotní příkaz stranou', () => {
+    const {append, block, main, then, build} = scene()
+    const t = append({ ...state('if', ['0']), extraState: {terms:[0,0,1], otherwise:true},
+      inputs: { ...state('if', ['0']).inputs, elif1: state('if',['True']).inputs.f0,
+        elif2: state('if',['2']).inputs.f0, term2_1:state('if',['1']).inputs.f0 },
+      fields: {op2_1:'or'} })
+    then(main,t)
+    const first = block('print(1)')
+    t.getInput('elifBody1')!.connection!.connect(first.previousConnection!)
+    t.getInput('elifBody2')!.connection!.connect(block('print(2)').previousConnection!)
+    removalOptions(t)[0].callback()
+    expect(first.getParent()).toBeNull()
+    expect(build().code).toBe('if 0:\n    pass\nelif (2) or (1):\n    print(2)\nelse:\n    pass')
+  })
+  it.each(['for i in range(5, 0, -1):','for a, b in dvojice:', 'b.duty_u16(round((50) * 65535 / 100))',
+    'd.numbers(10, 15)', 'd.scroll("Text", delay=250)', 'd.write([63], 1)', 'sleep(0.1)'])('obnoví %s', line => {
+    expect(codeOf(scene().block(line))).toBe(line)
+  })
+  it.each(['for i in range(1, 10, 0):', 'a = choice([])', 'ceny = {"x": 1, "x": 2}', 'hod = randint(4, 2)'])('zachytí chybu v %s', line => {
+    const {block, main, then, build} = scene()
+    then(main, block(line))
+    expect(build().issues.length).toBeGreaterThan(0)
+  })
+  it('po změně parametrů přenese hodnoty podle jmen a odloží zrušený blok', () => {
+    const {w, block, append} = scene()
+    block('def prevod(a, b, c):')
+    const entry = palette('Vlastní', '', symbols(w))[0]
+    entry.inputs.a0 = state('print', ['10']).inputs.f0
+    entry.inputs.a1 = state('print', ['foo(x)']).inputs.f0
+    entry.inputs.a2 = state('print', ['20']).inputs.f0
+    const call = append(entry)
+    updateArguments(call, ['c', 'a'])
+    expect(codeOf(call)).toBe('prevod(20, 10)')
+    expect(w.getTopBlocks(false).some(x => codeOf(x) === 'foo(x)')).toBe(true)
+    updateArguments(call, ['c', 'a', 'd'])
+    expect(codeOf(call)).toBe('prevod(20, 10, ___)')
+  })
+  it('přepne jednotky a import', () => {
+    const {block, main, then, build} = scene()
+    const b = block('sleep_ms(1)')
+    then(main, b)
+    b.setFieldValue('sec', 'unit')
+    expect(build().code).toBe('from time import sleep\nsleep(1)')
+  })
+  it('vytvoří všechny bloky z nabídky včetně vícenásobného výpisu', () => {
+    const {w,append} = scene()
+    for (const g of ['Matematika','Čas','Kontejnery','Další Python','Podmínky','Displej','Smyčky','Ovládání komponent']) {
+      const blocks = palette(g, '', symbols(w)).map(x => codeOf(append(x)))
+      if (g === 'Další Python') expect(blocks).toContain('print(___, ___, sep=" ")')
+      if (g === 'Matematika') expect(blocks).toContain('uniform(___, ___)')
+      if (g === 'Kontejnery') expect(blocks).toContain('(___).get(___, ___)')
+    }
+  })
+})
 describe('main, skupiny a šipky', () => {
   it('nezahrne nepřipojený příkaz ani jeho import', () => {
     const { block, main, build, w } = scene()

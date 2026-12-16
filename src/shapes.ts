@@ -54,6 +54,126 @@ export function restoreSlots(b: B.Block) {
     input.connection!.setShadowState({ type: 'pi_slot' + (input.connection!.getCheck()?.[0] || 'Any'), fields: { v: '' } })
   }
 }
+// Historie změny tvaru musí uchovat i text ve stínech a vybrané spojky.
+// Vložené bloky přesouvá přímo Blockly, proto si ponechají ID a vazby.
+type Contents = { slots: Record<string, string>, ops: Record<string, string> }
+export function applyContents(b: B.Block, data?: Contents) {
+  if (!data) return
+  restoreSlots(b)
+  for (const [key, v] of Object.entries(data.slots)) {
+    const child = b.getInputTargetBlock(key)
+    if (child?.isShadow()) child.setFieldValue(v, 'v')
+  }
+  for (const [key, v] of Object.entries(data.ops)) if (b.getField(key)) b.setFieldValue(v, key)
+}
+function shrink(b: B.Block, shape: any, destination: (key: string) => string | null) {
+  const before: Contents = { slots: {}, ops: {} }
+  const after: Contents = { slots: {}, ops: {} }
+  const moves: [B.Block, string | null][] = []
+  const old = b.saveExtraState!()
+  B.Events.setGroup(true)
+  try {
+    for (const input of b.inputList) {
+      const key = input.name
+      const dest = destination(key)
+      if (dest === key) continue
+      const child = b.getInputTargetBlock(key)
+      if (child?.isShadow()) {
+        before.slots[key] = child.getFieldValue('v')
+        if (dest) after.slots[dest] = before.slots[key]
+      } else if (child) {
+        child.unplug(false)
+        moves.push([child, dest])
+      }
+      if (key.startsWith('term')) {
+        const op = key.replace('term', 'op')
+        before.ops[op] = b.getFieldValue(op)
+        if (dest) after.ops[dest.replace('term', 'op')] = before.ops[op]
+      }
+    }
+    // Nový vstup po přesunu nesmí dál zobrazovat původní hodnotu.
+    for (const key of Object.keys(before.slots)) if (!(key in after.slots)) after.slots[key] = ''
+    const previous = JSON.stringify({ ...old, contents: before })
+    const next = { ...shape, contents: after }
+    b.loadExtraState!(next)
+    B.Events.fire(new B.Events.BlockChange(b, 'mutation', null, previous, JSON.stringify(next)))
+    let offset = 0
+    for (const [child, dest] of moves) {
+      if (dest) b.getInput(dest)!.connection!.connect((child.outputConnection || child.previousConnection)!)
+      else if (b.workspace.rendered) {
+        const box = (b as B.BlockSvg).getBoundingRectangleWithoutChildren()
+        const pos = child.getRelativeToSurfaceXY()
+        child.moveBy(box.right + 55 - pos.x, box.top + offset - pos.y)
+        offset += (child as B.BlockSvg).getHeightWidth().height + 24
+      }
+    }
+  } finally { B.Events.setGroup(false) }
+}
+export function updateArguments(b: B.Block, args: string[]) {
+  const shape = (b as any).shape
+  if (shape?.op !== 'call') return
+  // Známé názvy mají přednost. Nepojmenované argumenty ze zdrojového kódu zachovají pořadí.
+  const used = new Set<number>()
+  const positions = shape.args.map((name: string) => {
+    const match = name ? args.indexOf(name) : -1
+    if (match >= 0) used.add(match)
+    return match
+  })
+  for (let i = 0; i < positions.length; i++) {
+    if (positions[i] >= 0 || used.has(i) || i >= args.length) continue
+    used.add(i)
+    positions[i] = i
+  }
+  shrink(b, { ...shape, args }, key => {
+    if (!/^a\d+$/.test(key)) return key
+    const pos = positions[Number(key.slice(1))]
+    return pos >= 0 ? 'a' + pos : null
+  })
+  restoreSlots(b)
+}
+export function removalOptions(b: B.Block) {
+  const items: { text: string, enabled: boolean, callback: () => void }[] = []
+  const form: Form = (b as any).form
+  const s = (b as any).shape
+  function add(text: string, callback: () => void) {
+    items.push({text: '− ' + text, enabled: true, callback})
+  }
+  if (s?.op === 'collection') {
+    const size = s.name === 'dict' ? 2 : 1
+    for (let i = 0; i < s.args.length; i += size) {
+      add('Odebrat ' + (size === 2 ? 'dvojici ' : 'položku ') + (1 + i / size), () => {
+        shrink(b, { ...s, args: s.args.slice(size) }, key => {
+          if (!/^a\d+$/.test(key)) return key
+          const j = Number(key.slice(1))
+          return j < i ? key : j < i + size ? null : 'a' + (j - size)
+        })
+      })
+    }
+  }
+  form?.terms.forEach((count, i) => {
+    const label = i ? 'jinak pokud ' + i : b.type === 'pi_while' ? 'dokud' : 'pokud'
+    if (i) add('větev ' + label, () => {
+      shrink(b, { ...form, terms: form.terms.filter((_, n) => n !== i) }, key => {
+        const m = /^(elifBody|elif|term)(\d+)(.*)$/.exec(key)
+        if (!m || +m[2] < i) return key
+        return +m[2] === i ? null : m[1] + (+m[2] - 1) + m[3]
+      })
+    })
+    for (let j = 1; j <= count; j++) add('podmínku ' + (j + 1) + ' · ' + label, () => {
+      const terms = [...form.terms]
+      terms[i]--
+      shrink(b, { ...form, terms }, key => {
+        const prefix = 'term' + i + '_'
+        if (!key.startsWith(prefix)) return key
+        const n = Number(key.slice(prefix.length))
+        return n < j ? key : n === j ? null : prefix + (n - 1)
+      })
+    })
+  })
+  if (form?.otherwise) add('větev jinak', () =>
+    shrink(b, { ...form, otherwise: false }, key => key === 'elseBody' ? null : key))
+  return items
+}
 function menu(b: B.Block, field: B.FieldImage, items: [string, () => void][]) {
   const rect = field.getSvgRoot()!.getBoundingClientRect()
   B.ContextMenu.show(new MouseEvent('contextmenu', { clientX: rect.left, clientY: rect.bottom }),
@@ -61,7 +181,7 @@ function menu(b: B.Block, field: B.FieldImage, items: [string, () => void][]) {
 }
 export function conditionShape(b: B.Block, form: Form) {
   const old = (b as any).form as Form | undefined
-  ;(b as any).form = form
+  ;(b as any).form = {terms: form.terms, otherwise: form.otherwise}
   const isIf = b.type === 'pi_if'
   if (old?.otherwise && !form.otherwise) {
     b.removeInput('elseTitle')
@@ -125,12 +245,14 @@ export function testCode(b: B.Block, i: number, read: (k: string) => string) {
 }
 export function collectionShape(b: B.Block, s: {name: string, args: string[]}) {
   const dict = s.name === 'dict'
+  const print = s.name === 'print'
   if (!b.getInput('open')) {
-    b.appendDummyInput('open').appendField(dict ? '{' : '[')
+    b.appendDummyInput('open').appendField(print ? 'vypiš' : dict ? '{' : '[')
     b.appendDummyInput('close').appendField(button(b, '+', dict ? 'Přidat dvojici' : 'Přidat prvek', () => {
       const current = (b as any).shape
       mutate(b, { ...current, args: [...current.args, ...(dict ? ['', ''] : [''])] })
-    })).appendField(dict ? '}' : ']')
+    })).appendField(print ? 'oddělit' : dict ? '}' : ']')
+    if (print) b.appendValueInput('separator')
   }
   for (let i = s.args.length; b.getInput('a' + i); i++) b.removeInput('a' + i)
   s.args.forEach((_, i) => {
@@ -143,6 +265,7 @@ export function collectionShape(b: B.Block, s: {name: string, args: string[]}) {
 }
 export function collectionCode(s: {name: string, args: string[]}, read: (k: string) => string) {
   const dict = s.name === 'dict'
+  if (s.name === 'print') return 'print(' + [...s.args.map((_, i) => read('a' + i)), 'sep=' + read('separator')].join(', ') + ')'
   return (dict ? '{' : '[') + s.args.map((_, i) =>
     (i === 0 ? '' : dict && i % 2 ? ': ' : ', ') + read('a' + i)).join('') + (dict ? '}' : ']')
 }
