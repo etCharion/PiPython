@@ -638,6 +638,8 @@ function App() {
                 <img
                   className="photo"
                   src="./pie.jpg"
+                  width={1408}
+                  height={768}
                   alt="Malinový koláč s deskou Raspberry Pi Pico uprostřed"
                 />
                 <label>

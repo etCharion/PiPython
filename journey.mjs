@@ -3,7 +3,7 @@ import { preview } from 'vite'
 import assert from 'node:assert/strict'
 const server = process.argv[2] ? null : await preview({ preview: { host: '127.0.0.1' } })
 const b = await chromium.launch({ channel: 'chrome' })
-const p = await b.newPage({ viewport: { width: 1250, height: 750 } })
+const p = await b.newPage({ viewport: { width: 1250, height: 750 }, serviceWorkers: 'block' })
 const wait = (n = 300) => p.waitForTimeout(n)
 const btn = (n) => p.getByRole('button', { name: n, exact: true }).first().click()
 const palette = (n) => p.locator('.palette').getByRole('button', { name: n, exact: true }).click()
@@ -34,6 +34,12 @@ try {
   await p.goto(process.argv[2] || server.resolvedUrls.local[0])
   await p.setViewportSize({ width: 1024, height: 720 })
   const projectMenu = p.locator('.modal')
+  const photo = projectMenu.locator('.photo')
+  const { promise: photoCanLoad, resolve: loadPhoto } = Promise.withResolvers()
+  await p.route('**/pie.jpg', async (route) => {
+    await photoCanLoad
+    await route.continue()
+  })
   await p.locator('.brand').click()
   const projectNames = await projectMenu.locator('.projectChoices button').allTextContents()
   const blankIndex = projectNames.indexOf('Prázdný projekt')
@@ -49,12 +55,17 @@ try {
     await p.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
     assert.deepEqual(await choice.boundingBox(), before, name + ' po najetí')
     await p.mouse.down()
+    if (name === 'Prázdný projekt') {
+      assert.equal(await photo.evaluate((image) => image.complete), false)
+      loadPhoto()
+      await photo.evaluate((image) => image.decode())
+    }
     assert.deepEqual(await choice.boundingBox(), before, name + ' při stisku')
     await p.mouse.up()
     await projectMenu.waitFor({ state: 'hidden' })
     assert.equal((await p.locator('.project').textContent()).trim(), name + ' ▾')
   }
-  console.log('Výběr všech ukázek za Prázdným projektem včetně Stmívače OK')
+  console.log('Stabilní poloha při načtení fotky a výběr všech ukázek včetně Stmívače OK')
   await p.setViewportSize({ width: 1250, height: 750 })
   await p.reload()
   await btn('＋ Nový projekt')

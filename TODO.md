@@ -2,7 +2,7 @@
 
 ## Výběr ukázek a zakončení vodičů • Codex, připravuje se vydání
 
-V nabídce projektu mají ukázky pevné sloupce a posuvník má vyhrazené místo. Test při 1024 × 720 kontroluje polohu tlačítek při najetí a stisku a otevření všech položek za Prázdným projektem včetně Stmívače. Křivka vodiče končí ve vybraných otvorech. Journey kontroluje krátký vodič k záporné liště i oddělení obou lišt.
+V nabídce projektu je prostor pro fotku vyhrazený už před jejím načtením. Ukázky mají pevné sloupce a posuvník má vyhrazené místo. Test při 1024 × 720 pozdrží načtení fotky až do stisku a kontroluje polohu tlačítek a otevření všech položek za Prázdným projektem včetně Stmívače. Křivka vodiče končí ve vybraných otvorech. Journey kontroluje krátký vodič k záporné liště i oddělení obou lišt.
 
 ## Zapojení, bloky a výukové ladění • Codex, implementováno
 
