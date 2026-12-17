@@ -266,3 +266,52 @@ footer pre {
 .programHeadings > .blocklyField > text,.programHeadings > text {fill:#36475e;font-weight:700}
 .programHeadings > .blocklyField {cursor:default}
 .programHeadings > .blocklyField:has(image) {cursor:pointer}
+
+.firstCommand button{pointer-events:auto;font-size:16px;border:1px dashed #b65473;color:#902442;background:#fffafb;margin-right:8px;padding:7px 10px}
+.firstCommand button:hover{background:#ffdfeb}
+.blockStage .flowBar .problem{color:#922246;background:#ffe5ea}
+.canvas .needsValue > .blocklyPath{stroke:#df3c4d;stroke-width:4}
+.canvas .executing > .blocklyPath{stroke:#ffb000!important;stroke-width:5!important;filter:drop-shadow(0 1px 2px #62380799)}
+.stepButton{color:#842343;background:#fff6ea;border-color:#e7c7ae}
+.traceBar{display:flex;align-items:center;gap:8px;min-height:34px;padding:3px 10px;color:#623807;background:#fff3d4;border-bottom:1px solid #edcd82;font-size:12px}
+.traceBar strong{white-space:nowrap}
+.traceBar button{background:#fffaf0;border-color:#dfbb66;padding:3px 7px}
+.traceBar code{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.traceBar.failed{background:#ffedf1;color:#902343}
+.traceBar.failed code{white-space:normal;font:inherit}
+.cm-editor .cm-line.executingLine{background:#ffebaf;box-shadow:inset 4px 0 #f4a600}
+footer.monitor{height:clamp(155px,22vh,230px)}
+.monitorEmpty{margin:12px 16px}
+.variables{display:flex;align-content:flex-start;align-items:baseline;flex-wrap:wrap;gap:7px;padding:10px 12px;overflow:auto}
+.variables strong{font-size:12px}
+.variables code{background:#33425b;color:white;padding:5px 8px;border-radius:6px;overflow-wrap:anywhere}
+.variables code.changed{background:#214743;color:#8efcdc}
+.variables code span{color:#c3d3de}
+.graph{display:flex;align-items:stretch;gap:10px;padding:8px 14px;min-height:0;flex:1}
+.graph>div{display:flex;flex-direction:column;justify-content:space-between;font-size:12px;min-width:0}
+.graph select{padding:3px 6px;background:#344563;border-color:#495a71;max-width:160px}
+.graph output{font-size:19px;color:#74e9c9;font-weight:650}
+.graph small{color:#b6c8d7}
+.graph .limits{margin-left:auto;text-align:right}
+.graph svg{flex:1;min-width:60px;height:100%}
+@media(max-width:1050px){
+  .work:not(.noSide) .flowBar small:has(button){display:block}
+  header select{padding:6px 2px;font-size:12px}
+  header .brand strong{font-size:15px}
+  .work:not(.noSide) footer nav button{padding:4px;font-size:11px}
+}
+
+.blockPanel.compact .palette{display:none}
+.tracePath{font-size:12px;color:#684260;font-weight:650;padding-left:4px}
+.traceBar .guided{margin-left:auto}
+.traceBar .guided[aria-pressed=true]{background:#724108;color:#fff}
+@media(max-width:1050px){
+  .work:not(.noSide) .traceBar{padding:3px 6px;gap:4px}
+  .work:not(.noSide) .traceBar button{font-size:11px}
+}
+
+/* Výběr nového bloku při tažení nesmí posunout cílové políčko. */
+.flowBar{flex-wrap:nowrap;overflow-x:auto;height:36px;flex-shrink:0;scrollbar-width:thin}
+.flowBar small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flowBar small:has(button){overflow:visible}
+.flowBar button{padding:3px 6px}

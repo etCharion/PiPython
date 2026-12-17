@@ -19,6 +19,13 @@ export function traced(code: string) {
     map: number[] = []
   const output: string[] = []
   code.split('\n').forEach((s, i) => {
+    // A while guard runs again after each iteration, including continue.
+    const loop = starts.has(i+1) && !s.includes('#') && s.match(/^(\s*)while\s+(.+):\s*$/)
+    if (loop) {
+      output.push(loop[1] + 'while _step(' + (i+1) + ',locals()) or (' + loop[2] + '):')
+      map.push(i+1)
+      return
+    }
     if (
       starts.has(i + 1) &&
       !/^\s*(elif|else|except|finally|case|@|from __future__)\b/.test(s) &&

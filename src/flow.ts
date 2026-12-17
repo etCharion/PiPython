@@ -243,7 +243,7 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
   if (missing.size) issues.push('Doplň bílá políčka v aktivních blocích (' + missing.size + ').')
   const disconnected = w.getTopBlocks(false).filter((b) => !visited.has(b.id)).length
   const spatial = all.length > 0 || disconnected > 0
-  return { code, mapping, visited, issues: [...new Set(issues)], disconnected, spatial, pre }
+  return { code, mapping, visited, missing, issues: [...new Set(issues)], disconnected, spatial, pre }
 }
 export function restore(w: B.WorkspaceSvg, project: any) {
   let mapping: Record<number, string> = {}
@@ -365,7 +365,7 @@ export function paint(
     const lane = Math.max(x, u, clearance) + 35
     const radius = Math.min(12, Math.abs(y - v) / 2)
     const dy = Math.sign(v - y) * radius
-    svg('path', {
+    const shaft = svg('path', {
       d: returning
         ? `M${x} ${y} H${lane-radius} Q${lane} ${y} ${lane} ${y+dy} V${v-dy} Q${lane} ${v} ${lane-radius} ${v} H${u + 5}`
         : `M${x} ${y} C${x + bend} ${y} ${u - bend} ${v} ${u - 5} ${v}`,
@@ -374,6 +374,12 @@ export function paint(
       'stroke-width': returning ? '2' : '3',
       ...(returning ? { 'stroke-dasharray': '5 4', class: 'flowReturn' } : {}),
     })
+    const tip = document.createElementNS('http://www.w3.org/2000/svg','title')
+    tip.textContent = returning
+      ? (color === colors.yes ? 'Zpět na začátek smyčky' : 'Po větvi pokračuj za podmínkou')
+      : (color === colors.next ? 'Pokračuj další skupinou' : color === colors.yes ? 'Podmínka platí' : 'Podmínka neplatí')
+    shaft.setAttribute('pointer-events','stroke')
+    shaft.append(tip)
     svg('path', { d: `M${u} ${v} l${returning ? 10 : -12} -6 v12z`, fill: color })
   }
   const next = (b: B.BlockSvg) => b.getNextBlock() || graph.get(b)?.next
@@ -427,7 +433,7 @@ export function paint(
     }
     if (b.isCollapsed()) continue
     const key = kind(b)
-    const loop = ['forever', 'while', 'range', 'for'].includes(key)
+    const loop = ['forever', 'while', 'range', 'rangeStep', 'pairs', 'for'].includes(key)
     if (!loop && !['if', 'elif', 'else'].includes(key)) continue
     const bodies = b.inputList
       .filter(({ name }) => name === 'body' || name === 'elseBody' || /^elifBody\d+$/.test(name))

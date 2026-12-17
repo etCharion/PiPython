@@ -1,10 +1,26 @@
+import { StateEffect, StateField } from '@codemirror/state'
+import { Decoration, type DecorationSet } from '@codemirror/view'
 import { useEffect, useRef, useState } from 'react'
 import { EditorView, basicSetup } from 'codemirror'
 import { python } from '@codemirror/lang-python'
 import { autocompletion } from '@codemirror/autocomplete'
 import { linter } from '@codemirror/lint'
 import { defs, inspect, render } from './python'
-export function Editor({ code, change, focus }) {
+const markExecution = StateEffect.define<number>()
+const executionLine = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(value,tr) {
+    for (const effect of tr.effects) if (effect.is(markExecution)) {
+      const n = effect.value
+      return n > 0 && n <= tr.state.doc.lines
+        ? Decoration.set([Decoration.line({class:'executingLine'}).range(tr.state.doc.line(n).from)])
+        : Decoration.none
+    }
+    return tr.docChanged ? Decoration.none : value
+  },
+  provide: field => EditorView.decorations.from(field),
+})
+export function Editor({ code, change, focus, execution, locate, follow }) {
   const host = useRef<HTMLDivElement>(null),
     view = useRef<EditorView | null>(null),
     external = useRef(false),
@@ -15,7 +31,7 @@ export function Editor({ code, change, focus }) {
       doc: code,
       parent: host.current!,
       extensions: [
-        basicSetup,
+        basicSetup, executionLine,
         python(),
         EditorView.lineWrapping,
         EditorView.updateListener.of((u) => {
@@ -70,6 +86,15 @@ export function Editor({ code, change, focus }) {
       v.dispatch({ selection: { anchor: l.from, head: l.to }, scrollIntoView: true })
     }
   }, [focus])
+  const lastJump = useRef(locate)
+  useEffect(() => {
+    const v = view.current!
+    const effects: StateEffect<any>[] = [markExecution.of(execution)]
+    if (execution && execution <= v.state.doc.lines && (follow || lastJump.current !== locate))
+      effects.push(EditorView.scrollIntoView(v.state.doc.line(execution).from,{y:'nearest'}))
+    lastJump.current = locate
+    v.dispatch({effects})
+  },[execution,locate,follow])
   return <div className="editor" ref={host} />
 }
 const roleNames = {

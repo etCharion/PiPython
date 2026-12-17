@@ -6,15 +6,34 @@ import { methods, sensors } from './sensors'
 import { defs, imports, matchLine } from './python'
 import { state, categories, initBlocks, palette, codeOf, kind, adjustField } from './values'
 import { compile, join, links, captions, paint, refreshNames, restore, type Port } from './flow'
-import { removalOptions, restoreSlots, updateArguments } from './shapes'
+import { setSection, removalOptions, restoreSlots, updateArguments } from './shapes'
 B.setLocale(cs as any)
 initBlocks()
-type Tools = { open: (s: string, q: string) => void; connect: (p: Port) => void; cancel: () => void }
-export function Blocks({ project, change, select, line, version, visible }) {
+type Tools = { find: (missing:boolean)=>void; open: (s: string, q: string) => void; connect: (p: Port) => void; cancel: () => void }
+function reveal(b: B.BlockSvg) {
+  const w = b.workspace
+  const main = w.getBlocksByType('pi_main',false)[0] as B.BlockSvg
+  for (const [i,key] of ['part0','part1','part2','part3','part4'].entries()) {
+    const input = main?.getInput(key)
+    if (input && !input.isVisible() && main.getInputTargetBlock(key)?.getDescendants(false).includes(b))
+      setSection(main,i,true)
+  }
+  requestAnimationFrame(() => {
+    if (b.isDisposed() || w.isDragging()) return
+    const {x,y} = b.getRelativeToSurfaceXY()
+    const {viewLeft,viewTop,viewWidth,viewHeight} = w.getMetrics()
+    const dx = x*w.scale-viewLeft, dy = y*w.scale-viewTop
+    const shiftX = dx < 0 || dx+Math.min(b.width*w.scale,160)>viewWidth ? dx-18 : 0
+    const shiftY = dy < 0 || dy+48>viewHeight ? dy-viewHeight/3 : 0
+    if (shiftX || shiftY) w.scroll(w.scrollX-shiftX,w.scrollY-shiftY)
+  })
+}
+export function Blocks({ project, change, select, line, tracing, path, follow, locate, version, visible }) {
   const host = useRef<HTMLDivElement>(null),
     workspace = useRef<B.WorkspaceSvg | null>(null)
   const [group, setGroup] = useState(''),
     [query, setQuery] = useState('')
+  const [compact, compactSet] = useState(false)
   const [hint, setHint] = useState('')
   const [issues, setIssues] = useState<string[]>([])
   const [notice, report] = useState(''),
@@ -22,6 +41,7 @@ export function Blocks({ project, change, select, line, version, visible }) {
     [chosen, pick] = useState<B.BlockSvg | null>(null)
   const [pending, waiting] = useState(false),
     tools = useRef<Tools | null>(null)
+  const lastJump = useRef(locate)
   const mapping = useRef<Record<number, string>>({})
   const latest = useRef({ change, select })
   latest.current = { change, select }
@@ -51,7 +71,19 @@ export function Blocks({ project, change, select, line, version, visible }) {
         B.Events.enable()
       }
     })()
-    const areas = regions(w,main)
+    const areas = regions(w,main,loop => {
+      if (main.getInputTargetBlock('part4') || links(main).next) return
+      close()
+      clear()
+      const first = loop ? state('range',['i','5']) : state('print',['"Ahoj!"'])
+      if (loop) first.inputs.body = {block:state('print',['i + 1'])}
+      B.Events.setGroup(true)
+      try {
+        const block = B.serialization.blocks.append(first,w) as B.BlockSvg
+        main.getInput('part4')!.connection!.connect(block.previousConnection!)
+        requestAnimationFrame(() => { if (live && !block.isDisposed()) reveal(block) })
+      } finally { B.Events.setGroup(false) }
+    })
     mapping.current = initial
     const layer = document.createElementNS('http://www.w3.org/2000/svg', 'g')
     layer.style.pointerEvents = 'none'
@@ -62,6 +94,8 @@ export function Blocks({ project, change, select, line, version, visible }) {
     let frame = 0,
       live = true
     let available = ''
+    let issueBlocks: string[] = []
+    let findIndex = 0
     let needsHelp: B.Block | null = null
     const required = (b: B.Block) => {
       const id = kind(b)
@@ -99,7 +133,31 @@ export function Blocks({ project, change, select, line, version, visible }) {
       setGroup('')
       setQuery('')
     }
+    // Changing the snippet height during a drag makes Blockly recalculate
+    // scroll limits and shifts the socket away from the pointer.
+    let pressed = false
+    let deferred: B.BlockSvg | null | undefined
+    let dropSlot: B.BlockSvg | undefined
+    function release(e: Event) {
+      // Blockly checks the expression's connector. Also accept the pointer
+      // itself over a blank, compatible socket on a small or zoomed workspace.
+      if (pressed && e.type === 'pointerup' && w.isDragging()) {
+        const {clientX:x,clientY:y} = e as PointerEvent
+        dropSlot = w.getAllBlocks(false).find(b => {
+          if (!b.isShadow() || !b.type.startsWith('pi_slot') || b.getFieldValue('v')?.trim()) return false
+          const box = b.getSvgRoot().getBoundingClientRect()
+          return box.width > 0 && x >= box.left && x <= box.right && y >= box.top-4 && y <= box.bottom+4
+        })
+      }
+      pressed = false
+      if (deferred !== undefined) {
+        const block = deferred
+        deferred = undefined
+        requestAnimationFrame(() => { if (live && !pressed && !block?.isDisposed()) mark(block) })
+      }
+    }
     function mark(b: B.BlockSvg | null) {
+      if (pressed) { deferred = b; return }
       current = b
       pick(b)
       if (!b) {
@@ -135,9 +193,11 @@ export function Blocks({ project, change, select, line, version, visible }) {
       setHint(result.pre.length ? 'Doplněno automaticky · ' + result.pre.join(' · ') : '')
       if (save) mapping.current = result.mapping
       setIssues(result.issues)
+      issueBlocks = [...result.missing]
+      for (const b of w.getAllBlocks(false)) b.getSvgRoot().classList.toggle('needsValue',result.missing.has(b.id))
       count(result.disconnected)
       for (const b of w.getAllBlocks(false)) {
-        if (!b.outputConnection) b.getSvgRoot().classList.toggle('outside', !result.visited.has(b.id))
+        if (!b.outputConnection || !b.getParent()) b.getSvgRoot().classList.toggle('outside', !result.visited.has(b.id))
       }
       refreshNames(w)
       if (save) {
@@ -203,6 +263,14 @@ export function Blocks({ project, change, select, line, version, visible }) {
       }
     }
     tools.current = {
+      find: missing => {
+        close()
+        const blocks = missing ? issueBlocks.map(id => w.getBlockById(id)).filter(Boolean)
+          : w.getTopBlocks(true).filter(b=>b.getSvgRoot().classList.contains('outside'))
+        const b = blocks.length ? blocks[findIndex++ % blocks.length] : null
+        if (b) { reveal(b); b.select(); mark(b) }
+        if (missing) report(compile(w,main).issues[0])
+      },
       open: (g, q) => {
         if (!g && !q) {
           close()
@@ -239,6 +307,8 @@ export function Blocks({ project, change, select, line, version, visible }) {
       generate()
     }
     function pointer(e: PointerEvent) {
+      dropSlot = undefined
+      if (e.button === 0 && !source) pressed = true
       const el = (e.target as Element).closest('.blocklyDraggable[data-id]')
       if (!el) return
       const b = w.getBlockById(el.getAttribute('data-id')!)
@@ -256,6 +326,9 @@ export function Blocks({ project, change, select, line, version, visible }) {
     }
     const el = host.current
     el.addEventListener('pointerdown', pointer, true)
+    window.addEventListener('pointerup', release, true)
+    window.addEventListener('pointercancel', release, true)
+    window.addEventListener('blur', release)
     window.addEventListener('keydown', esc)
     w.getAllBlocks(false).forEach(configure)
     w.clearUndo()
@@ -284,7 +357,13 @@ export function Blocks({ project, change, select, line, version, visible }) {
           close()
         } else {
           close()
-          areas.drop(w.getBlockById(e.blockId))
+          const block = w.getBlockById(e.blockId)
+          const socket = dropSlot && !dropSlot.isDisposed() && dropSlot.outputConnection?.targetConnection
+          if (block?.outputConnection && !block.getParent() && socket &&
+            dropSlot?.getRootBlock() !== block && w.connectionChecker.canConnect(socket,block.outputConnection,false))
+            socket.connect(block.outputConnection)
+          dropSlot = undefined
+          areas.drop(block)
           generate()
         }
         return
@@ -340,6 +419,9 @@ export function Blocks({ project, change, select, line, version, visible }) {
       cancelAnimationFrame(frame)
       resize.disconnect()
       el.removeEventListener('pointerdown', pointer, true)
+      window.removeEventListener('pointerup', release, true)
+      window.removeEventListener('pointercancel', release, true)
+      window.removeEventListener('blur', release)
       window.removeEventListener('keydown', esc)
       workspace.current = null
       tools.current = null
@@ -347,8 +429,18 @@ export function Blocks({ project, change, select, line, version, visible }) {
     }
   }, [visible, version])
   useEffect(() => {
-    workspace.current?.highlightBlock(mapping.current[line] || null)
-  }, [line])
+    const w = workspace.current
+    if (!w || !visible) return
+    const id = mapping.current[line]
+    const b = id && w.getBlockById(id)
+    w.highlightBlock(!tracing && id ? id : null)
+    if (!b || !tracing) { lastJump.current = locate; return }
+    const root = b.getSvgRoot()
+    root.classList.add('executing')
+    if (follow || locate !== lastJump.current) reveal(b)
+    lastJump.current = locate
+    return () => root.classList.remove('executing')
+  }, [line,tracing,follow,locate,visible,version])
   if (!visible) return null
   const ports: Port[] = chosen && kind(chosen) === 'if' ? ['next', 'yes', 'no'] : ['next']
   function attached(port: Port) {
@@ -359,7 +451,7 @@ export function Blocks({ project, change, select, line, version, visible }) {
     return !!links(b)[port]
   }
   return (
-    <div className="blockPanel">
+    <div className={'blockPanel'+(compact ? ' compact' : '')}>
       <div className="palette">
         <input
           aria-label="Hledat blok"
@@ -380,7 +472,7 @@ export function Blocks({ project, change, select, line, version, visible }) {
       </div>
       <div className="blockStage">
         <div className="flowBar">
-          {pending ? (
+          {tracing ? <span className="tracePath">{path || 'Program'}</span> : pending ? (
             <>
               <span>{notice}</span>
               <button onClick={() => tools.current?.cancel()}>Zrušit</button>
@@ -400,9 +492,9 @@ export function Blocks({ project, change, select, line, version, visible }) {
                 ))}
               <small title={issues.join(' ')}>
                 {issues.length
-                  ? 'Zkontroluj bloky'
+                  ? <button className="problem" onClick={()=>tools.current?.find(true)}>⚠ Zkontroluj bloky</button>
                   : detached
-                    ? 'Mimo main · ' + detached
+                    ? <button onClick={()=>tools.current?.find(false)}>Mimo main · {detached} · nespustí se ↗</button>
                     : 'Přetáhni blok do části programu'}
               </small>
             </>
@@ -414,6 +506,8 @@ export function Blocks({ project, change, select, line, version, visible }) {
         </div>}
         <div className={'canvas' + (pending ? ' linking' : '')} ref={host} />
         <div className="zoom">
+        <button title={compact ? 'Zobrazit knihovnu bloků' : 'Skrýt knihovnu bloků'}
+          onClick={()=>{tools.current?.open('','');compactSet(!compact)}}>{compact ? '☰ Bloky' : '«'}</button>
         {[
           ['↶', 'Zpět', () => workspace.current?.undo(false)],
           ['↷', 'Znovu', () => workspace.current?.undo(true)],

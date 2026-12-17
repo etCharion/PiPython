@@ -1,6 +1,14 @@
 # Projektový seznam úkolů
 
-## Čidla a pracovní plocha • Codex, lokálně ověřeno
+## První program a sledování běhu • Codex, implementováno
+
+Podněty z pohledu začátečníka byly nejasný první krok, odložený kód bez navigace, záměna vybraného a prováděného příkazu a málo místa na malém displeji. [První program](README.md#první-program-krok-za-krokem) vede od vložení ukázky po graf. [Sledování](src/trace.ts) používá pro bloky i Python původní čísla řádků. [Proměnné a graf](src/Monitor.tsx) běží lokálně v paměti. Při tažení se odkládá změna náhledu a prázdný vstup přijme kompatibilní výraz i podle polohy kurzoru.
+
+Prošlo 86 testů včetně [testů sledování](src/trace.test.ts) a produkční sestavení. [Smoke](smoke.mjs) kontroluje první příkazy, krok přes čekání, návrat na podmínku, sledování Pythonu, graf barometru a dělení nulou. [Journey](journey.mjs) ověřuje odložený i neúplný blok a drobná políčka při 1024 × 720 s terminálem a režimem Vedle sebe. Ověřeno v Chromu na Windows.
+
+Další krok je vyzkoušet úlohu bez instrukcí se žáky na Chromebooku s touchpadem. Zjistit, zda odliší příkaz na řadě od již vykonaného a chápou vzorkování grafu. Další možné rozšíření je přesnější sledování uvnitř funkcí a rozlišení souběžných úloh. Krokování mění časování, při běžné rychlosti nelze z grafu vyčíst každou změnu.
+
+## Čidla a pracovní plocha • Codex, [vydáno](https://github.com/etCharion/PiPython/actions/runs/49939431216)
 
 [Tři pokusy](README.md#tři-pokusy-se-senzory) využívají BME280, LIS3DH a VL53L0X. Sběrnice a čidla jsou v Připojení komponent, hodnoty a scan ve Čtení komponent. [Oblasti](src/regions.ts) sdílejí pořadí s převodem z Pythonu. [Přichycení](src/placement.ts) kontroluje rozteče, vodivé řady a kolize. Kostka ovládá šest pojmenovaných LED, po hodu čeká na uvolnění. Krátké kliknutí v simulaci trvá nejméně 100 ms.
 

@@ -11,6 +11,16 @@
 5. Pro pokračování šipkou klikni na malinové **+** u konce skupiny a vyber první příkaz volné skupiny. Přerušovaná šipka ukazuje návrat z těla smyčky nebo větve. U podmínky lze stejným způsobem zapojit **Ano** a **Ne**. Po větvi následuje společné pokračování. Pro opakování použij smyčku.
 6. V zapojení vyber součástku. Přetáhni štítek na pole nebo klikni na první otvor. Zelený náhled ukazuje rozteč a popisky všech vývodů. Červený vysvětlí kolizi, přesah nebo spojené vývody. Tlačítko patří mezi E a F. Šipka ↻ obrátí vývody, Esc ruší umístění. Osazenou součástku přesuň tažením za tělo nebo přes ↗ v seznamu. Vodiče zůstávají na původních otvorech. Pravým tlačítkem na těle součástky otevřeš její nastavení. Tlačítko můžeš držet přímo v zapojení. Křížky skryjí panel zapojení nebo terminál, znovu je otevřeš nad editorem.
 
+## První program krok za krokem
+
+1. V novém projektu v části **Program · main** klikni na **＋ Počítej do 5**. Zkus předpovědět první číslo, které se vypíše. Tlačítka se zobrazí jen v prázdném hlavním programu.
+2. Vyber **Vedle sebe** a **↦ Krok**. První kliknutí zastaví simulaci před prvním příkazem. Žlutý obrys označuje blok na řadě, žlutý pruh jeho řádek v Pythonu. Automaticky doplněný import nemusí mít vlastní blok. Knihovnu můžeš schovat tlačítkem **«** a vrátit pomocí **☰ Bloky**.
+3. Každým dalším krokem proveď příkaz. V **Proměnné** sleduj hodnotu `i` a v **Terminálu** ji porovnej s výsledkem `i + 1`. Při změně se vedle nové hodnoty ukáže i předchozí. **Pomalu** postupuje automaticky. V běžné rychlosti se zobrazuje jen výběr kroků. Číslo řádku tě přenese k příkazu.
+4. Spusť ukázku **Barometr · Pokles tlaku**. Otevři **Graf**, vyber `tlak` a pohybuj posuvníkem. Graf ukazuje až 90 posledních vzorků vybrané číselné proměnné v pořadí pozorování. Rozestupy neznamenají sekundy. Rychlé změny mezi vzorky se mohou ztratit. Po přirozeném skončení výsledky zůstanou dostupné. Zastavení nebo nové spuštění je vymaže.
+5. Upozornění **Mimo main** tě zavede k odložené skupině. **Zkontroluj bloky** ukáže radu a při chybějících hodnotách vyhledá nedoplněný blok. Dalším kliknutím projdeš další místa.
+
+Krokování je pomůcka simulátoru. Při jednotlivých krocích přeskočí čekání a při pomalém běhu mění časování. U souběžných úloh se může jako další zvýraznit příkaz jiné úlohy. Změna programu zastaví původní běh. Do exportu ani na Pico se sledování nepřidává.
+
 ## Jak skládat bloky
 
 - V **Podmínkách** najdeš `True`, `False` i porovnání. Vstup můžeš číst přímo z **Čtení komponent**. Nula v podmínce znamená nepravdu, jednička pravdu. U tlačítka s PULL_UP znamená stisk nulu.

@@ -11,6 +11,17 @@ function button(b: B.Block, mark: string, title: string, action: (field: B.Field
   field.setTooltip(title)
   return field
 }
+export function setSection(b: B.BlockSvg, i: number, show: boolean) {
+  const key = 'part'+i
+  const input = b.getInput(key)!
+  if (input.isVisible() === show) return
+  for (const child of input.setVisible(show)) child.queueRender()
+  b.getInput('title'+i)!.fieldRow[0].setValue(icon(show ? '−' : '+'))
+  b.queueRender()
+  const event = new B.Events.BlockChange(b, 'section', key, !show, show)
+  event.recordUndo = false
+  B.Events.fire(event)
+}
 export function setupMain(b: B.BlockSvg) {
   if (b.getInput('part0')) return
   b.removeInput('start')
@@ -21,16 +32,7 @@ export function setupMain(b: B.BlockSvg) {
   sections.forEach((name, i) => {
     const key = 'part' + i
     b.appendDummyInput('title' + i)
-      .appendField(button(b, '−', 'Sbalit nebo rozbalit · ' + name, f => {
-        const input = b.getInput(key)!
-        const show = !input.isVisible()
-        for (const child of input.setVisible(show)) child.queueRender()
-        f.setValue(icon(show ? '−' : '+'))
-        b.queueRender()
-        const event = new B.Events.BlockChange(b, 'section', key, !show, show)
-        event.recordUndo = false
-        B.Events.fire(event)
-      })).appendField((i === 4 ? '▶ ' : '') + name)
+      .appendField(button(b, '−', 'Sbalit nebo rozbalit · ' + name, () => setSection(b, i, !b.getInput(key)!.isVisible()))).appendField((i === 4 ? '▶ ' : '') + name)
     b.appendStatementInput(key)
   })
 }

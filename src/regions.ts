@@ -1,4 +1,4 @@
-import { sectionFor } from './flow'
+import { sectionFor, links } from './flow'
 import type * as B from 'blockly/core'
 import { sections } from './shapes'
 
@@ -7,7 +7,7 @@ const ns = 'http://www.w3.org/2000/svg'
 
 // The protected entry point owns connections and ordering. The canvas owns
 // the coloured strips, so empty space is still available for panning.
-export function regions(w: B.WorkspaceSvg, main: B.BlockSvg) {
+export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolean)=>void) {
   const panel = document.createElementNS(ns, 'g')
   panel.classList.add('programAreas')
   panel.style.pointerEvents = 'none'
@@ -26,6 +26,19 @@ export function regions(w: B.WorkspaceSvg, main: B.BlockSvg) {
     panel.append(rect,line)
     return {rect,line}
   })
+  const actions = document.createElementNS(ns,'foreignObject')
+  actions.classList.add('firstCommand')
+  actions.setAttribute('width','320')
+  actions.setAttribute('height','43')
+  for (const [label,loop] of [['＋ Vypiš Ahoj!',false],['＋ Počítej do 5',true]] as const) {
+    const button = document.createElement('button')
+    button.textContent = label
+    button.title = loop ? 'Vložit smyčku s výpisem čísel 1 až 5' : 'Vložit první výpis do terminálu'
+    button.onpointerdown = e => e.stopPropagation()
+    button.onclick = e => { e.stopPropagation(); start(loop) }
+    actions.append(button)
+  }
+  panel.append(actions)
   function draw() {
     const origin = main.getRelativeToSurfaceXY()
     const left = origin.x - 16
@@ -35,6 +48,9 @@ export function regions(w: B.WorkspaceSvg, main: B.BlockSvg) {
       const box = field!.getBoundingClientRect()
       return origin.y + (box.top - root.getBoundingClientRect().top) / w.scale + (box.height / w.scale - 40)/2
     })
+    actions.setAttribute('x',String(origin.x+18))
+    actions.setAttribute('y',String(top[4]+41))
+    actions.style.display = main.getInput('part4')!.isVisible() && !main.getInputTargetBlock('part4') && !links(main).next ? '' : 'none'
     for (const [i,{rect,line}] of bands.entries()) {
       const y = top[i]
       const end = top[i+1] ?? origin.y + main.height

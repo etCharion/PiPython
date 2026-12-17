@@ -1,3 +1,5 @@
+import { emptyTrace, errorHelp, recordTrace, pathAt } from './trace'
+import { Graph, Variables } from './Monitor'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { sensors } from './sensors'
@@ -32,7 +34,10 @@ function App() {
   const [active, runSet] = useState(false),
     [paused, pauseSet] = useState(false),
     [speed, rate] = useState(1),
-    [trace, traceSet] = useState({ line: 0, vars: '' })
+    [trace, traceSet] = useState(emptyTrace)
+  const [guided, guide] = useState(false)
+  const [locate, jump] = useState(0)
+  const [failure, fail] = useState('')
   const [out, outputs] = useState<any>({}),
     [usb, list] = useState<string[]>([]),
     [dialog, modal] = useState(''),
@@ -114,9 +119,11 @@ function App() {
     worker.current = null
     runSet(false)
     pauseSet(false)
+    guide(false)
     if (clear) {
       outputs({})
-      traceSet({ line: 0, vars: '' })
+      traceSet(emptyTrace)
+      fail('')
     }
     if (pico.running) void attempt(() => pico.stop())
   }
@@ -131,7 +138,7 @@ function App() {
       modal('')
     }
   }
-  function simulate() {
+  function simulate(step = false) {
     if (p.layout?.issues?.length || !p.code.trim()) {
       collapse(false)
       show('Terminál')
@@ -139,6 +146,8 @@ function App() {
       return
     }
     stop()
+    select(undefined)
+    collapse(false)
     show('Terminál')
     write('▶ Simulace · ' + p.name + '\n')
     const ctx = (audio.current ??= new AudioContext())
@@ -151,6 +160,7 @@ function App() {
     }
     const { code, map } = traced(p.code)
     runSet(true)
+    pauseSet(step)
     w.onerror = (e) => {
       append('Chyba simulátoru: ' + e.message)
       stop(false)
@@ -158,7 +168,7 @@ function App() {
     w.onmessage = ({ data: { kind, data } }) => {
       if (worker.current !== w) return
       if (kind === 'log') append(String(data))
-      if (kind === 'trace') traceSet({ line: map[data.line - 1] || data.line, vars: String(data.vars) })
+      if (kind === 'trace') traceSet(prev => recordTrace(prev,data))
       if (kind === 'out')
         outputs((prev) => ({ ...prev, [data.pin]: { ...prev[data.pin], [data.type]: data.value } }))
       if (kind === 'error') {
@@ -166,23 +176,28 @@ function App() {
           /main.py", line (\d+)/g,
           (_, n) => 'main.py", řádek ' + (map[+n - 1] || n),
         )
-        append(msg)
+        const help = errorHelp(msg)
+        fail(help || 'Zkontroluj hlášení v terminálu.')
+        collapse(false)
+        append(msg + (help ? '\n' + help : ''))
         show('Terminál')
         stop(false)
         const n = Number([...msg.matchAll(/řádek (\d+)/g)].at(-1)?.[1])
         if (n) {
           select({ line: n, code: p.code.split('\n')[n - 1] })
-          traceSet({ line: n, vars: '' })
+          traceSet(prev => ({...prev,line:n}))
         }
       }
       if (kind === 'done') {
+        traceSet(prev => recordTrace(prev,{line:0, local:false,vars:String(data || '')}))
         append('✓ Program skončil.')
         stop(false)
       }
     }
-    w.postMessage({ code, base: new URL('./', document.baseURI).href, values: inputs(analysis.links), speed })
+    w.postMessage({ code, paused:step, base: new URL('./', document.baseURI).href, values: inputs(analysis.links), speed })
   }
   function modify(data: Partial<Project>) {
+    if (data.code !== undefined && data.code !== p.code && (worker.current || trace.count || failure)) stop()
     dirty.current = true
     set((prev) => ({ ...prev, ...data }))
   }
@@ -352,18 +367,19 @@ function App() {
         >
           {active ? (paused ? '▶ Pokračovat' : 'Ⅱ Pauza') : '▶ Simulovat'}
         </button>
+        <button className="stepButton" title={active ? 'Provést jeden příkaz' : 'Zastavit před prvním příkazem'}
+          onClick={() => {
+            if (!active) simulate(true)
+            else {
+              pauseSet(true)
+              worker.current?.postMessage({ step:true })
+            }
+          }}>
+          ↦ Krok
+        </button>
         {active && (
           <>
-            <button
-              title="Krok"
-              onClick={() => {
-                pauseSet(true)
-                worker.current?.postMessage({ step: true })
-              }}
-            >
-              ↦
-            </button>
-            <select value={speed} onChange={(e) => rate(+e.target.value)}>
+            <select aria-label="Rychlost simulace" value={speed} onChange={(e) => rate(+e.target.value)}>
               {[0.25, 0.5, 1, 2, 4].map((v) => (
                 <option key={v} value={v}>
                   {v}×
@@ -400,6 +416,17 @@ function App() {
               Python ukazuje jen program napojený na main. Úprava textu zruší prostorové rozložení.
             </div>
           )}
+          {(active || failure) && <div className={'traceBar' + (failure ? ' failed' : '')}>
+            <strong>{failure ? 'Chyba' : paused ? 'Na řadě' : 'Běží'}</strong>
+            {trace.line > 0 && <button title="Přejít na aktuální příkaz" onClick={()=>jump(n=>n+1)}>Řádek {trace.line} ↗</button>}
+            <code title={failure || p.code.split('\n')[trace.line-1]}>{failure || p.code.split('\n')[trace.line-1]?.trim() || 'Spouštím…'}</code>
+            {active && <button className="guided" aria-pressed={guided} title="Zpomalit na jeden příkaz po druhém a sledovat bloky"
+              onClick={()=>{
+                guide(!guided)
+                worker.current?.postMessage({guided:!guided,paused:false})
+                pauseSet(false)
+              }}>{guided ? '✓ Pomalu' : '▷ Pomalu'}</button>}
+          </div>}
           <div className={'editors' + (invalid && !p.layout ? ' invalid' : '')}>
             <Blocks
               visible={mode !== 'Python'}
@@ -409,18 +436,23 @@ function App() {
               }}
               version={ver}
               select={select}
-              line={active || trace.line ? trace.line : focus?.line}
+              line={active || failure ? trace.line : focus?.line}
+              tracing={active || !!failure}
+              path={pathAt(p.code,trace.line)}
+              follow={guided || paused || !!failure}
+              locate={locate}
             />
             {mode !== 'Bloky' && (
               <Editor
                 key={session + (p.layout?.spatial ? 'spatial' + ver : 'text')}
                 code={p.code}
                 change={text}
-                focus={focus}
+                focus={active || failure ? undefined : focus}
+                execution={trace.line} locate={locate} follow={guided || paused || !!failure}
               />
             )}
           </div>
-          {focus?.code && (
+          {!active && !failure && focus?.code && (
             <div className="snippet">
               <code>{focus.code}</code>
               <span>{defs[focus.id]?.help}</span>
@@ -471,9 +503,9 @@ function App() {
             />
           )}
         </aside>
-        <footer className={collapsed ? 'closed' : ''}>
+        <footer className={collapsed ? 'closed' : tab === 'Graf' || tab === 'Proměnné' ? 'monitor' : ''}>
           <nav>
-            {['Terminál', 'Chyby', 'Proměnné', 'Diagnostika'].map((s) =>
+            {['Terminál', 'Chyby', 'Proměnné', 'Graf', 'Diagnostika'].map((s) =>
               btn(
                 s === 'Chyby' && warnings.length ? s + ' (' + warnings.length + ')' : s,
                 tab === 'Chyby' && warnings.length ? tab + ' (' + warnings.length + ')' : tab,
@@ -484,27 +516,25 @@ function App() {
               ),
             )}
             <div className="spacer" />
-            <button onClick={() => write('')}>Vyčistit</button>
+            {tab === 'Terminál' && <button onClick={() => write('')}>Vyčistit</button>}
             <button title="Skrýt terminál" onClick={() => collapse(true)}>
               ×
             </button>
           </nav>
           {!collapsed && (
             <>
-              <pre ref={scroll}>
+              {tab === 'Graf' ? <Graph trace={trace}/> : tab === 'Proměnné' ? <Variables trace={trace}/> : <pre ref={scroll}>
                 {tab === 'Terminál'
                   ? log || '› Připraveno. Spusť simulaci nebo připoj Pico přes USB.'
                   : tab === 'Chyby'
                     ? warnings.join('\n') || 'Bez zjištěných chyb.'
-                    : tab === 'Proměnné'
-                      ? trace.vars || 'Spusť simulaci.'
-                      : status +
+                    : status +
                         ' · ' +
                         (navigator.serial
                           ? 'Web Serial je dostupné.'
                           : 'USB vyžaduje Chrome nebo Edge na HTTPS.') +
                         '\nPokud chybí port, zkontroluj datový USB kabel, zavři Thonny a ověř školní oprávnění.\nPokud Pico vidíš jako disk RPI-RP2, nainstaluj MicroPython pomocí průvodce Připojit Pico.'}
-              </pre>
+              </pre>}
               {tab === 'Terminál' && connected && (
                 <form
                   onSubmit={(e) => {

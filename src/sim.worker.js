@@ -1,27 +1,48 @@
 import { controller, sensors } from './sensors'
 const addresses = Object.values(sensors).flatMap(s => s.addresses).sort((a,b) => a-b)
-let speed=1,paused=false,steps=0,values={},ticks=0,last=0,prints=0
+let speed=1,paused=false,advance=false,inStep=false,values={},ticks=0,last=0,prints=0
 const send=(kind,data)=>postMessage({kind,data})
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
-async function checkpoint(ms,line,vars){
- if(line&& (paused||performance.now()-last>70)){
- last=performance.now();send('trace',{line,vars})
+let guided=false,frame,displayed
+function publish(){
+ if(!frame)return
+ displayed=frame
+ last=performance.now()
+ send('trace',frame)
+}
+async function checkpoint(ms,line,vars,local){
+ if(line){
+   inStep=false
+   frame={line,vars,local}
+   if(paused || guided || performance.now()-last>80)publish()
+   for(let remaining=650; guided&&!paused&&remaining>0; remaining-=25*speed)await wait(25)
+   while(paused&&!advance)await wait(15)
+   inStep=paused
+   advance=false
+   if(!(++ticks%16))await wait(0)
+   return
  }
- let left=ms
- do{
- while(paused&&!steps)await wait(30)
- if(line&&steps){steps--;break}
- if(!left){if(!(++ticks%16))await wait(0);break}
- let part=Math.min(40*speed,left)
- await wait(part/speed)
- left-=part
- }while(left>0)
+ // Sleep belongs to the current statement. A step ends at the next
+ // statement, even when the previous one was already sleeping.
+ if(!guided&&ms>70&&frame!==displayed)publish()
+ while(ms>0){
+   if(paused&&(inStep||advance)){advance=false;inStep=true;return}
+   if(paused){await wait(15);continue}
+   const part=Math.min(40*speed,ms)
+   await wait(part/speed)
+   ms-=part
+ }
 }
 onmessage=async({data:d})=>{
  if(d.values)values=d.values
  if(d.speed)speed=d.speed
- if('paused'in d)paused=d.paused
- if(d.step){paused=true;steps++}
+ if('guided'in d)guided=d.guided
+ if('paused'in d){
+   paused=d.paused
+   advance=inStep=false
+   if(paused)publish()
+ }
+ if(d.step){paused=true;advance=true}
  if(!d.base)return
  try{
  const {loadMicroPython}=await import(/* @vite-ignore */ d.base+'micropython.mjs')
@@ -34,12 +55,12 @@ onmessage=async({data:d})=>{
    mp.FS.writeFile(name+'.py',await resp.text())
  }
  const sensor=(sda,scl,address,rh)=>values[sda+':'+scl+':'+address+(rh?':'+(rh===true?'rh':rh):'')]??-999
- mp.registerJsModule('bridge',{controller,sensor,checkpoint,rate:()=>paused&&!steps?0:speed,input:(pin,def)=>values[pin]??def,output:(pin,type,value)=>send('out',{pin,type,value}),now:()=>Math.floor(performance.now())})
+ mp.registerJsModule('bridge',{controller,sensor,checkpoint,rate:()=>paused?(inStep||advance?20:0):speed,input:(pin,def)=>values[pin]??def,output:(pin,type,value)=>send('out',{pin,type,value}),now:()=>Math.floor(performance.now())})
  mp.runPython(setup)
  const run = "exec(compile("+JSON.stringify(d.code)+", 'main.py', 'exec'))"
  const finish = "\nif 'pie_events' in sys.modules and sys.modules['pie_events']._pending:\n await sys.modules['pie_events']._main()"
  await mp.runPythonAsync(run+(d.code.includes('pie_events') ? finish : ''))
- send('done',true)
+ send('done',mp.runPython('_pie_vars(globals())'))
  }catch(e){send('error',String(e))}
 }
 const setup=`
@@ -59,9 +80,11 @@ async def _delay(ms):
 asyncio.sleep_ms = _delay
 def _sleep_ms(ms):
     jsffi.run_sync(bridge.checkpoint(ms,0,''))
+def _pie_vars(scope):
+    vals = [str(k)+' = '+repr(v)[:90] for k,v in scope.items() if not k.startswith('_') and k.upper() not in ('SSID','PASSWORD','HESLO','TOKEN') and isinstance(v,(str,float,int,list,tuple,dict,bool))]
+    return chr(10).join(vals[:60])
 def _step(line, scope):
-    vals = [str(k)+' = '+repr(v)[:90] for k,v in scope.items() if not k.startswith('_') and isinstance(v,(str,float,int,list,tuple,bool))]
-    jsffi.run_sync(bridge.checkpoint(0,line,chr(10).join(vals)))
+    jsffi.run_sync(bridge.checkpoint(0,line,_pie_vars(scope),scope is not globals()))
 class Pin:
     OUT=1
     IN=0
