@@ -313,6 +313,16 @@ assert d.distance() == 135
   }
   if (!process.env.QUICK) {
     await page.locator('input[accept=".pipython,.py"]').setInputFiles({
+      name:'vyjimka.py', mimeType:'text/plain', buffer:Buffer.from([
+        'try:', '    print(1 / 0)', 'except:', '    print("Zachyceno")',
+        'finally:', '    print("Hotovo")', 'print("Pokračuji")',
+      ].join('\n')),
+    })
+    await page.locator('.pieCanvas').getByText('finally', {exact:true}).waitFor()
+    await click('Simulovat')
+    await page.locator('footer pre').filter({hasText:/Zachyceno\s+Hotovo\s+Pokračuji/}).waitFor()
+    console.log('Zachycení výjimky a dokončení finally OK')
+    await page.locator('input[accept=".pipython,.py"]').setInputFiles({
       name:'wifi.py', mimeType:'text/plain', buffer:Buffer.from([
         'import network', 'from random import choice', 'wifi = network.WLAN()', 'wifi.active(True)',
         'wifi.connect("Demo", "Demo")', 'print(wifi.isconnected(), wifi.ifconfig()[0], choice(["A"]))',

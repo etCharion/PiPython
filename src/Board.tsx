@@ -261,16 +261,16 @@ export function Board({
       sel = picked.includes(id),
       endpoint = selectedWire?.a === id || selectedWire?.b === id,
       lit = hover && analysis.root(hover) === analysis.root(id)
-    return (
-        <circle key={id} data-dot={id} pointerEvents="none"
-          cx={x}
-          cy={y}
-          r={pin ? 5 : 3.3}
-          fill={sel ? '#ff8b20' : endpoint ? selectedWire?.color : lit ? '#18c8b3' : '#687885'}
-          stroke={endpoint ? '#fff' : pin ? '#e7c56e' : '#c3cad0'}
-          strokeWidth={endpoint ? 2.5 : pin ? 2 : 1.5}
-        />
-    )
+    const marker = {
+      'data-dot': id,
+      pointerEvents: 'none',
+      fill: sel ? '#ff8b20' : endpoint ? selectedWire?.color : lit ? '#18c8b3' : '#687885',
+      stroke: endpoint ? '#fff' : pin ? '#e7c56e' : '#c3cad0',
+      strokeWidth: endpoint ? 2.5 : pin ? 2 : 1.5,
+    }
+    return pin && ['GND', 'AGND'].includes(physical[Number(id.slice(1)) - 1])
+      ? <rect key={id} {...marker} x={x - 5} y={y - 5} width="10" height="10" />
+      : <circle key={id} {...marker} cx={x} cy={y} r={pin ? 5 : 3.3} />
   }
   const ends = new Map<string,string>()
   for (const wire of wires) {

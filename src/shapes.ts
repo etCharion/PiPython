@@ -133,12 +133,43 @@ export function updateArguments(b: B.Block, args: string[]) {
   })
   restoreSlots(b)
 }
+type TryShape = { op: 'try', except: boolean, finally: boolean }
+export function tryShape(b: B.Block, shape: TryShape) {
+  ;(b as any).shape = shape
+  if (b.getInput('branch')) b.removeInput('branch')
+  for (const key of ['except', 'finally'] as const) {
+    const name = key + 'Body'
+    if (shape[key] && !b.getInput(name)) {
+      b.appendDummyInput(key).appendField(key)
+      b.appendStatementInput(name)
+      if (key === 'except' && b.getInput('finally')) {
+        b.moveInputBefore(key, 'finally')
+        b.moveInputBefore(name, 'finally')
+      }
+    } else if (!shape[key] && b.getInput(name)) {
+      b.removeInput(key)
+      b.removeInput(name)
+    }
+  }
+  if (!shape.except || !shape.finally)
+    b.appendDummyInput('branch').appendField(button(b, '+', 'Přidat větev', field => {
+      const options: [string, () => void][] = []
+      for (const key of ['except', 'finally'] as const)
+        if (!shape[key]) options.push([key, () => mutate(b, { ...shape, [key]: true })])
+      menu(b, field, options)
+    })).appendField('větev')
+}
 export function removalOptions(b: B.Block) {
   const items: { text: string, enabled: boolean, callback: () => void }[] = []
   const form: Form = (b as any).form
   const s = (b as any).shape
   function add(text: string, callback: () => void) {
     items.push({text: '− ' + text, enabled: true, callback})
+  }
+  if (s?.op === 'try') {
+    for (const key of ['except', 'finally'])
+      if (s[key]) add('Odebrat ' + key, () =>
+        shrink(b, { ...s, [key]: false }, name => name === key + 'Body' ? null : name))
   }
   if (s?.op === 'iterator' && s.variables > 1) {
     const fields = iteratorFields(b)

@@ -17,6 +17,26 @@ function scene() {
   return { w, append, fromPython }
 }
 
+it('filtruje stejné příkazy v podkategoriích, hlavních skupinách a vyhledávání', () => {
+  const {w, fromPython} = scene()
+  fromPython('lampa = Pin(4, Pin.OUT)')
+  const idx = symbols(w)
+  const types = (g, q = '', hidden = new Set<string>(), available?: string) =>
+    palette(g, q, idx, hidden, available).map(x => x.type)
+  for (const g of ['LED · výstup', 'Ovládání komponent']) {
+    expect(types(g, '', new Set(), 'from machine import Pin')).toContain('pi_toggle')
+    expect(types(g, '', new Set(['led']))).not.toContain('pi_toggle')
+  }
+  expect(types('', 'toggle', new Set(['led']))).not.toContain('pi_toggle')
+  expect(types('Čas', '', new Set(), '')).not.toContain('pi_ms')
+  expect(types('Čas', '', new Set(), 'from time import sleep_ms')).toContain('pi_ms')
+  expect(types('Čtení komponent', '', new Set(), 'from machine import ADC')).not.toContain('pi_analog')
+  expect(types('BME280')).toContain('pi_sense_pressure')
+  expect(types('BME280')).not.toContain('pi_sense_lux')
+  expect(types('', 'finally')).toEqual(['pi_try'])
+  w.dispose()
+})
+
 describe('Smyčky z jedné nabídky', () => {
   it('vytvoří rozbalení tří názvů a uchová upravenou smyčku po exportu', () => {
     const { w, append, fromPython } = scene()

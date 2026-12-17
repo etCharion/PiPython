@@ -39,6 +39,10 @@ Krokování je pomůcka simulátoru. Při jednotlivých krocích přeskočí če
 
 ## Jak skládat bloky
 
+- Dole v nabídce bloků otevři **okem** výběr viditelných komponent. **Trychtýř** omezí nabídku na bloky, pro které už máš importy a potřebné pojmenované objekty v programu. Počítají se i automatické importy. Dalším kliknutím omezení vypneš. Oba filtry platí i při hledání a nemění program ani zapojení.
+- Příkazy najdeš také pod názvem komponenty. Fotorezistor a potenciometr sdílejí **ADC · analog**, stmívání LED i zvuk bzučáku používají **PWM · bzučák**. Na nákresu Pico poznáš zemní piny GND a AGND podle čtvercového rámečku.
+- V **Další Python** vlož `try` a přes **+ větev** přidej `except` pro zachycení chyby nebo `finally` pro úklid po skončení. Můžeš použít obě větve. Pravým tlačítkem na bloku větev odebereš. Její obsah zůstane vedle programu.
+
 - Do hledání zkus zadat „zvuk“, „světlo“, „teplota“ nebo „náklon“. Funguje i zápis bez diakritiky. Přes pravé tlačítko a **Nápověda k bloku** otevřeš vysvětlení s ukázkou Pythonu.
 - Importy, připojení komponent a definice funkcí mají vlastní části. Ve **Funkcích** můžeš vedle sebe položit více definic. Fialová šipka označuje začátek volně rozmístěných funkcí. Malinovým **+** u konce první definice propoj další. V ostatních částech polož další skupinu napravo od první a připoj ji šipkou. Samotná poloha neurčuje pořadí příkazů.
 - U **pro prvek v** přidává **+** další jména. Dvě jména použij, když každá položka obsahuje dvojici, například tón a délku. U číselného rozsahu přidá **+** začátek a potom krok.

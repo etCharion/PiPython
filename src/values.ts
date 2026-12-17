@@ -1,15 +1,21 @@
 import * as B from 'blockly/core'
 import { methods, sensors, sensorGroup, hex } from './sensors'
 import { parser } from '@lezer/python'
-import { defs, eventsGroup, groups, render } from './python'
+import { imports, defs, eventsGroup, groups, render } from './python'
 
-import { applyContents, setupMain, conditionShape, collectionShape, collectionCode, testCode, iteratorFields, iteratorShape, rangeShape } from './shapes'
+import { applyContents, tryShape, setupMain, conditionShape, collectionShape, collectionCode, testCode, iteratorFields, iteratorShape, rangeShape } from './shapes'
 
+export const components: Record<string, string> = {
+  led: 'LED · výstup', pwm: 'PWM · bzučák', tm: 'Displej', wifi_station: 'Wi-Fi',
+  button: 'Tlačítko', adc: 'ADC · analog', i2c: 'I²C',
+  ...Object.fromEntries(Object.entries(sensors).map(([id, s]) => [id, s.model])),
+}
 export const categories = [
   ['Importy knihoven', '#52647a'], ['Připojení komponent', groups.Komponenty],
   ['Kontejnery', groups.Proměnné], ['Moje názvy', groups['Moje názvy']],
-  ['Ovládání komponent', groups.Ovládání], ['Displej', groups.Displej], ['Wi-Fi', groups['Wi-Fi']],
-  ['Čtení komponent', '#1165ab'], ['Čas', groups.Čas], [eventsGroup, groups[eventsGroup]], ['Smyčky', groups.Smyčky],
+  ['Ovládání komponent', groups.Ovládání], [components.led, '#087759'], [components.pwm, '#8a4c99'], ['Displej', groups.Displej], ['Wi-Fi', groups['Wi-Fi']],
+  ['Čtení komponent', '#1165ab'], [components.button, '#1165ab'], [components.adc, '#087c81'],
+  [components.i2c, '#455d87'], ...Object.values(sensors).map(s => [s.model, s.color]), ['Čas', groups.Čas], [eventsGroup, groups[eventsGroup]], ['Smyčky', groups.Smyčky],
   ['Podmínky', groups.Podmínky], ['Matematika', groups.Matematika], ['Další Python', groups.Python],
 ]
 function category(id: string) {
@@ -129,10 +135,11 @@ function indexOf(b: B.Block): Index {
   return indices.get((b.workspace as B.WorkspaceSvg).targetWorkspace || b.workspace) || new Map()
 }
 export const kind = (b: B.Block) => b.type.slice(3)
-export function symbols(w: B.Workspace) {
+export function symbols(w: B.Workspace, active?: Set<string>) {
   const idx: Index = new Map()
   for (const b of w.getAllBlocks(false)) {
     const id = kind(b)
+    if (active && !active.has(b.id)) continue
     if (!named.includes(id) && !['range', 'rangeStep', 'pairs', 'for'].includes(id)) continue
     const fields = id === 'for' || id === 'pairs' ? iteratorFields(b)
       : id === 'asyncClimate' ? ['f0', 'f1'] : ['f0']
@@ -158,7 +165,7 @@ export function symbols(w: B.Workspace) {
         })
     }
   }
-  indices.set(w, idx)
+  if (!active) indices.set(w, idx)
   return idx
 }
 function matchingNames(idx: Index, type: string) {
@@ -583,6 +590,7 @@ export function initBlocks() {
           ), 'unit')
         }
         if (d.body) this.appendStatementInput('body')
+        if (id === 'try') tryShape(this, { op: 'try', except: false, finally: false })
         if (id === 'for' || id === 'pairs') iteratorShape(this, id === 'pairs' ? 2 : 1, () => new Suggest(''))
         if (id === 'range') rangeShape(this, 1)
         if (['if', 'while', 'elif'].includes(id)) conditionShape(this, { terms: [0], otherwise: false })
@@ -594,6 +602,7 @@ export function initBlocks() {
       },
       saveExtraState() { return this.form || this.shape || null },
       loadExtraState({contents, ...s}) {
+        if (id === 'try' && s.op === 'try') tryShape(this, { op: 'try', except: !!s.except, finally: !!s.finally })
         if (s.terms && ['if', 'while', 'elif'].includes(id)) conditionShape(this, {terms: s.terms, otherwise: s.otherwise})
         if (s.op === 'iterator' && (id === 'for' || id === 'pairs')) iteratorShape(this, s.variables, () => new Suggest(''))
         if (s.op === 'range' && id === 'range') rangeShape(this, s.count)
@@ -927,7 +936,8 @@ const searchKeywords: Record<string, string> = {
   comment: 'poznámka komentář popis',
   raw: 'vlastní kód text volný řádek',
 }
-export function palette(group: string, query: string, idx: Index) {
+export function palette(group: string, query: string, idx: Index,
+  hidden = new Set<string>(), available?: string) {
   const items: any[] = []
   const norm = (s: string) =>
     s
@@ -935,15 +945,23 @@ export function palette(group: string, query: string, idx: Index) {
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
   const terms = norm(query).trim().split(/\s+/).filter(Boolean)
-  function include(g: string, s: string) {
-    if (!terms.length) return g === group
+  function include(g: string, s: string, type?: string) {
+    if (type && hidden.has(type)) return false
+    if (!terms.length) return g === group || (!!type && components[type] === group)
     const words = norm(s + ' ' + g)
     return terms.every(term => words.includes(term))
   }
   function push(x: any) {
+    if (available !== undefined) {
+      const shape = x.extraState
+      const sample = defs[x.type.slice(3)]?.pattern ||
+        (['builtin', 'choice'].includes(shape?.op) ? (shape.op === 'choice' ? 'choice' : shape.name) + '(' : '')
+      if (sample && imports(available + '\n' + sample).length) return
+    }
     items.push({ kind: 'block', ...x, gap: 16 })
   }
   for (const x of orderedNames(idx)) {
+    if (hidden.has(x.id)) continue
     if (x.id === 'def') {
       for (const output of [true, false])
         if (include('Moje názvy', x.name + ' funkce volání vlastní'))
@@ -971,7 +989,8 @@ export function palette(group: string, query: string, idx: Index) {
   }
   function methodBlock(method: string, type: string, g: string, check: string, label: string) {
     const names = matchingNames(idx, type)
-    if (!include(g, [label, method, ...names, searchKeywords[method] || ''].join(' '))) return
+    if (available !== undefined && !names.length) return
+    if (!include(g, [label, method, ...names, searchKeywords[method] || ''].join(' '), type)) return
     push(value({ op: 'method', name: method, args: [initialName(type)], check, color: colors[type] || groups[g] }))
   }
   methodBlock('value', 'button', sensorGroup, 'Number', 'Přečti stav vstupu')
@@ -979,7 +998,7 @@ export function palette(group: string, query: string, idx: Index) {
   for (const [method, info] of Object.entries(methods))
     methodBlock(method, info.type, sensorGroup, method === 'scan' ? 'List' : 'Number',
       info.label + ' I²C ' + (sensors[info.type]?.model || 'sběrnice scan'))
-  if (include('Wi-Fi', 'wifi_config nastavení samostatný soubor SSID PASSWORD'))
+  if (include('Wi-Fi', 'wifi_config nastavení samostatný soubor SSID PASSWORD', 'wifi_station'))
     push(state('import', ['wifi_config', 'SSID, PASSWORD']))
   methodBlock('isconnected', 'wifi_station', 'Wi-Fi', 'Boolean', 'stav připojení je připojena')
   methodBlock('ifconfig', 'wifi_station', 'Wi-Fi', 'String', 'IP adresa')
@@ -994,12 +1013,16 @@ export function palette(group: string, query: string, idx: Index) {
     push(choice)
   }
   for (const [id, d] of Object.entries(defs)) {
+    const type = refs(id)[0]?.[1]?.replace('buttonInput', 'button')
+    const component = components[id] ? id : components[type] ? type : undefined
+    if (hidden.has(type) || (available !== undefined && refs(id).some(([, t]) => !matchingNames(idx, t).length))) continue
     const targetNames = refs(id).flatMap(([, type]) => matchingNames(idx, type))
     const methodKeywords = id.startsWith('sense_') ? searchKeywords[id.slice(6)] || '' : ''
     const words = [d.group, d.title, d.help, d.pattern, searchKeywords[id] || '', methodKeywords, ...targetNames]
+    if (id === 'try') words.push('except finally výjimka chyba')
     if (id === 'if') words.push('jinak elif else podmínka rozhodnutí')
-    if (['sec', 'pairs', 'rangeStep', 'print', 'call', 'elif', 'else', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) ||
-      !(include(category(id), words.join(' ')) || (id === 'wifi_station' && include('Wi-Fi', words.join(' '))))) continue
+    if (['sec', 'pairs', 'rangeStep', 'print', 'call', 'elif', 'else', 'except', 'finally', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) ||
+      !include(category(id), words.join(' '), component)) continue
     const a = d.defaults.map((v, i) => (slot(id, i) ? '' : v))
     for (const [pos, type] of refs(id))
       a[pos] = initialName(type)
@@ -1052,7 +1075,7 @@ export function palette(group: string, query: string, idx: Index) {
   if (!items.length)
     items.push({
       kind: 'label',
-      text: query
+      text: available !== undefined || hidden.size ? 'Filtry skryly bloky nebo není shoda.' : query
         ? 'Žádná shoda'
         : 'Pojmenuj proměnnou, součástku nebo funkci.',
     })

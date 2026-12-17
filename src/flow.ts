@@ -196,6 +196,18 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
         else emit('pass', level + 1, b)
         if (inTask && key === 'forever' && !lines.slice(start).some(s => /\b(await|break|return)\b/.test(s)))
           issues.push('V nekonečné smyčce úlohy použij čekání s await.')
+        if (key === 'try') {
+          if (!b.getInput('exceptBody') && !b.getInput('finallyBody') &&
+              !/^(?:except|finally)\b/.test(codeOf(b.getNextBlock()).trim()))
+            issues.push('K try přidej větev except nebo finally.')
+          for (const name of ['except', 'finally']) {
+            if (!b.getInput(name + 'Body')) continue
+            emit(name + ':', level, b)
+            const branch = b.getInputTargetBlock(name + 'Body')
+            if (branch) walk(branch, level + 1, inTask)
+            else emit('pass', level + 1, b)
+          }
+        }
         const terms = (b as any).form?.terms
         for (let i = 1; i < terms?.length; i++) {
           const condition = testCode(b, i, k => codeOf(b!.getInputTargetBlock(k), missing))
@@ -337,14 +349,29 @@ export function restore(w: B.WorkspaceSvg, project: any) {
   }
   let prev = main,
     indent = 0
+  let bodyInput = 'body'
   const stack: { indent: number; last: B.BlockSvg }[] = []
   const { starts } = inspect(project.code)
   const funcs = new Set([...String(project.code).matchAll(/^\s*def\s+(\w+)/gm)].map((m) => m[1]))
   project.code.split('\n').forEach((s: string, i: number) => {
     if (!s.trim()) return
     const leading = s.match(/^\s*/)![0].replace(/\t/g, '    ').length
+    while (stack.length && leading < indent) {
+      const frame = stack.pop()!
+      prev = frame.last
+      indent = frame.indent
+    }
     const text = s.trim(),
       { id, fields } = matchLine(text)
+    if (leading === indent && kind(prev) === 'try' && (text === 'except:' || text === 'finally:')) {
+      const key = text.slice(0, -1)
+      if (!prev.getInput('finallyBody') && !prev.getInput(key + 'Body')) {
+        prev.loadExtraState!({ ...prev.saveExtraState!(), [key]: true })
+        mapping[i + 1] = prev.id
+        bodyInput = key + 'Body'
+        return
+      }
+    }
     const supported =
       (starts.has(i + 1) || /^(else:|elif |except|finally:|#)/.test(text)) &&
       (!defs[id].body || text.endsWith(':'))
@@ -362,15 +389,11 @@ export function restore(w: B.WorkspaceSvg, project: any) {
     if (leading > indent && prev.getInput('body')) {
       stack.push({ indent, last: prev })
       indent = leading
-      prev.getInput('body')!.connection!.connect(b.previousConnection!)
+      prev.getInput(bodyInput)!.connection!.connect(b.previousConnection!)
     } else {
-      while (stack.length && leading < indent) {
-        const frame = stack.pop()!
-        prev = frame.last
-        indent = frame.indent
-      }
       prev.nextConnection!.connect(b.previousConnection!)
     }
+    bodyInput = 'body'
     mapping[i + 1] = b.id
     prev = b
   })

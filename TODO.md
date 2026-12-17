@@ -1,5 +1,11 @@
 # Projektový seznam úkolů
 
+## Výjimky a nabídka bloků • Codex, příprava vydání
+
+[Blok try](src/shapes.ts) nabízí except a finally. [Nabídka](src/Blocks.tsx) filtruje ručně podle komponent a automaticky podle importů a názvů v aktivním programu. [Podkategorie](src/values.ts) zachovávají původní příkazy. [Pico](src/Board.tsx) má osm hranatých kontaktů včetně AGND.
+
+Na Windows prošlo 119 testů včetně [převodu a obnovy výjimek](src/flow.test.ts) a [filtrů](src/palette.test.ts), produkční sestavení a obě sady v místním Google Chromu. [Smoke](smoke.mjs) ověřuje zachycení dělení nulou a pokračování po finally. [Journey](journey.mjs) kontroluje tvary pinů, výběr BME280, automatický filtr, přidání i odebrání except a úzké okno s terminálem. Složitější except s typem výjimky zůstává textem. Dalším krokem je vyzkoušet posouvání delší nabídky na Chromebooku s fyzickým touchpadem. Pico ani touchpad nebyly fyzicky testovány.
+
 ## Výpis, převody a Moje názvy • Codex, lokálně ověřeno
 
 [Výpis](src/shapes.ts) nabízí oddělovač od dvou hodnot. [Paleta](src/values.ts) spojuje názvy a funkce, doplňuje text v uvozovkách a převody int, float a str. Prošlo 114 testů, sestavení, [smoke](smoke.mjs) a [journey](journey.mjs) v Chromu na Windows včetně 1024 × 720, odebrání položky, Zpět, přetažení funkce a výstupu 42-2.5-x7. Výběr uvozovek byl simulovaný událostí vstupu. Ve třídě ověřit nativní nabídku na Chromebooku.
@@ -14,6 +20,8 @@ Prošlo 103 testů, sestavení, [smoke](smoke.mjs) a [journey](journey.mjs) v Ch
 
 Horní hranou terminálu lze měnit výšku tažením nebo klávesami se šipkami. Výška zůstává po skrytí a zobrazení. Bloky se přibližují kolečkem nebo roztažením a stažením prstů. Shift s kolečkem posouvá plochu. Prošlo 102 jednotkových testů, sestavení, smoke a journey. Journey při 1024 × 720 v Chromu na Windows ověřuje tažení, šipky, skrytí, návrat, kolečko a simulovaný vstup pro gesto. Fyzický touchpad zbývá ověřit ve škole.
 
+**Vydání.** Commit `692dae9` na `main` prošel [nasazením na GitHub Pages](https://github.com/etCharion/PiPython/actions/runs/50046958309). Smoke i journey prošly proti veřejné adrese. Vydání zahrnuje také úpravy textových polí, importů a toku mezi částmi.
+
 ## Šířka textových polí v blocích • Codex, lokálně ověřeno
 
 Při psaní se bílé pole zvětšuje spolu s blokem a zachovává volné místo na obou koncích textu. Journey ověřuje krátký i dlouhý název při 1024 × 720 v Chromu na Windows. Prošlo 102 jednotkových testů, sestavení a oba průchody v Chromu.
@@ -26,7 +34,7 @@ Každá položka importu má vlastní řádek a nabídku. Tlačítko + přidá d
 
 Bloky mají větší odstup od spodní hrany. Šipky vedou od nadpisu k prvnímu bloku a mezi použitými částmi. Journey v Chromu na Windows ověřuje pořadí šipek, sbalení i odstup v okně 1024 × 720 s terminálem a režimem Vedle sebe. Posun byl simulovaný kolečkem.
 
-## Výběr ukázek a zakončení vodičů • Codex, připravuje se vydání
+## Výběr ukázek a zakončení vodičů • Codex, vydáno
 
 V nabídce projektu je prostor pro fotku vyhrazený už před jejím načtením. Ukázky mají pevné sloupce a posuvník má vyhrazené místo. Test při 1024 × 720 pozdrží načtení fotky až do stisku a kontroluje polohu tlačítek a otevření všech položek za Prázdným projektem včetně Stmívače. Křivka vodiče končí ve vybraných otvorech. Journey kontroluje krátký vodič k záporné liště i oddělení obou lišt.
 

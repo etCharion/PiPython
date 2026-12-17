@@ -267,6 +267,18 @@ footer pre {
 .palette button {white-space:normal;line-height:1.15;padding:6px 5px}
 .palette button.subgroup {padding-left:18px;font-size:12px;color:#674c5b}
 .palette button i {flex-shrink:0}
+.palette {display:flex;flex-direction:column;overflow:visible;padding-bottom:0}
+.paletteList {flex:1;overflow:auto}
+.paletteFilters,.componentPicker>div {display:flex;justify-content:space-between;align-items:center;gap:4px}
+.paletteFilters {border-top:var(--border);padding:3px 0}
+.paletteFilters button {justify-content:center;gap:4px}
+.paletteFilters svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8}
+.paletteFilters button[aria-pressed=true] {background:#007566;color:white}
+.palette .componentPicker {position:absolute;bottom:4px;left:8px;z-index:20;background:white;border:var(--border);border-radius:10px;box-shadow:0 6px 24px #17233733;padding:10px;width:210px;max-height:calc(100% - 8px);overflow:auto;font-size:13px}
+.componentPicker label {display:flex;gap:8px;align-items:center;cursor:pointer;padding:5px}
+.componentPicker label:hover {background:#fcf8f1}
+.palette .componentPicker input {width:15px;height:15px;margin:0;accent-color:#007566}
+.palette .componentPicker button {width:auto;padding:6px 9px;color:#a81845}
 .canvas .needsImport > .blocklyPath {filter:grayscale(.85);fill-opacity:.82}
 .importHint {font-size:12px;color:#72471b;background:#fff2d6;padding:4px 9px;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:space-between}
 .importHint button {padding:0 6px}

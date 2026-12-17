@@ -6,7 +6,7 @@ import * as cs from 'blockly/msg/cs'
 import { useEffect, useRef, useState } from 'react'
 import { methods, sensors } from './sensors'
 import { defs, imports, matchLine } from './python'
-import { state, categories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
+import { state, components, symbols, categories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
 import { areaOf, compile, join, links, captions, paint, refreshNames, restore, type Port } from './flow'
 import { setSection, removalOptions, restoreSlots, updateArguments } from './shapes'
 B.setLocale(cs as any)
@@ -36,6 +36,16 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
   const [group, setGroup] = useState(''),
     [query, setQuery] = useState('')
   const [helpInfo, showHelp] = useState<ReturnType<typeof describeBlock> | null>(null)
+  const [filters, setFilters] = useState({ hidden: new Set<string>(), auto: false })
+  const [choosing, choose] = useState(false)
+  const [active, setActive] = useState(new Set<string>())
+  const filterRef = useRef(filters)
+  function applyFilters(next: typeof filters) {
+    filterRef.current = next
+    setFilters(next)
+    const type = Object.keys(components).find(id => components[id] === group)
+    tools.current?.open(type && (next.hidden.has(type) || next.auto && !active.has(type)) ? '' : group, query)
+  }
   const [compact, compactSet] = useState(false)
   const [hint, setHint] = useState('')
   const [issues, setIssues] = useState<string[]>([])
@@ -98,6 +108,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
     let frame = 0,
       live = true
     let available = ''
+    let activeNames: ReturnType<typeof symbols> = new Map()
     let issueBlocks: string[] = []
     let findIndex = 0
     let needsHelp: B.Block | null = null
@@ -207,6 +218,8 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
         if (!b.outputConnection || !b.getParent()) b.getSvgRoot().classList.toggle('outside', !result.visited.has(b.id))
       }
       refreshNames(w)
+      activeNames = symbols(w, result.visited)
+      setActive(new Set([...activeNames.values()].map(item => item.id)))
       if (save) {
         areas.draw()
         latest.current.change(result.code, {
@@ -296,7 +309,9 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
           close()
           return
         }
-        const blocks = palette(g, q, refreshNames(w))
+        const { hidden, auto } = filterRef.current
+        const idx = auto ? activeNames : refreshNames(w)
+        const blocks = palette(g, q, idx, hidden, auto ? available : undefined)
         if (g === 'Importy knihoven') {
           for (const line of compile(w, main).pre.reverse()) {
             const { id, fields } = matchLine(line)
@@ -496,16 +511,47 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
           value={query}
           onChange={(e) => tools.current?.open('', e.target.value)}
         />
-        {categories.map(([g, color]) => (
+        <div className="paletteList">
+        {categories.filter(([g]) => {
+          const type = Object.keys(components).find(id => components[id] === g)
+          return !type || (!filters.hidden.has(type) && (!filters.auto || active.has(type)))
+        }).map(([g, color]) => (
           <button
             key={g}
-            className={(['Moje názvy', 'Wi-Fi', 'Displej'].includes(g) ? 'subgroup ' : '') + (group === g ? 'chosen' : '')}
+            className={(['Moje názvy', ...Object.values(components)].includes(g) ? 'subgroup ' : '') + (group === g ? 'chosen' : '')}
             onClick={() => tools.current?.open(group === g ? '' : g, '')}
           >
             <i style={{ background: color }} />
             {g}
           </button>
         ))}
+        </div>
+        <div className="paletteFilters">
+          <button title="Viditelnost komponent" aria-label="Viditelnost komponent" aria-expanded={choosing}
+            className={choosing || filters.hidden.size ? 'chosen' : ''}
+            onClick={() => { tools.current?.open('', ''); choose(!choosing) }}>
+            <svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            {!!filters.hidden.size && filters.hidden.size}
+          </button>
+          <button title="Jen bloky s importem a připojenými komponentami" aria-label="Jen dostupné bloky"
+            aria-pressed={filters.auto} className={filters.auto ? 'chosen' : ''}
+            onClick={() => applyFilters({...filters, auto: !filters.auto})}>
+            <svg viewBox="0 0 24 24"><path d="M2 4H22L14 13V19L10 21V13Z"/></svg>
+          </button>
+        </div>
+        {choosing && <div className="componentPicker" onKeyDown={e => { if (e.key === 'Escape') choose(false) }}>
+          <div><strong>Viditelné komponenty</strong><button aria-label="Zavřít výběr" onClick={() => choose(false)}>×</button></div>
+          {Object.entries(components).map(([id, name]) =>
+            <label key={id}><input type="checkbox" checked={!filters.hidden.has(id)} onChange={e => {
+              const hidden = new Set(filters.hidden)
+              if (e.target.checked) hidden.delete(id)
+              else hidden.add(id)
+              applyFilters({...filters, hidden})
+            }}/>{name}</label>)}
+          <div><button onClick={() => applyFilters({...filters, hidden: new Set()})}>Vše</button>
+            <button onClick={() => applyFilters({...filters, hidden: new Set(Object.keys(components))})}>Nic</button>
+            <button onClick={() => choose(false)}>Hotovo</button></div>
+        </div>}
       </div>
       <div className="blockStage">
         {showFlow && <div className="flowBar">

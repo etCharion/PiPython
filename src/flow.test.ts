@@ -16,6 +16,34 @@ function scene() {
   const then = (a: B.Block, b: B.Block) => a.nextConnection!.connect(b.previousConnection!)
   return { w, main, append, block, then, build: () => compile(w, main) }
 }
+describe('Větve výjimek', () => {
+  it.each([
+    'try:\n    print(1)\nexcept:\n    print(2)\nfinally:\n    print(3)\nprint(4)',
+    'try:\n    try:\n        print(1)\n    finally:\n        print(2)\nexcept:\n    print(3)',
+    'try:\n    print(1)\nexcept ValueError as e:\n    print(e)\nfinally:\n    print(3)',
+  ])('obnoví zdroj i rozložení %s', code => {
+    const w = new B.Workspace() as B.WorkspaceSvg
+    const { main } = restore(w, { code })
+    expect(compile(w, main).code).toBe(code)
+    if (!code.includes('ValueError')) {
+      expect(w.getBlocksByType('pi_except', false)).toHaveLength(0)
+      expect(w.getBlocksByType('pi_finally', false)).toHaveLength(0)
+    }
+    const layout = { ...B.serialization.workspaces.save(w), version: 2 }
+    w.clear()
+    expect(compile(w, restore(w, { code, layout }).main).code).toBe(code)
+    w.dispose()
+  })
+  it('odloží tělo odebrané větve a upozorní na neúplné try', () => {
+    const w = new B.Workspace() as B.WorkspaceSvg
+    const { main } = restore(w, { code: 'try:\n    print(1)\nexcept:\n    print(2)' })
+    const b = w.getBlocksByType('pi_try', false)[0]
+    removalOptions(b)[0].callback()
+    expect(compile(w, main).issues.join()).toContain('except')
+    expect(w.getTopBlocks(false).some(x => codeOf(x) === 'print(2)')).toBe(true)
+    w.dispose()
+  })
+})
 describe('Úprava vstupů', () => {
   it('rozdělí import s aliasem a obnoví všechny položky ze serializace', () => {
     const {append, block} = scene()
