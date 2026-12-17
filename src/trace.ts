@@ -1,4 +1,9 @@
-export type Frame = { line: number; vars: string; local: boolean }
+export type Collection = {kind: string, size: number, rows: [string,string][]}
+export type Frame = {
+  line: number; vars: string; local: boolean
+  tests?: Record<number,boolean>
+  collections?: Record<string,Collection>
+}
 export type Trace = Frame & {
   previous: string
   count: number

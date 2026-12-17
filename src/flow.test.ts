@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import * as B from 'blockly/core'
-import { compile, join } from './flow'
+import { compile, areaOf, join, restore, setArea } from './flow'
 import { initBlocks, codeOf, state, symbols, palette, kind } from './values'
 import { removalOptions, updateArguments } from './shapes'
 import { matchLine } from './python'
@@ -77,7 +77,7 @@ describe('Úprava vstupů', () => {
     const {w,append} = scene()
     for (const g of ['Matematika','Čas','Kontejnery','Další Python','Podmínky','Displej','Smyčky','Ovládání komponent']) {
       const blocks = palette(g, '', symbols(w)).map(x => codeOf(append(x)))
-      if (g === 'Další Python') expect(blocks).toContain('print(___, ___, sep=" ")')
+      if (g === 'Další Python') expect(blocks).toContain('print(___, sep=" ")')
       if (g === 'Matematika') expect(blocks).toContain('uniform(___, ___)')
       if (g === 'Kontejnery') expect(blocks).toContain('(___).get(___, ___)')
     }
@@ -93,6 +93,47 @@ describe('main, skupiny a šipky', () => {
     expect(build().code).toBe('from time import sleep_ms\nsleep_ms(30)')
     expect(join(w, main, 'next', null)).toBe('')
     expect(build().code).toBe('')
+  })
+  it('omezuje šipky pro importy, připojení komponent a funkce', () => {
+    const {append, block, w} = scene()
+    const main = append({ type: 'pi_main', extraState: { sections: true } })
+    const library = block('from machine import Pin')
+    const pin = block('led = Pin(0, Pin.OUT)')
+    const print = block('print(1)')
+    const fn = block('def f():')
+    const nested = block('def g():')
+    expect(join(w,main,'next',library)).toContain('Importy knihoven')
+    expect(join(w,main,'next',pin)).toContain('Připojení komponent')
+    expect(join(w,print,'next',fn)).toContain('Funkce')
+    expect(join(w,main,'functions',fn)).toBe('')
+    expect(join(w,fn,'next',print)).toContain('Funkce')
+    expect(join(w,fn,'yes',nested)).toContain('Funkce')
+    expect(join(w,fn,'yes',print)).toBe('')
+    expect(compile(w, main).code).toBe('def f():\n    print(1)')
+  })
+  it('po obnově zachová příslušnost volné definice k části a pořadí podle šipek', () => {
+    const w = new B.Workspace() as B.WorkspaceSvg
+    const { main } = restore(w, { code: '' })
+    const add = (name:string) => B.serialization.blocks.append(state('def', [name,'']),w) as B.BlockSvg
+    const first = add('f'), second = add('g'), spare = add('h')
+    setArea(first,3)
+    setArea(second,3)
+    setArea(spare,3)
+    expect(join(w,main,'functions',second)).toBe('')
+    expect(join(w,second,'next',first)).toBe('')
+    const expected = 'def g():\n    pass\ndef f():\n    pass'
+    expect(compile(w,main).code).toBe(expected)
+    const layout = { ...B.serialization.workspaces.save(w), version: 2 }
+    w.clear()
+    const loaded = restore(w, { code: expected, layout })
+    expect(compile(w,loaded.main).code).toBe(expected)
+    expect(areaOf(w.getBlockById(spare.id)!)).toBe(3)
+  })
+  it('nepřesune importy a definice z nepravidelného Pythonu před předchozí příkazy', () => {
+    const w = new B.Workspace() as B.WorkspaceSvg
+    const code = 'print(1)\nfrom time import sleep\ndef f():\n    sleep(1)'
+    const { main } = restore(w, { code })
+    expect(compile(w,main).code).toBe(code)
   })
   it('rozvětví if a vrátí se ke společnému pokračování', () => {
     const { main, block, then, w, build } = scene()

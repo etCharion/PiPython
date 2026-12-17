@@ -3,7 +3,7 @@ import { methods, sensors, sensorGroup, hex } from './sensors'
 import { parser } from '@lezer/python'
 import { defs, eventsGroup, groups, render } from './python'
 
-import { applyContents, setupMain, conditionShape, collectionShape, collectionCode, testCode } from './shapes'
+import { applyContents, setupMain, conditionShape, collectionShape, collectionCode, testCode, iteratorFields, iteratorShape, rangeShape } from './shapes'
 
 export const categories = [
   ['Importy knihoven', '#52647a'], ['Připojení komponent', groups.Komponenty],
@@ -133,7 +133,9 @@ export function symbols(w: B.Workspace) {
   for (const b of w.getAllBlocks(false)) {
     const id = kind(b)
     if (!named.includes(id) && !['range', 'rangeStep', 'pairs', 'for'].includes(id)) continue
-    for (const name of String(id === 'pairs' || id === 'asyncClimate' ? [b.getFieldValue('f0'), b.getFieldValue('f1')].join(',') : b.getFieldValue('f0') || '')
+    const fields = id === 'for' || id === 'pairs' ? iteratorFields(b)
+      : id === 'asyncClimate' ? ['f0', 'f1'] : ['f0']
+    for (const name of fields.map(key => b.getFieldValue(key)).join(',')
       .split(',')
       .map((x) => x.trim())) {
       if (!name || !isName(name)) continue
@@ -158,33 +160,33 @@ export function symbols(w: B.Workspace) {
   indices.set(w, idx)
   return idx
 }
+function matchingNames(idx: Index, type: string) {
+  return [...idx.values()].filter(x => x.id === (type === 'buttonInput' ? 'button' : type)).map(x => x.name)
+}
 function choices(b: B.Block, type: string) {
-  const all = [...indexOf(b).values()]
-  if (type === 'buttonInput') return all.filter(x => x.id === 'button').map(x => x.name)
   if (type === 'controller') return ['0', '1']
   if (type === 'address') return sensors[kind(b)].addresses.map(hex)
   if (type === 'module') return Object.keys(modules)
   if (type === 'member') return modules[b.getFieldValue('f0')] || []
-  if (type === 'button' || type === 'led')
-    return all
-      .filter((x) => ['led', 'button'].includes(x.id))
-      .sort((a, b) => Number(b.id === type) - Number(a.id === type))
-      .map((x) => x.name)
-  return all.filter((x) => x.id === type || !type).map((x) => x.name)
+  return matchingNames(indexOf(b), type)
+}
+const fixedChoices = new Set(['controller', 'address', 'module', 'member'])
+const choiceHint: Record<string, string> = {
+  task: 'vyber úlohu', i2c: 'vyber sběrnici', wifi_station: 'vyber stanici', pwm: 'vyber PWM',
+  led: 'vyber výstup', button: 'vyber vstup', buttonInput: 'vyber vstup', adc: 'vyber ADC', tm: 'vyber displej',
 }
 class Choice extends B.FieldDropdown {
   constructor(block: B.Block, type: string, initial: string) {
     super(function (this: B.FieldDropdown) {
       const items = choices(block, type)
-      const values = [
-        ...new Set([...items, (this as Choice).pending || this.getValue() || initial].filter(Boolean)),
-      ]
+      const current = (this as Choice).pending ?? this.getValue() ?? initial
+      const values = [...new Set([...(fixedChoices.has(type) ? [] : ['']), ...items, current])]
       const opts = values.map((name) => {
         const info = indexOf(block).get(name)
         return [
           info && ['button', 'led'].includes(info.id)
-            ? name + ' · ' + info.label + (type === 'led' && info.id === 'button' ? ' (jen čtení)' : '')
-            : name,
+            ? name + ' · ' + info.label
+            : name || choiceHint[type] || 'vyber čidlo',
           name,
         ] as [string, string]
       })
@@ -192,14 +194,6 @@ class Choice extends B.FieldDropdown {
     })
     this.setValue(initial)
     this.setValidator((v) => {
-      if (type === 'led' && indexOf(block).get(v)?.id === 'button') {
-        window.alert(
-          'Tlačítko je vstup. Jeho stav přečteš blokem ' +
-            v +
-            '.value() v Čtení komponent. Zapínat nebo přepínat lze výstup, například LED.',
-        )
-        return null
-      }
       if (v !== '__custom__') return v
       return prompt('Napiš vlastní název nebo výběr oddělený čárkou', this.getValue() || '')?.trim() || null
     })
@@ -212,18 +206,19 @@ class Choice extends B.FieldDropdown {
     this.pending = undefined
   }
   protected doClassValidation_(v: string) {
-    return v || null
+    return typeof v === 'string' ? v : null
   }
 }
 class Suggest extends B.FieldTextInput {
   protected getText_() {
-    return this.getValue() || '\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0'
+    return (super.getText_() ?? this.getValue()) || '\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0'
   }
   protected showEditor_(e?: Event, quiet?: boolean, focus?: boolean) {
     super.showEditor_(e, quiet, focus)
     const el = this.htmlInput_,
       b = this.getSourceBlock()
     if (!el || !b) return
+    if (el.parentElement) el.parentElement.style.minWidth = Math.max(112, el.parentElement.offsetWidth) + 'px'
     const dl = document.createElement('datalist')
     dl.id = 'names-' + crypto.randomUUID()
     const idx = indexOf(b)
@@ -235,6 +230,11 @@ class Suggest extends B.FieldTextInput {
     }
     el.parentNode?.appendChild(dl)
     el.setAttribute('list', dl.id)
+  }
+  protected widgetDispose_() {
+    const widget = this.htmlInput_?.parentElement
+    if (widget) widget.style.minWidth = ''
+    super.widgetDispose_()
   }
 }
 export function slot(id: string, i: number) {
@@ -422,10 +422,13 @@ export function initBlocks() {
             ref = refs(id).find(([pos]) => pos === i),
             check = slot(id, i),
             def = d.defaults[i]
-          if (check) addInput(this, 'f' + i, check, txt)
+          if (id === 'range' && i === 1) {
+            this.appendValueInput('f1').setCheck('Number').appendField(new B.FieldLabel('v rozsahu'), 'endLabel')
+          } else if (check) addInput(this, 'f' + i, check, txt)
           else {
             const input = this.appendDummyInput('field' + i)
-            if (txt.trim()) input.appendField(txt.trim())
+            const label = id === 'pairs' ? ['pro', ',', 'v'][i] : txt.trim()
+            if (label) input.appendField(label)
             let field: B.Field = new Suggest(def)
             if ((!i && named.includes(id)) || (id === 'asyncClimate' && i === 1))
               field.setValidator((s) => {
@@ -455,6 +458,8 @@ export function initBlocks() {
           ), 'unit')
         }
         if (d.body) this.appendStatementInput('body')
+        if (id === 'for' || id === 'pairs') iteratorShape(this, id === 'pairs' ? 2 : 1, () => new Suggest(''))
+        if (id === 'range') rangeShape(this, 1)
         if (['if', 'while', 'elif'].includes(id)) conditionShape(this, { terms: [0], otherwise: false })
         this.setInputsInline(true)
         this.setPreviousStatement(true)
@@ -465,6 +470,8 @@ export function initBlocks() {
       saveExtraState() { return this.form || this.shape || null },
       loadExtraState({contents, ...s}) {
         if (s.terms && ['if', 'while', 'elif'].includes(id)) conditionShape(this, {terms: s.terms, otherwise: s.otherwise})
+        if (s.op === 'iterator' && (id === 'for' || id === 'pairs')) iteratorShape(this, s.variables, () => new Suggest(''))
+        if (s.op === 'range' && id === 'range') rangeShape(this, s.count)
         if (s.op === 'collection' && id === 'print') {
           if (this.getInput('f0')) this.removeInput('f0')
           collectionShape(this, s as Shape)
@@ -566,7 +573,40 @@ export function expression(src: string, depth = 0): any {
   }
   return null
 }
-export function state(id: string, fields: string[]) {
+export function state(id: string, fields: string[]): {
+  type: string
+  inputs: Record<string, any>
+  fields: Record<string, string>
+  extraState?: unknown
+} {
+  if (id === 'pairs' || id === 'for') {
+    const [target, src] = id === 'pairs' ? [fields.slice(0, 2).join(', '), fields[2]] : fields
+    const names = target.split(', ')
+    const variables = names.every(isName) ? names : [target]
+    return {
+      type: 'pi_for',
+      extraState: { op: 'iterator', variables: variables.length },
+      inputs: { f1: argument(src) },
+      fields: Object.fromEntries(variables.map((name, i) => [i ? 'var' + i : 'f0', name])),
+    }
+  }
+  if (id === 'rangeStep' || id === 'range') {
+    const [name, first, second, third] = fields
+    let args = id === 'rangeStep' ? [first, second, third] : [first]
+    if (id === 'range') {
+      const source = 'range(' + first + ')'
+      const list = parser.parse(source).topNode.firstChild?.firstChild?.getChild('ArgList')
+      const parsed: string[] = []
+      for (let node = list?.firstChild?.nextSibling; node?.nextSibling; node = node.nextSibling)
+        if (node.name !== ',') parsed.push(source.slice(node.from, node.to))
+      if (parsed.length >= 2 && parsed.length <= 3 && parsed.join(', ') === first) args = parsed
+    }
+    const [start, end, step] = args
+    const inputs: Record<string, any> = { f1: argument(args.length === 1 ? start : end, 'Number') }
+    if (args.length > 1) inputs.f2 = argument(start, 'Number')
+    if (args.length > 2) inputs.f3 = argument(step, 'Number')
+    return { type: 'pi_range', extraState: { op: 'range', count: args.length }, inputs, fields: { f0: name } }
+  }
   if (id === 'list' || id === 'dict') {
     const items = expression(id === 'list' ? '[' + fields[1] + ']' : '{' + fields[1] + '}')
     if (items?.extraState.op === 'collection')
@@ -596,6 +636,19 @@ export function codeOf(b: B.Block | null, missing?: Set<string>): string {
     return child ? codeOf(child, missing) : '___'
   }
   const shape = (b as any).shape
+  const field = (key: string) => {
+    const v = b.getFieldValue(key)
+    if (!v) missing?.add(b.id)
+    return v || '___'
+  }
+  if (shape?.op === 'iterator') {
+    const names = iteratorFields(b).map(field).join(', ')
+    return render(defs.for, [names, read(id === 'pairs' ? 'f2' : 'f1')])
+  }
+  if (shape?.op === 'range') {
+    const keys = shape.count === 1 ? ['f1'] : shape.count === 2 ? ['f2', 'f1'] : ['f2', 'f1', 'f3']
+    return render(defs.range, [field('f0'), keys.map(read).join(', ')])
+  }
   if (shape?.op === 'collection') {
     const code = collectionCode(shape, read)
     if (id === 'value' || id === 'print') return code
@@ -608,7 +661,7 @@ export function codeOf(b: B.Block | null, missing?: Set<string>): string {
     if (shape.op === 'boolean') return shape.name
     const s: Shape = (b as any).shape,
       name = b.getFieldValue('name')
-    if (s.op === 'method') return name + '.' + s.name + '()' + (s.name === 'ifconfig' ? '[0]' : '')
+    if (s.op === 'method') return field('name') + '.' + s.name + '()' + (s.name === 'ifconfig' ? '[0]' : '')
     if (s.op === 'builtin') {
       if (s.name === 'get') return '(' + read('a0') + ').get(' + read('a1') + ', ' + read('a2') + ')'
       if (s.name === 'not') return '(not (' + read('a0') + '))'
@@ -631,13 +684,81 @@ export function codeOf(b: B.Block | null, missing?: Set<string>): string {
       const k = 'f' + i
       if (b.getInput(k)) return read(k)
       const v = b.getFieldValue(k)
-      if (!v && ((i === 0 && named.includes(id)) || (id === 'asyncClimate' && i === 1))) {
-        missing?.add(b.id)
-        return '___'
-      }
+      if ((!i && (named.includes(id) || ['increase', 'global', 'raw'].includes(id))) ||
+          (id === 'asyncClimate' && i === 1) || refs(id).some(([pos]) => pos === i)) return field(k)
       return v || ''
     }),
   )
+}
+const searchKeywords: Record<string, string> = {
+  module: 'knihovna načti balíček modul',
+  import: 'knihovna načti balíček modul z from',
+  led: 'LED dioda žárovka světlo Pin.OUT digitální',
+  button: 'tlačítko spínač vypínač dotyk Pin.IN digitální',
+  adc: 'ADC analog potenciometr světlo osvětlení jas fotorezistor mikrofon hlasitost zvuk',
+  pwm: 'PWM zvuk tón hudba bzučák reproduktor piezo jas LED světlo stmívání',
+  tm: 'TM1637 displej čas čísla teplota',
+  i2c: 'sběrnice senzor čidlo teplota vlhkost tlak světlo osvětlení vzdálenost',
+  bh1750: 'světlo jas lux čidlo senzor',
+  sht31: 'teploměr pokoj čidlo senzor',
+  bme280: 'barometr počasí teploměr čidlo senzor',
+  lis3dh: 'akcelerometr náklon vodováha čidlo senzor',
+  vl53l0x: 'dálkoměr překážka čidlo senzor',
+  on: 'rozsviť zapnout LED dioda světlo',
+  off: 'zhasni vypnout LED dioda světlo',
+  toggle: 'změň blikání LED dioda světlo',
+  write: 'zapiš výstup LED světlo digitální boolean',
+  read: 'tlačítko spínač stav vstup digitální',
+  analog: 'ADC potenciometr světlo osvětlení jas fotorezistor mikrofon zvuk hlasitost',
+  value: 'přečti tlačítko spínač vypínač digitální',
+  read_u16: 'měření analog ADC potenciometr světlo osvětlení jas fotorezistor mikrofon zvuk hlasitost',
+  lux: 'světlo osvětlení lux jas',
+  temperature: 'teplota teploměr °C',
+  air_temperature: 'teplota teploměr °C',
+  pressure: 'tlak barometr počasí',
+  distance: 'dálkoměr překážka vzdálenost',
+  freq: 'PWM zvuk tón hudba bzučák reproduktor piezo',
+  duty: 'PWM jas světlo LED zvuk hlasitost bzučák reproduktor piezo',
+  percent: 'PWM jas světlo LED zvuk hlasitost bzučák procenta',
+  asyncLight: 'světlo osvětlení jas lux',
+  asyncClimate: 'teplota teploměr vlhkost',
+  task: 'paralelní souběžná funkce asyncio',
+  ms: 'počkej čekání sekundy sekundách sleep sleep_ms zpoždění pauza',
+  accel_x: 'pohyb náklon vodováha zrychlení akcelerometr',
+  accel_y: 'pohyb náklon vodováha zrychlení akcelerometr',
+  accel_z: 'pohyb náklon vodováha zrychlení akcelerometr',
+  scan: 'adresa vyhledat čidla senzory',
+  humidity: 'vlhkost vzduch vlhkoměr',
+  air_humidity: 'vlhkost vzduch vlhkoměr',
+  on_press: 'tlačítko stisk událost',
+  on_release: 'tlačítko pustit uvolnit událost',
+  schedule: 'spustit souběžně naplánovat',
+  every: 'opakuj časovač pravidelně interval',
+  runEvents: 'události start úlohy',
+  awaitMs: 'čekání úloha pauza',
+  wifi_station: 'síť internet připojení bezdrátové wifi',
+  wifi_connect: 'síť internet přihlášení heslo wifi',
+  try: 'chyba výjimka ošetřit zkus',
+  except: 'chyba výjimka zachytit',
+  finally: 'chyba výjimka nakonec vždy',
+  ticks: 'časovač stopky časová značka',
+  diff: 'časovač stopky doba délka uplynulý čas',
+  forever: 'navždy nekonečná smyčka cyklus',
+  while: 'opakuj podmínka smyčka cyklus',
+  for: 'opakuj smyčka cyklus iterace prvek dvojice trojice seznam rozbal proměnné',
+  range: 'opakuj smyčka cyklus počet rozsah konec od do krok začátek',
+  break: 'ukonči zastav přeruš smyčku',
+  continue: 'přeskoč další opakování smyčky',
+  set: 'proměnná přiřaď ulož hodnota číslo text',
+  increase: 'přičti přidej zvyš proměnnou',
+  tuple: 'n-tice dvojice tuple',
+  list: 'pole položka kolekce list',
+  dict: 'mapa klíč hodnota dvojice kolekce dict',
+  def: 'definice vytvoř funkci parametry',
+  ret: 'návrat výsledek funkce return',
+  print: 'výpis terminál text zpráva hodnoty oddělovač sep',
+  comment: 'poznámka komentář popis',
+  raw: 'vlastní kód text volný řádek',
 }
 export function palette(group: string, query: string, idx: Index) {
   const items: any[] = []
@@ -646,8 +767,11 @@ export function palette(group: string, query: string, idx: Index) {
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
+  const terms = norm(query).trim().split(/\s+/).filter(Boolean)
   function include(g: string, s: string) {
-    return query ? norm(s + ' ' + g).includes(norm(query)) : g === group
+    if (!terms.length) return g === group
+    const words = norm(s + ' ' + g)
+    return terms.every(term => words.includes(term))
   }
   function push(x: any) {
     items.push({ kind: 'block', ...x, gap: 16 })
@@ -670,35 +794,33 @@ export function palette(group: string, query: string, idx: Index) {
   }
   for (const literal of ['True', 'False'])
     if (include('Podmínky', literal + (literal === 'True' ? ' pravda 1' : ' nepravda 0'))) push(expression(literal))
-  for (const [op, src, g] of [
-    ['==', 'x == 0', 'Podmínky'],
-    ['+', 'x + 1', 'Matematika'],
-    ['item', 'seznam[i]', 'Kontejnery'],
+  for (const [src, g, words] of [
+    ['x == 0', 'Podmínky', 'porovnání rovná nerovná větší menší == != < > spojka a nebo and or'],
+    ['x + 1', 'Matematika', 'počítej počet aritmetika součet rozdíl násob dělení mocnina zbytek + - * / // % **'],
+    ['seznam[i]', 'Kontejnery', 'položka prvek klíč index čtení slovník'],
   ]) {
-    if (include(g, src)) push(value(expression(src).extraState, ['', '']))
+    if (include(g, words)) push(value(expression(src).extraState, ['', '']))
   }
-  for (const [id, method] of [
-    ['button', 'value'],
-    ['adc', 'read_u16'],
-  ]) {
-    const name = [...idx.values()].find((x) => x.id === id)?.name || (id === 'button' ? 'tlacitko' : 'svetlo')
-    if (include('Čtení komponent', method + ' ' + name))
-      push(expression(name + '.' + method + '()'))
+  function initialName(type: string) {
+    const names = matchingNames(idx, type)
+    return names.length === 1 ? names[0] : ''
   }
-  for (const [method, info] of Object.entries(methods)) {
-    const name = [...idx.values()].find(x => x.id === info.type)?.name || defs[info.type].defaults[0]
-    if (include(sensorGroup, info.label + ' I²C ' + (sensors[info.type]?.model || '') + ' ' + method + ' ' + name))
-      push(expression(name + '.' + method + '()'))
+  function methodBlock(method: string, type: string, g: string, check: string, label: string) {
+    const names = matchingNames(idx, type)
+    if (!include(g, [label, method, ...names, searchKeywords[method] || ''].join(' '))) return
+    push(value({ op: 'method', name: method, args: [initialName(type)], check, color: colors[type] || groups[g] }))
   }
-  const wifi = [...idx.values()].find((x) => x.id === 'wifi_station')?.name || 'wifi'
-  if (!query && group === 'Wi-Fi') {
-    push(state('wifi_station', ['']))
+  methodBlock('value', 'button', sensorGroup, 'Number', 'Přečti stav vstupu')
+  methodBlock('read_u16', 'adc', sensorGroup, 'Number', 'Přečti analogové měření')
+  for (const [method, info] of Object.entries(methods))
+    methodBlock(method, info.type, sensorGroup, method === 'scan' ? 'List' : 'Number',
+      info.label + ' I²C ' + (sensors[info.type]?.model || 'sběrnice scan'))
+  if (include('Wi-Fi', 'wifi_config nastavení samostatný soubor SSID PASSWORD'))
     push(state('import', ['wifi_config', 'SSID, PASSWORD']))
-    push(state('wifi_connect', [wifi, 'SSID', 'PASSWORD']))
-  }
-  if (include('Wi-Fi', 'stav připojení isconnected ' + wifi)) push(expression(wifi + '.isconnected()'))
-  if (include('Wi-Fi', 'IP adresa ifconfig ' + wifi)) push(expression(wifi + '.ifconfig()[0]'))
-  if (include('Matematika', 'náhodný výběr ze seznamu choice')) push(expression('choice(seznam)'))
+  methodBlock('isconnected', 'wifi_station', 'Wi-Fi', 'Boolean', 'stav připojení je připojena')
+  methodBlock('ifconfig', 'wifi_station', 'Wi-Fi', 'String', 'IP adresa')
+  if (include('Matematika', 'náhodný výběr ze seznamu choice'))
+    push(value({ op: 'choice', name: 'sequence', args: [''], color: groups.Matematika }, ['']))
   if (include('Matematika', 'náhodný výběr z možností choice')) {
     const choice = value({ op: 'choice', name: 'options', args: [''], color: groups['Matematika'] })
     choice.inputs.a0 = {
@@ -708,25 +830,31 @@ export function palette(group: string, query: string, idx: Index) {
     push(choice)
   }
   for (const [id, d] of Object.entries(defs)) {
-    if ((!query && id === 'sec') || ['call', 'elif', 'else', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) || !include(category(id), d.group + ' ' + d.title + d.help + d.pattern + (id === 'if' ? ' jinak elif else' : ''))) continue
+    const targetNames = refs(id).flatMap(([, type]) => matchingNames(idx, type))
+    const methodKeywords = id.startsWith('sense_') ? searchKeywords[id.slice(6)] || '' : ''
+    const words = [d.group, d.title, d.help, d.pattern, searchKeywords[id] || '', methodKeywords, ...targetNames]
+    if (id === 'if') words.push('jinak elif else podmínka rozhodnutí')
+    if (['sec', 'pairs', 'rangeStep', 'print', 'call', 'elif', 'else', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) ||
+      !(include(category(id), words.join(' ')) || (id === 'wifi_station' && include('Wi-Fi', words.join(' '))))) continue
     const a = d.defaults.map((v, i) => (slot(id, i) ? '' : v))
     for (const [pos, type] of refs(id))
-      a[pos] = [...idx.values()].find(x => x.id === (type === 'buttonInput' ? 'button' : type))?.name || a[pos]
+      a[pos] = initialName(type)
     if (id === 'on_press' || id === 'on_release') a[2] = idx.get(a[0])?.pressed ?? '0'
     if (id === 'every' || id === 'awaitMs') a[0] = d.defaults[0]
     if (named.includes(id)) a[0] = ''
+    if (['range', 'for', 'increase', 'global', 'raw', 'comment'].includes(id)) a[0] = ''
+    if (id === 'asyncClimate') a[1] = ''
     if (id === 'i2c') a.splice(1, 3, '0', '4', '5')
     if (id === 'def') a[1] = ''
     if (id === 'wifi_active') a[1] = 'True'
-    if (id === 'rangeStep') { a[1] = '0'; a[3] = '1' }
     if (id === 'list' || id === 'dict') {
       const args = id === 'list' ? [''] : ['', '']
       push({ ...value({ op: 'collection', name: id, args }, args), type: 'pi_' + id, fields: { f0: '' } })
     } else push(state(id, a))
   }
-  if (include('Další Python', 'vypiš více hodnot oddělovač print sep')) {
-    push({ type: 'pi_print', extraState: { op: 'collection', name: 'print', args: ['', ''] },
-      inputs: { a0: argument(''), a1: argument(''), separator: argument('" "') } })
+  if (include('Další Python', 'vypiš více ' + searchKeywords.print + ' print')) {
+    push({ type: 'pi_print', extraState: { op: 'collection', name: 'print', args: [''] },
+      inputs: { a0: argument(''), separator: argument('" "') } })
   }
   for (const [name, groupName, args, check] of [
     ['get', 'Kontejnery', ['slovník', 'klíč', 'jinak'], ''],
@@ -736,7 +864,11 @@ export function palette(group: string, query: string, idx: Index) {
     ['ticks_ms', 'Čas', [], 'Number'],
     ['ticks_diff', 'Čas', ['uplynulo v ms od'], 'Number'],
   ] as [string, string, string[], string][]) {
-    if (include(groupName, name + ' ' + args.join(' ')))
+    if (include(groupName, name + ' ' + args.join(' ') + ({
+      get: ' čtení hodnota klíč výchozí náhradní', not: ' negace opak logika',
+      randint: ' číslo náhoda celé losuj', uniform: ' číslo náhoda desetinné losuj',
+      ticks_ms: ' čas v ms časovač stopky značka', ticks_diff: ' časovač stopky rozdíl časových značek',
+    }[name] || '')))
       push(value({ op: 'builtin', name, args, check, color: groups[groupName] || colors.dict }, args.map(() => '')))
   }
   for (const id of ['list', 'dict']) {

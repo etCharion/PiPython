@@ -1,5 +1,5 @@
-import { sectionFor, links } from './flow'
-import type * as B from 'blockly/core'
+import { sectionFor, links, edges, join, groupError, outletSection, restrictedSection, areaOf, setArea } from './flow'
+import * as B from 'blockly/core'
 import { sections } from './shapes'
 
 const ink = ['#486380', '#136f68', '#86501b', '#704894', '#9d2751']
@@ -7,7 +7,37 @@ const ns = 'http://www.w3.org/2000/svg'
 
 // The protected entry point owns connections and ordering. The canvas owns
 // the coloured strips, so empty space is still available for panning.
-export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolean)=>void) {
+export class SectionConnectionChecker extends B.ConnectionChecker {
+  doDragChecks(a: B.RenderedConnection, b: B.RenderedConnection, distance: number) {
+    if (!super.doDragChecks(a, b, distance)) return false
+    const upper = a.type === B.ConnectionType.NEXT_STATEMENT ? a : b
+    const lower = upper === a ? b : a
+    if (lower.type !== B.ConnectionType.PREVIOUS_STATEMENT) return true
+    const parent = upper.getSourceBlock()
+    const input = upper.getParentInput()?.name
+    const graph = edges(parent.workspace as B.WorkspaceSvg)
+    // Keep an arrow's target free so snapping never silently replaces its link.
+    if (graph.some(edge => edge.to === lower.getSourceBlock() ||
+      (edge.from === parent && ((edge.port === 'next' && !input) ||
+        (edge.port === 'functions' && input === 'part3') ||
+        (edge.port === 'yes' && input === 'body'))))) return false
+    const scope = input?.startsWith('part') ? Number(input.slice(4))
+      : input ? 4 : outletSection(parent, 'next', graph)
+    return !groupError(lower.getSourceBlock(), scope, graph)
+  }
+}
+
+class SectionSpace extends B.FieldLabel {
+  height = 40
+  protected updateSize_() { this.size_ = new B.utils.Size(1, this.height) }
+  resize(height: number) {
+    if (height === this.height) return
+    this.height = height
+    this.forceRerender()
+  }
+}
+
+export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolean)=>void, report: (msg:string)=>void = () => {}) {
   const panel = document.createElementNS(ns, 'g')
   panel.classList.add('programAreas')
   panel.style.pointerEvents = 'none'
@@ -15,6 +45,14 @@ export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolea
   const root = main.getSvgRoot()
   root.classList.add('programHeadings')
   main.setMovable(false)
+  const gaps = sections.map((_,i) => {
+    const space = new SectionSpace('')
+    const spacing = main.appendDummyInput('space'+i).appendField(space)
+    if (i+1 < sections.length) main.moveInputBefore('space'+i, 'title'+(i+1))
+    spacing.setVisible(i === 3)
+    return {space,spacing}
+  })
+  main.render()
   const bands = sections.map((title,i) => {
     const rect = document.createElementNS(ns, 'rect')
     rect.dataset.section = title
@@ -39,15 +77,67 @@ export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolea
     actions.append(button)
   }
   panel.append(actions)
+  function headings() {
+    const origin = main.getRelativeToSurfaceXY()
+    const rootTop = root.getBoundingClientRect().top
+    return sections.map((_,i) => {
+      const field = main.getInput('title'+i)!.fieldRow[0].getSvgRoot()
+      const box = field!.getBoundingClientRect()
+      return origin.y + (box.top - rootTop) / w.scale + (box.height / w.scale - 40)/2
+    })
+  }
+  const previousTop: number[] = []
+  const hidden = new Set<B.BlockSvg>()
   function draw() {
     const origin = main.getRelativeToSurfaceXY()
     const left = origin.x - 16
-    const width = Math.max(360, w.getMetrics().viewWidth / w.scale - 38, main.width + 54)
-    const top = sections.map((_,i) => {
-      const field = main.getInput('title'+i)!.fieldRow[0].getSvgRoot()
-      const box = field!.getBoundingClientRect()
-      return origin.y + (box.top - root.getBoundingClientRect().top) / w.scale + (box.height / w.scale - 40)/2
-    })
+    let width = Math.max(360, w.getMetrics().viewWidth / w.scale - 38, main.width + 54)
+    let top = headings()
+    const roots = w.getTopBlocks(false)
+    for (const b of [...hidden]) {
+      if (b.isDisposed()) { hidden.delete(b); continue }
+      const area = areaOf(b)
+      if (roots.includes(b) && area !== undefined && !main.getInput('part'+area)?.isVisible()) continue
+      b.getSvgRoot().style.display = ''
+      b.setConnectionTracking(true)
+      hidden.delete(b)
+    }
+    for (const [i,{space,spacing}] of gaps.entries()) {
+      const groups = roots.filter(b => areaOf(b) === i)
+      const expanded = main.getInput('part'+i)!.isVisible()
+      if (!w.isDragging()) {
+        // Keep each floating stack at the same offset when an earlier section changes.
+        const shift = top[i] - (previousTop[i] ?? top[i])
+        if (shift) {
+          B.Events.disable()
+          try { groups.forEach(b => b.moveBy(0, shift)) } finally { B.Events.enable() }
+        }
+        previousTop[i] = top[i]
+        for (const b of groups) {
+          if (expanded || hidden.has(b)) continue
+          b.setConnectionTracking(false)
+          b.getSvgRoot().style.display = 'none'
+          hidden.add(b)
+        }
+        const reserve = expanded && (i === 3 || groups.length > 0)
+        if (spacing.isVisible() !== reserve) {
+          spacing.setVisible(reserve)
+          main.render()
+          top = headings()
+        }
+        if (reserve) {
+          const bottom = groups.reduce((max,b) => Math.max(max,b.getBoundingRectangle().bottom + 18), top[i] + 74)
+          const end = top[i+1] ?? origin.y + main.height
+          const gap = Math.max(40, Math.ceil(bottom - end + space.height))
+          if (gap !== space.height) {
+            space.resize(gap)
+            main.render()
+            top = headings()
+          }
+        }
+      }
+      if (expanded) for (const b of groups) width = Math.max(width, b.getBoundingRectangle().right - left + 24)
+    }
     actions.setAttribute('x',String(origin.x+18))
     actions.setAttribute('y',String(top[4]+41))
     actions.style.display = main.getInput('part4')!.isVisible() && !main.getInputTargetBlock('part4') && !links(main).next ? '' : 'none'
@@ -74,11 +164,39 @@ export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolea
     const i = bands.findIndex(({rect}) =>
       x >= rect.x.baseVal.value && x < rect.x.baseVal.value + rect.width.baseVal.value &&
       y >= rect.y.baseVal.value && y < rect.y.baseVal.value + rect.height.baseVal.value)
-    if (i < 0 || (i !== 4 && sectionFor(block.type.slice(3)) !== i)) return
+    const graph = edges(w)
+    const active = graph.some(edge => edge.to === block)
+    const old = areaOf(block)
+    if (old !== undefined && old !== i) {
+      if (active) {
+        block.moveBy(Math.max(0, main.getRelativeToSurfaceXY().x + 45 - x), bands[old].rect.y.baseVal.value + 52 - y)
+        return
+      }
+      setArea(block)
+    }
+    if (i < 0) return
+    // Ordinary statements outside their suggested band can be left on the canvas.
+    if (i !== 4 && sectionFor(block.type.slice(3)) !== i && restrictedSection(block) === null) return
+    const error = groupError(block, i, graph)
+    if (error) { report(error); return }
     const input = main.getInput('part'+i)!
     if (!input.isVisible()) return
+    const first = input.connection?.targetBlock() as B.BlockSvg | null
+    const toSide = first && x > first.getBoundingRectangle().right + 12
+    if (i === 3 || toSide || (active && old === i) || (i === 4 && links(main).next)) {
+      setArea(block, i)
+      if (i === 3 && !active && !input.connection?.isConnected() && !links(main).functions) report(join(w,main,'functions',block))
+      return
+    }
+    if (active) return
+    setArea(block)
     let socket = input.connection
-    while (socket?.targetBlock()) socket = socket.targetBlock()!.nextConnection
+    let previous: B.Block = main
+    while (socket?.targetBlock()) {
+      previous = socket.targetBlock()!
+      socket = previous.nextConnection
+    }
+    if (links(previous).next) return
     socket?.connect(block.previousConnection)
   }
   return {draw,drop}

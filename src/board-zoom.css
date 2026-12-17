@@ -56,3 +56,32 @@
 
 .board .hint{height:50px;min-height:50px}
 .board .hint [role=status]{line-height:14px}
+
+.schematicWire path {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.schematicWire .wireBorder {stroke: #fff; stroke-width: 10; opacity: 0}
+.schematicWire .wireLine {stroke-width: 3.6; opacity: .92}
+.schematicWire .wireHit {stroke: transparent; stroke-width: 13; cursor: pointer}
+.schematicWire:hover .wireBorder,
+.schematicWire[data-selected="true"] .wireBorder {opacity: 1}
+.schematicWire[data-selected="true"] .wireLine {stroke-width: 6.5; opacity: 1}
+
+.componentPinLabels {fill: #284154; font-weight: 600}
+.ledPercent {color: #84303c; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap}
+
+.wireList ul {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 6px 0 0;
+  list-style: none;
+}
+
+.wireList li {display: flex; gap: 4px}
+.wireSelect {display: flex; align-items: center; flex: 1; gap: 8px; padding: 4px 8px; text-align: left; white-space: normal}
+.wireSelect[aria-pressed="true"] {background: #ebf5f5; border-color: #42817b}
+.wireColor {border-radius: 100px; height: 4px; width: 18px; flex: none}
+.wireRemove {padding: 2px 8px; font-size: 16px; line-height: 1}

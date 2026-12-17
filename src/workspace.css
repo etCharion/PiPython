@@ -315,3 +315,22 @@ footer.monitor{height:clamp(155px,22vh,230px)}
 .flowBar small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .flowBar small:has(button){overflow:visible}
 .flowBar button{padding:3px 6px}
+
+.blockGuide{padding:0;border:1px solid #e3d5c6;border-top-width:6px;border-radius:14px;color:#31283b;width:min(420px,90vw);box-shadow:0 12px 60px #250f2445}
+.blockGuide::backdrop{background:#26132355}
+.blockGuide article{padding:20px;line-height:1.55}
+.blockGuide button{float:right;padding:3px 9px}
+.blockGuide h3{margin:5px 0}
+.blockGuide pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff5e7;padding:12px;border-radius:8px;color:#752448;margin-bottom:0}
+.blocklyWidgetDiv .blocklyMenu{max-width:min(330px,90vw);max-height:70vh;overflow:auto;border-radius:10px;box-shadow:0 6px 25px #47233330;padding:4px}
+.blocklyWidgetDiv .blocklyMenuItem{font:13px/1.35 "Segoe UI",sans-serif;padding:6px 14px 6px 24px;border-radius:6px}
+.blocklyWidgetDiv .blocklyMenuItem:first-child{color:#8e1940;font-weight:650;background:#fff0f3}
+.blocklyWidgetDiv .blocklyMenuItem:hover{background:#ffdfdf}
+.cm-editor .stopGutter{width:17px;color:#c51b41;text-align:center;cursor:pointer}
+.stopGutter .cm-gutterElement{width:17px}
+.stopGutter .cm-gutterElement:hover{background:#fbdde4}
+.stopGutter .cm-gutterElement:empty:hover::before{content:'○'}
+.inspectItems{background:#2c3b53;padding:5px 9px;border-radius:7px;max-width:100%}
+.inspectItems summary{color:#90f3d9}
+.inspectItems>div{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.inspectItems code b{color:#ffd385}

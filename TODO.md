@@ -1,5 +1,13 @@
 # Projektový seznam úkolů
 
+## Zapojení, bloky a výukové ladění • Codex, implementováno
+
+[Stmívač](README.md#stmívač-a-zapojení) ukazuje analogové měření i výstup PWM. Nákres odlišuje výběr vodiče od smazání, popisuje všech 40 vývodů a při najetí na součástku označí její kontakty. [Programové části](src/regions.ts) kontrolují vkládání deklarací. Funkce mohou ležet vedle sebe. Odložené skupiny se zapojují šipkou. Paleta filtruje kompatibilní názvy, hledá podle použití a sjednocuje varianty smyček i výpisu. Kontextová nápověda obsahuje ukázky Pythonu.
+
+[Ladění](src/debugView.ts) přidává poslední výsledky podmínek, hodnoty u bloků, rozbalení položek v panelu Proměnné a body zastavení v blocích i Pythonu. Při ruční změně zdroje se body smažou. Výsledek se zobrazuje pro jednoduché jednořádkové hlavičky if, elif a while bez komentáře. Stejnojmenné místní proměnné v různých funkcích zatím nejsou vizuálně oddělené.
+
+Na Windows prošlo 100 jednotkových testů, produkční sestavení a obě sady v místním Google Chromu. [Smoke](smoke.mjs) ověřuje i zadání bez čekání, jas 0 → 25 → 50 → 100 → 65 → 0 %, výběr vodiče v obou směrech a obnovu bodu zastavení. [Journey](journey.mjs) ověřuje 1024 × 720, otevřený terminál, režim Vedle sebe, skryté zapojení, kolečko, přetažení, nápovědu a dvě funkce spojené šipkou. Další krok je zkouška ve třídě na Chromebooku s fyzickým touchpadem a porovnání stmívače s reálným Pico W nebo WH. Tento běh ověřuje simulaci, fyzickou desku jsem netestoval.
+
 ## První program a sledování běhu • Codex, implementováno
 
 Podněty z pohledu začátečníka byly nejasný první krok, odložený kód bez navigace, záměna vybraného a prováděného příkazu a málo místa na malém displeji. [První program](README.md#první-program-krok-za-krokem) vede od vložení ukázky po graf. [Sledování](src/trace.ts) používá pro bloky i Python původní čísla řádků. [Proměnné a graf](src/Monitor.tsx) běží lokálně v paměti. Při tažení se odkládá změna náhledu a prázdný vstup přijme kompatibilní výraz i podle polohy kurzoru.

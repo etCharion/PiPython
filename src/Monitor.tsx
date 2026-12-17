@@ -7,9 +7,20 @@ export function Variables({trace}:{trace:Trace}) {
   if (!rows.length) return <p className="monitorEmpty">Zatím žádné hodnoty. Zkus přiřadit číslo do proměnné a udělat další krok.</p>
   return <div className="variables">
     <strong>{trace.local ? 'Ve funkci' : 'V programu'}</strong>
-    {rows.map(([name,value]) => <code key={name} className={old.get(name) !== value ? 'changed' : ''}>
-      {name} = {old.has(name) && old.get(name) !== value && <span>{old.get(name)} → </span>}{value}
-    </code>)}
+    {rows.map(([name,value]) => {
+      const item = trace.collections?.[name]
+      const changed = old.get(name) !== value
+      if (item) return <details className="inspectItems" key={name}>
+        <summary><b>{name}</b> · {item.kind === 'dict' ? 'slovník' : item.kind === 'tuple' ? 'n-tice' : 'seznam'} ({item.size})</summary>
+        <div>{item.rows.map(([key,v])=><code key={key}><b>{key}</b> → {v}</code>)}
+          {!item.size && <span>Prázdné</span>}
+          {item.rows.length < item.size && <span>Dalších {item.size-item.rows.length} položek…</span>}
+        </div>
+      </details>
+      return <code key={name} className={changed ? 'changed' : ''}>
+        {name} = {old.has(name) && changed && <span>{old.get(name)} → </span>}{value}
+      </code>
+    })}
   </div>
 }
 

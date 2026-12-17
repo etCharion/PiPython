@@ -1,5 +1,5 @@
 import { StateEffect, StateField } from '@codemirror/state'
-import { Decoration, type DecorationSet } from '@codemirror/view'
+import { gutter, GutterMarker, Decoration, type DecorationSet } from '@codemirror/view'
 import { useEffect, useRef, useState } from 'react'
 import { EditorView, basicSetup } from 'codemirror'
 import { python } from '@codemirror/lang-python'
@@ -20,17 +20,51 @@ const executionLine = StateField.define<DecorationSet>({
   },
   provide: field => EditorView.decorations.from(field),
 })
-export function Editor({ code, change, focus, execution, locate, follow }) {
+class StopMarker extends GutterMarker {
+  toDOM() {
+    const dot = document.createElement('span')
+    dot.textContent = '●'
+    dot.title = 'Odebrat bod zastavení'
+    return dot
+  }
+}
+const stopMarker = new StopMarker()
+const updateStops = StateEffect.define<number[]>()
+const stopLines = StateField.define<number[]>({
+  create:()=>[],
+  update(prev,tr) {
+    for(const effect of tr.effects) if(effect.is(updateStops))return effect.value
+    return tr.docChanged ? [] : prev
+  },
+})
+export function Editor({ code, change, focus, execution, locate, follow, stops, toggleStop }) {
   const host = useRef<HTMLDivElement>(null),
     view = useRef<EditorView | null>(null),
     external = useRef(false),
     latest = useRef(change)
   latest.current = change
+  const stopAction = useRef(toggleStop)
+  stopAction.current = toggleStop
   useEffect(() => {
     const v = (view.current = new EditorView({
       doc: code,
       parent: host.current!,
       extensions: [
+        stopLines,
+        gutter({
+          class: 'stopGutter',
+          renderEmptyElements:true,
+          lineMarker:(v,line)=>v.state.field(stopLines).includes(v.state.doc.lineAt(line.from).number) ? stopMarker : null,
+          lineMarkerChange: u=>u.startState.field(stopLines)!==u.state.field(stopLines),
+          domEventHandlers:{
+            mousedown(v,line,e) {
+              if((e as MouseEvent).button!==0)return false
+              const n = v.state.doc.lineAt(line.from).number
+              if(inspect(v.state.doc.toString()).starts.has(n))stopAction.current(n)
+              return true
+            },
+          },
+        }),
         basicSetup, executionLine,
         python(),
         EditorView.lineWrapping,
@@ -86,6 +120,7 @@ export function Editor({ code, change, focus, execution, locate, follow }) {
       v.dispatch({ selection: { anchor: l.from, head: l.to }, scrollIntoView: true })
     }
   }, [focus])
+  useEffect(()=>{view.current?.dispatch({effects:updateStops.of(stops || [])})},[stops])
   const lastJump = useRef(locate)
   useEffect(() => {
     const v = view.current!

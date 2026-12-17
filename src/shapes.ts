@@ -140,6 +140,26 @@ export function removalOptions(b: B.Block) {
   function add(text: string, callback: () => void) {
     items.push({text: '− ' + text, enabled: true, callback})
   }
+  if (s?.op === 'iterator' && s.variables > 1) {
+    const fields = iteratorFields(b)
+    fields.forEach((key, index) => add('Odebrat proměnnou ' + (index + 1), () => {
+      const previous = Object.fromEntries(fields.map(key => [key, b.getFieldValue(key)]))
+      const values = fields.filter(field => field !== key).map(field => previous[field])
+      const next = Object.fromEntries(fields.slice(0, -1).map((field, i) => [field, values[i]]))
+      const change = (shape, ops) => ({ ...shape, contents: { slots: {}, ops } })
+      const before = change(s, previous)
+      const after = change({ ...s, variables: s.variables - 1 }, next)
+      B.Events.setGroup(true)
+      try {
+        B.Events.disable()
+        try { b.loadExtraState!(after) } finally { B.Events.enable() }
+        B.Events.fire(new B.Events.BlockChange(b, 'mutation', null, JSON.stringify(before), JSON.stringify(after)))
+      } finally { B.Events.setGroup(false) }
+    }))
+  }
+  if (s?.op === 'range' && s.count > 1)
+    add(s.count === 3 ? 'Odebrat krok' : 'Odebrat začátek', () =>
+      shrink(b, { ...s, count: s.count - 1 }, key => key === 'f' + s.count ? null : key))
   if (s?.op === 'collection') {
     const size = s.name === 'dict' ? 2 : 1
     for (let i = 0; i < s.args.length; i += size) {
@@ -175,6 +195,53 @@ export function removalOptions(b: B.Block) {
   if (form?.otherwise) add('větev jinak', () =>
     shrink(b, { ...form, otherwise: false }, key => key === 'elseBody' ? null : key))
   return items
+}
+export function iteratorFields(b: B.Block, count = (b as any).shape?.variables ?? 1): string[] {
+  return Array.from({ length: count }, (_, i) => i === 0 ? 'f0' : b.type === 'pi_pairs' && i === 1 ? 'f1' : 'var' + i)
+}
+export function iteratorShape(b: B.Block, variables: number, field: () => B.Field) {
+  const sequence = b.type === 'pi_pairs' ? 'f2' : 'f1'
+  const old = iteratorFields(b)
+  ;(b as any).shape = { op: 'iterator', variables }
+  if (!b.getInput('addVariable')) {
+    b.appendDummyInput('addVariable').appendField(button(b, '+', 'Přidat proměnnou smyčky', () => {
+      const current = (b as any).shape
+      mutate(b, { ...current, variables: current.variables + 1 })
+    }))
+    b.moveInputBefore('addVariable', sequence)
+  }
+  for (const key of old.slice(variables)) b.removeInput(key === 'f1' ? 'field1' : key)
+  for (const key of iteratorFields(b).slice(1)) {
+    if (b.getField(key)) continue
+    const input = key === 'f1' ? 'field1' : key
+    b.appendDummyInput(input).appendField(',').appendField(field(), key)
+    b.moveInputBefore(input, 'addVariable')
+  }
+}
+export function rangeShape(b: B.Block, count: number) {
+  ;(b as any).shape = { op: 'range', count }
+  if (count < 3) b.removeInput('f3', true)
+  if (count < 2) b.removeInput('f2', true)
+  if (count === 3) b.removeInput('addRange', true)
+  else if (!b.getInput('addRange')) {
+    b.appendDummyInput('addRange').appendField(button(b, '+', 'Přidat začátek nebo krok rozsahu', field => {
+      const current = (b as any).shape
+      const options: [string, () => void][] = []
+      if (current.count === 1) options.push(['Přidat začátek', () => mutate(b, { ...current, count: 2 })])
+      options.push(['Přidat krok', () => mutate(b, { ...current, count: 3 })])
+      menu(b, field, options)
+    }))
+    b.moveInputBefore('addRange', 'body')
+  }
+  b.setFieldValue(count > 1 ? 'před' : 'v rozsahu', 'endLabel')
+  if (count > 1 && !b.getInput('f2')) {
+    b.appendValueInput('f2').setCheck('Number').appendField('od')
+    b.moveInputBefore('f2', 'f1')
+  }
+  if (count > 2 && !b.getInput('f3')) {
+    b.appendValueInput('f3').setCheck('Number').appendField('krok')
+    b.moveInputBefore('f3', 'body')
+  }
 }
 function menu(b: B.Block, field: B.FieldImage, items: [string, () => void][]) {
   const rect = field.getSvgRoot()!.getBoundingClientRect()

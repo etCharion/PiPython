@@ -11,6 +11,14 @@
 5. Pro pokračování šipkou klikni na malinové **+** u konce skupiny a vyber první příkaz volné skupiny. Přerušovaná šipka ukazuje návrat z těla smyčky nebo větve. U podmínky lze stejným způsobem zapojit **Ano** a **Ne**. Po větvi následuje společné pokračování. Pro opakování použij smyčku.
 6. V zapojení vyber součástku. Přetáhni štítek na pole nebo klikni na první otvor. Zelený náhled ukazuje rozteč a popisky všech vývodů. Červený vysvětlí kolizi, přesah nebo spojené vývody. Tlačítko patří mezi E a F. Šipka ↻ obrátí vývody, Esc ruší umístění. Osazenou součástku přesuň tažením za tělo nebo přes ↗ v seznamu. Vodiče zůstávají na původních otvorech. Pravým tlačítkem na těle součástky otevřeš její nastavení. Tlačítko můžeš držet přímo v zapojení. Křížky skryjí panel zapojení nebo terminál, znovu je otevřeš nad editorem.
 
+## Stmívač a zapojení
+
+V nabídce projektů otevři **Stmívač · Potenciometr a LED**. Spusť simulaci a posuň potenciometr od nuly do poloviny. Vedle LED uvidíš přibližně 50 %. Zkus předpovědět, co se stane, když místo měření pošleš na výstup jeho rozdíl od 65535.
+
+- Prostřední vývod potenciometru vede na GP26 (ADC0). Krajní jsou na 3V3 a GND. LED s předřadným rezistorem je mezi GP4 a GND. `read_u16()` i `duty_u16()` používají rozsah 0 až 65535, takže hodnotu můžeš předat přímo. Čekání 50 ms jen zpomaluje výpis. Procenta ukazují podíl času, kdy LED svítí. Skutečný vjem jasu se může lišit. [MicroPython pro RP2](https://docs.micropython.org/en/latest/rp2/quickref.html)
+- Najeď na součástku pro označení jednotlivých vývodů. Na pinu Pico se zobrazí jeho funkce. Pro externí analogové měření jsou na Pico W vyvedené GP26, GP27 a GP28. [Schéma Pico W](https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf) a [funkce GPIO](https://www.raspberrypi.com/documentation/pico-sdk/hardware.html)
+- Klikni na vodič v nákresu nebo na jeho barevný řádek v seznamu **Vodiče**. Zkontroluj zvýrazněnou trasu. Smažeš ji křížkem u příslušného řádku.
+
 ## První program krok za krokem
 
 1. V novém projektu v části **Program · main** klikni na **＋ Počítej do 5**. Zkus předpovědět první číslo, které se vypíše. Tlačítka se zobrazí jen v prázdném hlavním programu.
@@ -19,14 +27,21 @@
 4. Spusť ukázku **Barometr · Pokles tlaku**. Otevři **Graf**, vyber `tlak` a pohybuj posuvníkem. Graf ukazuje až 90 posledních vzorků vybrané číselné proměnné v pořadí pozorování. Rozestupy neznamenají sekundy. Rychlé změny mezi vzorky se mohou ztratit. Po přirozeném skončení výsledky zůstanou dostupné. Zastavení nebo nové spuštění je vymaže.
 5. Upozornění **Mimo main** tě zavede k odložené skupině. **Zkontroluj bloky** ukáže radu a při chybějících hodnotách vyhledá nedoplněný blok. Dalším kliknutím projdeš další místa.
 
-Krokování je pomůcka simulátoru. Při jednotlivých krocích přeskočí čekání a při pomalém běhu mění časování. U souběžných úloh se může jako další zvýraznit příkaz jiné úlohy. Změna programu zastaví původní běh. Do exportu ani na Pico se sledování nepřidává.
+Chceš zjistit, proč se provedla konkrétní větev? Klikni pravým tlačítkem na první příkaz uvnitř větve a vyber **Přidat bod zastavení**. V Pythonu stačí kliknout do okraje vlevo od čísla řádku. Po spuštění se simulace zastaví **před** označeným příkazem pokaždé, když na něj dojde. Tlačítkem **Krok** ho provedeš, pomocí **Pokračovat** spustíš další běh.
+
+U podmínek uvidíš poslední výsledek **Ano** nebo **Ne**. U přiřazení je aktuální hodnota proměnné. V panelu **Proměnné** rozklikni název seznamu nebo slovníku. Uvidíš indexy nebo klíče a jejich hodnoty. Náhled ukazuje prvních 40 položek až u 12 kolekcí. Body zastavení se ukládají v projektu `.pipython`. Při ruční změně Pythonu se vymažou.
+
+Krokování je pomůcka simulátoru. Při jednotlivých krocích přeskočí čekání a při pomalém běhu mění časování. U souběžných úloh se může jako další zvýraznit příkaz jiné úlohy. Změna programu zastaví původní běh. Do souboru .py ani na Pico se sledování nepřidává.
 
 ## Jak skládat bloky
 
+- Do hledání zkus zadat „zvuk“, „světlo“, „teplota“ nebo „náklon“. Funguje i zápis bez diakritiky. Přes pravé tlačítko a **Nápověda k bloku** otevřeš vysvětlení s ukázkou Pythonu.
+- Importy, připojení komponent a definice funkcí mají vlastní části. Ve **Funkcích** můžeš vedle sebe položit více definic. Fialová šipka označuje začátek volně rozmístěných funkcí. Malinovým **+** u konce první definice propoj další. V ostatních částech polož další skupinu napravo od první a připoj ji šipkou. Samotná poloha neurčuje pořadí příkazů.
+- U **pro prvek v** přidává **+** další jména. Dvě jména použij, když každá položka obsahuje dvojici, například tón a délku. U číselného rozsahu přidá **+** začátek a potom krok.
 - V **Podmínkách** najdeš `True`, `False` i porovnání. Vstup můžeš číst přímo z **Čtení komponent**. Nula v podmínce znamená nepravdu, jednička pravdu. U tlačítka s PULL_UP znamená stisk nulu.
 - V bloku **pokud** přidá horní bílé **+** další podmínku. Ve výběru změň „a zároveň“ na „nebo“. Spodní **+ větev** nabízí „jinak pokud“ a „jinak“. Stejné horní **+** najdeš u „dokud platí“.
 - **Kontejnery** obsahují proměnné, funkce, seznamy a slovníky. Vlož hodnoty do bílých políček, další položku nebo dvojici přidá **+**. V **Matematice** můžeš také náhodně vybrat položku z neprázdného seznamu nebo vlastních možností.
-- Pravým tlačítkem na bloku zobrazíš krátkou radu. Šedá barva v nabídce upozorňuje na chybějící import. Po zapojení příkazu nebo definice součástky se potřebný import doplní v Pythonu. Samotný import ještě nevytvoří součástku.
+- Šedá barva v nabídce upozorňuje na chybějící import. Po zapojení příkazu nebo definice součástky se potřebný import doplní v Pythonu. Samotný import ještě nevytvoří součástku.
 - V zapojení mění **−** a **+** velikost celého nákresu. Kliknutí na procenta obnoví 100 %. Funguje i Ctrl s kolečkem.
 - Ve **Wi-Fi** vytvoř stanici, zapni ji a připoj k síti. Před čtením adresy ověř `isconnected()`. Simulace používá virtuální stanici bez skutečné sítě. **Heslo zadané přímo do programu je čitelné i v exportu. Projekt s heslem nesdílej.**
 

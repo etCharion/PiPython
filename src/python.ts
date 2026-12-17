@@ -18,11 +18,22 @@ export function traced(code: string) {
   const { starts } = inspect(code),
     map: number[] = []
   const output: string[] = []
+  const branches = new Set<number>()
+  parser.parse(code).iterate({enter(n) {
+    if (n.name === 'elif') branches.add(code.slice(0,n.from).split('\n').length)
+  }})
   code.split('\n').forEach((s, i) => {
     // A while guard runs again after each iteration, including continue.
     const loop = starts.has(i+1) && !s.includes('#') && s.match(/^(\s*)while\s+(.+):\s*$/)
+    const branch = (starts.has(i+1) || branches.has(i+1)) && !s.includes('#') && s.match(/^(\s*)(if|elif)\s+(.+):\s*$/)
+    if (branch) {
+      const n = i+1
+      output.push(branch[1]+branch[2]+' _step('+n+',locals()) or _pie_test('+n+', ('+branch[3]+')):')
+      map.push(n)
+      return
+    }
     if (loop) {
-      output.push(loop[1] + 'while _step(' + (i+1) + ',locals()) or (' + loop[2] + '):')
+      output.push(loop[1] + 'while _step(' + (i+1) + ',locals()) or _pie_test(' + (i+1) + ', (' + loop[2] + ')):')
       map.push(i+1)
       return
     }
@@ -145,7 +156,7 @@ add(
   '@ = PWM na GP @',
   '@ = PWM(Pin(@))',
   ['zvuk', '15'],
-  'Pulzně šířková modulace pro pasivní bzučák.',
+  'PWM rychle zapíná a vypíná výstup. Střídou měníš jas LED, frekvencí výšku tónu pasivního bzučáku.',
 )
 add(
   'tm',
@@ -187,7 +198,7 @@ add(
   '@ střída @',
   '@.duty_u16(@)',
   ['zvuk', '32768'],
-  '0 vypne tón, 32768 je přibližně 50 % střída.',
+  '0 vypne výstup, 32768 je přibližně poloviční střída a 65535 trvalé zapnutí. Pro stmívání LED sem můžeš vložit měření z ADC.',
 )
 add('tm_pair', 'Displej', '@ dvojice @ a @', '@.numbers(@, @)', ['displej', '12', '30'],
   'Vypíše dvojici čísel oddělených dvojtečkou. Každé zabere dvě místa.')
@@ -246,7 +257,7 @@ add(
   'pro @ v rozsahu @',
   'for @ in range(@):',
   ['i', '5'],
-  'range(5) vrátí postupně čísla 0 až 4.',
+  'range(5) vrátí postupně čísla 0 až 4. Tlačítkem + přidej začátek a krok.',
 )
 add(
   'for',
@@ -254,7 +265,7 @@ add(
   'pro @ v @',
   'for @ in @:',
   ['prvek', 'seznam'],
-  'Projde seznam. Dvojice lze rozbalit jako frekvence, delka.',
+  'Projde seznam. Pokud každá položka obsahuje více hodnot, přidej pomocí + pro každou hodnotu jméno.',
 )
 for (const key of ['break', 'continue'])
   add(key, 'Smyčky', key, key, [], key === 'break' ? 'Ukončí smyčku.' : 'Přejde na další opakování.')

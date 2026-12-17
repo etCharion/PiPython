@@ -4,16 +4,32 @@ let speed=1,paused=false,advance=false,inStep=false,values={},ticks=0,last=0,pri
 const send=(kind,data)=>postMessage({kind,data})
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 let guided=false,frame,displayed
+let stops=new Set()
+const tests={}
+const levels=new Map()
+function output(pin,type,value) {
+ if(type==='duty'||type==='led'){
+   const prev=levels.get(pin)
+   if(prev?.type===type&&prev.value===value)return
+   levels.set(pin,{type,value})
+ }
+ send('out',{pin,type,value})
+}
 function publish(){
  if(!frame)return
  displayed=frame
  last=performance.now()
- send('trace',frame)
+ send('trace',{...frame,tests})
 }
-async function checkpoint(ms,line,vars,local){
+async function checkpoint(ms,line,vars,local,items){
  if(line){
    inStep=false
-   frame={line,vars,local}
+   frame={line,vars,local,collections:items?JSON.parse(items):{}}
+   if(stops.has(line)){
+     paused=true
+     advance=guided=false
+     send('break',line)
+   }
    if(paused || guided || performance.now()-last>80)publish()
    for(let remaining=650; guided&&!paused&&remaining>0; remaining-=25*speed)await wait(25)
    while(paused&&!advance)await wait(15)
@@ -35,6 +51,7 @@ async function checkpoint(ms,line,vars,local){
 }
 onmessage=async({data:d})=>{
  if(d.values)values=d.values
+ if(d.stops)stops=new Set(d.stops)
  if(d.speed)speed=d.speed
  if('guided'in d)guided=d.guided
  if('paused'in d){
@@ -55,12 +72,12 @@ onmessage=async({data:d})=>{
    mp.FS.writeFile(name+'.py',await resp.text())
  }
  const sensor=(sda,scl,address,rh)=>values[sda+':'+scl+':'+address+(rh?':'+(rh===true?'rh':rh):'')]??-999
- mp.registerJsModule('bridge',{controller,sensor,checkpoint,rate:()=>paused?(inStep||advance?20:0):speed,input:(pin,def)=>values[pin]??def,output:(pin,type,value)=>send('out',{pin,type,value}),now:()=>Math.floor(performance.now())})
+ mp.registerJsModule('bridge',{controller,sensor,checkpoint,finish:(vars,items)=>send('done',{vars,collections:items?JSON.parse(items):{},tests}),rate:()=>paused?(inStep||advance?20:0):speed,input:(pin,def)=>values[pin]??def,output,test:(line,result)=>{tests[line]=result},now:()=>Math.floor(performance.now())})
  mp.runPython(setup)
  const run = "exec(compile("+JSON.stringify(d.code)+", 'main.py', 'exec'))"
  const finish = "\nif 'pie_events' in sys.modules and sys.modules['pie_events']._pending:\n await sys.modules['pie_events']._main()"
  await mp.runPythonAsync(run+(d.code.includes('pie_events') ? finish : ''))
- send('done',mp.runPython('_pie_vars(globals())'))
+ mp.runPython('bridge.finish(_pie_vars(globals()),_pie_items(globals()))')
  }catch(e){send('error',String(e))}
 }
 const setup=`
@@ -83,8 +100,27 @@ def _sleep_ms(ms):
 def _pie_vars(scope):
     vals = [str(k)+' = '+repr(v)[:90] for k,v in scope.items() if not k.startswith('_') and k.upper() not in ('SSID','PASSWORD','HESLO','TOKEN') and isinstance(v,(str,float,int,list,tuple,dict,bool))]
     return chr(10).join(vals[:60])
+import json as _pie_json
+def _pie_items(scope):
+    items = {}
+    for name,value in scope.items():
+        if name.startswith('_') or name.upper() in ('PASSWORD','HESLO','TOKEN','SSID') or not isinstance(value,(list,dict,tuple)):
+            continue
+        rows = []
+        for k,v in (value.items() if isinstance(value,dict) else enumerate(value)):
+            if len(rows) == 40:
+                break
+            rows.append((repr(k)[:60],repr(v)[:100]))
+        items[name] = dict(kind=type(value).__name__,size=len(value),rows=rows)
+        if len(items) == 12:
+            break
+    return _pie_json.dumps(items) if items else ''
+def _pie_test(line,value):
+    result = bool(value)
+    bridge.test(line,result)
+    return result
 def _step(line, scope):
-    jsffi.run_sync(bridge.checkpoint(0,line,_pie_vars(scope),scope is not globals()))
+    jsffi.run_sync(bridge.checkpoint(0,line,_pie_vars(scope),scope is not globals(),_pie_items(scope)))
 class Pin:
     OUT=1
     IN=0

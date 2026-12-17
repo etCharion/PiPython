@@ -35,6 +35,7 @@ function App() {
     [paused, pauseSet] = useState(false),
     [speed, rate] = useState(1),
     [trace, traceSet] = useState(emptyTrace)
+  const [hit, setHit] = useState(0)
   const [guided, guide] = useState(false)
   const [locate, jump] = useState(0)
   const [failure, fail] = useState('')
@@ -120,6 +121,7 @@ function App() {
     runSet(false)
     pauseSet(false)
     guide(false)
+    setHit(0)
     if (clear) {
       outputs({})
       traceSet(emptyTrace)
@@ -168,9 +170,19 @@ function App() {
     w.onmessage = ({ data: { kind, data } }) => {
       if (worker.current !== w) return
       if (kind === 'log') append(String(data))
+      if (kind === 'break') {
+        setHit(data)
+        pauseSet(true)
+        guide(false)
+      }
       if (kind === 'trace') traceSet(prev => recordTrace(prev,data))
       if (kind === 'out')
-        outputs((prev) => ({ ...prev, [data.pin]: { ...prev[data.pin], [data.type]: data.value } }))
+        outputs(prev => {
+          const pin = {...prev[data.pin]}
+          if (data.type === 'led') delete pin.duty
+          if (data.type === 'duty') delete pin.led
+          return {...prev,[data.pin]:{...pin,[data.type]:data.value}}
+        })
       if (kind === 'error') {
         const msg = String(data).replace(
           /main.py", line (\d+)/g,
@@ -189,12 +201,20 @@ function App() {
         }
       }
       if (kind === 'done') {
-        traceSet(prev => recordTrace(prev,{line:0, local:false,vars:String(data || '')}))
+        traceSet(prev => recordTrace(prev,{line:0, local:false,...data}))
         append('✓ Program skončil.')
         stop(false)
       }
     }
-    w.postMessage({ code, paused:step, base: new URL('./', document.baseURI).href, values: inputs(analysis.links), speed })
+    w.postMessage({ code, stops:p.breakpoints, paused:step, base: new URL('./', document.baseURI).href, values: inputs(analysis.links), speed })
+  }
+  function setStops(points:number[]) {
+    worker.current?.postMessage({stops:points})
+    modify({breakpoints:points})
+  }
+  function toggleStop(line:number) {
+    const points = p.breakpoints || []
+    setStops(points.includes(line) ? points.filter(n=>n!==line) : [...points,line])
   }
   function modify(data: Partial<Project>) {
     if (data.code !== undefined && data.code !== p.code && (worker.current || trace.count || failure)) stop()
@@ -212,7 +232,7 @@ function App() {
       set((prev) => ({ ...prev }))
       return
     }
-    modify({ code, layout: undefined })
+    modify({ code, layout: undefined, breakpoints: [] })
     if (!inspect(code).errors.length) reload((x) => x + 1)
   }
   function switchMode(m: string) {
@@ -248,6 +268,8 @@ function App() {
     const data = JSON.parse(source)
     if (
       data.format !== 1 ||
+      (data.breakpoints != null && (!Array.isArray(data.breakpoints) ||
+        data.breakpoints.some(n=>!Number.isInteger(n) || n<1))) ||
       typeof data.name !== 'string' ||
       typeof data.code !== 'string' ||
       !Array.isArray(data.circuit?.parts) ||
@@ -360,6 +382,7 @@ function App() {
           onClick={() => {
             if (!active) simulate()
             else {
+              setHit(0)
               worker.current?.postMessage({ paused: !paused })
               pauseSet(!paused)
             }
@@ -371,6 +394,7 @@ function App() {
           onClick={() => {
             if (!active) simulate(true)
             else {
+              setHit(0)
               pauseSet(true)
               worker.current?.postMessage({ step:true })
             }
@@ -417,11 +441,12 @@ function App() {
             </div>
           )}
           {(active || failure) && <div className={'traceBar' + (failure ? ' failed' : '')}>
-            <strong>{failure ? 'Chyba' : paused ? 'Na řadě' : 'Běží'}</strong>
+            <strong>{failure ? 'Chyba' : hit ? '● Bod zastavení' : paused ? 'Na řadě' : 'Běží'}</strong>
             {trace.line > 0 && <button title="Přejít na aktuální příkaz" onClick={()=>jump(n=>n+1)}>Řádek {trace.line} ↗</button>}
             <code title={failure || p.code.split('\n')[trace.line-1]}>{failure || p.code.split('\n')[trace.line-1]?.trim() || 'Spouštím…'}</code>
             {active && <button className="guided" aria-pressed={guided} title="Zpomalit na jeden příkaz po druhém a sledovat bloky"
               onClick={()=>{
+                setHit(0)
                 guide(!guided)
                 worker.current?.postMessage({guided:!guided,paused:false})
                 pauseSet(false)
@@ -431,8 +456,10 @@ function App() {
             <Blocks
               visible={mode !== 'Python'}
               project={lastValid.current}
-              change={(code, layout) => {
-                if (!invalid || p.layout) modify({ code, layout })
+              trace={trace}
+              toggleStop={toggleStop}
+              change={(code, layout, breakpoints) => {
+                if (!invalid || p.layout) modify({ code, layout, breakpoints })
               }}
               version={ver}
               select={select}
@@ -448,6 +475,7 @@ function App() {
                 code={p.code}
                 change={text}
                 focus={active || failure ? undefined : focus}
+                stops={p.breakpoints} toggleStop={toggleStop}
                 execution={trace.line} locate={locate} follow={guided || paused || !!failure}
               />
             )}

@@ -2,7 +2,7 @@ import { busPins, controller, gpioPins, hex, sensorAddress, sensors } from './se
 export type Part={id:string,type:string,pins:string[],value:number,label?:string,humidity?:number,readings?:Record<string,number>,address?:number}
 export type Wire={a:string,b:string,color:string}
 export type Circuit={parts:Part[],wires:Wire[]}
-export type Project={name:string,code:string,circuit:Circuit,custom?:Record<string,string>,layout?:any}
+export type Project={name:string,code:string,circuit:Circuit,custom?:Record<string,string>,layout?:any,breakpoints?:number[]}
 export const kinds:Record<string,[string,string[],number]>={
  led:['LED',['+','−'],0],button:['Tlačítko',['A','B'],0],res:['Rezistor',['A','B'],330],
  ldr:['Fotorezistor',['A','B'],50],pot:['Potenciometr',['+','S','−'],50],
@@ -95,6 +95,13 @@ export function example(index:number):Project{
  const button=(n:number)=>{wire('GP'+n,'A25');part('button','E25','F25');wire('GND','J25','#344459')}
  const buzz=()=>{wire('GP15','A22');part('buzz','E22','F22');wire('GND','J22','#344459')}
  if(index===0||index===1||index===7)led(0,8)
+ if(index===15){
+   led(4,17)
+   part('pot','E7','E8','E9')
+   wire('3V3','A7','#e34d50')
+   wire('GP26','A8','#14a66f')
+   wire('GND','A9','#344459')
+ }
  if(index===1)button(1)
  if(index===2){for(let i=0;i<6;i++)led(i,i*4+1);button(6)}
  if(index===3||index===4)buzz()
@@ -113,7 +120,7 @@ export function example(index:number):Project{
  }
  return {name:titles[index],circuit:c,code:samples[index]}
 }
-export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt','Čas bez čekání','Wi-Fi s limitem','I²C · Počasí ve třídě','I²C · Automatická lampička','Události · Měření a tlačítko','Barometr · Pokles tlaku','Vodováha · Náklon','Parkovací asistent · Vzdálenost']
+export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt','Čas bez čekání','Wi-Fi s limitem','I²C · Počasí ve třídě','I²C · Automatická lampička','Události · Měření a tlačítko','Barometr · Pokles tlaku','Vodováha · Náklon','Parkovací asistent · Vzdálenost','Stmívač · Potenciometr a LED']
 const samples=[
 `from machine import Pin
 from time import sleep_ms
@@ -311,4 +318,13 @@ while True:
     else:
         print(vzdalenost, "mm")
         led.value(vzdalenost < 200)
-    sleep_ms(300)`]
+    sleep_ms(300)`,
+`from machine import ADC, Pin, PWM
+from time import sleep_ms
+potenciometr = ADC(Pin(26))
+led = PWM(Pin(4))
+while True:
+    poten_hodnota = potenciometr.read_u16()
+    print(poten_hodnota)
+    led.duty_u16(poten_hodnota)
+    sleep_ms(50)`]

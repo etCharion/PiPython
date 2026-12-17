@@ -8,16 +8,35 @@ export function sectionFor(id: string) {
       : ['led', 'button', 'adc', 'tm', 'pwm', 'wifi_station', 'i2c', ...Object.keys(sensors)].includes(id) ? 1
       : (['set', 'dict', 'list', 'tuple'].includes(id) || id.startsWith('sense_')) ? 2 : ['def','task'].includes(id) ? 3 : 4
 }
-export type Port = 'next' | 'yes' | 'no'
+export type Port = 'next' | 'yes' | 'no' | 'functions'
 type Edge = { from: B.BlockSvg; to: B.BlockSvg; port: Port }
-export const captions = { next: 'Pokračovat', yes: 'Ano', no: 'Ne' }
-const ports: Port[] = ['next', 'yes', 'no']
-export function links(b: B.Block): Partial<Record<Port, string>> {
+export const captions = { next: 'Pokračovat', yes: 'Ano', no: 'Ne', functions: 'Začátek funkcí' }
+const ports: Port[] = ['next', 'yes', 'no', 'functions']
+type BlockData = Partial<Record<Port, string>> & { area?: number }
+function readData(b: B.Block): BlockData {
   try {
-    return JSON.parse(b.data || '{}') || {}
+    const data = JSON.parse(b.data || '{}')
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {}
   } catch {
     return {}
   }
+}
+export function links(b: B.Block): Partial<Record<Port, string>> {
+  const { area: _, ...targets } = readData(b)
+  return targets
+}
+function writeData(b: B.Block, data: BlockData) {
+  const old = b.data
+  b.data = JSON.stringify(data)
+  if (old !== b.data) B.Events.fire(new B.Events.BlockChange(b, 'data', null, old, b.data))
+}
+export const areaOf = (b: B.Block) => readData(b).area
+export function setArea(b: B.Block, area?: number) {
+  const data = readData(b)
+  if (area === data.area) return
+  if (area === undefined) delete data.area
+  else data.area = area
+  writeData(b, data)
 }
 export function edges(w: B.WorkspaceSvg) {
   const result: Edge[] = []
@@ -25,6 +44,7 @@ export function edges(w: B.WorkspaceSvg) {
     if (from.outputConnection) continue
     const targets = links(from)
     for (const port of ports) {
+      if (port === 'functions' && kind(from) !== 'main') continue
       const id = targets[port],
         to = id && w.getBlockById(id)
       if (to && to.previousConnection && !to.getParent() && !branch(from, port))
@@ -34,18 +54,68 @@ export function edges(w: B.WorkspaceSvg) {
   return result
 }
 function branch(b: B.Block, port: Port) {
+  if (port === 'functions') return b.getInputTargetBlock('part3')
   if (port === 'next') return b.getNextBlock()
   if (port === 'yes') return b.getInputTargetBlock('body')
   if (b.getInput('elseBody')) return b
   return ['else', 'elif'].includes(b.getNextBlock()?.type.slice(3) || '') ? b.getNextBlock() : null
 }
+export function restrictedSection(b: B.Block) {
+  const section = sectionFor(kind(b))
+  return section === 0 || section === 1 || section === 3 ? section : null
+}
+// A body always accepts ordinary statements. A main input or an arrow
+// inherits its section from the point at which the chain starts.
+export function outletSection(from: B.Block, port: Port, graph: Edge[], seen = new Set<B.Block>()): number | null {
+  if (kind(from) === 'main') return port === 'functions' ? 3 : 4
+  if (port === 'yes' || port === 'no') return 4
+  if (seen.has(from)) return null
+  seen.add(from)
+  const parent = from.getParent()
+  if (parent) {
+    if (kind(parent) === 'main') {
+      const input = parent.inputList.find(item => item.connection?.targetBlock() === from)
+      return input?.name.startsWith('part') ? Number(input.name.slice(4)) : 4
+    }
+    return parent.getNextBlock() === from ? outletSection(parent, 'next', graph, seen) : 4
+  }
+  const incoming = graph.find(e => e.to === from)
+  return incoming ? outletSection(incoming.from, incoming.port, graph, seen) : restrictedSection(from)
+}
+function sectionError(b: B.Block, section: number | null): string {
+  const target = restrictedSection(b)
+  if (target !== null && target !== section) return 'Tento blok patří do části „' + sections[target] + '“.'
+  if (target !== null) return ''
+  if (section === 0 || section === 1 || section === 3 || (section === 2 && sectionFor(kind(b)) !== 2 && kind(b) !== 'raw'))
+    return 'Tento příkaz do části „' + sections[section] + '“ nepatří.'
+  return ''
+}
+export function groupError(first: B.Block, section: number | null, graph: Edge[]) {
+  const seen = new Set<B.Block>()
+  function check(b: B.Block, scope: number | null): string {
+    if (seen.has(b)) return ''
+    seen.add(b)
+    return sectionError(b, scope) || b.inputList.reduce((issue, input) => {
+      const child = input.connection?.targetBlock()
+      return issue || (child?.previousConnection ? check(child, 4) : '')
+    }, '') || (b.getNextBlock() ? check(b.getNextBlock()!, scope) : '') || graph.reduce((issue, edge) =>
+      issue || (edge.from === b ? check(edge.to, edge.port === 'next' ? scope : 4) : ''), '')
+  }
+  return check(first, section)
+}
 export function join(w: B.WorkspaceSvg, from: B.BlockSvg, port: Port, to: B.BlockSvg | null) {
-  const data = links(from)
+  const data = readData(from)
   if (to) {
     if (!to.previousConnection || to.getParent()) return 'Vyber první příkaz samostatné skupiny.'
     if (branch(from, port)) return 'Tady už je připojený blok. Nejdřív ho odpoj.'
     const graph = edges(w).filter((e) => e.from !== from || e.port !== port)
     if (graph.some((e) => e.to === to)) return 'Do této skupiny už jedna šipka vede.'
+    if (port === 'functions' && kind(from) !== 'main') return 'Začátek funkcí nastav v části Funkce.'
+    const section = outletSection(from, port, graph)
+    const problem = groupError(to, section, graph)
+    if (problem) return problem
+    if (w.rendered && section !== null && section < 4 && restrictedSection(to) !== null && areaOf(to) !== section)
+      return 'Nejdřív přetáhni skupinu do části „' + sections[section] + '“.'
     const seen = new Set<B.Block>()
     function reaches(b: B.Block): boolean {
       if (b === from) return true
@@ -56,9 +126,7 @@ export function join(w: B.WorkspaceSvg, from: B.BlockSvg, port: Port, to: B.Bloc
     if (reaches(to)) return 'Šipka by vytvořila cyklus. Použij blok smyčky.'
     data[port] = to.id
   } else delete data[port]
-  const old = from.data
-  from.data = JSON.stringify(data)
-  B.Events.fire(new B.Events.BlockChange(from, 'data', null, old, from.data))
+  writeData(from, data)
   return ''
 }
 export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
@@ -85,7 +153,7 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
       visited.add(b.id)
       const key = kind(b)
       if (key === 'main') {
-        sections.forEach((_, i) => walk(b!.getInputTargetBlock('part' + i)))
+        sections.forEach((_, i) => walk(b!.getInputTargetBlock('part' + i) || (i === 3 ? target(b!, 'functions') || null : null)))
         continue
       }
       if (key === 'task') {
@@ -187,7 +255,7 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
       const type = k === 'asyncLight' ? 'bh1750' : 'sht31'
       if (i2cNames.get(name) !== type) issues.push('Nejdřív vytvoř ' + sensors[type].model + ' s názvem ' + name + '.')
     }
-    if (k === 'rangeStep' && Number(input(3)) === 0)
+    if ((k === 'rangeStep' || (k === 'range' && b.getInput('f3'))) && Number(input(3)) === 0)
       issues.push('Krok rozsahu nesmí být nula.')
     if (k === 'percent' && (Number(input(1)) < 0 || Number(input(1)) > 100))
       issues.push('Střída v procentech musí být od 0 do 100.')
@@ -253,6 +321,7 @@ export function restore(w: B.WorkspaceSvg, project: any) {
       const roots = w.getBlocksByType('pi_main', false) as B.BlockSvg[]
       if (roots.length === 1) {
         roots[0].setDeletable(false)
+        splitMain(roots[0])
         return { main: roots[0], mapping: project.layout.lines || {} }
       }
     } catch {
@@ -261,9 +330,11 @@ export function restore(w: B.WorkspaceSvg, project: any) {
     w.clear()
   }
   const main = w.newBlock('pi_main')
-  main.initSvg()
-  main.render()
-  main.moveBy(36, 28)
+  if (w.rendered) {
+    main.initSvg()
+    main.render()
+    main.moveBy(36, 28)
+  }
   let prev = main,
     indent = 0
   const stack: { indent: number; last: B.BlockSvg }[] = []
@@ -303,6 +374,11 @@ export function restore(w: B.WorkspaceSvg, project: any) {
     mapping[i + 1] = b.id
     prev = b
   })
+  splitMain(main)
+  return { main, mapping }
+}
+function splitMain(main: B.BlockSvg) {
+  if (main.getInput('part0')) return
   // Rozděluj pouze souvislý úvod. Nikdy nepřesouvej příkazy před dřívější řádky.
   const parts: B.BlockSvg[] = []
   let section = -1
@@ -316,8 +392,7 @@ export function restore(w: B.WorkspaceSvg, project: any) {
   parts.forEach(b => b.previousConnection!.disconnect())
   setupMain(main)
   parts.forEach((b, i) => main.getInput('part' + i)!.connection!.connect(b.previousConnection!))
-  main.queueRender()
-  return { main, mapping }
+  if (main.workspace.rendered) main.queueRender()
 }
 export function paint(
   w: B.WorkspaceSvg,
@@ -338,6 +413,7 @@ export function paint(
     graph.set(from, targets)
   }
   const visible = (b: B.BlockSvg) => {
+    if (b.getRootBlock().getSvgRoot().style.display === 'none') return false
     for (let parent = b.getSurroundParent(); parent; parent = parent.getSurroundParent()) {
       if (parent.isCollapsed()) return false
       if (kind(parent) === 'main') {
@@ -359,7 +435,7 @@ export function paint(
       edge += 26
     }
   }
-  const colors = { next: '#a11348', yes: '#06745a', no: '#be5713' }
+  const colors = { next: '#a11348', yes: '#06745a', no: '#be5713', functions: '#704894' }
   const arrow = (x: number, y: number, u: number, v: number, color: string, returning = false, clearance = 0) => {
     const bend = Math.max(42, Math.abs(x - u) * 0.35)
     const lane = Math.max(x, u, clearance) + 35
@@ -377,18 +453,54 @@ export function paint(
     const tip = document.createElementNS('http://www.w3.org/2000/svg','title')
     tip.textContent = returning
       ? (color === colors.yes ? 'Zpět na začátek smyčky' : 'Po větvi pokračuj za podmínkou')
-      : (color === colors.next ? 'Pokračuj další skupinou' : color === colors.yes ? 'Podmínka platí' : 'Podmínka neplatí')
+      : (color === colors.functions ? captions.functions : color === colors.next ? 'Pokračuj další skupinou' : color === colors.yes ? 'Podmínka platí' : 'Podmínka neplatí')
     shaft.setAttribute('pointer-events','stroke')
     shaft.append(tip)
     svg('path', { d: `M${u} ${v} l${returning ? 10 : -12} -6 v12z`, fill: color })
   }
   const next = (b: B.BlockSvg) => b.getNextBlock() || graph.get(b)?.next
+  const plus = (x: number, y: number, color: string, action: () => void, label: string, markText = '+') => {
+    const button = svg('g', {
+      class: 'flowConnect', role: 'button', 'aria-label': label,
+      style: 'pointer-events: all; cursor: pointer', transform: `translate(${x} ${y})`,
+    })
+    const badge = svg('circle', { r: '9', fill: color, stroke: '#fff', 'stroke-width': '1.5' })
+    const mark = svg('text', {
+      y: '4.5', 'text-anchor': 'middle', fill: '#fff', 'font-size': '14',
+      'font-weight': 'bold', 'pointer-events': 'none',
+    })
+    mark.textContent = markText
+    button.append(badge, mark)
+    button.addEventListener('pointerdown', (event) => {
+      event.stopPropagation()
+      if (event.button === 0) action()
+    })
+    button.addEventListener('click', (event) => {
+      event.stopPropagation()
+      if (!event.detail) action()
+    })
+  }
   for (const b of statements) {
-    if (kind(b) === 'main' && b.getInput('part4')?.isVisible() === false) continue
+    const main = kind(b) === 'main'
     const box = b.getBoundingRectangleWithoutChildren()
     const endY = box.bottom - 9
     const targets = graph.get(b)
+    if (main && b.getInput('part3')?.isVisible() && !b.getInputTargetBlock('part3')) {
+      const heading = b.getInput('title3')!.fieldRow[1].getSvgRoot()!.getBoundingClientRect()
+      const origin = b.getSvgRoot().getBoundingClientRect()
+      const x = box.left + (heading.right - origin.left) / w.scale + 15
+      const y = box.top + (heading.top + heading.height / 2 - origin.top) / w.scale
+      const first = targets?.functions
+      if (first && visible(first)) {
+        const dest = first.getBoundingRectangleWithoutChildren()
+        arrow(x, y, dest.left, dest.top + 22, colors.functions)
+        plus(x, y, colors.functions, () => connect(b, 'functions'), 'Odpojit začátek funkcí', '−')
+      } else if (w.getTopBlocks(false).some(b => areaOf(b) === 3))
+        plus(x, y, colors.functions, () => connect(b, 'functions'), captions.functions)
+    }
+    if (main && b.getInput('part4')?.isVisible() === false) continue
     for (const port of ports) {
+      if (port === 'functions') continue
       const target = targets?.[port]
       if (!target || !visible(target) || (port !== 'next' && b.isCollapsed())) continue
       const dest = target.getBoundingRectangleWithoutChildren()
@@ -405,32 +517,8 @@ export function paint(
         }).textContent = captions[port]
       }
     }
-    if ((b.nextConnection || (kind(b) === 'main' && !b.getInputTargetBlock('part4'))) && !next(b)) {
-      const x = box.right + 7
-      const button = svg('g', {
-        class: 'flowConnect',
-        role: 'button',
-        'aria-label': captions.next,
-        style: 'pointer-events: all; cursor: pointer',
-        transform: `translate(${x} ${endY})`,
-      })
-      const badge = svg('circle', { r: '9', fill: colors.next, stroke: '#fff', 'stroke-width': '1.5' })
-      const label = svg('text', {
-        y: '4.5',
-        'text-anchor': 'middle',
-        fill: '#fff',
-        'font-size': '14',
-        'font-weight': 'bold',
-        'pointer-events': 'none',
-      })
-      label.textContent = '+'
-      button.append(badge, label)
-      button.addEventListener('pointerdown', (event) => event.stopPropagation())
-      button.addEventListener('click', (event) => {
-        event.stopPropagation()
-        connect(b, 'next')
-      })
-    }
+    if ((b.nextConnection || (main && !b.getInputTargetBlock('part4'))) && !next(b))
+      plus(box.right + 7, endY, colors.next, () => connect(b, 'next'), captions.next)
     if (b.isCollapsed()) continue
     const key = kind(b)
     const loop = ['forever', 'while', 'range', 'rangeStep', 'pairs', 'for'].includes(key)

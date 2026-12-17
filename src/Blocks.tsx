@@ -1,11 +1,13 @@
-import { regions } from './regions'
+import { BlockHelp, describeBlock } from './BlockHelp'
+import { drawDebug, remapStops, stoppable } from './debugView'
+import { regions, SectionConnectionChecker } from './regions'
 import * as B from 'blockly/core'
 import * as cs from 'blockly/msg/cs'
 import { useEffect, useRef, useState } from 'react'
 import { methods, sensors } from './sensors'
 import { defs, imports, matchLine } from './python'
 import { state, categories, initBlocks, palette, codeOf, kind, adjustField } from './values'
-import { compile, join, links, captions, paint, refreshNames, restore, type Port } from './flow'
+import { areaOf, compile, join, links, captions, paint, refreshNames, restore, type Port } from './flow'
 import { setSection, removalOptions, restoreSlots, updateArguments } from './shapes'
 B.setLocale(cs as any)
 initBlocks()
@@ -15,7 +17,7 @@ function reveal(b: B.BlockSvg) {
   const main = w.getBlocksByType('pi_main',false)[0] as B.BlockSvg
   for (const [i,key] of ['part0','part1','part2','part3','part4'].entries()) {
     const input = main?.getInput(key)
-    if (input && !input.isVisible() && main.getInputTargetBlock(key)?.getDescendants(false).includes(b))
+    if (input && !input.isVisible() && (main.getInputTargetBlock(key)?.getDescendants(false).includes(b) || areaOf(b.getRootBlock()) === i))
       setSection(main,i,true)
   }
   requestAnimationFrame(() => {
@@ -28,11 +30,12 @@ function reveal(b: B.BlockSvg) {
     if (shiftX || shiftY) w.scroll(w.scrollX-shiftX,w.scrollY-shiftY)
   })
 }
-export function Blocks({ project, change, select, line, tracing, path, follow, locate, version, visible }) {
+export function Blocks({ project, trace, toggleStop, change, select, line, tracing, path, follow, locate, version, visible }) {
   const host = useRef<HTMLDivElement>(null),
     workspace = useRef<B.WorkspaceSvg | null>(null)
   const [group, setGroup] = useState(''),
     [query, setQuery] = useState('')
+  const [helpInfo, showHelp] = useState<ReturnType<typeof describeBlock> | null>(null)
   const [compact, compactSet] = useState(false)
   const [hint, setHint] = useState('')
   const [issues, setIssues] = useState<string[]>([])
@@ -43,12 +46,13 @@ export function Blocks({ project, change, select, line, tracing, path, follow, l
     tools = useRef<Tools | null>(null)
   const lastJump = useRef(locate)
   const mapping = useRef<Record<number, string>>({})
-  const latest = useRef({ change, select })
-  latest.current = { change, select }
+  const latest = useRef({ change, select, trace, project, toggleStop })
+  latest.current = { change, select, trace, project, toggleStop }
   useEffect(() => {
     if (!visible || !host.current) return
     const w = B.inject(host.current, {
       renderer: 'zelos',
+      plugins: {connectionChecker: SectionConnectionChecker},
       sounds: false,
       trashcan: true,
       media: './media/',
@@ -83,7 +87,7 @@ export function Blocks({ project, change, select, line, tracing, path, follow, l
         main.getInput('part4')!.connection!.connect(block.previousConnection!)
         requestAnimationFrame(() => { if (live && !block.isDisposed()) reveal(block) })
       } finally { B.Events.setGroup(false) }
-    })
+    },report)
     mapping.current = initial
     const layer = document.createElementNS('http://www.w3.org/2000/svg', 'g')
     layer.style.pointerEvents = 'none'
@@ -120,6 +124,8 @@ export function Blocks({ project, change, select, line, tracing, path, follow, l
           w.getCanvas().append(layer)
           areas.draw()
           paint(w, layer, connect)
+          const {project,trace}=latest.current
+          drawDebug(w,mapping.current,project.code,trace,project.breakpoints || [])
         }
       })
     }
@@ -176,7 +182,7 @@ export function Blocks({ project, change, select, line, tracing, path, follow, l
           for (const k of Object.keys(targets) as Port[]) {
             const dest = w.getBlockById(targets[k]!)
             const occupied =
-              k === 'next'
+              k === 'functions' ? b.getInputTargetBlock('part3') : k === 'next'
                 ? b.getNextBlock()
                 : k === 'yes'
                   ? b.getInputTargetBlock('body')
@@ -191,6 +197,7 @@ export function Blocks({ project, change, select, line, tracing, path, follow, l
         if (!source) report('')
       }
       setHint(result.pre.length ? 'Doplněno automaticky · ' + result.pre.join(' · ') : '')
+      const stops = remapStops(latest.current.project.breakpoints || [],mapping.current,result.mapping)
       if (save) mapping.current = result.mapping
       setIssues(result.issues)
       issueBlocks = [...result.missing]
@@ -201,13 +208,14 @@ export function Blocks({ project, change, select, line, tracing, path, follow, l
       }
       refreshNames(w)
       if (save) {
+        areas.draw()
         latest.current.change(result.code, {
           ...B.serialization.workspaces.save(w),
           version: 2,
           lines: result.mapping,
           spatial: result.spatial,
           issues: result.issues,
-        })
+        },stops)
         if (current && !current.isDisposed()) mark(current)
       }
       draw()
@@ -239,9 +247,21 @@ export function Blocks({ project, change, select, line, tracing, path, follow, l
     }
     function configure(b: B.BlockSvg) {
       b.customContextMenu = (opts) => {
-        const help = defs[kind(b)]?.help || b.getTooltip()?.toString() || 'Přetáhni do odpovídajícího pole.'
-        opts.unshift({ text: 'ⓘ  ' + help, enabled: true, callback: () => { mark(b); report(help) } })
-        if (!b.isInFlyout) opts.splice(1, 0, ...removalOptions(b))
+        const info = describeBlock(b)
+        for(let i=opts.length-1;i>=0;i--) {
+          if (!opts[i].enabled || /^(Nápověda|Help)$/.test(String(opts[i].text))) opts.splice(i,1)
+        }
+        const items = [{text:'ⓘ  Nápověda k bloku', enabled:true, callback:()=>showHelp(info)}]
+        if (!b.isInFlyout) {
+          const n = Number(Object.keys(mapping.current).find(k=>mapping.current[k] === b.id))
+          const {project,toggleStop}=latest.current
+          if(n && stoppable(project.code).includes(n)) {
+            const set = project.breakpoints?.includes(n)
+            items.push({text:set ? '◯  Odebrat bod zastavení' : '●  Přidat bod zastavení',enabled:true,callback:()=>toggleStop(n)})
+          }
+        }
+        opts.unshift(...items)
+        if (!b.isInFlyout) opts.splice(items.length, 0, ...removalOptions(b))
         const shape = (b as any).shape
         if (!b.isInFlyout && shape?.op === 'call') {
           const fn = refreshNames(w).get(b.getFieldValue('name'))
@@ -252,7 +272,7 @@ export function Blocks({ project, change, select, line, tracing, path, follow, l
             })
           }
         }
-        if (b.outputConnection || b.isInFlyout) return
+        if (b.outputConnection || b.isInFlyout || !b.nextConnection && kind(b)!=='main') return
         const list: Port[] = kind(b) === 'if' ? ['next', 'yes', 'no'] : ['next']
         for (const port of list)
           opts.push({
@@ -363,7 +383,8 @@ export function Blocks({ project, change, select, line, tracing, path, follow, l
             dropSlot?.getRootBlock() !== block && w.connectionChecker.canConnect(socket,block.outputConnection,false))
             socket.connect(block.outputConnection)
           dropSlot = undefined
-          areas.drop(block)
+          B.Events.setGroup(e.group || true)
+          try { areas.drop(block) } finally { B.Events.setGroup(false) }
           generate()
         }
         return
@@ -441,6 +462,10 @@ export function Blocks({ project, change, select, line, tracing, path, follow, l
     lastJump.current = locate
     return () => root.classList.remove('executing')
   }, [line,tracing,follow,locate,visible,version])
+  useEffect(()=>{
+    const w=workspace.current
+    if (w && visible) drawDebug(w,mapping.current,project.code,trace,project.breakpoints || [])
+  },[trace,project.breakpoints,project.code,visible,version])
   if (!visible) return null
   const ports: Port[] = chosen && kind(chosen) === 'if' ? ['next', 'yes', 'no'] : ['next']
   function attached(port: Port) {
@@ -452,6 +477,7 @@ export function Blocks({ project, change, select, line, tracing, path, follow, l
   }
   return (
     <div className={'blockPanel'+(compact ? ' compact' : '')}>
+      {helpInfo && <BlockHelp info={helpInfo} close={()=>showHelp(null)}/>}
       <div className="palette">
         <input
           aria-label="Hledat blok"
