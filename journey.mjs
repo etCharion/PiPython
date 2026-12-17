@@ -286,7 +286,7 @@ try {
   await p.mouse.wheel(0, 170)
   await wait()
   await blocks.locator('.flowConnect').first().click()
-  await p.getByText(/Vyber začátek volné skupiny/).waitFor()
+  await p.locator('.canvas.linking').waitFor()
   await p.keyboard.press('Escape')
   await loadPy('seznam = [1, 2, 3]')
   await btn('Vedle sebe')
@@ -341,7 +341,7 @@ try {
       break
     }
   }
-  await p.getByText(/Vyber začátek volné skupiny/).waitFor()
+  await p.locator('.canvas.linking').waitFor()
   await defs.nth(1).click()
   await wait()
   assert.match(await code(),/def prvni[\s\S]+def druha/)
