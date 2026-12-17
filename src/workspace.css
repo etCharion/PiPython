@@ -355,3 +355,32 @@ footer.monitor{height:clamp(155px,22vh,230px)}
 .inspectItems summary{color:#90f3d9}
 .inspectItems>div{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .inspectItems code b{color:#ffd385}
+
+.work.maximized {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'editor';
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+}
+.maximized footer { display: none }
+.maximized .left { border: 0; border-radius: 0 }
+button.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0;
+  width: 38px;
+  flex-shrink: 0;
+}
+.tool:is(.usb,.stop,.primary,.connect) { width: 58px }
+.tool.usb { background: #086c60; color: white; border: 0 }
+.tool.usb:hover { background: #05544b }
+.tool.stop { background: #c32e39; color: white; border: 0 }
+.tool.stop:hover { background: #a11b29 }
+.tool:disabled { opacity: .6; cursor: progress }
+.tool.connect i { margin-right: 3px }
+.left nav .tool { height: 32px }
+.tool.maximize:hover { background: #fae6ea; color: #931139 }
+.traceBar select { padding: 3px }
+.traceBar svg { display: block; height: 16px }

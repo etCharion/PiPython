@@ -13,7 +13,21 @@ export class Pico{
  capturing=false
  busy=false
  running=false
- constructor(public log:(s:string)=>void,public status:(s:string)=>void){}
+ private endMarkers=0
+ constructor(public log:(s:string)=>void,public status:(s:string)=>void,private onRunning?:(running:boolean)=>void){}
+ private setRunning(value:boolean){
+ this.running=value
+ this.endMarkers=0
+ this.onRunning?.(value)
+ }
+ private output(text:string){
+ // Raw REPL ends stdout and stderr separately, possibly in different USB packets.
+ if(this.running){
+ this.endMarkers+=text.split('\x04').length-1
+ if(this.endMarkers>=2)this.setRunning(false)
+ }
+ this.log(text)
+ }
  async connect(){
  if(!navigator.serial)throw Error('USB vyžaduje Chrome nebo Edge na HTTPS. Na Macu použij Chrome.')
  const port=await navigator.serial.requestPort()
@@ -34,11 +48,11 @@ export class Pico{
  const r=await reader.read();if(r.done)break
  const text=decoder.decode(r.value,{stream:true})
  if(this.capturing)this.buffer+=text
- else this.log(text)
+ else this.output(text)
  }}catch{this.log('USB odpojeno. Zkontroluj datový kabel.')}
- finally{reader.releaseLock();this.reader=undefined;if(this.port===port){this.port=undefined;this.status('Odpojeno')}}
+ finally{reader.releaseLock();this.reader=undefined;if(this.port===port){this.port=undefined;this.setRunning(false);this.status('Odpojeno')}}
  }
- async close(){const p=this.port;this.port=undefined;await this.reader?.cancel().catch(()=>{});await p?.close().catch(()=>{});this.status('Odpojeno')}
+ async close(){const p=this.port;this.port=undefined;this.setRunning(false);await this.reader?.cancel().catch(()=>{});await p?.close().catch(()=>{});this.status('Odpojeno')}
  async send(data:string){
  if(!this.port?.writable)throw Error('Připoj Pico přes USB.')
  const w=this.port.writable.getWriter()
@@ -58,6 +72,7 @@ export class Pico{
  async raw(code:string,run=false){
  if(this.busy)throw Error('Probíhá přenos. Počkej na dokončení.')
  if(/[\x01-\x05]/.test(code))throw Error('Nepovolený řídicí znak.')
+ if(this.running)await this.stop()
  this.busy=true;this.capturing=true;this.buffer=''
  try{
  await this.send('\r\x03\x03');await sleep(100);this.buffer=''
@@ -66,9 +81,9 @@ export class Pico{
  await this.send(code);await this.send('\x04')
  await this.until('OK')
  if(run){
- this.running=true
+ this.setRunning(true)
  const text=this.buffer;this.buffer=''
- if(text)this.log(text.replaceAll('\x04',''))
+ if(text)this.output(text)
  return ''
  }
  const data=await this.until('\x04',15000),err=await this.until('\x04')
@@ -79,7 +94,7 @@ export class Pico{
  this.capturing=false;this.busy=false
  }
  }
- async stop(){this.running=false;await this.send('\x03\x03\r\x02')}
+ async stop(){this.setRunning(false);await this.send('\x03\x03\r\x02')}
  async files(){return JSON.parse(await this.raw("import os,json\nprint(json.dumps(os.listdir()))")) as string[]}
  async read(name:string){
  const src=await this.raw("import binascii\nwith open("+JSON.stringify(name)+",'rb') as f:\n while True:\n  b=f.read(384)\n  if not b: break\n  print(binascii.b2a_base64(b).decode().strip())")

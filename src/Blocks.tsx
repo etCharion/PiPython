@@ -339,12 +339,12 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
       }
     }
     function panWithWheel(e: WheelEvent) {
-      if (!e.shiftKey || e.ctrlKey || e.metaKey || (e.target as Element).closest('.blocklyFlyout')) return
+      if (e.ctrlKey || e.metaKey || (e.target as Element).closest('.blocklyFlyout')) return
       e.preventDefault()
       e.stopPropagation()
       if (w.isDragging()) return
       const {x, y} = B.browserEvents.getScrollDeltaPixels(e)
-      w.scroll(w.scrollX, w.scrollY - (y || x))
+      w.scroll(w.scrollX - x, w.scrollY - y)
     }
     const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -485,6 +485,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
     if (port === 'next') while (b.getNextBlock()) b = b.getNextBlock()!
     return !!links(b)[port]
   }
+  const showFlow = tracing ? !!path : !!pending || !!detached || issues.length > 0 || ports.some(attached)
   return (
     <div className={'blockPanel'+(compact ? ' compact' : '')}>
       {helpInfo && <BlockHelp info={helpInfo} close={()=>showHelp(null)}/>}
@@ -507,15 +508,15 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
         ))}
       </div>
       <div className="blockStage">
-        <div className="flowBar">
-          {tracing ? <span className="tracePath">{path || 'Program'}</span> : pending ? (
+        {showFlow && <div className="flowBar">
+          {tracing ? <span className="tracePath">{path}</span> : pending ? (
             <>
               <span>{notice}</span>
               <button onClick={() => tools.current?.cancel()}>Zrušit</button>
             </>
           ) : (
             <>
-              {!chosen?.outputConnection &&
+              {!chosen?.outputConnection && (!!detached || ports.some(attached)) &&
                 ports.map((port) => (
                   <button
                     key={port}
@@ -531,11 +532,11 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
                   ? <button className="problem" onClick={()=>tools.current?.find(true)}>⚠ Zkontroluj bloky</button>
                   : detached
                     ? <button onClick={()=>tools.current?.find(false)}>Mimo main · {detached} · nespustí se ↗</button>
-                    : 'Přetáhni blok do části programu'}
+                    : null}
               </small>
             </>
           )}
-        </div>
+        </div>}
         {(hint || (!pending && notice)) && <div className="importHint" role="status">
           {(!pending && notice) || hint}
           {notice && !pending && <button onClick={() => report('')} aria-label="Zavřít radu">×</button>}

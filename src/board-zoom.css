@@ -63,7 +63,7 @@
 }
 
 .schematicWire .wireBorder {stroke: #fff; stroke-width: 10; opacity: 0}
-.schematicWire .wireLine {stroke-width: 3.6; opacity: .92}
+.schematicWire .wireLine {stroke-width: 3.6}
 .schematicWire .wireHit {stroke: transparent; stroke-width: 13; cursor: pointer}
 .schematicWire:hover .wireBorder,
 .schematicWire[data-selected="true"] .wireBorder {opacity: 1}

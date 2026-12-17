@@ -24,6 +24,25 @@ describe('Výuka',()=>{
 })
 describe('Pico USB',()=>{
  it('český text a binární data',()=>{const b=new TextEncoder().encode('číslo 15\x00');expect(unpack(pack(b))).toEqual(b)})
+ it('ukončí běh po obou značkách raw REPL i v samostatných zprávách',async()=>{
+   const states:boolean[]=[]
+   const p=new Pico(()=>{},()=>{},v=>states.push(v))
+   let input!:ReadableStreamDefaultController<Uint8Array>
+   const port={readable:new ReadableStream<Uint8Array>({start(c){input=c}})} as SerialPort
+   p.port=port
+   const listening=p.listen(port)
+   p.send=async s=>{
+     if(s==='\r\x01')p.buffer='raw REPL; CTRL-B to exit\r\n>'
+     if(s==='\x04')p.buffer+='OK42\r\n\x04'
+   }
+   await p.raw('print(42)',true)
+   expect(states).toEqual([true])
+   input.enqueue(new TextEncoder().encode('\x04>'))
+   await new Promise(resolve=>setTimeout(resolve,0))
+   expect(states).toEqual([true,false])
+   input.close()
+   await listening
+ })
  it('raw REPL výstup a chyba',async()=>{
  const p=new Pico(()=>{},()=>{})
  p.port={} as SerialPort

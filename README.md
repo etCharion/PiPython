@@ -4,12 +4,16 @@
 
 ## Začínáme
 
-1. Zvol **＋ Nový projekt** pro čistou plochu. Pod logem nebo názvem projektu najdeš ukázky a otevření souboru z PC.
+1. Zvol **+** pro čistou plochu. Pod logem nebo názvem projektu najdeš ukázky a otevření souboru z PC.
 2. Přetáhni příkaz do příslušné části. Program se vykonává shora dolů přes importy, připojení komponent, počáteční proměnné a definice funkcí až do **Program · main**. Znaménko u nadpisu část sbalí nebo rozbalí. Sbalení nemění běh programu. Kliknutí na blok ukáže jeho Python. Odpojené bloky zůstanou v projektu, ale nevykonají se.
 3. Do bílého pole napiš hodnotu nebo přetáhni výraz. V **Moje názvy** jsou pojmenované objekty. Tlačítko je vstup, pro zjištění jeho stavu použij value(). Výstupní pin lze přepínat pomocí toggle().
 4. V **Kontejnerech** vytvoř definici funkce, pojmenuj ji a přidej parametry oddělené čárkou. Do jejího těla přetáhni **vrať**. Ve **Vlastní** najdeš volání jako příkaz i jako hodnotu do jiného bloku. Zapoj definici do programu před použitím.
 5. Pro pokračování šipkou klikni na malinové **+** u konce skupiny a vyber první příkaz volné skupiny. Přerušovaná šipka ukazuje návrat z těla smyčky nebo větve. U podmínky lze stejným způsobem zapojit **Ano** a **Ne**. Po větvi následuje společné pokračování. Pro opakování použij smyčku.
 6. V zapojení vyber součástku. Přetáhni štítek na pole nebo klikni na první otvor. Zelený náhled ukazuje rozteč a popisky všech vývodů. Červený vysvětlí kolizi, přesah nebo spojené vývody. Tlačítko patří mezi E a F. Šipka ↻ obrátí vývody, Esc ruší umístění. Osazenou součástku přesuň tažením za tělo nebo přes ↗ v seznamu. Vodiče zůstávají na původních otvorech. Pravým tlačítkem na těle součástky otevřeš její nastavení. Tlačítko můžeš držet přímo v zapojení. Křížky skryjí panel zapojení nebo terminál, znovu je otevřeš nad editorem.
+
+Ikonou čtyř rohů vpravo vedle přepínačů editoru zvětšíš pracovní plochu. Stejným tlačítkem vrátíš původní panely. Dvěma prsty posouvej blokovou plochu do stran i nahoru a dolů. Roztažením prstů přibližuj, stažením oddaluj. Myší použij Ctrl a kolečko.
+
+Disketa stáhne celý projekt. ▶ π spustí program na připojeném Pico bez přepsání main.py. Tečka u π ukazuje stav připojení a otevře správu desky. ▶ s obrazovkou spustí simulaci. Běžící program zastavíš čtvercem na stejném místě.
 
 ## Stmívač a zapojení
 
@@ -22,7 +26,7 @@ V nabídce projektů otevři **Stmívač · Potenciometr a LED**. Spusť simulac
 ## První program krok za krokem
 
 1. V novém projektu v části **Program · main** klikni na **＋ Počítej do 5**. Zkus předpovědět první číslo, které se vypíše. Tlačítka se zobrazí jen v prázdném hlavním programu.
-2. Vyber **Vedle sebe** a **↦ Krok**. První kliknutí zastaví simulaci před prvním příkazem. Žlutý obrys označuje blok na řadě, žlutý pruh jeho řádek v Pythonu. Automaticky doplněný import nemusí mít vlastní blok. Knihovnu můžeš schovat tlačítkem **«** a vrátit pomocí **☰ Bloky**.
+2. Vyber **Vedle sebe** a **stopy** (Krok). První kliknutí zastaví simulaci před prvním příkazem. Žlutý obrys označuje blok na řadě, žlutý pruh jeho řádek v Pythonu. Automaticky doplněný import nemusí mít vlastní blok. Knihovnu můžeš schovat tlačítkem **«** a vrátit pomocí **☰ Bloky**.
 3. Každým dalším krokem proveď příkaz. V **Proměnné** sleduj hodnotu `i` a v **Terminálu** ji porovnej s výsledkem `i + 1`. Při změně se vedle nové hodnoty ukáže i předchozí. **Pomalu** postupuje automaticky. V běžné rychlosti se zobrazuje jen výběr kroků. Číslo řádku tě přenese k příkazu.
 4. Spusť ukázku **Barometr · Pokles tlaku**. Otevři **Graf**, vyber `tlak` a pohybuj posuvníkem. Graf ukazuje až 90 posledních vzorků vybrané číselné proměnné v pořadí pozorování. Rozestupy neznamenají sekundy. Rychlé změny mezi vzorky se mohou ztratit. Po přirozeném skončení výsledky zůstanou dostupné. Zastavení nebo nové spuštění je vymaže.
 5. Upozornění **Mimo main** tě zavede k odložené skupině. **Zkontroluj bloky** ukáže radu a při chybějících hodnotách vyhledá nedoplněný blok. Dalším kliknutím projdeš další místa.

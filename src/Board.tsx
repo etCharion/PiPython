@@ -6,6 +6,7 @@ import { componentPinLabel, ledIntensity, picoPinName, pinTooltip, wireEndpoint 
 import './board-zoom.css'
 
 const pins = physical.map((_, i) => 'P' + (i + 1))
+const contacts = [...holes, ...pins]
 const pinGuide:Record<string,string> = {
   led: '+ přes rezistor na GPIO (PWM pro stmívání) · − na GND',
   pot: '+ na 3V3 · prostřední vývod na GP26, GP27 nebo GP28 (ADC) · − na GND',
@@ -261,6 +262,24 @@ export function Board({
       endpoint = selectedWire?.a === id || selectedWire?.b === id,
       lit = hover && analysis.root(hover) === analysis.root(id)
     return (
+        <circle key={id} data-dot={id} pointerEvents="none"
+          cx={x}
+          cy={y}
+          r={pin ? 5 : 3.3}
+          fill={sel ? '#ff8b20' : endpoint ? selectedWire?.color : lit ? '#18c8b3' : '#687885'}
+          stroke={endpoint ? '#fff' : pin ? '#e7c56e' : '#c3cad0'}
+          strokeWidth={endpoint ? 2.5 : pin ? 2 : 1.5}
+        />
+    )
+  }
+  const ends = new Map<string,string>()
+  for (const wire of wires) {
+    ends.set(wire.a, wire.color)
+    ends.set(wire.b, wire.color)
+  }
+  const hitArea = (id: string) => {
+    const [x,y] = point(id)
+    return (
       <g
         key={id}
         data-hole={id}
@@ -270,14 +289,6 @@ export function Board({
         style={{ cursor: 'crosshair' }}
       >
         <title>{pinTitles.get(id) ?? id}</title>
-        <circle
-          cx={x}
-          cy={y}
-          r={pin ? 5 : 3.3}
-          fill={sel ? '#ff8b20' : endpoint ? selectedWire?.color : lit ? '#18c8b3' : '#687885'}
-          stroke={endpoint ? '#fff' : pin ? '#e7c56e' : '#c3cad0'}
-          strokeWidth={endpoint ? 2.5 : pin ? 2 : 1.5}
-        />
         <circle cx={x} cy={y} r="7" fill="transparent" />
       </g>
     )
@@ -542,6 +553,7 @@ export function Board({
               {i + 1}
             </text>
           ))}
+          {contacts.filter(id => !ends.has(id)).map(dot)}
           {wires.map((wire, i) => {
             const [x, y] = point(wire.a)
             const [u, v] = point(wire.b)
@@ -553,11 +565,17 @@ export function Board({
               <path d={path} className="wireBorder" pointerEvents="none" />
               <path d={path} className="wireLine" stroke={wire.color} pointerEvents="none" />
               <path d={path} className="wireHit" pointerEvents={placing ? 'none' : 'stroke'} />
-              <circle cx={x} cy={y} r={wire.a.startsWith('P') ? 7 : 5} fill={wire.color} pointerEvents="none" />
-              <circle cx={u} cy={v} r={wire.b.startsWith('P') ? 7 : 5} fill={wire.color} pointerEvents="none" />
             </g>
           })}
-          {[...holes, ...pins].map(dot)}
+          {Array.from(ends, ([id, color]) => {
+            const [x,y] = point(id)
+            return <g key={id} pointerEvents="none">
+              <circle cx={x} cy={y} r={id.startsWith('P') ? 7 : 5} fill={color}/>
+              {dot(id)}
+            </g>
+          })}
+          {/* Keep every contact clickable, including those beneath a wire. */}
+          {contacts.map(hitArea)}
           <g pointerEvents="none">
             {analysis.links.map(({ p, pin, names, valid }) => {
               const [x, y] = point(p.pins[0]),

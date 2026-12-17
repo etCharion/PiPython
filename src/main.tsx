@@ -10,6 +10,7 @@ import { Editor, Help } from './Editor'
 import { Board } from './Board'
 import { Blocks } from './Blocks'
 import { TerminalDivider } from './TerminalDivider'
+import { Icon } from './ToolbarIcon'
 import './style.css'
 import './workspace.css'
 
@@ -24,6 +25,9 @@ function download(name: string, data: any) {
 const bytes = (s: string) => new TextEncoder().encode(s)
 function App() {
   const [p, set] = useState<Project>(() => example(0))
+  const [maximized, maximize] = useState(false)
+  const [onPico, setOnPico] = useState(false)
+  const [sending, setSending] = useState(false)
   const [terminalHeight, resizeTerminal] = useState<number>()
   const [mode, modeSet] = useState('Bloky'),
     [right, panel] = useState('Zapojení'),
@@ -60,7 +64,7 @@ function App() {
       new Pico(
         (s) =>
           write((prev) => (prev + s.replaceAll('\x04', '') + (s.endsWith('\n') ? '' : '\n')).slice(-16000)),
-        statusSet,
+        statusSet, setOnPico,
       ),
     [],
   )
@@ -136,6 +140,7 @@ function App() {
       await fn()
     } catch (e: any) {
       if (e.name === 'NotFoundError') return
+      maximize(false)
       append('⚠ ' + e.message)
       show('Terminál')
       collapse(false)
@@ -316,8 +321,10 @@ function App() {
   const send = (action: string) =>
     attempt(async () => {
       modal('')
-      collapse(false)
-      show('Terminál')
+      if (!maximized) {
+        collapse(false)
+        show('Terminál')
+      }
       if (!connected) throw Error('Nejprve připoj Pico.')
       if (pico.running) await pico.stop()
       if (action === 'project') {
@@ -351,6 +358,19 @@ function App() {
         await pico.upload('main.py', bytes(p.code))
       }
     })
+  const upload = (
+    <button className={'tool ' + (onPico ? 'stop' : 'usb')} disabled={sending}
+      aria-label={onPico ? 'Zastavit na Pico' : 'Nahrát na Pico'}
+      title={onPico ? 'Zastavit program na Pico' : 'Nahrát a spustit na Pico bez přepsání main.py'}
+      onClick={async () => {
+        if (onPico) return stop()
+        if (!connected) return modal('Pico W')
+        setSending(true)
+        try { await send('run') } finally { setSending(false) }
+      }}>
+      {onPico ? <Icon name="stop"/> : <><Icon name="play"/><Icon name="pi"/></>}
+    </button>
+  )
   const btn = (s: string, selected: string, fn: any) => (
     <button key={s} className={s === selected ? 'selected' : ''} onClick={() => fn(s)}>
       {s}
@@ -358,15 +378,15 @@ function App() {
   )
   return (
     <main>
-      <header>
+      {!maximized && <header>
         <button className="brand" onClick={() => modal('Projekt')}>
           <img src="./pie.png" alt="" />
           <strong>
             b<em>(M)</em>acke <span>the Pie</span>
           </strong>
         </button>
-        <button className="newProject" onClick={() => replace(example(6))}>
-          ＋ Nový projekt
+        <button className="tool newProject" aria-label="Nový projekt" title="Vytvořit nový projekt" onClick={() => replace(example(6))}>
+          <Icon name="new"/>
         </button>
         <button
           title="Ukázky, otevřít projekt, stáhnout Python"
@@ -375,24 +395,18 @@ function App() {
         >
           {p.name} ▾
         </button>
-        <button title="Stáhnout celý projekt" onClick={save}>
-          ↓ Uložit
+        <button className="tool" aria-label="Uložit" title="Stáhnout celý projekt včetně zapojení" onClick={save}>
+          <Icon name="save"/>
         </button>
         <div className="spacer" />
-        <button
-          className="primary"
-          onClick={() => {
-            if (!active) simulate()
-            else {
-              setHit(0)
-              worker.current?.postMessage({ paused: !paused })
-              pauseSet(!paused)
-            }
-          }}
-        >
-          {active ? (paused ? '▶ Pokračovat' : 'Ⅱ Pauza') : '▶ Simulovat'}
+        {upload}
+        <button className={'tool ' + (active ? 'stop' : 'primary')} disabled={sending}
+          aria-label={active ? 'Zastavit' : 'Simulovat'}
+          title={active ? 'Zastavit simulaci' : 'Spustit simulaci v prohlížeči'}
+          onClick={() => active ? stop() : simulate()}>
+          {active ? <Icon name="stop"/> : <><Icon name="play"/><Icon name="screen"/></>}
         </button>
-        <button className="stepButton" title={active ? 'Provést jeden příkaz' : 'Zastavit před prvním příkazem'}
+        <button className="tool stepButton" aria-label="Krok" disabled={sending} title={active ? 'Krok – provést jeden příkaz' : 'Krok – zastavit před prvním příkazem'}
           onClick={() => {
             if (!active) simulate(true)
             else {
@@ -401,41 +415,32 @@ function App() {
               worker.current?.postMessage({ step:true })
             }
           }}>
-          ↦ Krok
+          <Icon name="step"/>
         </button>
-        {active && (
-          <>
-            <select aria-label="Rychlost simulace" value={speed} onChange={(e) => rate(+e.target.value)}>
-              {[0.25, 0.5, 1, 2, 4].map((v) => (
-                <option key={v} value={v}>
-                  {v}×
-                </option>
-              ))}
-            </select>
-          </>
-        )}
-        <button title="Zastavit" onClick={() => stop()} className="stop">
-          ■
+        <button className="tool connect" onClick={() => modal('Pico W')}
+          title={connected ? 'Pico připojeno – spravovat soubory a připojení' : 'Připojit Pico přes USB'}
+          aria-label={connected ? 'Pico připojeno' : 'Připojit Pico'}>
+          <i style={{ background: connected ? '#078660' : status === 'Odpojeno' ? '#95a3b6' : '#dc8c13' }} />
+          <Icon name="pi"/>
         </button>
-        <button onClick={() => modal('Pico W')} className="usb">
-          ⤒ Nahrát
-        </button>
-        <button className="connect" onClick={() => modal('Pico W')}>
-          <i style={{ background: connected ? '#1bb888' : '#9aaabd' }} />
-          {connected ? 'Pico W' : 'Připojit Pico'}
-        </button>
-      </header>
-      <section className={'work ' + (wide ? 'wide' : hidden ? 'noSide' : '')}>
+      </header>}
+      <section className={'work ' + (maximized ? 'noSide maximized' : wide ? 'wide' : hidden ? 'noSide' : '')}>
         <section className="left">
           <nav>
             {['Bloky', 'Python', 'Vedle sebe'].map((s) => btn(s, mode, switchMode))}
             <div className="spacer" />
-            {collapsed && (
+            {!maximized && collapsed && (
               <button title="Zobrazit terminál" onClick={() => collapse(false)}>
                 ›_ Terminál
               </button>
             )}
-            {hidden && <button onClick={() => hide(false)}>◧ Zapojení</button>}
+            {!maximized && hidden && <button onClick={() => hide(false)}>◧ Zapojení</button>}
+            {maximized && upload}
+            <button className="tool maximize" onClick={() => maximize(!maximized)}
+              title={maximized ? 'Obnovit původní rozložení' : 'Zvětšit editor a skrýt ostatní panely'}
+              aria-label={maximized ? 'Obnovit rozložení' : 'Zvětšit editor'}>
+              <Icon name={maximized ? 'restore' : 'expand'}/>
+            </button>
           </nav>
           {p.layout?.spatial && mode !== 'Bloky' && (
             <div className="notice">
@@ -446,6 +451,25 @@ function App() {
             <strong>{failure ? 'Chyba' : hit ? '● Bod zastavení' : paused ? 'Na řadě' : 'Běží'}</strong>
             {trace.line > 0 && <button title="Přejít na aktuální příkaz" onClick={()=>jump(n=>n+1)}>Řádek {trace.line} ↗</button>}
             <code title={failure || p.code.split('\n')[trace.line-1]}>{failure || p.code.split('\n')[trace.line-1]?.trim() || 'Spouštím…'}</code>
+            {failure && <button onClick={() => stop()} aria-label="Zavřít chybu">×</button>}
+            {active && <>
+              {maximized && <button title="Zastavit simulaci" aria-label="Zastavit" onClick={() => stop()}>
+                <Icon name="stop"/>
+              </button>}
+              <button title={paused ? 'Pokračovat' : 'Pauza'} aria-label={paused ? 'Pokračovat' : 'Pauza'}
+                onClick={() => {
+                  setHit(0)
+                  worker.current?.postMessage({ paused: !paused })
+                  pauseSet(!paused)
+                }}><Icon name={paused ? 'play' : 'pause'}/></button>
+              <select aria-label="Rychlost simulace" value={speed} onChange={(e) => rate(+e.target.value)}>
+                {[0.25, 0.5, 1, 2, 4].map((v) => (
+                  <option key={v} value={v}>
+                    {v}×
+                  </option>
+                ))}
+              </select>
+            </>}
             {active && <button className="guided" aria-pressed={guided} title="Zpomalit na jeden příkaz po druhém a sledovat bloky"
               onClick={()=>{
                 setHit(0)

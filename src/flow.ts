@@ -448,8 +448,9 @@ export function paint(
         : `M${x} ${y} C${x + bend} ${y} ${u - bend} ${v} ${u - 5} ${v}`,
       fill: 'none',
       stroke: color,
-      'stroke-width': returning ? '2' : '3',
-      ...(returning ? { 'stroke-dasharray': '5 4', class: 'flowReturn' } : {}),
+      'stroke-width': '2',
+      'stroke-dasharray': '5 4',
+      ...(returning ? { class: 'flowReturn' } : {}),
       ...(section ? { class: 'sectionFlow' } : {}),
     })
     const tip = document.createElementNS('http://www.w3.org/2000/svg','title')
@@ -501,11 +502,11 @@ export function paint(
           (i === 3 ? targets?.functions : i === 4 ? targets?.next : undefined)
         if (!first) return
         const { x, y } = heading(b, i)
-        if (end) arrow(end.x, end.y, x, y - 4, colors.next, false, 0, 'Pokračuj do části ' + title)
-        end = { x, y: y + 5 }
+        if (end) arrow(end.x, end.y, x, y - 7, colors.next, false, 0, 'Pokračuj do části ' + title)
+        end = { x, y: y + 7 }
         if (!b.getInput('part' + i)!.isVisible() || !visible(first)) return
         const entry = first.getBoundingRectangleWithoutChildren()
-        arrow(x, y + 5, entry.right + 3, entry.top + 22, i === 3 && targets?.functions ? colors.functions : colors.next,
+        arrow(x, y + 7, entry.right + 3, entry.top + 11, i === 3 && targets?.functions ? colors.functions : colors.next,
           false, 0, 'Začátek části ' + title)
         const seen = new Set([first])
         let last = first
@@ -521,7 +522,7 @@ export function paint(
       const {x, y} = heading(b, 3)
       const first = targets?.functions
       if (first && visible(first)) {
-        plus(x, y + 5, colors.functions, () => connect(b, 'functions'), 'Odpojit začátek funkcí', '−')
+        plus(x, y + 7, colors.functions, () => connect(b, 'functions'), 'Odpojit začátek funkcí', '−')
       } else if (w.getTopBlocks(false).some(b => areaOf(b) === 3))
         plus(x, y, colors.functions, () => connect(b, 'functions'), captions.functions)
     }
@@ -563,7 +564,7 @@ export function paint(
       if (seen.has(last) || !visible(last) || ['ret', 'break', 'continue'].includes(kind(last)))
         continue
       const end = last.getBoundingRectangleWithoutChildren()
-      const point = loop ? box.top + 18 : endY
+      const point = loop ? box.top + 28 : endY
       arrow(end.right + 15, end.bottom - 9, box.right + (loop ? 0 : 17), point,
         loop ? colors.yes : colors.next, true, (clearance.get(b) || 0) + (loop ? 44 : 0))
     }
