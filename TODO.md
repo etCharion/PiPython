@@ -1,5 +1,45 @@
 # Projektový seznam úkolů
 
+## Zkouška editoru očima začátečníka • lokálně ověřeno
+
+Při skládání myší z prázdné plochy prošly tři úrovně bodovacího programu. Dva spojené výpisy ukázaly Body a 7. Přepojení výpisu zevnitř cyklu až za něj změnilo 2, 4, 6 na jedinou 6. Pro seznam [2, 4, 3] podmínka se součtem alespoň 8 vypsala maximum 4, při hranici 10 se výpis přeskočil. Po exportu a otevření se všechny tři projekty chovaly stejně. U Blikající LED byla ověřena změna prodlev na 100 a 900 ms a opakovaný přechod zapnuto, vypnuto, zapnuto.
+
+Agent bez návodu i samostatný průchod našly „vypiš“ pod čidly. Hledání teď upřednostňuje názvy. Chyba neznámého jména v jednoduchém výpisu vysvětluje uvozovky. Doplněné jednoparametrové bloky sum, len, abs, round, min, max prošly převodem i simulací. Při změně rozměrů editoru v režimu sledování zůstává zastavený příkaz v záběru.
+
+Node.js 24 na Windows, 128 testů, produkční sestavení a obě sady v místním Google Chromu prošly. Další krok je zkouška s žáky a fyzickým touchpadem. Zjistit, zda rozeznají vývod smyčky od vývodu uvnitř, význam různých + a rozdíl mezi Krok a Pokračovat. Návrhy na vzhled zatím nejsou implementované. Fyzickou desku jsem netestoval.
+
+## Vzhled součástek • Codex, lokálně ověřeno
+
+[Nákres zapojení](src/Board.tsx) odlišuje všech 12 typů ve stejném plochém stylu. Ovladač potenciometru se otáčí s posuvníkem v rozsahu 270° a tlačítko mění vzhled při stisku. Moduly I²C mají vlastní obrysy a čitelné označení. Vývody vycházejí z původních pozic v uloženém projektu.
+
+Na Node.js 24 prošlo 119 testů, produkční sestavení, [smoke](smoke.mjs) i [journey](journey.mjs). Chrome na Windows ověřil všech 12 typů, pět obrysů I²C, otáčení potenciometru i jas LED při změně hodnoty, stisk v Hrací kostce a přesun až do exportu. Kontrola při 1024 × 720 zahrnula režim Vedle sebe, terminál a skryté zapojení. Gesto touchpadu bylo simulované. Další krok je školní ověření s fyzickým touchpadem.
+
+## Výběr projektů • Codex, lokálně ověřeno
+
+[Nabídka](src/ProjectChoices.tsx) začíná malinově zvýrazněným Prázdným projektem. Ukázky lze filtrovat podle zapojené součástky a řadit abecedně nebo od nejjednodušších. Každá ukázka má úroveň a výukový cíl.
+
+Na Node.js 24 prošlo 119 jednotkových testů, produkční sestavení, [smoke](smoke.mjs) i [journey](journey.mjs). Chrome na Windows ověřil při 1024 × 720 otevření všech projektů, obě řazení, filtr součástek i stabilní polohu tlačítka při načtení fotky. Nabídka prošla kontrolou také při 1440 × 900 a 390 × 844. Gesto touchpadu bylo simulované. Další krok je ověřit výukové pořadí při práci žáků na Chromebooku.
+
+Pořadí vychází z toho, které dovednosti ukázka předpokládá. Počet neprázdných řádků včetně importů a hlaviček slouží jako měřítko rozsahu. Počet součástek zahrnuje i rezistory a vynechává Pico a vodiče.
+
+| Úroveň | Ukázka | Řádky | Součástky | Co přidává |
+| --- | --- | ---: | ---: | --- |
+| Základy | Blikající LED | 8 | 2 | Digitální výstup a opakování s čekáním |
+| Základy | Displej TM1637 | 9 | 1 | Konečný cyklus a knihovna displeje |
+| Základy | Stmívač | 9 | 3 | Analogový vstup a výstup PWM se stejným rozsahem hodnot |
+| Mírně pokročilé | Čas bez čekání | 9 | 2 | Podmínka nad rozdílem časových značek |
+| Mírně pokročilé | Maják SOS | 18 | 3 | Vstup s pull-up, funkce s parametrem a opakování sekvence |
+| Mírně pokročilé | Jingle Bells | 16 | 1 | Funkce se dvěma parametry a průchod seznamem dvojic |
+| Pokročilé | Světelný theremin | 13 | 5 | Dva odporové děliče a přepočet vstupů funkcí |
+| Pokročilé | Hrací kostka | 24 | 13 | Šest výstupů, náhoda a vnořené čekání na uvolnění tlačítka |
+| Pokročilé | I²C · Automatická lampička | 11 | 3 | První sběrnice a použití měření v porovnání |
+| Pokročilé | I²C · Počasí ve třídě | 13 | 2 | Vyhledání dvou adres a měření ze dvou čidel |
+| Pokročilé | Barometr | 11 | 3 | Více veličin z jednoho čidla a signalizace mezní hodnoty |
+| Pokročilé | Parkovací asistent | 15 | 3 | Větev pro neplatné měření a samostatná kontrola meze |
+| Pokročilé | Vodováha | 17 | 3 | Absolutní hodnota a spojení podmínek nad třemi osami |
+| Nejnáročnější | Wi-Fi s limitem | 16 | 0 | Stav sítě, časový limit, `break` a samostatná konfigurace |
+| Nejnáročnější | Události · Měření a tlačítko | 25 | 4 | `async`/`await`, předání funkcí a souběh úloh |
+
 ## Sjednocení ikon • Codex, vydáno
 
 [Ikony lišt](src/ToolbarIcon.tsx) mají rozměr 14 × 14 px a tenčí obrys. Trychtýř otevírá výběr viditelných komponent, oko přepíná automatické skrytí nedostupných bloků.

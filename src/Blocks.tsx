@@ -57,8 +57,8 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
     tools = useRef<Tools | null>(null)
   const lastJump = useRef(locate)
   const mapping = useRef<Record<number, string>>({})
-  const latest = useRef({ change, select, trace, project, toggleStop })
-  latest.current = { change, select, trace, project, toggleStop }
+  const latest = useRef({ change, select, trace, project, toggleStop, follow, tracing })
+  latest.current = { change, select, trace, project, toggleStop, follow, tracing }
   useEffect(() => {
     if (!visible || !host.current) return
     const w = B.inject(host.current, {
@@ -76,7 +76,16 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
     const fly = w.getFlyout()!
     fly.autoClose = true
     w.getCanvas().classList.add('pieCanvas')
-    const resize = new ResizeObserver(() => { B.svgResize(w); draw() })
+    const resize = new ResizeObserver(() => {
+      B.svgResize(w)
+      draw()
+      const {follow,tracing,trace} = latest.current
+      const id = mapping.current[trace.line]
+      if (follow && tracing && id) {
+        const currentBlock = w.getBlockById(id)
+        if (currentBlock) reveal(currentBlock)
+      }
+    })
     resize.observe(host.current)
     const { main, mapping: initial } = (() => {
       B.Events.disable()

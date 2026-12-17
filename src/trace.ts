@@ -32,7 +32,9 @@ export function recordTrace(prev: Trace, frame: Frame): Trace {
   return {...frame, previous:prev.local === frame.local ? prev.vars : '', count:prev.count+1, history}
 }
 
-export function errorHelp(message:string) {
+export function errorHelp(message:string, source = '') {
+  if (message.includes('NameError') && /^\s*print\(\s*[a-zA-Z_]\w*\s*\)\s*$/.test(source))
+    return 'Text napiš do uvozovek, třeba "Ahoj". U proměnné ověř název a přiřaď jí hodnotu před výpisem.'
   if (message.includes('NameError')) return 'Zkontroluj název a vytvoř proměnnou nebo součástku před prvním použitím.'
   if (message.includes('ZeroDivisionError')) return 'Dělitel je nula. Před dělením ověř jeho hodnotu podmínkou.'
   if (message.includes('IndexError')) return 'Položka v seznamu chybí. První má číslo 0, poslední má číslo délka − 1.'

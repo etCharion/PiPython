@@ -157,3 +157,20 @@ describe('Výpis a převody', () => {
     w.dispose()
   })
 })
+
+describe('Hledání a vyhodnocení skóre', () => {
+  it.each(['vypis', 'vypiš', 'VYPIŠ'])('najde %s před zmínkou v nápovědě čidla', q => {
+    expect(palette('',q,new Map())[0].type).toBe('pi_print')
+  })
+  it.each(['abs','len','sum','round','min','max'])('nabídne %s a zachová jeho argument', name => {
+    const {w,fromPython,append}=scene()
+    const first = palette('',name,new Map())[0]
+    expect(first.extraState).toMatchObject({op:'builtin', name})
+    expect(codeOf(append(first))).toBe(name+'(___)')
+    const source = 'x = '+name+'(data)'
+    const b = fromPython(source)
+    expect(b.getInputTargetBlock('f1')?.saveExtraState?.()).toMatchObject({op:'builtin',name})
+    expect(codeOf(append(B.serialization.blocks.save(b)))).toBe(source)
+    w.dispose()
+  })
+})

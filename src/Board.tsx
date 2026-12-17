@@ -580,10 +580,24 @@ export function Board({
             {analysis.links.map(({ p, pin, names, valid }) => {
               const [x, y] = point(p.pins[0]),
                 [u, v] = point(p.pins[1]),
-                spec = sensors[p.type],
-                a = spec ? Math.min(458, Math.max(47, p.pins.reduce((sum,id) => sum + point(id)[0], 0) / 4)) : (x + u) / 2,
-                b = spec ? Math.min(408, Math.max(30, y + 31)) : (y + v) / 2
+                spec = sensors[p.type]
+              let a = (x + u) / 2
+              let b = (y + v) / 2
+              if (spec) {
+                a = Math.min(458, Math.max(47, p.pins.reduce((sum,id) => sum + point(id)[0], 0) / 4))
+                b = Math.min(408, Math.max(30, y + 31))
+              } else if (p.type === 'pot') {
+                const [w, z] = point(p.pins[2])
+                a = (x + u + w) / 3
+                b = (y + v + z) / 3
+                if (y === v && y === z) {
+                  const row = p.pins[0][0]
+                  // At the center of the breadboard the body fits between E and F.
+                  b += row === 'E' ? 16 : row === 'F' ? -16 : row === 'I' || row === 'J' ? -12 : 12
+                }
+              }
               const level = p.type === 'led' && valid ? ledIntensity(out[pin], names[0] === '3V3') : 0
+              const pinAngle = Math.atan2(v - y, u - x) * 180 / Math.PI
               return (
                 <g
                   key={p.id}
@@ -616,40 +630,48 @@ export function Board({
                     return spec ? <line key={i} x1={px} y1={py} x2={a - 30 + i * 20} y2={b - 14}
                       stroke={['#cd3b45','#33465f','#137768','#6251aa'][i]} strokeWidth="2.5">
                       <title>{busPins[i]} · {id}</title></line>
-                      : <line key={i} x1={px} y1={py} x2={a} y2={b} stroke="#65707e" strokeWidth="3">
+                      : <line key={i} x1={px} y1={py}
+                        x2={p.type === 'pot' ? a + Math.min(7, Math.max(-7, px - a)) : a}
+                        y2={b} stroke="#65707e" strokeWidth="3">
                         <title>{componentPinLabel(p.type, i, names[i])} · {id}</title>
                       </line>
                   })}
                   <g transform={'translate(' + a + ' ' + b + ')'}>
                     {p.type === 'res' ? (
-                      <g transform={'rotate(' + (Math.atan2(v - y, u - x) * 180) / Math.PI + ')'}>
-                        <rect x="-12" y="-5" width="24" height="10" fill="#edc693" stroke="#9e7042" rx="3" />
+                      <g transform={'rotate(' + pinAngle + ')'}>
+                        <path data-part-body=""
+                          d="M-12 -2V2Q-12 5 -9 5H9Q12 5 12 2V-2Q12 -5 9 -5H-9Q-12 -5 -12 -2Z"
+                          fill="#edc693" stroke="#9e7042" />
                         {bands(p.value).map((c, i) => (
-                          <rect key={i} x={-8 + i * 5} y="-5" width="2.8" height="10" fill={c} />
+                          <rect key={i} x={-8 + i * 5} y="-4.5" width="2.8" height="9" fill={c} pointerEvents="none" />
                         ))}
+                        <path d="M-9 -3h18" stroke="#fff" opacity=".3" pointerEvents="none" />
                       </g>
                     ) : spec ? (
-                      <g textAnchor="middle" fill="white" fontWeight="bold">
-                        <rect x="-43" y="-19" width="86" height="38" rx="5" fill={spec.color}
+                      <g textAnchor="middle" fill="white" fontWeight="bold" pointerEvents="none">
+                        <path data-part-body="" pointerEvents={placing ? 'none' : 'visiblePainted'}
+                          d={sensorOutlines[p.type]} fill={spec.color}
                           stroke={valid ? '#fff' : '#f24b40'} strokeWidth="2"/>
-                        {busPins.map((label, i) => <g key={label} transform={'translate(' + (i*20-30) + ',0)'}>
+                        {busPins.map((label, i) => <g key={label} transform={'translate(' + (i * 20 - 30) + ',0)'}>
                           <circle cy="-16" r="2.5" fill="#ffd27b"/>
                           <text y="-5" fontSize="7">{label}</text>
                         </g>)}
-                        <rect x="-37" y="0" width="13" height="13" rx="2" fill="#243044"/>
-                        <circle cx="-30.5" cy="6.5" r="3" fill={p.type === 'bh1750' ? '#fff1be' : '#a9bec3'}/>
-                        <text x="8" y="11" fontSize="11">{spec.model}</text>
+                        <g transform="translate(-29 7)"><SensorMark type={p.type} /></g>
+                        <text x="9" y="11" fontSize="11">{spec.model}</text>
                       </g>
                     ) : p.type === 'tm' ? (
                       <g>
-                        <rect x="-35" y="-14" width="70" height="28" rx="4" fill="#1e303b" />
+                        <rect data-part-body="" x="-35" y="-14" width="70" height="28" rx="4" fill="#08745e" stroke="#085a49" />
+                        <rect x="-28" y="-11" width="56" height="22" rx="2" fill="#1e303b" pointerEvents="none" />
+                        <path d="M-31 -5v10M31 -5v10" stroke="#dbc68d" strokeWidth="2" strokeLinecap="round" pointerEvents="none" />
                         <text
                           textAnchor="middle"
-                          y="7"
-                          fontSize="19"
+                          y="6"
+                          fontSize="17"
                           fontFamily="monospace"
                           fill="#ff5959"
                           opacity={0.25 + (out[pin]?.brightness ?? 7) / 10}
+                          pointerEvents="none"
                         >
                           {out[pin]?.text || '····'}
                         </text>
@@ -665,24 +687,44 @@ export function Board({
                         }}
                         onLostPointerCapture={() => release(p.id)}
                       >
-                        <rect x="-12" y="-12" width="24" height="24" rx="3" fill="#78818a" />
-                        <circle r={p.value ? 6 : 9} fill="#172337" />
+                        <rect data-part-body="" x="-12" y="-12" width="24" height="24" rx="3" fill="#78818a" stroke="#56636d" />
+                        <path d="M-8 -8h2M6 -8h2M-8 8h2M6 8h2"
+                          stroke="#dce4e8" strokeLinecap="round" pointerEvents="none" />
+                        <circle cy={p.value ? 1 : 0} r={p.value ? 6 : 7.5}
+                          fill={p.value ? '#101a29' : '#172337'} stroke="#a9b5c3" pointerEvents="none" />
                       </g>
-                    ) : (
+                    ) : p.type === 'pot' ? (
                       <>
-                        <circle
-                          r={p.type === 'buzz' ? 15 : 11}
-                          stroke="#fff"
-                          strokeWidth="2"
-                          fill={
-                            p.type === 'led' ? ledColor(level) : p.type === 'buzz' ? '#192738' : '#db963e'
-                          }
-                        />
-                        {p.type === 'led' && level > 0 &&
-                          <circle r={11 + 8 * level} fill="#ff462f" opacity={0.3 * level} pointerEvents="none" />}
-                        <circle cx="-3" cy="-3" r="3" fill="white" pointerEvents="none" opacity=".65" />
+                        <rect data-part-body="" x="-11" y="-11" width="22" height="22" rx="4"
+                          fill="#34768f" stroke="#fff" strokeWidth="2" />
+                        <circle r="8" fill="#dbe4e9" stroke="#3d5868" pointerEvents="none" />
+                        <g data-pot-knob="" transform={`rotate(${Math.min(100, Math.max(0, p.value)) * 2.7 - 135})`}
+                          pointerEvents="none">
+                          <path d="M0 -5v8" stroke="#435969" strokeWidth="2" strokeLinecap="round" />
+                          <circle cy="-5" r="1.5" fill="#172337" />
+                        </g>
                       </>
-                    )}
+                    ) : p.type === 'ldr' ? (
+                      <>
+                        <circle data-part-body="" r="11" fill="#edc693" stroke="#fff" strokeWidth="2" />
+                        <path d="M-7 4h3V-4q0-2 2-2t2 2v8q0 2 2 2t2-2v-8h3"
+                          fill="none" stroke="#923e28" strokeWidth="1.7" strokeLinecap="round" pointerEvents="none" />
+                      </>
+                    ) : p.type === 'buzz' ? (
+                      <>
+                        <circle data-part-body="" r="15" fill="#192738" stroke="#fff" strokeWidth="2" />
+                        <circle r="11" fill="#344459" stroke="#576678" pointerEvents="none" />
+                        <circle r="3.5" fill="#111a24" stroke="#a0aebb" pointerEvents="none" />
+                      </>
+                    ) : p.type === 'led' ? (
+                      <>
+                        {level > 0 &&
+                          <circle r={11 + 8 * level} fill="#ff462f" opacity={0.3 * level} pointerEvents="none" />}
+                        <path data-part-body="" d="M8 -7A10.5 10.5 0 1 0 8 7Z"
+                          transform={'rotate(' + pinAngle + ')'} stroke="#fff" strokeWidth="2" fill={ledColor(level)} />
+                        <circle cx="-2.5" cy="-2.5" r="2.6" fill="white" pointerEvents="none" opacity=".65" />
+                      </>
+                    ) : null}
                   </g>
                 </g>
               )
@@ -789,6 +831,52 @@ function wireLabel({ a, b }: Wire) {
 
 function ledColor(level: number) {
   return `color-mix(in srgb, #ff372d ${level * 100}%, #912f38)`
+}
+
+const sensorOutlines: Record<string, string> = {
+  sht31: 'M-39 -19H39Q43 -19 43 -15V12L36 19H-36L-43 12V-15Q-43 -19 -39 -19Z',
+  bh1750: 'M-40 -19H40L43 -16V16L40 19H-40L-43 16V-16Z',
+  bme280: 'M-39 -19H39Q43 -19 43 -15V11Q43 19 35 19H-35Q-43 19 -43 11V-15Q-43 -19 -39 -19Z',
+  lis3dh: 'M-43 -15Q-43 -19 -39 -19H39Q43 -19 43 -15V8H38V16L35 19H-35L-38 16V8H-43Z',
+  vl53l0x: 'M-40 -19H40L43 -16V9L32 19H-32L-43 9V-16Z'
+}
+
+function SensorMark({ type }: {type: string}) {
+  switch (type) {
+    case 'sht31':
+      return <>
+        <rect x="-6" y="-6" width="12" height="12" rx="1.5" fill="#243044" />
+        <path d="M-8 -3h2m-2 6h2m12-6h2m-2 6h2" stroke="#dac6a0" />
+        <circle cx="2.5" cy="-2.5" r="1.5" fill="#a9bec3" />
+      </>
+    case 'bh1750':
+      return <>
+        <rect x="-4" y="-6" width="8" height="12" rx="2" fill="#243044" />
+        <rect x="-2" y="-3" width="4" height="6" rx="1" fill="#fff1be" />
+        <circle cx="-10" cy="3" r="2" fill="#526078" stroke="#e0be82" />
+        <circle cx="66" cy="3" r="2" fill="#526078" stroke="#e0be82" />
+      </>
+    case 'bme280':
+      return <>
+        <rect x="-6" y="-5" width="12" height="10" rx="2" fill="#c6d4d7" stroke="#687985" />
+        <circle cx="-2.5" cy="-1.5" r="1.4" fill="#243044" />
+        <path d="M8 -3h2m-2 6h2" stroke="#dac6a0" />
+      </>
+    case 'lis3dh':
+      return <>
+        <rect x="-8" y="-5" width="9" height="10" rx="1" fill="#243044" />
+        <circle cx="-5.5" cy="-2.5" r="1" fill="#a9bec3" />
+        <path d="M4 -5v10h7M2 -3l2-2 2 2m3 6 2 2-2 2" fill="none" stroke="#f4eaf8" />
+      </>
+    case 'vl53l0x':
+      return <>
+        <rect x="-8" y="-5.5" width="16" height="11" rx="2" fill="#243044" stroke="#bbc9cf" />
+        <circle cx="-3.5" r="2.4" fill="#9abbc8" />
+        <circle cx="3.5" r="2.4" fill="#657f9a" />
+      </>
+    default:
+      return null
+  }
 }
 
 function bands(v: number) {

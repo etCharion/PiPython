@@ -45,6 +45,8 @@ describe('Sledování programu',()=>{
   })
   it('připojí českou radu pouze k rozpoznané výjimce',()=>{
     expect(errorHelp('IndexError')).toContain('seznamu')
+    expect(errorHelp('NameError', '    print(Ahoj)')).toContain('"Ahoj"')
+    expect(errorHelp('NameError', 'x = body')).not.toContain('uvozovek')
     expect(errorHelp('OSError')).toBe('')
   })
 })

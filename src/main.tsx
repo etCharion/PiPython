@@ -3,7 +3,7 @@ import { Graph, Variables } from './Monitor'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { sensors } from './sensors'
-import { example, titles, analyze, inputs, Project, kinds } from './model'
+import { example, analyze, inputs, Project, kinds } from './model'
 import { Pico } from './device'
 import { defs, checks, traced, imports, inspect } from './python'
 import { Editor, Help } from './Editor'
@@ -11,6 +11,7 @@ import { Board } from './Board'
 import { Blocks } from './Blocks'
 import { TerminalDivider } from './TerminalDivider'
 import { Icon } from './ToolbarIcon'
+import { ProjectChoices } from './ProjectChoices'
 import './style.css'
 import './workspace.css'
 
@@ -195,13 +196,13 @@ function App() {
           /main.py", line (\d+)/g,
           (_, n) => 'main.py", řádek ' + (map[+n - 1] || n),
         )
-        const help = errorHelp(msg)
+        const n = Number([...msg.matchAll(/řádek (\d+)/g)].at(-1)?.[1])
+        const help = errorHelp(msg, p.code.split('\n')[n - 1])
         fail(help || 'Zkontroluj hlášení v terminálu.')
         collapse(false)
         append(msg + (help ? '\n' + help : ''))
         show('Terminál')
         stop(false)
-        const n = Number([...msg.matchAll(/řádek (\d+)/g)].at(-1)?.[1])
         if (n) {
           select({ line: n, code: p.code.split('\n')[n - 1] })
           traceSet(prev => ({...prev,line:n}))
@@ -680,14 +681,7 @@ function App() {
                 </button>
                 <button onClick={() => download(p.name + '.py', p.code)}>Stáhnout .py</button>
                 <button onClick={() => file.current?.click()}>Otevřít z PC</button>
-                <h4>Ukázky a nový projekt</h4>
-                <div className="projectChoices">
-                  {titles.map((s, i) => (
-                    <button key={s} onClick={() => replace(example(i))}>
-                      {s}
-                    </button>
-                  ))}
-                </div>
+                <ProjectChoices onOpen={replace} />
               </>
             ) : (
               <>

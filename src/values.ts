@@ -392,14 +392,20 @@ function addInput(b: B.Block, name: string, check: string, label = '') {
   if (label.trim()) i.appendField(label.trim())
   if (check !== 'Any') i.setCheck(check === 'Boolean' ? ['Boolean', 'Number'] : check)
 }
-const conversions = {
+const singleArg = {
+  abs: {label:'abs · absolutní hodnota', check:'Number', group:'Matematika', help:'Vrátí vzdálenost čísla od nuly. Hodí se pro odchylku nebo měření náklonu.'},
+  round: {label:'round · zaokrouhli', check:'Number', group:'Matematika', help:'Zaokrouhlí číslo na nejbližší celé číslo.'},
+  sum: {label:'sum · součet položek', check:'Number', group:'Matematika', help:'Sečte čísla v seznamu. Pro prázdný seznam vrátí nulu.'},
+  min: {label:'min · nejmenší položka', check:'', group:'Matematika', help:'Najde minimum v neprázdném seznamu srovnatelných hodnot.'},
+  max: {label:'max · největší položka', check:'', group:'Matematika', help:'Najde maximum v neprázdném seznamu srovnatelných hodnot.'},
+  len: {label:'len · počet položek', check:'Number', group:'Kontejnery', help:'Vrátí délku seznamu, počet klíčů slovníku nebo délku textu.'},
   int: { label: 'int · na celé číslo', check: 'Number', help: 'Převede text s celým číslem nebo číslo na celé číslo. Desetinnou část odřízne.' },
   float: { label: 'float · na desetinné číslo', check: 'Number', help: 'Převede hodnotu na desetinné číslo. V textu použij desetinnou tečku.' },
   str: { label: 'str · na text', check: 'String', help: 'Převede hodnotu na text, který lze spojit s dalším textem.' },
 }
-function conversion(name: string, arg: string, depth = 0) {
-  const { label, check } = conversions[name]
-  return value({ op: 'builtin', name, args: [label], check, color: groups.Python }, [arg], depth)
+function oneArgBlock(name: string, arg: string, depth = 0) {
+  const { label, check } = singleArg[name]
+  return value({ op: 'builtin', name, args: [label], check, color: groups[singleArg[name].group] || groups.Python }, [arg], depth)
 }
 const allTypes = ['Number', 'Boolean', 'String', 'List', 'Object']
 type Shape = { op: string; name: string; args: string[]; color?: string; output?: boolean; check?: string }
@@ -438,8 +444,8 @@ function defineValue(b: B.Block, s: Shape) {
   b.setInputsInline(true)
   if (op === 'builtin') {
     args.forEach((label, i) => addInput(b, 'a' + i,
-      name === 'not' ? 'Boolean' : ['randint', 'uniform'].includes(name) ? 'Number' : 'Any', label))
-    b.setTooltip(conversions[name]?.help || {
+      name === 'not' ? 'Boolean' : ['randint', 'uniform', 'abs', 'round'].includes(name) ? 'Number' : 'Any', label))
+    b.setTooltip(singleArg[name]?.help || {
       get: 'Přečte klíč ze slovníku. Když chybí, vrátí náhradní hodnotu.',
       not: 'Obrátí pravdu na nepravdu a naopak.',
       randint: 'Vybere celé číslo včetně obou mezí.',
@@ -667,7 +673,7 @@ export function expression(src: string, depth = 0): any {
         color: colors[methods[method[2]]?.type] || groups[method[2] === 'isconnected' ? 'Wi-Fi' : 'Ovládání'],
         check: method[2] === 'scan' ? 'List' : method[2] === 'isconnected' ? 'Boolean' : 'Number',
       })
-    if (Object.hasOwn(conversions, name) && args.length === 1) return conversion(name, args[0], depth)
+    if (Object.hasOwn(singleArg, name) && args.length === 1) return oneArgBlock(name, args[0], depth)
     if (name === 'choice' && args.length === 1) {
       const options = args[0].startsWith('[') && args[0].endsWith(']')
       return value({ op: 'choice', name: options ? 'options' : 'sequence', args: [''], color: groups['Matematika'] },
@@ -1042,9 +1048,11 @@ export function palette(group: string, query: string, idx: Index,
   if (include('Další Python', 'vypiš více ' + searchKeywords.print + ' print')) {
     push(printBlock(['']))
   }
-  for (const [name, info] of Object.entries(conversions)) {
-    if (include('Další Python', info.label + ' převod převést typ ' + info.help))
-      push(conversion(name, ''))
+  for (const [name, info] of Object.entries(singleArg)) {
+    const group = 'group' in info ? info.group : 'Další Python'
+    const keywords = group === 'Další Python' ? ' převod převést typ ' : ' '
+    if (include(group, info.label + keywords + info.help))
+      push(oneArgBlock(name, ''))
   }
   for (const [name, groupName, args, check] of [
     ['get', 'Kontejnery', ['slovník', 'klíč', 'jinak'], ''],
@@ -1067,7 +1075,18 @@ export function palette(group: string, query: string, idx: Index,
       push(value({ op: 'collection', name: id, args, color: colors[id] }, args))
     }
   }
-  if (!query) {
+  if (terms.length) {
+    // A word in help text should never bury the block that bears that name.
+    const rank = item => {
+      const d = defs[item.type.slice(3)]
+      const shape = item.extraState
+      const title = norm((d?.title || [shape?.name, ...(shape?.args || [])].join(' ')).replace(/@/g,' ').trim())
+      if (title === terms.join(' ') || norm(shape?.name || '') === terms.join(' ')) return 0
+      if (terms.every(term => title.includes(term))) return 1
+      return 2
+    }
+    items.sort((a,b) => rank(a)-rank(b))
+  } else {
     const order = ['pi_led', 'pi_button', 'pi_adc', 'pi_pwm', 'pi_tm', 'pi_wifi_station', 'pi_i2c', ...Object.keys(sensors).map(s => 'pi_' + s), 'pi_set', 'pi_increase', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if', 'pi_ms', 'pi_range']
     const rank = item => order.includes(item.type) ? order.indexOf(item.type) : order.length
     items.sort((a, b) => rank(a) - rank(b))

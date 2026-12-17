@@ -126,6 +126,14 @@ assert d.distance() == 135
     await click('▷ Pomalu')
     await page.locator('.executingLine').filter({hasText:'print(i)'}).waitFor()
     await page.locator('footer pre').filter({hasText:/1\s+✓/}).waitFor()
+    await traceCode('print(Ahoj)')
+    await click('Simulovat')
+    await page.locator('.traceBar.failed').filter({hasText:'Text napiš do uvozovek'}).waitFor()
+    await click('Zavřít chybu')
+    await traceCode('body = [2, 4, 3]\nif sum(body) >= 8:\n    print(max(body), min(body), len(body), abs(-5), round(3.8))')
+    await click('Simulovat')
+    await page.locator('footer pre').filter({hasText:/4 2 3 5 4\s+✓/}).waitFor()
+    console.log('Výpis textu a vyhodnocení skóre OK')
     await traceCode('x = 1\ny = 0\nprint(x / y)')
     await click('Simulovat')
     await page.locator('.traceBar.failed').filter({hasText:'Dělitel je nula'}).waitFor()
@@ -156,9 +164,11 @@ assert d.distance() == 135
     for (const n of [0,25,50,100,65,0]) {
       await page.getByLabel('Potenciometr',{exact:true}).fill(String(n))
       await ledAt(n)
+      const knob = page.locator('[data-part=pot] [data-pot-knob]')
+      assert.equal(await knob.getAttribute('transform'), `rotate(${n * 2.7 - 135})`)
     }
     await click('Zastavit')
-    await page.locator('[data-part=pot] circle[r="11"]').first().hover()
+    await page.locator('[data-part=pot] [data-part-body]').hover()
     assert.match(await page.locator('.componentPinLabels').textContent(),/ADC/)
     assert.match(await page.locator('[data-hole=P31] title').textContent(),/ADC0/)
     const middle = await page.locator('.wireHit').last().evaluate(path=>{
@@ -276,7 +286,7 @@ assert d.distance() == 135
       await wait(300)
       const btn = page.getByText('Podržet', { exact: true })
       if (name === 'Hrací kostka') {
-        await page.locator('[data-part=button] circle').click()
+        await page.locator('[data-part=button] [data-part-body]').click()
       } else if (await btn.count()) {
         await btn.hover()
         await page.mouse.down()
