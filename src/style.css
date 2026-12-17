@@ -96,4 +96,5 @@ footer input{width:100%;background:#22354d;border:none;border-radius:0;font:14px
 .modal input{width:100%;margin-top:5px}
 .modal button{margin:3px;padding:7px 10px;font-size:13px}
 .modal a{color:var(--teal)}
+@media(max-height:800px){.modal .photo{width:auto;max-width:100%;max-height:120px;margin-inline:auto}}
 @media(max-width:1100px){header{padding:0 8px;gap:4px}header strong{font-size:17px;margin-right:2px}header button,header select{font-size:12px;padding:5px 8px}.work{gap:5px;padding:5px}.palette{width:130px;padding:8px 3px}.fly{left:129px}.zoom{left:137px}nav{padding:0 6px}nav small{display:none}}

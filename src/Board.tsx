@@ -545,13 +545,16 @@ export function Board({
           {wires.map((wire, i) => {
             const [x, y] = point(wire.a)
             const [u, v] = point(wire.b)
-            const path = `M${x} ${y} C${x} ${y + 65} ${u} ${v - 65} ${u} ${v}`
+            const bend = Math.sign(v - y) * Math.min(65, Math.abs(v - y) / 2)
+            const path = `M${x} ${y} C${x} ${y + bend} ${u} ${v - bend} ${u} ${v}`
             return <g key={i} data-wire={i} data-selected={wire === selectedWire}
               className="schematicWire" onClick={() => selectWire(wire)}>
               <title>{wireLabel(wire)}</title>
               <path d={path} className="wireBorder" pointerEvents="none" />
               <path d={path} className="wireLine" stroke={wire.color} pointerEvents="none" />
               <path d={path} className="wireHit" pointerEvents={placing ? 'none' : 'stroke'} />
+              <circle cx={x} cy={y} r={wire.a.startsWith('P') ? 7 : 5} fill={wire.color} pointerEvents="none" />
+              <circle cx={u} cy={v} r={wire.b.startsWith('P') ? 7 : 5} fill={wire.color} pointerEvents="none" />
             </g>
           })}
           {[...holes, ...pins].map(dot)}

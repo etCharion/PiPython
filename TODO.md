@@ -1,5 +1,9 @@
 # Projektový seznam úkolů
 
+## Výběr ukázek a zakončení vodičů • Codex, připravuje se vydání
+
+Menší fotka uvolňuje v nízkém okně místo pro seznam ukázek. Journey při 1024 × 720 kontroluje výběr všech položek za Prázdným projektem včetně Stmívače. Křivka vodiče končí ve vybraných otvorech. Journey kontroluje krátký vodič k záporné liště i oddělení obou lišt.
+
 ## Zapojení, bloky a výukové ladění • Codex, implementováno
 
 [Stmívač](README.md#stmívač-a-zapojení) ukazuje analogové měření i výstup PWM. Nákres odlišuje výběr vodiče od smazání, popisuje všech 40 vývodů a při najetí na součástku označí její kontakty. [Programové části](src/regions.ts) kontrolují vkládání deklarací. Funkce mohou ležet vedle sebe. Odložené skupiny se zapojují šipkou. Paleta filtruje kompatibilní názvy, hledá podle použití a sjednocuje varianty smyček i výpisu. Kontextová nápověda obsahuje ukázky Pythonu.
