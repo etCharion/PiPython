@@ -6,6 +6,8 @@ Podněty z pohledu začátečníka byly nejasný první krok, odložený kód be
 
 Prošlo 86 testů včetně [testů sledování](src/trace.test.ts) a produkční sestavení. [Smoke](smoke.mjs) kontroluje první příkazy, krok přes čekání, návrat na podmínku, sledování Pythonu, graf barometru a dělení nulou. [Journey](journey.mjs) ověřuje odložený i neúplný blok a drobná políčka při 1024 × 720 s terminálem a režimem Vedle sebe. Ověřeno v Chromu na Windows.
 
+[První vydání b77e5ab](https://github.com/etCharion/PiPython/actions/runs/49943658613) prošlo i na GitHubu testy, sestavením a nahráním balíčku. Pages ho při následném nasazení nenašly. Opakované vydání má stejné zdroje a testy.
+
 Další krok je vyzkoušet úlohu bez instrukcí se žáky na Chromebooku s touchpadem. Zjistit, zda odliší příkaz na řadě od již vykonaného a chápou vzorkování grafu. Další možné rozšíření je přesnější sledování uvnitř funkcí a rozlišení souběžných úloh. Krokování mění časování, při běžné rychlosti nelze z grafu vyčíst každou změnu.
 
 ## Čidla a pracovní plocha • Codex, [vydáno](https://github.com/etCharion/PiPython/actions/runs/49939431216)
