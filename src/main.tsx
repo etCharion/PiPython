@@ -528,7 +528,7 @@ function App() {
               ×
             </button>
             <button title={wide ? 'Obnovit panel' : 'Zvětšit panel'} onClick={() => expand(!wide)}>
-              {wide ? '↙' : '⛶'}
+              <Icon name={wide ? 'restore' : 'expand'}/>
             </button>
           </nav>
           {right === 'Zapojení' ? (

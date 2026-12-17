@@ -39,7 +39,7 @@ Krokování je pomůcka simulátoru. Při jednotlivých krocích přeskočí če
 
 ## Jak skládat bloky
 
-- Dole v nabídce bloků otevři **okem** výběr viditelných komponent. **Trychtýř** omezí nabídku na bloky, pro které už máš importy a potřebné pojmenované objekty v programu. Počítají se i automatické importy. Dalším kliknutím omezení vypneš. Oba filtry platí i při hledání a nemění program ani zapojení.
+- Dole v nabídce bloků otevři **trychtýřem** výběr viditelných komponent. **Oko** automaticky skryje bloky, kterým v programu chybí importy nebo potřebné pojmenované objekty. Počítají se i automatické importy. Dalším kliknutím omezení vypneš. Oba filtry platí i při hledání a nemění program ani zapojení.
 - Příkazy najdeš také pod názvem komponenty. Fotorezistor a potenciometr sdílejí **ADC · analog**, stmívání LED i zvuk bzučáku používají **PWM · bzučák**. Na nákresu Pico poznáš zemní piny GND a AGND podle čtvercového rámečku.
 - V **Další Python** vlož `try` a přes **+ větev** přidej `except` pro zachycení chyby nebo `finally` pro úklid po skončení. Můžeš použít obě větve. Pravým tlačítkem na bloku větev odebereš. Její obsah zůstane vedle programu.
 

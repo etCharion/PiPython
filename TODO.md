@@ -1,5 +1,11 @@
 # Projektový seznam úkolů
 
+## Sjednocení ikon • Codex, lokálně ověřeno
+
+[Ikony lišt](src/ToolbarIcon.tsx) mají rozměr 14 × 14 px a tenčí obrys. Trychtýř otevírá výběr viditelných komponent, oko přepíná automatické skrytí nedostupných bloků.
+
+Prošlo 119 testů, produkční sestavení a oba průchody v Chromu na Windows. Ověřeno i při 1024 × 720 v režimu Vedle sebe s otevřeným terminálem a skrytým zapojením. Gesto bylo simulované. Další krok je vydání na GitHub Pages a praktické ověření touchpadem na Chromebooku.
+
 ## Výjimky a nabídka bloků • Codex, vydáno
 
 Commit [777f3ee](https://github.com/etCharion/PiPython/commit/777f3eef1d488ecad6a63952d7037f104d11eaf2) prošel [nasazením na Pages](https://github.com/etCharion/PiPython/actions/runs/50095188262). Obě kontroly smoke a journey prošly i na [veřejném webu](https://etcharion.github.io/PiPython/).

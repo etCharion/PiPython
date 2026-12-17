@@ -1,4 +1,5 @@
 import { BlockHelp, describeBlock } from './BlockHelp'
+import { Icon } from './ToolbarIcon'
 import { drawDebug, remapStops, stoppable } from './debugView'
 import { regions, SectionConnectionChecker } from './regions'
 import * as B from 'blockly/core'
@@ -530,13 +531,13 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
           <button title="Viditelnost komponent" aria-label="Viditelnost komponent" aria-expanded={choosing}
             className={choosing || filters.hidden.size ? 'chosen' : ''}
             onClick={() => { tools.current?.open('', ''); choose(!choosing) }}>
-            <svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <Icon name="filter"/>
             {!!filters.hidden.size && filters.hidden.size}
           </button>
-          <button title="Jen bloky s importem a připojenými komponentami" aria-label="Jen dostupné bloky"
+          <button title="Automaticky skrýt nedostupné bloky" aria-label="Jen dostupné bloky"
             aria-pressed={filters.auto} className={filters.auto ? 'chosen' : ''}
             onClick={() => applyFilters({...filters, auto: !filters.auto})}>
-            <svg viewBox="0 0 24 24"><path d="M2 4H22L14 13V19L10 21V13Z"/></svg>
+            <Icon name="eye"/>
           </button>
         </div>
         {choosing && <div className="componentPicker" onKeyDown={e => { if (e.key === 'Escape') choose(false) }}>
@@ -596,10 +597,10 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
           ['↷', 'Znovu', () => workspace.current?.undo(true)],
           ['−', 'Oddálit', () => workspace.current?.zoomCenter(-1)],
           ['+', 'Přiblížit', () => workspace.current?.zoomCenter(1)],
-          ['⛶', 'Zobrazit vše', () => workspace.current?.zoomToFit()],
+          [<Icon name="expand"/>, 'Zobrazit vše', () => workspace.current?.zoomToFit()],
           ['☷', 'Uspořádat', () => workspace.current?.cleanUp()],
         ].map(([label, title, action]: any) => (
-          <button key={label} title={title} onClick={action}>
+          <button key={title} title={title} onClick={action}>
             {label}
           </button>
         ))}

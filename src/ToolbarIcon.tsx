@@ -4,6 +4,8 @@ const paths = {
   screen: 'M4 4h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 17v4M8 21h8',
   expand: 'M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6',
   restore: 'M10 4v6H4M20 10h-6V4M14 20v-6h6M4 14h6v6',
+  filter: 'M3 5h18l-7 8v5l-4 2v-7Z',
+  eye: 'M2 12c2.8-4 6.1-6 10-6s7.2 2 10 6c-2.8 4-6.1 6-10 6s-7.2-2-10-6Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   pi: 'M2 8q1-3 4-3h16M9 5Q9 17 6 20M16 5v12q0 5 5 2',
   play: 'M5 3 21 12 5 21Z',
   stop: 'M5 5H19V19H5Z',
@@ -13,8 +15,8 @@ const paths = {
 
 export function Icon({ name }: { name: keyof typeof paths }) {
   const solid = ['play', 'stop', 'step', 'pause'].includes(name)
-  return <svg aria-hidden="true" width={name === 'play' ? 14 : 20} height="20" viewBox="0 0 24 24"
-    fill={solid ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={solid ? 0.6 : 2}
+  return <svg className="toolbarIcon" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"
+    fill={solid ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={solid ? 0.6 : 1.5}
     strokeLinecap="round" strokeLinejoin="round">
     <path d={paths[name]} />
   </svg>
