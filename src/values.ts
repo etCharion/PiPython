@@ -7,7 +7,7 @@ import { applyContents, setupMain, conditionShape, collectionShape, collectionCo
 
 export const categories = [
   ['Importy knihoven', '#52647a'], ['Připojení komponent', groups.Komponenty],
-  ['Kontejnery', groups.Proměnné], ['Moje názvy', groups['Moje názvy']], ['Vlastní', groups.Vlastní],
+  ['Kontejnery', groups.Proměnné], ['Moje názvy', groups['Moje názvy']],
   ['Ovládání komponent', groups.Ovládání], ['Displej', groups.Displej], ['Wi-Fi', groups['Wi-Fi']],
   ['Čtení komponent', '#1165ab'], ['Čas', groups.Čas], [eventsGroup, groups[eventsGroup]], ['Smyčky', groups.Smyčky],
   ['Podmínky', groups.Podmínky], ['Matematika', groups.Matematika], ['Další Python', groups.Python],
@@ -286,6 +286,14 @@ export function importRemovalOptions(b: B.Block) {
     callback: () => changeImportMembers(b, members.filter((_, i) => i !== index)),
   })) : []
 }
+function orderedNames(idx: Index) {
+  function rank(x: SymbolInfo) {
+    if (x.label === 'proměnná') return 0
+    return ({ list: 1, dict: 2, tuple: 3, task: 5, def: 6 })[x.id] ?? 4
+  }
+  return [...idx.values()].sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, 'cs'))
+}
+
 class Suggest extends B.FieldTextInput {
   maxDisplayLength = Infinity
   protected updateSize_() {
@@ -306,8 +314,17 @@ class Suggest extends B.FieldTextInput {
     el.style.paddingInline = '0.5em'
     const dl = document.createElement('datalist')
     dl.id = 'names-' + crypto.randomUUID()
-    const idx = indexOf(b)
-    for (const x of idx.values()) {
+    const input = b.outputConnection?.targetConnection?.getCheck()
+    if (b.type === 'pi_slotAny' && (!input || input.includes('String'))) {
+      const text = new Option('" "', '" "')
+      text.label = 'Text · napiš ho mezi uvozovky'
+      dl.appendChild(text)
+      el.addEventListener('input', event => {
+        if (el.value === text.value && event.inputType !== 'insertText')
+          el.setSelectionRange(1, 2)
+      })
+    }
+    for (const x of orderedNames(indexOf(b))) {
       const option = document.createElement('option')
       option.value = x.name
       option.label = x.label
@@ -368,6 +385,15 @@ function addInput(b: B.Block, name: string, check: string, label = '') {
   if (label.trim()) i.appendField(label.trim())
   if (check !== 'Any') i.setCheck(check === 'Boolean' ? ['Boolean', 'Number'] : check)
 }
+const conversions = {
+  int: { label: 'int · na celé číslo', check: 'Number', help: 'Převede text s celým číslem nebo číslo na celé číslo. Desetinnou část odřízne.' },
+  float: { label: 'float · na desetinné číslo', check: 'Number', help: 'Převede hodnotu na desetinné číslo. V textu použij desetinnou tečku.' },
+  str: { label: 'str · na text', check: 'String', help: 'Převede hodnotu na text, který lze spojit s dalším textem.' },
+}
+function conversion(name: string, arg: string, depth = 0) {
+  const { label, check } = conversions[name]
+  return value({ op: 'builtin', name, args: [label], check, color: groups.Python }, [arg], depth)
+}
 const allTypes = ['Number', 'Boolean', 'String', 'List', 'Object']
 type Shape = { op: string; name: string; args: string[]; color?: string; output?: boolean; check?: string }
 const methodTarget = (name: string) => methods[name]?.type || (name === 'value' ? 'button' : name === 'read_u16' ? 'adc' : 'wifi_station')
@@ -406,7 +432,7 @@ function defineValue(b: B.Block, s: Shape) {
   if (op === 'builtin') {
     args.forEach((label, i) => addInput(b, 'a' + i,
       name === 'not' ? 'Boolean' : ['randint', 'uniform'].includes(name) ? 'Number' : 'Any', label))
-    b.setTooltip({
+    b.setTooltip(conversions[name]?.help || {
       get: 'Přečte klíč ze slovníku. Když chybí, vrátí náhradní hodnotu.',
       not: 'Obrátí pravdu na nepravdu a naopak.',
       randint: 'Vybere celé číslo včetně obou mezí.',
@@ -632,6 +658,7 @@ export function expression(src: string, depth = 0): any {
         color: colors[methods[method[2]]?.type] || groups[method[2] === 'isconnected' ? 'Wi-Fi' : 'Ovládání'],
         check: method[2] === 'scan' ? 'List' : method[2] === 'isconnected' ? 'Boolean' : 'Number',
       })
+    if (Object.hasOwn(conversions, name) && args.length === 1) return conversion(name, args[0], depth)
     if (name === 'choice' && args.length === 1) {
       const options = args[0].startsWith('[') && args[0].endsWith(']')
       return value({ op: 'choice', name: options ? 'options' : 'sequence', args: [''], color: groups['Matematika'] },
@@ -672,12 +699,46 @@ export function expression(src: string, depth = 0): any {
   }
   return null
 }
+function printBlock(args: string[], separator?: string) {
+  const inputs: Record<string, any> = Object.fromEntries(args.map((a, i) => ['a' + i, argument(a)]))
+  if (args.length > 1) inputs.separator = argument(separator ?? '" "')
+  return {
+    type: 'pi_print', fields: {}, inputs,
+    extraState: { op: 'collection', name: 'print', args: args.map(() => ''), explicitSep: separator !== undefined },
+  }
+}
+
+// Only split top-level arguments when we can reproduce the exact original spelling.
+function parsePrint(source: string) {
+  const list = parser.parse(source).topNode.firstChild?.firstChild?.getChild('ArgList')
+  if (!list) return
+  const args: string[] = []
+  let separator: string | undefined
+  for (let node = list.firstChild?.nextSibling; node?.nextSibling; node = node.nextSibling) {
+    if (node.name === ',') continue
+    const arg = source.slice(node.from, node.to)
+    if (arg === 'sep' && node.nextSibling.name === 'AssignOp') {
+      const expr = node.nextSibling.nextSibling
+      if (!expr || args.length < 2) return
+      separator = source.slice(expr.from, expr.to)
+      node = expr
+    } else args.push(arg)
+  }
+  const parts = separator === undefined ? args : [...args, 'sep=' + separator]
+  if ('print(' + parts.join(', ') + ')' === source) return printBlock(args, separator)
+}
+
 export function state(id: string, fields: string[]): {
   type: string
   inputs: Record<string, any>
   fields: Record<string, string>
   extraState?: unknown
 } {
+  if (id === 'print') {
+    const parsed = parsePrint(render(defs.print, fields))
+    if (parsed) return parsed
+    return state('raw', [render(defs.print, fields)])
+  }
   if (id === 'import') {
     const members = splitImport(fields[1])
     return members ? { type: 'pi_import', inputs: {}, fields: { f0: fields[0] }, extraState: { members } }
@@ -882,20 +943,17 @@ export function palette(group: string, query: string, idx: Index) {
   function push(x: any) {
     items.push({ kind: 'block', ...x, gap: 16 })
   }
-  for (const x of idx.values()) {
+  for (const x of orderedNames(idx)) {
     if (x.id === 'def') {
       for (const output of [true, false])
-        if (include('Vlastní', x.name) || include('Moje názvy', x.name))
+        if (include('Moje názvy', x.name + ' funkce volání vlastní'))
           push(
             value(
               { op: 'call', name: x.name, args: x.args, color: x.color, output },
               x.args.map(() => ''),
             ),
           )
-    } else if (
-      include('Moje názvy', x.name + ' ' + x.label) ||
-      include('Kontejnery', x.name)
-    )
+    } else if (include('Moje názvy', x.name + ' ' + x.label))
       push(value({ op: 'symbol', name: x.name, args: [], color: x.color }))
   }
   for (const literal of ['True', 'False'])
@@ -959,8 +1017,11 @@ export function palette(group: string, query: string, idx: Index) {
     } else push(state(id, a))
   }
   if (include('Další Python', 'vypiš více ' + searchKeywords.print + ' print')) {
-    push({ type: 'pi_print', extraState: { op: 'collection', name: 'print', args: [''] },
-      inputs: { a0: argument(''), separator: argument('" "') } })
+    push(printBlock(['']))
+  }
+  for (const [name, info] of Object.entries(conversions)) {
+    if (include('Další Python', info.label + ' převod převést typ ' + info.help))
+      push(conversion(name, ''))
   }
   for (const [name, groupName, args, check] of [
     ['get', 'Kontejnery', ['slovník', 'klíč', 'jinak'], ''],
@@ -993,9 +1054,7 @@ export function palette(group: string, query: string, idx: Index) {
       kind: 'label',
       text: query
         ? 'Žádná shoda'
-        : group === 'Vlastní'
-          ? 'Nejprve definuj funkci.'
-          : 'Pojmenuj proměnnou nebo pin.',
+        : 'Pojmenuj proměnnou, součástku nebo funkci.',
     })
   return items
 }

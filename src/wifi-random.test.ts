@@ -23,7 +23,7 @@ describe('Wi-Fi a náhodný výběr', () => {
       expect(id).toBe(type)
       const block = B.serialization.blocks.append(state(id, fields), w)
       if (source.includes('choice') || source.includes('isconnected') || source.includes('ifconfig'))
-        expect(kind(block.getInputTargetBlock(id === 'print' ? 'f0' : 'f1')!)).toBe('value')
+        expect(kind(block.getInputTargetBlock(id === 'print' ? 'a0' : 'f1')!)).toBe('value')
       expect(codeOf(block)).toBe(source)
     } finally {
       w.dispose()

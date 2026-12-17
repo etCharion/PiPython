@@ -499,7 +499,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
         {categories.map(([g, color]) => (
           <button
             key={g}
-            className={(['Moje názvy', 'Vlastní', 'Wi-Fi', 'Displej'].includes(g) ? 'subgroup ' : '') + (group === g ? 'chosen' : '')}
+            className={(['Moje názvy', 'Wi-Fi', 'Displej'].includes(g) ? 'subgroup ' : '') + (group === g ? 'chosen' : '')}
             onClick={() => tools.current?.open(group === g ? '' : g, '')}
           >
             <i style={{ background: color }} />

@@ -7,7 +7,7 @@
 1. Zvol **+** pro čistou plochu. Pod logem nebo názvem projektu najdeš ukázky a otevření souboru z PC.
 2. Přetáhni příkaz do příslušné části. Program se vykonává shora dolů přes importy, připojení komponent, počáteční proměnné a definice funkcí až do **Program · main**. Znaménko u nadpisu část sbalí nebo rozbalí. Sbalení nemění běh programu. Kliknutí na blok ukáže jeho Python. Odpojené bloky zůstanou v projektu, ale nevykonají se.
 3. Do bílého pole napiš hodnotu nebo přetáhni výraz. V **Moje názvy** jsou pojmenované objekty. Tlačítko je vstup, pro zjištění jeho stavu použij value(). Výstupní pin lze přepínat pomocí toggle().
-4. V **Kontejnerech** vytvoř definici funkce, pojmenuj ji a přidej parametry oddělené čárkou. Do jejího těla přetáhni **vrať**. Ve **Vlastní** najdeš volání jako příkaz i jako hodnotu do jiného bloku. Zapoj definici do programu před použitím.
+4. V **Kontejnerech** vytvoř definici funkce, pojmenuj ji a přidej parametry oddělené čárkou. Do jejího těla přetáhni **vrať**. Na konci nabídky **Moje názvy** najdeš volání jako příkaz i jako hodnotu do jiného bloku. Zapoj definici do programu před použitím.
 5. Pro pokračování šipkou klikni na malinové **+** u konce skupiny a vyber první příkaz volné skupiny. Přerušovaná šipka ukazuje návrat z těla smyčky nebo větve. U podmínky lze stejným způsobem zapojit **Ano** a **Ne**. Po větvi následuje společné pokračování. Pro opakování použij smyčku.
 6. V zapojení vyber součástku. Přetáhni štítek na pole nebo klikni na první otvor. Zelený náhled ukazuje rozteč a popisky všech vývodů. Červený vysvětlí kolizi, přesah nebo spojené vývody. Tlačítko patří mezi E a F. Šipka ↻ obrátí vývody, Esc ruší umístění. Osazenou součástku přesuň tažením za tělo nebo přes ↗ v seznamu. Vodiče zůstávají na původních otvorech. Pravým tlačítkem na těle součástky otevřeš její nastavení. Tlačítko můžeš držet přímo v zapojení. Křížky skryjí panel zapojení nebo terminál, znovu je otevřeš nad editorem.
 
@@ -53,7 +53,7 @@ Krokování je pomůcka simulátoru. Při jednotlivých krocích přeskočí če
 
 - Pravým tlačítkem na bloku vyber číslo položky, dvojice, přidané podmínky nebo větve, kterou chceš odebrat. Vnořené bloky se odloží vedle programu. Zpět vrátí i ručně napsané hodnoty.
 - Změníš-li parametry funkce, klikni pravým tlačítkem na její volání a zvol **Aktualizovat parametry**. Shodné názvy mají přednost před pořadím. Doplň nová bílá políčka.
-- **Kontejnery** nabízejí čtení slovníku s náhradní hodnotou pro chybějící klíč. V **Další Python** najdeš také výpis s tlačítkem + a vlastním oddělovačem. Textové hodnoty zadávej v uvozovkách.
+- **Kontejnery** nabízejí čtení slovníku s náhradní hodnotou pro chybějící klíč. V **Další Python** najdeš také výpis s tlačítkem + a vlastním oddělovačem. Oddělovač se zobrazí od dvou hodnot. V nabídce bílého políčka zvol `" "` a mezi uvozovky napiš text. V **Další Python** najdeš i převod na celé číslo `int`, desetinné číslo `float` a text `str`.
 - U čekání přepneš ms a s. Číslo v poli zůstává stejné. V ukázce **Čas bez čekání** bliká LED pomocí časových značek. Pro sestupnou řadu použij záporný krok. Konec rozsahu se nezapočítává.
 - Ukázka **Wi-Fi s limitem** čeká na spojení nejvýš 10 sekund. V simulaci používá cvičnou síť. Na Pico vyžaduje samostatný soubor `wifi_config.py` s proměnnými `SSID` a `PASSWORD`. Tento soubor si připrav pouze na desce. IDE ho nepřenáší ani nepřidává do exportu. U vkládání vlastních bloků vyber ve Wi-Fi import obou názvů a připojení s těmito proměnnými.
 

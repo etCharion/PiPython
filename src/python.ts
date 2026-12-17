@@ -67,7 +67,6 @@ export const groups: Record<string, string> = {
   Displej: '#14738e',
   'Wi-Fi': '#155c9b',
   Python: '#52647a',
-  Vlastní: '#8c49b4',
 }
 type Def = {
   group: string
@@ -275,7 +274,7 @@ add(
   'definuj @ ( @ )',
   'def @(@):',
   ['moje_funkce', ' '],
-  'Vlastní funkce. Parametry odděl čárkou. Její volání najdeš ve Vlastní.',
+  'Vlastní funkce. Parametry odděl čárkou. Její volání najdeš v nabídce Moje názvy.',
 )
 defs.def.regex = /^def (\w+)\((.*)\):$/
 add('ret', 'Funkce', 'vrať @', 'return @', ['vysledek'], 'Vrátí hodnotu volajícímu.')
@@ -315,7 +314,7 @@ add(
   'Uloží číslo, text nebo výsledek výrazu. Použij +, -, *, /, //, %, int(x), str(x).',
 )
 defs.set.regex = /^([A-Za-z_]\w*) = (.+)$/
-add('print', 'Python', 'vypiš @', 'print(@)', ['"Ahoj!"'], 'Vypíše hodnoty do terminálu.')
+add('print', 'Python', 'vypiš @', 'print(@)', ['"Ahoj!"'], 'Vypíše hodnoty do terminálu. Další hodnotu přidáš tlačítkem +. Od dvou hodnot můžeš zvolit oddělovač.')
 add(
   'import',
   'Python',
@@ -340,7 +339,7 @@ for (const key of ['try', 'except', 'finally'])
 add('comment', 'Python', '# @', '# @', ['Poznámka'], 'Komentář se nevykonává.')
 add(
   'call',
-  'Vlastní',
+  'Moje názvy',
   'zavolej @ ( @ )',
   '@(@)',
   ['funkce', ''],

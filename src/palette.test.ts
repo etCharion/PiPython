@@ -95,3 +95,45 @@ it('pro každý blok nabídne vysvětlení a syntakticky platný příklad Pytho
   }
   w.dispose()
 })
+
+describe('Výpis a převody', () => {
+  it.each(['print(1)', 'print()', 'print(a, b)', 'print("x, y", str(int(float("2.5"))), sep=": ")', 'print(a, end="!")', 'print(a,b)'])('zachová %s', source => {
+    const {w, append, fromPython} = scene()
+    const block = fromPython(source)
+    expect(codeOf(block)).toBe(source)
+    expect(codeOf(append(B.serialization.blocks.save(block)))).toBe(source)
+    w.dispose()
+  })
+  it('načte starý výpis, skryje oddělovač a při rozšíření ho obnoví', () => {
+    const {w, append} = scene()
+    const slot = (v: string) => ({shadow: {type: 'pi_slotAny', fields: {v}}})
+    const block = append({
+      type: 'pi_print', extraState: {op:'collection', name:'print', args:['']},
+      inputs: {a0: slot('1'), separator: slot('"-"')},
+    })
+    expect(block.getInput('separator')?.isVisible()).toBe(false)
+    expect(codeOf(block)).toBe('print(1)')
+    block.loadExtraState!({op:'collection', name:'print', args:['','']})
+    expect(block.getInput('separator')?.isVisible()).toBe(true)
+    expect(codeOf(block)).toBe('print(1, ___, sep="-")')
+    w.dispose()
+  })
+  it('po odebrání druhé položky odstraní oddělovač', () => {
+    const {w, fromPython} = scene()
+    const block = fromPython('print(a, b, sep="-")')
+    expect(block.getInput('separator')).toBeTruthy()
+    removalOptions(block)[1].callback()
+    expect(block.getInput('separator')).toBeNull()
+    expect(codeOf(block)).toBe('print(a)')
+    w.dispose()
+  })
+  it.each(['int', 'str', 'float'])('najde %s v nabídce a načte z Pythonu', name => {
+    const {w, fromPython, append} = scene()
+    const item = palette('Další Python', '', symbols(w)).find(x => x.extraState?.name === name)
+    expect(codeOf(append(item))).toBe(name + '(___)')
+    const block = fromPython('x = ' + name + '(v)')
+    expect(block.getInputTargetBlock('f1')?.saveExtraState?.()).toMatchObject({op:'builtin', name})
+    expect(codeOf(block)).toBe('x = ' + name + '(v)')
+    w.dispose()
+  })
+})

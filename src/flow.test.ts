@@ -74,10 +74,10 @@ describe('Úprava vstupů', () => {
   it('po změně parametrů přenese hodnoty podle jmen a odloží zrušený blok', () => {
     const {w, block, append} = scene()
     block('def prevod(a, b, c):')
-    const entry = palette('Vlastní', '', symbols(w))[0]
-    entry.inputs.a0 = state('print', ['10']).inputs.f0
-    entry.inputs.a1 = state('print', ['foo(x)']).inputs.f0
-    entry.inputs.a2 = state('print', ['20']).inputs.f0
+    const entry = palette('Moje názvy', '', symbols(w))[0]
+    entry.inputs.a0 = state('print', ['10']).inputs.a0
+    entry.inputs.a1 = state('print', ['foo(x)']).inputs.a0
+    entry.inputs.a2 = state('print', ['20']).inputs.a0
     const call = append(entry)
     updateArguments(call, ['c', 'a'])
     expect(codeOf(call)).toBe('prevod(20, 10)')
@@ -96,7 +96,7 @@ describe('Úprava vstupů', () => {
     const {w,append} = scene()
     for (const g of ['Matematika','Čas','Kontejnery','Další Python','Podmínky','Displej','Smyčky','Ovládání komponent']) {
       const blocks = palette(g, '', symbols(w)).map(x => codeOf(append(x)))
-      if (g === 'Další Python') expect(blocks).toContain('print(___, sep=" ")')
+      if (g === 'Další Python') expect(blocks).toContain('print(___)')
       if (g === 'Matematika') expect(blocks).toContain('uniform(___, ___)')
       if (g === 'Kontejnery') expect(blocks).toContain('(___).get(___, ___)')
     }
@@ -195,12 +195,15 @@ describe('vnořené výrazy', () => {
   it('nabídne obě varianty funkce a rozliší proměnné a slovník', () => {
     const { block, w } = scene()
     block('def prevod(x, y):')
+    block('hodnoty = [1, 2]')
     block('x = 0')
     block('ceny = {"a": 42}')
     const idx = symbols(w)
     expect(idx.get('ceny')?.id).toBe('dict')
     expect(idx.get('x')?.id).toBe('set')
-    const calls = palette('Vlastní', '', idx)
+    const items = palette('Moje názvy', '', idx)
+    expect(items.map(x => x.extraState.name)).toEqual(['x', 'hodnoty', 'ceny', 'prevod', 'prevod'])
+    const calls = items.slice(-2)
     expect(calls.map((x) => x.extraState.output)).toEqual([true, false])
   })
   it('vypíše uživatelský název místo výchozího', () => {

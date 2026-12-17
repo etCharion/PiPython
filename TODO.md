@@ -1,10 +1,14 @@
 # Projektový seznam úkolů
 
-## Zvětšení editoru, ikony, touchpad a vodiče • Codex, lokálně ověřeno
+## Výpis, převody a Moje názvy • Codex, lokálně ověřeno
+
+[Výpis](src/shapes.ts) nabízí oddělovač od dvou hodnot. [Paleta](src/values.ts) spojuje názvy a funkce, doplňuje text v uvozovkách a převody int, float a str. Prošlo 114 testů, sestavení, [smoke](smoke.mjs) a [journey](journey.mjs) v Chromu na Windows včetně 1024 × 720, odebrání položky, Zpět, přetažení funkce a výstupu 42-2.5-x7. Výběr uvozovek byl simulovaný událostí vstupu. Ve třídě ověřit nativní nabídku na Chromebooku.
+
+## Zvětšení editoru, ikony, touchpad a vodiče • Codex, vydáno
 
 [Editor](src/main.tsx) obnoví panely po zvětšení. Ikony spuštění se mění na Stop. [Plocha](src/Blocks.tsx) skrývá nevyužitý řádek a rozlišuje posun ve dvou osách od přiblížení. [Šipky](src/flow.ts) u smyčky mají oddělené hroty. [Vodiče](src/Board.tsx) překrývají mezilehlé otvory, které lze dále vybrat.
 
-Prošlo 103 testů, sestavení, [smoke](smoke.mjs) a [journey](journey.mjs) v Chromu na Windows včetně 1024 × 720, režimu Vedle sebe, skrytého zapojení, obnovy výšky terminálu, polohy Stop a vedení B11–D11 pod spojem B8–B14. Gesta a sériový vstup byly simulované. Další krok je ověřit fyzický touchpad na Chromebooku a běh na Pico W / WH. Před vydáním zkontrolovat stav původního repozitáře na OneDrive.
+Prošlo 103 testů, sestavení, [smoke](smoke.mjs) a [journey](journey.mjs) v Chromu na Windows včetně 1024 × 720, režimu Vedle sebe, skrytého zapojení, obnovy výšky terminálu, polohy Stop a vedení B11–D11 pod spojem B8–B14. Gesta a sériový vstup byly simulované. Další krok je ověřit fyzický touchpad na Chromebooku a běh na Pico W / WH. Commit [3dc3460](https://github.com/etCharion/PiPython/commit/3dc3460479afda302defa3f9fc3578fa8d8e6700) prošel [nasazením na Pages](https://github.com/etCharion/PiPython/actions/runs/50050641757). Obě kontroly prošly také proti [veřejné aplikaci](https://etcharion.github.io/PiPython/).
 
 ## Výška terminálu a přibližování bloků • Codex, lokálně ověřeno
 

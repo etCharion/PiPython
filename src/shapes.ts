@@ -53,7 +53,7 @@ function mutate(b: B.Block, state: any) {
 export function restoreSlots(b: B.Block) {
   for (const input of b.inputList) {
     if (input.type !== B.inputs.inputTypes.VALUE || input.connection?.isConnected()) continue
-    input.connection!.setShadowState({ type: 'pi_slot' + (input.connection!.getCheck()?.[0] || 'Any'), fields: { v: '' } })
+    input.connection!.setShadowState({ type: 'pi_slot' + (input.connection!.getCheck()?.[0] || 'Any'), fields: { v: input.name === 'separator' ? '" "' : '' } })
   }
 }
 // Historie změny tvaru musí uchovat i text ve stínech a vybrané spojky.
@@ -165,6 +165,7 @@ export function removalOptions(b: B.Block) {
     for (let i = 0; i < s.args.length; i += size) {
       add('Odebrat ' + (size === 2 ? 'dvojici ' : 'položku ') + (1 + i / size), () => {
         shrink(b, { ...s, args: s.args.slice(size) }, key => {
+          if (key === 'separator' && s.args.length === 2) return null
           if (!/^a\d+$/.test(key)) return key
           const j = Number(key.slice(1))
           return j < i ? key : j < i + size ? null : 'a' + (j - size)
@@ -320,8 +321,18 @@ export function collectionShape(b: B.Block, s: {name: string, args: string[]}) {
     b.appendDummyInput('close').appendField(button(b, '+', dict ? 'Přidat dvojici' : 'Přidat prvek', () => {
       const current = (b as any).shape
       mutate(b, { ...current, args: [...current.args, ...(dict ? ['', ''] : [''])] })
-    })).appendField(print ? 'oddělit' : dict ? '}' : ']')
-    if (print) b.appendValueInput('separator')
+    }))
+    if (!print) b.getInput('close')!.appendField(dict ? '}' : ']')
+  }
+  if (print) {
+    if (s.args.length > 1) {
+      const input = b.getInput('separator') || b.appendValueInput('separator')
+      if (!input.fieldRow.length) input.appendField('oddělit')
+      if (!input.isVisible()) input.setVisible(true)
+    }
+    if (s.args.length <= 1 && b.getInput('separator')) b.removeInput('separator')
+    // Old .pipython files also have a separator input for single-item prints.
+    if (s.args.length <= 1 && !('explicitSep' in s)) b.appendValueInput('separator').setVisible(false)
   }
   for (let i = s.args.length; b.getInput('a' + i); i++) b.removeInput('a' + i)
   s.args.forEach((_, i) => {
@@ -332,9 +343,16 @@ export function collectionShape(b: B.Block, s: {name: string, args: string[]}) {
   })
   ;(b as any).shape = s
 }
-export function collectionCode(s: {name: string, args: string[]}, read: (k: string) => string) {
+export function collectionCode(s: {name: string, args: string[], explicitSep?: boolean}, read: (k: string) => string) {
   const dict = s.name === 'dict'
-  if (s.name === 'print') return 'print(' + [...s.args.map((_, i) => read('a' + i)), 'sep=' + read('separator')].join(', ') + ')'
+  if (s.name === 'print') {
+    const args = s.args.map((_, i) => read('a' + i))
+    if (args.length > 1) {
+      const sep = read('separator')
+      if (s.explicitSep !== false || sep !== '" "') args.push('sep=' + sep)
+    }
+    return 'print(' + args.join(', ') + ')'
+  }
   return (dict ? '{' : '[') + s.args.map((_, i) =>
     (i === 0 ? '' : dict && i % 2 ? ': ' : ', ') + read('a' + i)).join('') + (dict ? '}' : ']')
 }
