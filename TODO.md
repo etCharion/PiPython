@@ -1,5 +1,21 @@
 # Projektový seznam úkolů
 
+## Výška terminálu a přibližování bloků • Codex, lokálně ověřeno
+
+Horní hranou terminálu lze měnit výšku tažením nebo klávesami se šipkami. Výška zůstává po skrytí a zobrazení. Bloky se přibližují kolečkem nebo roztažením a stažením prstů. Shift s kolečkem posouvá plochu. Prošlo 102 jednotkových testů, sestavení, smoke a journey. Journey při 1024 × 720 v Chromu na Windows ověřuje tažení, šipky, skrytí, návrat, kolečko a simulovaný vstup pro gesto. Fyzický touchpad zbývá ověřit ve škole.
+
+## Šířka textových polí v blocích • Codex, lokálně ověřeno
+
+Při psaní se bílé pole zvětšuje spolu s blokem a zachovává volné místo na obou koncích textu. Journey ověřuje krátký i dlouhý název při 1024 × 720 v Chromu na Windows. Prošlo 102 jednotkových testů, sestavení a oba průchody v Chromu.
+
+## Více položek v importu • Codex, lokálně ověřeno
+
+Každá položka importu má vlastní řádek a nabídku. Tlačítko + přidá další položku a kontextová nabídka umožní vybranou položku odebrat. Starší kombinace se rozdělí při otevření projektu. Jednotkové testy ověřují alias a obnovu uloženého bloku. Journey v Chromu na Windows ověřuje přidání, výběr, odebrání, změnu knihovny a Zpět.
+
+## Odstup bloků a tok mezi částmi • Codex, lokálně ověřeno
+
+Bloky mají větší odstup od spodní hrany. Šipky vedou od nadpisu k prvnímu bloku a mezi použitými částmi. Journey v Chromu na Windows ověřuje pořadí šipek, sbalení i odstup v okně 1024 × 720 s terminálem a režimem Vedle sebe. Posun byl simulovaný kolečkem.
+
 ## Výběr ukázek a zakončení vodičů • Codex, připravuje se vydání
 
 V nabídce projektu je prostor pro fotku vyhrazený už před jejím načtením. Ukázky mají pevné sloupce a posuvník má vyhrazené místo. Test při 1024 × 720 pozdrží načtení fotky až do stisku a kontroluje polohu tlačítek a otevření všech položek za Prázdným projektem včetně Stmívače. Křivka vodiče končí ve vybraných otvorech. Journey kontroluje krátký vodič k záporné liště i oddělení obou lišt.

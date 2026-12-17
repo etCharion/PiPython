@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import * as B from 'blockly/core'
 import { compile, areaOf, join, restore, setArea } from './flow'
-import { initBlocks, codeOf, state, symbols, palette, kind } from './values'
+import { initBlocks, codeOf, state, symbols, palette, kind, importRemovalOptions } from './values'
 import { removalOptions, updateArguments } from './shapes'
 import { matchLine } from './python'
 initBlocks()
@@ -17,6 +17,25 @@ function scene() {
   return { w, main, append, block, then, build: () => compile(w, main) }
 }
 describe('Úprava vstupů', () => {
+  it('rozdělí import s aliasem a obnoví všechny položky ze serializace', () => {
+    const {append, block} = scene()
+    const source = 'from machine import Pin as GPIO, PWM, Timer'
+    const imported = block(source)
+    expect(imported.getFieldValue('f1')).toBe('Pin as GPIO')
+    expect(imported.getFieldValue('member1')).toBe('PWM')
+    expect(imported.getFieldValue('member2')).toBe('Timer')
+    expect(codeOf(append(B.serialization.blocks.save(imported)))).toBe(source)
+    importRemovalOptions(imported)[1].callback()
+    expect(codeOf(imported)).toBe('from machine import Pin as GPIO, Timer')
+  })
+  it('rozdělí kombinaci uloženou v původním poli importu', () => {
+    const legacy = scene().append({ type: 'pi_import', fields: { f0: 'wifi_config', f1: 'SSID, PASSWORD' } })
+    expect(legacy.getFieldValue('f1')).toBe('SSID')
+    expect(legacy.getFieldValue('member1')).toBe('PASSWORD')
+    expect(codeOf(legacy)).toBe('from wifi_config import SSID, PASSWORD')
+    const dropdown = legacy.getField('f1') as B.FieldDropdown
+    expect(dropdown.getOptions(false).map(([,value]) => value)).toEqual(['SSID','PASSWORD','__custom__'])
+  })
   it.each([
     ['seznam = [1, 2, 3]', 'seznam = [1, 3]'],
     ['seznam = [1, foo(x), 3]', 'seznam = [1, 3]'],

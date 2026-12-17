@@ -28,7 +28,7 @@ export class SectionConnectionChecker extends B.ConnectionChecker {
 }
 
 class SectionSpace extends B.FieldLabel {
-  height = 40
+  constructor(public height: number) { super('') }
   protected updateSize_() { this.size_ = new B.utils.Size(1, this.height) }
   resize(height: number) {
     if (height === this.height) return
@@ -46,11 +46,12 @@ export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolea
   root.classList.add('programHeadings')
   main.setMovable(false)
   const gaps = sections.map((_,i) => {
-    const space = new SectionSpace('')
+    const minimum = i === 4 ? 60 : i === 3 ? 40 : 24
+    const space = new SectionSpace(minimum)
     const spacing = main.appendDummyInput('space'+i).appendField(space)
     if (i+1 < sections.length) main.moveInputBefore('space'+i, 'title'+(i+1))
     spacing.setVisible(i === 3)
-    return {space,spacing}
+    return {space,spacing,minimum}
   })
   main.render()
   const bands = sections.map((title,i) => {
@@ -102,7 +103,7 @@ export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolea
       b.setConnectionTracking(true)
       hidden.delete(b)
     }
-    for (const [i,{space,spacing}] of gaps.entries()) {
+    for (const [i,{space,spacing,minimum}] of gaps.entries()) {
       const groups = roots.filter(b => areaOf(b) === i)
       const expanded = main.getInput('part'+i)!.isVisible()
       if (!w.isDragging()) {
@@ -119,16 +120,16 @@ export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolea
           b.getSvgRoot().style.display = 'none'
           hidden.add(b)
         }
-        const reserve = expanded && (i === 3 || groups.length > 0)
+        const reserve = expanded && (i >= 3 || groups.length > 0 || !!main.getInputTargetBlock('part'+i))
         if (spacing.isVisible() !== reserve) {
           spacing.setVisible(reserve)
           main.render()
           top = headings()
         }
         if (reserve) {
-          const bottom = groups.reduce((max,b) => Math.max(max,b.getBoundingRectangle().bottom + 18), top[i] + 74)
+          const bottom = groups.reduce((max,b) => Math.max(max,b.getBoundingRectangle().bottom + minimum), top[i] + 74)
           const end = top[i+1] ?? origin.y + main.height
-          const gap = Math.max(40, Math.ceil(bottom - end + space.height))
+          const gap = Math.max(minimum, Math.ceil(bottom - end + space.height))
           if (gap !== space.height) {
             space.resize(gap)
             main.render()

@@ -21,8 +21,29 @@ footer.closed {
 footer {
   grid-area: term;
   height: clamp(90px, 14vh, 185px);
+  min-height: 84px;
+  max-height: max(84px, 60dvh);
   border-radius: 11px;
   resize: none;
+}
+.terminalDivider {
+  display: grid;
+  place-items: center;
+  flex: 0 0 12px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+.terminalDivider::after {
+  content: '';
+  width: 36px;
+  height: 3px;
+  border-radius: 3px;
+  background: #899bb1;
+}
+.terminalDivider:hover,
+.terminalDivider:focus-visible {
+  background: #30405a;
 }
 footer nav {
   padding: 0 6px;

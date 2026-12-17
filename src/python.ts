@@ -322,7 +322,7 @@ add(
   'z @ importuj @',
   'from @ import @',
   ['machine', 'Pin'],
-  'Importuje konkrétní názvy, lze použít as.',
+  'Importuje konkrétní názvy. Tlačítkem + přidej další položku. Ve vlastní položce můžeš použít as.',
 )
 add(
   'dict',

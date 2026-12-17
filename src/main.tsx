@@ -9,6 +9,7 @@ import { defs, checks, traced, imports, inspect } from './python'
 import { Editor, Help } from './Editor'
 import { Board } from './Board'
 import { Blocks } from './Blocks'
+import { TerminalDivider } from './TerminalDivider'
 import './style.css'
 import './workspace.css'
 
@@ -23,6 +24,7 @@ function download(name: string, data: any) {
 const bytes = (s: string) => new TextEncoder().encode(s)
 function App() {
   const [p, set] = useState<Project>(() => example(0))
+  const [terminalHeight, resizeTerminal] = useState<number>()
   const [mode, modeSet] = useState('Bloky'),
     [right, panel] = useState('Zapojení'),
     [tab, show] = useState('Terminál')
@@ -531,7 +533,9 @@ function App() {
             />
           )}
         </aside>
-        <footer className={collapsed ? 'closed' : tab === 'Graf' || tab === 'Proměnné' ? 'monitor' : ''}>
+        <footer id="terminal-pane" className={collapsed ? 'closed' : tab === 'Graf' || tab === 'Proměnné' ? 'monitor' : ''}
+          style={{height:terminalHeight}}>
+          {!collapsed && <TerminalDivider height={terminalHeight} resize={resizeTerminal}/>}
           <nav>
             {['Terminál', 'Chyby', 'Proměnné', 'Graf', 'Diagnostika'].map((s) =>
               btn(

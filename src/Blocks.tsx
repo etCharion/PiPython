@@ -6,7 +6,7 @@ import * as cs from 'blockly/msg/cs'
 import { useEffect, useRef, useState } from 'react'
 import { methods, sensors } from './sensors'
 import { defs, imports, matchLine } from './python'
-import { state, categories, initBlocks, palette, codeOf, kind, adjustField } from './values'
+import { state, categories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
 import { areaOf, compile, join, links, captions, paint, refreshNames, restore, type Port } from './flow'
 import { setSection, removalOptions, restoreSlots, updateArguments } from './shapes'
 B.setLocale(cs as any)
@@ -57,8 +57,8 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
       trashcan: true,
       media: './media/',
       toolbox: { kind: 'categoryToolbox', contents: [{ kind: 'category', name: 'Bloky', contents: [] }] },
-      move: { drag: true, wheel: true, scrollbars: true },
-      zoom: { controls: false, wheel: false, startScale: 0.74, minScale: 0.32, maxScale: 1.55 },
+      move: { drag: true, wheel: false, scrollbars: true },
+      zoom: { controls: false, wheel: true, startScale: 0.74, minScale: 0.32, maxScale: 1.55 },
       grid: { spacing: 22, length: 2, colour: '#d9c9b8', snap: false },
     })
     workspace.current = w
@@ -261,7 +261,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
           }
         }
         opts.unshift(...items)
-        if (!b.isInFlyout) opts.splice(items.length, 0, ...removalOptions(b))
+        if (!b.isInFlyout) opts.splice(items.length, 0, ...removalOptions(b), ...importRemovalOptions(b))
         const shape = (b as any).shape
         if (!b.isInFlyout && shape?.op === 'call') {
           const fn = refreshNames(w).get(b.getFieldValue('name'))
@@ -338,6 +338,14 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
         receive(b)
       }
     }
+    function panWithWheel(e: WheelEvent) {
+      if (!e.shiftKey || e.ctrlKey || e.metaKey || (e.target as Element).closest('.blocklyFlyout')) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (w.isDragging()) return
+      const {x, y} = B.browserEvents.getScrollDeltaPixels(e)
+      w.scroll(w.scrollX, w.scrollY - (y || x))
+    }
     const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         clear()
@@ -346,6 +354,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
     }
     const el = host.current
     el.addEventListener('pointerdown', pointer, true)
+    el.addEventListener('wheel', panWithWheel, {capture: true, passive: false})
     window.addEventListener('pointerup', release, true)
     window.addEventListener('pointercancel', release, true)
     window.addEventListener('blur', release)
@@ -365,7 +374,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
       }
       if (e.type === B.Events.SELECTED) {
         const b = w.getBlockById(e.newElementId)
-        if (b && source) {
+        if (source && b?.previousConnection && !b.getParent()) {
           receive(b)
           return
         }
@@ -440,6 +449,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
       cancelAnimationFrame(frame)
       resize.disconnect()
       el.removeEventListener('pointerdown', pointer, true)
+      el.removeEventListener('wheel', panWithWheel, true)
       window.removeEventListener('pointerup', release, true)
       window.removeEventListener('pointercancel', release, true)
       window.removeEventListener('blur', release)

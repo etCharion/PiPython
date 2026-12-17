@@ -436,29 +436,38 @@ export function paint(
     }
   }
   const colors = { next: '#a11348', yes: '#06745a', no: '#be5713', functions: '#704894' }
-  const arrow = (x: number, y: number, u: number, v: number, color: string, returning = false, clearance = 0) => {
+  const arrow = (x: number, y: number, u: number, v: number, color: string, returning = false, clearance = 0, section?: string) => {
     const bend = Math.max(42, Math.abs(x - u) * 0.35)
     const lane = Math.max(x, u, clearance) + 35
     const radius = Math.min(12, Math.abs(y - v) / 2)
     const dy = Math.sign(v - y) * radius
+    const fromRight = returning || !!section
     const shaft = svg('path', {
-      d: returning
+      d: fromRight
         ? `M${x} ${y} H${lane-radius} Q${lane} ${y} ${lane} ${y+dy} V${v-dy} Q${lane} ${v} ${lane-radius} ${v} H${u + 5}`
         : `M${x} ${y} C${x + bend} ${y} ${u - bend} ${v} ${u - 5} ${v}`,
       fill: 'none',
       stroke: color,
       'stroke-width': returning ? '2' : '3',
       ...(returning ? { 'stroke-dasharray': '5 4', class: 'flowReturn' } : {}),
+      ...(section ? { class: 'sectionFlow' } : {}),
     })
     const tip = document.createElementNS('http://www.w3.org/2000/svg','title')
-    tip.textContent = returning
+    tip.textContent = section ?? (returning
       ? (color === colors.yes ? 'Zpět na začátek smyčky' : 'Po větvi pokračuj za podmínkou')
-      : (color === colors.functions ? captions.functions : color === colors.next ? 'Pokračuj další skupinou' : color === colors.yes ? 'Podmínka platí' : 'Podmínka neplatí')
-    shaft.setAttribute('pointer-events','stroke')
+      : (color === colors.functions ? captions.functions : color === colors.next ? 'Pokračuj další skupinou' : color === colors.yes ? 'Podmínka platí' : 'Podmínka neplatí'))
+    if (!section) shaft.setAttribute('pointer-events','stroke')
     shaft.append(tip)
-    svg('path', { d: `M${u} ${v} l${returning ? 10 : -12} -6 v12z`, fill: color })
+    svg('path', { d: `M${u} ${v} l${fromRight ? 10 : -12} -6 v12z`, fill: color })
   }
   const next = (b: B.BlockSvg) => b.getNextBlock() || graph.get(b)?.next
+  const heading = (b: B.BlockSvg, i: number) => {
+    const label = b.getInput('title' + i)!.fieldRow[1].getSvgRoot()!.getBoundingClientRect()
+    const origin = b.getSvgRoot().getBoundingClientRect()
+    const { x, y } = b.getRelativeToSurfaceXY()
+    return { x: x + (label.right - origin.left) / w.scale + 15,
+      y: y + (label.top + label.height / 2 - origin.top) / w.scale }
+  }
   const plus = (x: number, y: number, color: string, action: () => void, label: string, markText = '+') => {
     const button = svg('g', {
       class: 'flowConnect', role: 'button', 'aria-label': label,
@@ -485,22 +494,40 @@ export function paint(
     const box = b.getBoundingRectangleWithoutChildren()
     const endY = box.bottom - 9
     const targets = graph.get(b)
+    if (main) {
+      let end: { x: number; y: number } | undefined
+      sections.forEach((title, i) => {
+        const first = (b.getInputTargetBlock('part' + i) as B.BlockSvg | null) ??
+          (i === 3 ? targets?.functions : i === 4 ? targets?.next : undefined)
+        if (!first) return
+        const { x, y } = heading(b, i)
+        if (end) arrow(end.x, end.y, x, y - 4, colors.next, false, 0, 'Pokračuj do části ' + title)
+        end = { x, y: y + 5 }
+        if (!b.getInput('part' + i)!.isVisible() || !visible(first)) return
+        const entry = first.getBoundingRectangleWithoutChildren()
+        arrow(x, y + 5, entry.right + 3, entry.top + 22, i === 3 && targets?.functions ? colors.functions : colors.next,
+          false, 0, 'Začátek části ' + title)
+        const seen = new Set([first])
+        let last = first
+        for (let following = next(last); following && !seen.has(following) && visible(following); following = next(last)) {
+          seen.add(following)
+          last = following
+        }
+        const exit = last.getBoundingRectangleWithoutChildren()
+        end = { x: exit.right + 18, y: exit.bottom - 9 }
+      })
+    }
     if (main && b.getInput('part3')?.isVisible() && !b.getInputTargetBlock('part3')) {
-      const heading = b.getInput('title3')!.fieldRow[1].getSvgRoot()!.getBoundingClientRect()
-      const origin = b.getSvgRoot().getBoundingClientRect()
-      const x = box.left + (heading.right - origin.left) / w.scale + 15
-      const y = box.top + (heading.top + heading.height / 2 - origin.top) / w.scale
+      const {x, y} = heading(b, 3)
       const first = targets?.functions
       if (first && visible(first)) {
-        const dest = first.getBoundingRectangleWithoutChildren()
-        arrow(x, y, dest.left, dest.top + 22, colors.functions)
-        plus(x, y, colors.functions, () => connect(b, 'functions'), 'Odpojit začátek funkcí', '−')
+        plus(x, y + 5, colors.functions, () => connect(b, 'functions'), 'Odpojit začátek funkcí', '−')
       } else if (w.getTopBlocks(false).some(b => areaOf(b) === 3))
         plus(x, y, colors.functions, () => connect(b, 'functions'), captions.functions)
     }
     if (main && b.getInput('part4')?.isVisible() === false) continue
     for (const port of ports) {
-      if (port === 'functions') continue
+      if (port === 'functions' || (main && port === 'next')) continue
       const target = targets?.[port]
       if (!target || !visible(target) || (port !== 'next' && b.isCollapsed())) continue
       const dest = target.getBoundingRectangleWithoutChildren()

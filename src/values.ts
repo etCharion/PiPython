@@ -96,20 +96,21 @@ const colors = {
   def: '#824da5',
 }
 const modules = {
-  machine: ['Pin', 'ADC', 'PWM', 'Pin, ADC, PWM', 'Pin, PWM', 'Pin, ADC', 'I2C', 'Pin, I2C', 'SPI', 'UART', 'Timer'],
-  time: ['sleep', 'sleep_ms', 'sleep, sleep_ms', 'ticks_ms', 'ticks_diff'],
+  machine: ['Pin', 'ADC', 'PWM', 'I2C', 'SPI', 'UART', 'Timer'],
+  time: ['sleep', 'sleep_ms', 'ticks_ms', 'ticks_diff'],
   network: ['WLAN'],
-  wifi_config: ['SSID, PASSWORD'],
+  wifi_config: ['SSID', 'PASSWORD'],
   random: ['randint', 'choice', 'random', 'uniform'],
   tm1637: ['TM1637'],
   asyncio: ['sleep_ms', 'gather', 'create_task'],
   pie_events: ['schedule','every','on_press','on_release','run_events'],
-  pie_i2c: [...Object.values(sensors).map(s => s.model), 'SHT31, BH1750'],
+  pie_i2c: Object.values(sensors).map(s => s.model),
   math: ['sqrt', 'pi', 'sin', 'cos'],
   sys: ['version', 'platform'],
   os: ['listdir', 'remove'],
   json: ['loads', 'dumps'],
 }
+const moduleMembers = (name: string): string[] => Object.hasOwn(modules, name) ? modules[name] : []
 const identifier = (s: string) =>
   s
     .normalize('NFD')
@@ -167,13 +168,19 @@ function choices(b: B.Block, type: string) {
   if (type === 'controller') return ['0', '1']
   if (type === 'address') return sensors[kind(b)].addresses.map(hex)
   if (type === 'module') return Object.keys(modules)
-  if (type === 'member') return modules[b.getFieldValue('f0')] || []
+  if (type === 'member') return moduleMembers(b.getFieldValue('f0'))
   return matchingNames(indexOf(b), type)
 }
 const fixedChoices = new Set(['controller', 'address', 'module', 'member'])
 const choiceHint: Record<string, string> = {
   task: 'vyber úlohu', i2c: 'vyber sběrnici', wifi_station: 'vyber stanici', pwm: 'vyber PWM',
   led: 'vyber výstup', button: 'vyber vstup', buttonInput: 'vyber vstup', adc: 'vyber ADC', tm: 'vyber displej',
+  member: 'vyber název',
+}
+const singleImport = /^(?:\*|[_\p{ID_Start}][_\p{ID_Continue}]*(?:\s+as\s+[_\p{ID_Start}][_\p{ID_Continue}]*)?)$/u
+function splitImport(source: string) {
+  const members = source.split(',').map(name => name.trim())
+  return members.every(name => singleImport.test(name)) ? members : null
 }
 class Choice extends B.FieldDropdown {
   constructor(block: B.Block, type: string, initial: string) {
@@ -195,7 +202,10 @@ class Choice extends B.FieldDropdown {
     this.setValue(initial)
     this.setValidator((v) => {
       if (v !== '__custom__') return v
-      return prompt('Napiš vlastní název nebo výběr oddělený čárkou', this.getValue() || '')?.trim() || null
+      const label = type === 'member' ? 'Napiš jeden název, případně název s aliasem (např. Pin as GPIO)'
+        : 'Napiš vlastní název nebo výběr oddělený čárkou'
+      const name = prompt(label, this.getValue() || '')?.trim()
+      return name && (type !== 'member' || singleImport.test(name)) ? name : null
     })
   }
   private pending?: string
@@ -209,7 +219,82 @@ class Choice extends B.FieldDropdown {
     return typeof v === 'string' ? v : null
   }
 }
+class ImportModuleChoice extends Choice {
+  protected onItemSelected_(menu: B.Menu, item: B.MenuItem) {
+    const block = this.getSourceBlock()!
+    const old = this.getValue()
+    const group = B.Events.getGroup()
+    B.Events.setGroup(group || true)
+    try {
+      super.onItemSelected_(menu, item)
+      const available = moduleMembers(this.getValue() || '')
+      if (this.getValue() !== old && available.length) changeImportMembers(block, [available[0]])
+    } finally { B.Events.setGroup(group) }
+  }
+}
+class FirstImportChoice extends Choice {
+  loadState(state: unknown) {
+    // Starší projekty ukládaly celý seznam do jediného pole f1.
+    const members = typeof state === 'string' ? splitImport(state) : null
+    if (members && members.length > 1) setImportMembers(this.getSourceBlock()!, members)
+    else super.loadState(state)
+  }
+}
+const importField = (index: number) => index ? 'member' + index : 'f1'
+function importMembers(b: B.Block): string[] {
+  return b.inputList.filter(input => input.name.startsWith('importMember'))
+    .map((_, i) => b.getFieldValue(importField(i)))
+}
+function setImportMembers(b: B.Block, members: string[]) {
+  const count = importMembers(b).length
+  if (count) b.getInput('importMember' + (count - 1))!.removeField('addImport', true)
+  for (let i = count - 1; i >= members.length; i--) b.removeInput('importMember' + i)
+  members.forEach((name, i) => {
+    const field = importField(i)
+    if (b.getField(field)) {
+      b.setFieldValue(name, field)
+      return
+    }
+    const input = b.appendDummyInput('importMember' + i)
+    if (i === 0) input.appendField('z').appendField(new ImportModuleChoice(b, 'module', defs.import.defaults[0]), 'f0').appendField('importuj')
+    else input.appendField('a')
+    input.appendField(i === 0 ? new FirstImportChoice(b, 'member', name) : new Choice(b, 'member', name), field)
+  })
+  const label = 'Přidat položku importu'
+  const icon = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26"><circle cx="13" cy="13" r="12" fill="white"/><path d="M7 13h12m-6-6v12" fill="none" stroke="#822044" stroke-width="2"/></svg>')
+  const add = new B.FieldImage(icon, 22, 22, label, () => {
+    if ((b as B.BlockSvg).isInFlyout) return
+    const current = importMembers(b)
+    const available = choices(b, 'member')
+    changeImportMembers(b, [...current, available.find(name => !current.includes(name)) ?? ''])
+  })
+  add.setTooltip(label)
+  b.getInput('importMember' + (members.length - 1))!.appendField(add, 'addImport')
+}
+function changeImportMembers(b: B.Block, members: string[]) {
+  const before = b.saveExtraState!()
+  B.Events.disable()
+  try { setImportMembers(b, members) } finally { B.Events.enable() }
+  B.Events.fire(new B.Events.BlockChange(b, 'mutation', null, JSON.stringify(before), JSON.stringify({ members })))
+}
+export function importRemovalOptions(b: B.Block) {
+  if (kind(b) !== 'import') return []
+  const members = importMembers(b)
+  return members.length > 1 ? members.map((name, index) => ({
+    text: '− Odebrat položku importu ' + (index + 1) + (name ? ' · ' + name : ''),
+    enabled: true,
+    callback: () => changeImportMembers(b, members.filter((_, i) => i !== index)),
+  })) : []
+}
 class Suggest extends B.FieldTextInput {
+  maxDisplayLength = Infinity
+  protected updateSize_() {
+    // The browser reserves space for the datalist arrow in the HTML editor.
+    const margin = this.isBeingEdited_ && this.workspace_
+      ? this.getConstants()!.FIELD_BORDER_RECT_X_PADDING + 8 / this.workspace_.getAbsoluteScale()
+      : undefined
+    super.updateSize_(margin)
+  }
   protected getText_() {
     return (super.getText_() ?? this.getValue()) || '\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0'
   }
@@ -218,7 +303,7 @@ class Suggest extends B.FieldTextInput {
     const el = this.htmlInput_,
       b = this.getSourceBlock()
     if (!el || !b) return
-    if (el.parentElement) el.parentElement.style.minWidth = Math.max(112, el.parentElement.offsetWidth) + 'px'
+    el.style.paddingInline = '0.5em'
     const dl = document.createElement('datalist')
     dl.id = 'names-' + crypto.randomUUID()
     const idx = indexOf(b)
@@ -230,11 +315,11 @@ class Suggest extends B.FieldTextInput {
     }
     el.parentNode?.appendChild(dl)
     el.setAttribute('list', dl.id)
+    this.forceRerender()
   }
   protected widgetDispose_() {
-    const widget = this.htmlInput_?.parentElement
-    if (widget) widget.style.minWidth = ''
     super.widgetDispose_()
+    this.forceRerender()
   }
 }
 export function slot(id: string, i: number) {
@@ -397,6 +482,19 @@ export function initBlocks() {
       applyContents(this, contents)
     },
   }
+  B.Blocks.pi_import = {
+    init(this: B.Block) {
+      const d = defs.import
+      setImportMembers(this, [d.defaults[1]])
+      this.setInputsInline(false)
+      this.setPreviousStatement(true)
+      this.setNextStatement(true)
+      this.setColour(groups[d.group])
+      this.setTooltip(d.help + '\n' + render(d))
+    },
+    saveExtraState() { return { members: importMembers(this) } },
+    loadExtraState({members}) { if (members?.length) setImportMembers(this, members) },
+  }
   for (const check of ['Boolean', 'Number', 'Any']) {
     B.Blocks['pi_slot' + check] = {
       init(this: B.Block) {
@@ -409,6 +507,7 @@ export function initBlocks() {
     }
   }
   for (const [id, d] of Object.entries(defs)) {
+    if (id === 'import') continue
     B.Blocks['pi_' + id] = {
       init(this: B.Block) {
         let index = 0,
@@ -445,7 +544,7 @@ export function initBlocks() {
                 ['PULL_UP', 'Pin.PULL_UP'],
                 ['PULL_DOWN', 'Pin.PULL_DOWN'],
               ])
-            if (id === 'import' || id === 'module') field = new Choice(this, i ? 'member' : 'module', def)
+            if (id === 'module') field = new Choice(this, 'module', def)
             input.appendField(field, 'f' + i)
           }
           txt = ''
@@ -579,6 +678,11 @@ export function state(id: string, fields: string[]): {
   fields: Record<string, string>
   extraState?: unknown
 } {
+  if (id === 'import') {
+    const members = splitImport(fields[1])
+    return members ? { type: 'pi_import', inputs: {}, fields: { f0: fields[0] }, extraState: { members } }
+      : state('raw', [render(defs.import, fields)])
+  }
   if (id === 'pairs' || id === 'for') {
     const [target, src] = id === 'pairs' ? [fields.slice(0, 2).join(', '), fields[2]] : fields
     const names = target.split(', ')
@@ -641,6 +745,8 @@ export function codeOf(b: B.Block | null, missing?: Set<string>): string {
     if (!v) missing?.add(b.id)
     return v || '___'
   }
+  if (id === 'import')
+    return render(defs.import, [field('f0'), importMembers(b).map((_, i) => field(importField(i))).join(', ')])
   if (shape?.op === 'iterator') {
     const names = iteratorFields(b).map(field).join(', ')
     return render(defs.for, [names, read(id === 'pairs' ? 'f2' : 'f1')])
@@ -895,7 +1001,6 @@ export function palette(group: string, query: string, idx: Index) {
 }
 export function adjustField(b: B.Block, e: any, w: B.WorkspaceSvg) {
   const id = kind(b)
-  if (id === 'import' && e.name === 'f0' && modules[e.newValue]) b.setFieldValue(modules[e.newValue][0], 'f1')
   if ((id === 'on_press' || id === 'on_release') && e.name === 'f0') {
     const active = indexOf(b).get(e.newValue)?.pressed
     if (active) b.setFieldValue(active, 'f2')

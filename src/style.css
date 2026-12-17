@@ -58,7 +58,7 @@ small{font-size:12px;color:#62738c;font-weight:450}
 .canvas>.blocklyDiv{position:absolute!important;inset:0}
 .blocklyMainBackground{stroke:none!important}
 .blocklySvg{background:#fffcf6!important}
-.blocklyText{font-family:"Segoe UI",sans-serif!important;font-weight:600!important}
+.blocklyText,.blocklyHtmlInput{font-family:"Segoe UI",sans-serif!important;font-weight:600!important}
 .zoom{position:absolute;bottom:13px;left:164px;display:flex;gap:1px;background:white;border:var(--border);border-radius:8px;box-shadow:0 3px 8px #18355914}
 .zoom button{font-size:16px}
 .snippet{border-top:var(--border);padding:8px 12px;gap:12px;font-size:12px;flex-wrap:wrap}
