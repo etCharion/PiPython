@@ -651,11 +651,13 @@ function App() {
                 <button onClick={() => download(p.name + '.py', p.code)}>Stáhnout .py</button>
                 <button onClick={() => file.current?.click()}>Otevřít z PC</button>
                 <h4>Ukázky a nový projekt</h4>
-                {titles.map((s, i) => (
-                  <button key={i} onClick={() => replace(example(i))}>
-                    {s}
-                  </button>
-                ))}
+                <div className="projectChoices">
+                  {titles.map((s, i) => (
+                    <button key={s} onClick={() => replace(example(i))}>
+                      {s}
+                    </button>
+                  ))}
+                </div>
               </>
             ) : (
               <>

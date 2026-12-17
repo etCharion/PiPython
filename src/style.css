@@ -91,10 +91,14 @@ footer nav button:hover,footer nav .selected{color:#ffcc7b;background:#253750}
 footer pre{flex:1;margin:0;padding:12px 20px;overflow:auto;font:13px/1.5 Consolas,monospace;white-space:pre-wrap}
 footer input{width:100%;background:#22354d;border:none;border-radius:0;font:14px Consolas,monospace}
 .shade{position:fixed;inset:0;background:#10223970;z-index:100;display:grid;place-items:center}
-.modal{background:white;border-radius:15px;width:min(510px,94vw);max-height:90vh;overflow:auto;padding:25px;line-height:1.55;box-shadow:0 14px 50px #122e4655}
+.modal{background:white;border-radius:15px;width:min(510px,94vw);max-height:90vh;overflow:auto;scrollbar-gutter:stable;padding:25px;line-height:1.55;box-shadow:0 14px 50px #122e4655}
 .modal h2{margin:0 0 16px}
 .modal input{width:100%;margin-top:5px}
 .modal button{margin:3px;padding:7px 10px;font-size:13px}
 .modal a{color:var(--teal)}
+.projectChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.projectChoices button{margin:0;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.projectChoices button:active{transform:none}
+@media(max-width:390px){.projectChoices{grid-template-columns:1fr}}
 @media(max-height:800px){.modal .photo{width:auto;max-width:100%;max-height:120px;margin-inline:auto}}
 @media(max-width:1100px){header{padding:0 8px;gap:4px}header strong{font-size:17px;margin-right:2px}header button,header select{font-size:12px;padding:5px 8px}.work{gap:5px;padding:5px}.palette{width:130px;padding:8px 3px}.fly{left:129px}.zoom{left:137px}nav{padding:0 6px}nav small{display:none}}
