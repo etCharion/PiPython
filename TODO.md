@@ -1,6 +1,8 @@
 # Projektový seznam úkolů
 
-## Výjimky a nabídka bloků • Codex, příprava vydání
+## Výjimky a nabídka bloků • Codex, vydáno
+
+Commit [777f3ee](https://github.com/etCharion/PiPython/commit/777f3eef1d488ecad6a63952d7037f104d11eaf2) prošel [nasazením na Pages](https://github.com/etCharion/PiPython/actions/runs/50095188262). Obě kontroly smoke a journey prošly i na [veřejném webu](https://etcharion.github.io/PiPython/).
 
 [Blok try](src/shapes.ts) nabízí except a finally. [Nabídka](src/Blocks.tsx) filtruje ručně podle komponent a automaticky podle importů a názvů v aktivním programu. [Podkategorie](src/values.ts) zachovávají původní příkazy. [Pico](src/Board.tsx) má osm hranatých kontaktů včetně AGND.
 
