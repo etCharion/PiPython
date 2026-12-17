@@ -111,7 +111,9 @@ export class Pico{
  async dependencies(code:string){
  if(/^\s*(from pie_i2c |import pie_i2c\b)/m.test(code)){
  const methods=/\.(measure|lux)_async\(/.test(code)?'; SHT31.measure_async; BH1750.lux_async':''
- await this.library('pie_i2c.py','from pie_i2c import SHT31, BH1750'+methods)
+ const extra = ['BME280','LIS3DH','VL53L0X'].filter(name => code.includes(name))
+ await this.library('pie_i2c.py','from pie_i2c import '+['SHT31','BH1750',...extra].join(', ')+methods)
+ if(extra.includes('VL53L0X'))await this.library('pie_vl53.py','from pie_vl53 import VL53L0X as _PieRange')
  }
  if(/^\s*(from pie_events |import pie_events\b)/m.test(code))
  await this.library('pie_events.py','from pie_events import on_press, on_release, every, schedule, run_events')

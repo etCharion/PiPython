@@ -1,5 +1,5 @@
 export const busPins = ['VCC', 'GND', 'SDA', 'SCL']
-export const sensorGroup = 'I²C a senzory'
+export const sensorGroup = 'Čtení komponent'
 export const hex = (n: number) => '0x' + n.toString(16).toUpperCase()
 export type Channel = {
   method: string
@@ -26,6 +26,25 @@ export const sensors: Record<string, {
       {method: 'lux', label: 'Osvětlenost', unit: 'lx', min: 0, max: 2000, step: 5, initial: 350},
     ],
   },
+  bme280: {
+    model: 'BME280', title: 'Tlak, teplota a vlhkost', addresses: [0x76, 0x77], color: '#42628c',
+    channels: [
+      {method: 'pressure', label: 'Tlak', unit: 'hPa', min: 300, max: 1100, step: 1, initial: 1013},
+      {method: 'air_temperature', label: 'Teplota BME280', unit: '°C', min: -20, max: 60, step: 0.5, initial: 22},
+      {method: 'air_humidity', label: 'Vlhkost BME280', unit: '%', min: 0, max: 100, step: 1, initial: 50},
+    ],
+  },
+  lis3dh: {
+    model: 'LIS3DH', title: 'Zrychlení ve třech osách', addresses: [0x18, 0x19], color: '#6a4796',
+    channels: ['x','y','z'].map(axis => ({method: 'accel_' + axis, label: 'Zrychlení ' + axis.toUpperCase(),
+      unit: 'g', min: -2, max: 2, step: 0.05, initial: axis === 'z' ? 1 : 0})),
+  },
+  vl53l0x: {
+    model: 'VL53L0X', title: 'Vzdálenost', addresses: [0x29], color: '#92416b',
+    channels: [
+      {method: 'distance', label: 'Vzdálenost', unit: 'mm', min: 0, max: 2000, step: 10, initial: 450},
+    ],
+  },
 }
 export const methods: Record<string, {type: string, label: string, help: string}> = {
   scan: {type: 'i2c', label: 'Najdi adresy', help: 'Vrátí seznam adres v desítkové soustavě. Například 35 je 0x23, 68 je 0x44.'},
@@ -43,3 +62,5 @@ export function controller(sda: number, scl: number) {
 export function sensorAddress(p: {type:string, address?:number}) {
   return p.address ?? sensors[p.type].addresses[0]
 }
+
+methods.distance.help += ' Nula znamená, že měření je mimo dosah. Ověř ji před porovnáním.'

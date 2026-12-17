@@ -1,6 +1,14 @@
 # Projektový seznam úkolů
 
-Aktualizováno 16. 12. 2026. Úkoly zpracovávej shora dolů podle priority. Před začátkem označ položku jako rozpracovanou a přidej jméno pracovníka. Po dokončení připoj odkaz na změnu a konkrétní test. Postup ověření je v [AGENTS.md](AGENTS.md).
+## Čidla a pracovní plocha • Codex, lokálně ověřeno
+
+[Tři pokusy](README.md#tři-pokusy-se-senzory) využívají BME280, LIS3DH a VL53L0X. Sběrnice a čidla jsou v Připojení komponent, hodnoty a scan ve Čtení komponent. [Oblasti](src/regions.ts) sdílejí pořadí s převodem z Pythonu. [Přichycení](src/placement.ts) kontroluje rozteče, vodivé řady a kolize. Kostka ovládá šest pojmenovaných LED, po hodu čeká na uvolnění. Krátké kliknutí v simulaci trvá nejméně 100 ms.
+
+Prošlo 81 testů včetně [roztečí](src/placement.test.ts) a [čidel](src/sensors.test.ts), sestavení a oba průchody v Chromu na Windows. [Smoke](smoke.mjs) kontroluje všechny ukázky, krátký i dlouhý stisk kostky, měření za běhu a převod zkušebních registrů. [Journey](journey.mjs) ověřuje umístění a přesun až do exportu, odmítnutí napájecí lišty a obsazeného otvoru, zvětšení oblasti programu, šipky a úzké okno.
+
+Zbývá ověřit fyzické moduly na Pico W a WH a ovládání touchpadem na Chromebooku. Simulace nepředpovídá elektrické parametry, přesnost měření ani optické vlastnosti překážek. Nové ovladače měří synchronně. U dálkoměru je vedle pie_i2c.py verze 3 třeba [pie_vl53.py](public/pie_vl53.py).
+
+Aktualizováno 17. 12. 2026. Úkoly zpracovávej shora dolů podle priority. Před začátkem označ položku jako rozpracovanou a přidej jméno pracovníka. Po dokončení připoj odkaz na změnu a konkrétní test. Postup ověření je v [AGENTS.md](AGENTS.md).
 
 ## I²C a senzory • Codex, implementace dokončena
 
@@ -12,9 +20,9 @@ Aktualizováno 16. 12. 2026. Úkoly zpracovávej shora dolů podle priority. Př
 | --- | --- | --- |
 | SHT31 | Teplota a relativní vlhkost ve třídě, sledování změn a mezních hodnot | První sada. Dvě veličiny na jedné adrese. |
 | BH1750 | Osvětlenost v luxech, srovnání s ADC a automatická lampička | První sada. Snadná změna vstupu zastíněním. |
-| BME280 | Tlak vzduchu a počasí | Později. Přidat po ověření kompenzace měření na desce. |
-| LIS3DH | Náklon, tři osy, průměrování | Později. Navrhnout ovládání orientace modelu a kalibraci. |
-| VL53L0X | Vzdálenost, překážky a graf závislosti | Později. Ověřit ovladač a chování mimo dosah. |
+| BME280 | Tlak vzduchu a počasí | Barometr, navíc teplota a vlhkost. Ověřit kalibraci na desce. |
+| LIS3DH | Náklon, tři osy, průměrování | Vodováha se třemi osami v g. Ověřit orientaci fyzického modulu. |
+| VL53L0X | Vzdálenost, překážky a graf závislosti | Parkovací asistent. Ověřit skutečný dosah a chování na různých površích. |
 
 1. Přidat pojmenovaný I²C řadič, scan, definice čidel a měření jako vložitelné hodnoty i přiřazení. Společný registr určí vývody, adresy a jednotky.
 2. Na poli ukázat VCC, GND, SDA a SCL. Kontrolovat správnou dvojici GPIO, napájení a kolize adres. Posuvníky mění prostředí při běhu.
@@ -23,7 +31,7 @@ Aktualizováno 16. 12. 2026. Úkoly zpracovávej shora dolů podle priority. Př
 
 ## Události a souběžné úlohy • Codex, implementace dokončena
 
-Lokálně prošlo všech 75 testů, produkční sestavení i oba průchody v Chromu na Windows. [První vydání událostí](https://github.com/etCharion/PiPython/actions/runs/49860831657) prošlo testy i sestavením, ale Pages při nasazení nenašly nahraný balíček. Po opakování ověřit na veřejné adrese oba průchody.
+Lokálně prošlo všech 75 testů, produkční sestavení i oba průchody v Chromu na Windows. [První vydání událostí](https://github.com/etCharion/PiPython/actions/runs/49860831657) prošlo testy i sestavením, ale Pages při nasazení nenašly nahraný balíček. [Opakované vydání](https://github.com/etCharion/PiPython/actions/runs/49861337670) i oba průchody na veřejné adrese uspěly.
 
 [Knihovna událostí](public/pie_events.py) nabízí stisk, uvolnění, časovač, jednorázovou úlohu a společné spuštění. Obě čidla mají měření s await v [ovladači verze 2](public/pie_i2c.py). [Testy](src/events.test.ts) ověřují generování, importy, polaritu tlačítka a chyby ve skládání. Prostředí má 75 jednotkových testů. V Chrome na Windows jsou v [smoke](smoke.mjs) měření při držení tlačítka, pauza, pokračování, uložení a offline běh. [Journey](journey.mjs) mění PULL_UP na PULL_DOWN a kontroluje nabídku úloh i malé okno.
 
@@ -74,7 +82,7 @@ Další krok po vydání je školní ověření P1. Spustit na Pico W a WH se sa
 
 ## 3. Simulace a další hardware
 
-- [ ] **P3.1 • Zapojení.** Rozšiř nynější model přímých spojů a jednoduchých děličů o složitější sítě, vložitelné Pico a přetažení součástky po poli. Nepředstírej validaci neznámých obvodů. Viz src/model.ts a src/Board.tsx.
+- [ ] **P3.1 • Zapojení.** Přetažení po poli je hotové. Rozšiř model přímých spojů a jednoduchých děličů o složitější sítě a vložitelné Pico. Nepředstírej validaci neznámých obvodů. Viz src/model.ts a src/Board.tsx.
 - [ ] **P3.2 • Registr nových součástek.** Sjednoť popis pinů, kompatibilní bloky, kód, nápovědu, verzi knihovny a simulaci. Ověř na jedné nové periferii, např. servu. Vlastní moduly nesmějí samy spouštět cizí skripty při otevření projektu.
 - [ ] **P3.3 • Kompatibilita.** Prozkoumej náhradní režim simulace bez JSPI. Udržuj možnost editace a exportu v Safari i bez Web Serial.
 

@@ -35,7 +35,7 @@ describe('Sběrnice I²C', () => {
     expect(errors.join()).toMatch(/3V3/)
     expect(inputs(links)).toEqual({})
   })
-  it.each([9,10])('obnoví ukázku %i včetně vnořených měření', index => {
+  it.each([9,10,12,13,14])('obnoví ukázku %i včetně vnořených měření', index => {
     const {code,circuit} = example(index)
     const w = new B.Workspace()
     expect(analyze(circuit,code).errors).toEqual([])
@@ -47,7 +47,7 @@ describe('Sběrnice I²C', () => {
       expect(codeOf(b)).toBe(line.trim())
     }
     const items = palette(sensorGroup,'',symbols(w))
-    expect(items.filter(x => x.extraState?.op === 'method')).toHaveLength(4)
+    expect(items.filter(x => x.extraState?.op === 'method')).toHaveLength(13)
     for (const item of items) expect(codeOf(B.serialization.blocks.append(item,w))).toBeTruthy()
     w.dispose()
   })

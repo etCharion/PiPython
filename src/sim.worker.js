@@ -33,7 +33,7 @@ onmessage=async({data:d})=>{
    if(!resp.ok)throw Error('Chybí knihovna '+name+'.py.')
    mp.FS.writeFile(name+'.py',await resp.text())
  }
- const sensor=(sda,scl,address,rh)=>values[sda+':'+scl+':'+address+(rh?':rh':'')]??-999
+ const sensor=(sda,scl,address,rh)=>values[sda+':'+scl+':'+address+(rh?':'+(rh===true?'rh':rh):'')]??-999
  mp.registerJsModule('bridge',{controller,sensor,checkpoint,rate:()=>paused&&!steps?0:speed,input:(pin,def)=>values[pin]??def,output:(pin,type,value)=>send('out',{pin,type,value}),now:()=>Math.floor(performance.now())})
  mp.runPython(setup)
  const run = "exec(compile("+JSON.stringify(d.code)+", 'main.py', 'exec'))"
@@ -179,6 +179,12 @@ class I2C:
         if v == -999:
             raise OSError('I2C: na adrese %s nic neodpovídá. Zkontroluj napájení, SDA, SCL a adresu.' % hex(addr))
         return v
+
+    def _pie_read(self, addr, model, channel):
+        models = ${JSON.stringify(Object.fromEntries(Object.values(sensors).map(s => [s.model, s.addresses])))}
+        if addr not in models[model]:
+            raise OSError('Adresa neodpovídá čidlu ' + model)
+        return self._value(addr, channel)
 
     def writeto(self, addr, buf):
         self._value(addr)

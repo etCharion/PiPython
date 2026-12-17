@@ -9,7 +9,7 @@
 3. Do bílého pole napiš hodnotu nebo přetáhni výraz. V **Moje názvy** jsou pojmenované objekty. Tlačítko je vstup, pro zjištění jeho stavu použij value(). Výstupní pin lze přepínat pomocí toggle().
 4. V **Kontejnerech** vytvoř definici funkce, pojmenuj ji a přidej parametry oddělené čárkou. Do jejího těla přetáhni **vrať**. Ve **Vlastní** najdeš volání jako příkaz i jako hodnotu do jiného bloku. Zapoj definici do programu před použitím.
 5. Pro pokračování šipkou klikni na malinové **+** u konce skupiny a vyber první příkaz volné skupiny. Přerušovaná šipka ukazuje návrat z těla smyčky nebo větve. U podmínky lze stejným způsobem zapojit **Ano** a **Ne**. Po větvi následuje společné pokračování. Pro opakování použij smyčku.
-6. V zapojení vyber součástku a postupně její vývody v poli. Pravým tlačítkem na těle součástky otevřeš její nastavení. Tlačítko můžeš držet přímo v zapojení. Křížky skryjí panel zapojení nebo terminál, znovu je otevřeš nad editorem.
+6. V zapojení vyber součástku. Přetáhni štítek na pole nebo klikni na první otvor. Zelený náhled ukazuje rozteč a popisky všech vývodů. Červený vysvětlí kolizi, přesah nebo spojené vývody. Tlačítko patří mezi E a F. Šipka ↻ obrátí vývody, Esc ruší umístění. Osazenou součástku přesuň tažením za tělo nebo přes ↗ v seznamu. Vodiče zůstávají na původních otvorech. Pravým tlačítkem na těle součástky otevřeš její nastavení. Tlačítko můžeš držet přímo v zapojení. Křížky skryjí panel zapojení nebo terminál, znovu je otevřeš nad editorem.
 
 ## Jak skládat bloky
 
@@ -32,13 +32,31 @@
 
 V ukázce **I²C · Počasí ve třídě** spusť simulaci. V zapojení změň teplotu, vlhkost a osvětlenost. Výpis začíná seznamem adres `[35, 68]`. Jde o desetinný zápis adres 0x23 a 0x44. Uprav adresu SHT31 jen v zapojení a sleduj chybu. Potom ji sjednoť s adresou v bloku a spusť program znovu.
 
-1. V **I²C a senzory** vytvoř sběrnici a pojmenuj ji. Pro I²C 0 použij SDA na GP4 a SCL na GP5. Pro I²C 1 můžeš použít GP2 a GP3. Blok **Najdi adresy** můžeš vložit přímo do výpisu.
-2. V zapojení vyber modul. Postupně zadej jeho VCC, GND, SDA a SCL. V ukázkách mají oba moduly společné 3V3, GND a oba signálové vodiče. Na skutečném modulu zkontroluj pořadí podle popisků a použij moduly pro 3,3 V s pull-up rezistory na obou linkách k 3,3 V. Simulace neověřuje elektrické parametry.
+1. V **Připojení komponent** vytvoř sběrnici a pojmenuj ji. Pro I²C 0 použij SDA na GP4 a SCL na GP5. Pro I²C 1 můžeš použít GP2 a GP3. Blok **Najdi adresy** můžeš vložit přímo do výpisu.
+2. V zapojení vyber modul. Usaď ho do čtyř sousedních otvorů, například E8 až E11. K A8 až A11 pak přiveď postupně napájení, zem, SDA a SCL. V ukázkách mají oba moduly společné 3V3, GND a oba signálové vodiče. Na skutečném modulu zkontroluj pořadí podle popisků a použij moduly pro 3,3 V s pull-up rezistory na obou linkách k 3,3 V. Simulace neověřuje elektrické parametry.
 3. Připoj pojmenované čidlo ke sběrnici. Pro SHT31 zvol 0x44 nebo 0x45, pro BH1750 0x23 nebo 0x5C podle skutečného nastavení modulu. Adresa musí být na dané sběrnici jedinečná. Změna v simulátoru nepřenastaví fyzické čidlo.
 4. V **Čtení komponent** přetáhni měření do proměnné, porovnání nebo výpisu. V ukázce **I²C · Automatická lampička** se LED rozsvítí pod 200 lx. Vyzkoušej změnit mez a porovnej výsledek s hodnotou z fotorezistoru.
-5. Na Pico vyžaduje měření [pie_i2c.py](public/pie_i2c.py). IDE při přenosu nabídne instalaci chybějící knihovny. Při samostatném exportu Pythonu přenes na desku i tento soubor. Simulace podporuje scan a měřicí příkazy obou čidel.
+5. Na Pico vyžaduje měření [pie_i2c.py](public/pie_i2c.py). IDE při přenosu nabídne instalaci chybějící knihovny. Při samostatném exportu Pythonu přenes na desku i tento soubor. Simulace podporuje scan a měřicí příkazy všech pěti čidel.
 
 Podklady pro ovladač a zapojení jsou [MicroPython I²C](https://docs.micropython.org/en/latest/library/machine.I2C.html), [RP2](https://docs.micropython.org/en/latest/rp2/quickref.html), [SHT3x-DIS](https://sensirion.com/media/documents/213E6A3B/63A5A569/Datasheet_SHT3x_DIS.pdf) a [BH1750FVI](https://www.mouser.com/datasheet/2/348/bh1750fvi-e-186247.pdf).
+
+### Tři pokusy se senzory
+
+V každé ukázce sleduj terminál a červenou LED. Změň posuvníky za běhu. Ve **Čtení komponent** lze přetáhnout měření přímo do porovnání. V **Ovládání komponent** vyber zápis na výstup. Před hodinou zkontroluj typ čidla a adresu pomocí bloku **Najdi adresy**.
+
+| Ukázka | Co vyzkoušet |
+| --- | --- |
+| Barometr · Pokles tlaku | BME280 (0x76 nebo 0x77). Nastav 1013, 1000 a 990 hPa. LED svítí pod 1000 hPa. Změř i vlhkost a teplotu. Zkus porovnat s předchozí hodnotou, protože samotná mez neříká, jestli tlak klesá. |
+| Vodováha · Náklon | LIS3DH (0x18 nebo 0x19). Začni s osami 0, 0, 1 g. Změň X nebo Y na 0,2 g, pak změň znaménko. LED vyžaduje obě vodorovné osy v toleranci a Z nad 0,9 g. Simulátor dovoluje nastavovat osy nezávisle, v klidu má být velikost výsledného zrychlení přibližně 1 g. |
+| Parkovací asistent · Vzdálenost | VL53L0X (0x29). Přibliž překážku z 450 na 100 mm. Změň hranici 200 mm a vyzkoušej nulu pro stav mimo dosah. V programu vždy nejdřív zkontroluj platnost měření. |
+
+Na Pico použij [pie_i2c.py verze 3](public/pie_i2c.py). Dálkoměr vyžaduje navíc [pie_vl53.py](public/pie_vl53.py). IDE nabídne doplnění chybějících souborů. Starší verzi nejdříve zálohuj, potom použij **Přidat .py / .mpy** a restartuj desku. Simulace nových čidel předává veličiny přímo, nemodeluje šum ani optické vlastnosti překážky. Převody registrů testujeme zvlášť. Měření jsou synchronní.
+
+Podklady pro ovladače jsou [Bosch BME280](https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf), [ST LIS3DH](https://www.st.com/resource/en/datasheet/lis3dh.pdf) a [ovladač VL53L0X s licencí MIT](https://github.com/kapetan/MicroPython_VL53L0X/blob/master/vl53l0x.py).
+
+### Hrací kostka
+
+Spusť simulaci, stiskni tlačítko v poli nebo **Podržet** v seznamu. Číslo v terminálu odpovídá počtu svítících LED. Pro další hod tlačítko nejprve pusť. Každý ze šesti výstupů má vlastní porovnání, takže lze postup po jednotlivých krocích upravit.
 
 ## Události a souběžné úlohy
 
@@ -48,7 +66,7 @@ Otevři **Události · Měření a tlačítko** a spusť simulaci. Podrž tlač�
 2. Do hlavního programu vlož **při stisku** nebo **při uvolnění**. Vyber vstup a úlohu. Stisk u PULL_UP odpovídá 0, u PULL_DOWN 1. Knihovna pravidelně čte vstup a změnu ověří ještě jednou po 20 ms. Kratší impulzy může přehlédnout.
 3. Pro jednorázovou práci použij **naplánuj úlohu**. Pro měření používej **po … ms opakuj**. Interval běží od dokončení předchozího měření. Dlouhá obsluha události může zmeškat další stisk.
 4. Na konec programu dej jednou **spusť události a úlohy**. Uvnitř úloh používej čekání s `await`, také pro měření SHT31 a BH1750. Při něm mohou pokračovat ostatní úlohy. Jedno čidlo nech měřit vždy jen jednou úlohou. Výpočet bez čekání v nekonečné smyčce zablokuje ostatní.
-5. Na desce použij MicroPython s [asyncio](https://docs.micropython.org/en/latest/library/asyncio.html). IDE nabízí instalaci [pie_events.py](public/pie_events.py) a pro měření [pie_i2c.py](public/pie_i2c.py) verze 2. Při ručním kopírování přenes s programem i potřebné knihovny. Před výměnou staršího souboru ho zálohuj, aktualizuj přes **Přidat .py / .mpy** a restartuj desku.
+5. Na desce použij MicroPython s [asyncio](https://docs.micropython.org/en/latest/library/asyncio.html). IDE nabízí instalaci [pie_events.py](public/pie_events.py) a pro měření [pie_i2c.py](public/pie_i2c.py) verze 3. Při ručním kopírování přenes s programem i potřebné knihovny. Před výměnou staršího souboru ho zálohuj, aktualizuj přes **Přidat .py / .mpy** a restartuj desku.
 
 ## Soubory a provoz
 

@@ -15,6 +15,51 @@ try {
   page.on('requestfailed', (r) => console.log('failed', r.url(), r.failure()))
   page.setDefaultTimeout(8000)
   await page.goto(process.argv[2] || 'http://127.0.0.1:4173/')
+  // Exercise physical register decoding independently of the slider shortcuts.
+  await page.evaluate(async () => {
+    const {loadMicroPython} = await import('./micropython.mjs')
+    const mp = await loadMicroPython({url:new URL('./micropython.wasm',location.href).href})
+    for (const name of ['pie_i2c.py','pie_vl53.py']) {
+      const file = await fetch('./'+name)
+      mp.FS.writeFile(name,await file.text())
+    }
+    mp.runPython(`
+import struct, pie_i2c, pie_vl53
+pie_i2c.sleep_ms = lambda n: None
+class Registers:
+    def writeto_mem(self,addr,reg,data):
+        pass
+    def readfrom_mem(self,addr,reg,n):
+        values = {
+            0xd0: bytes([0x60]),
+            0x88: struct.pack("<HhhHhhhhhhhh",27504,26435,-1000,36477,-10685,3024,2855,140,-7,15500,-14600,6000),
+            0xa1: bytes([75]),
+            0xe1: bytes([106,1,0,20,37,3,30]),
+            0xf7: bytes([101,90,192,126,237,0,128,0]),
+            0x0f: bytes([0x33]),
+            0xa8: struct.pack("<h",-16000),
+            0xaa: struct.pack("<h",0),
+            0xac: struct.pack("<h",16000),
+        }
+        return values[reg]
+b = pie_i2c.BME280(Registers(),0x76)
+assert abs(b.pressure()-1006.5)<0.2, b.pressure()
+assert abs(b.air_temperature()-25.1)<0.2
+assert 0 < b.air_humidity() < 100
+a = pie_i2c.LIS3DH(Registers(),0x18)
+assert (a.accel_x(),a.accel_y(),a.accel_z()) == (-1,0,1)
+class Ranging:
+    def __init__(self,bus,address,io_timeout_ms):
+        self.range = 8190
+pie_vl53.VL53L0X = Ranging
+d = pie_i2c.VL53L0X(Registers(),0x29)
+assert d.distance() == 0
+d.driver.range = 135
+assert d.distance() == 135
+`)
+  })
+  console.log('Převody registrů čidel OK')
+  const lit = () => page.locator('.schematic circle[fill="#ff372d"]').count()
   const click = (name) => page.getByRole('button', { name, exact: true }).first().click()
   await page.waitForTimeout(500)
   console.log('blocks', await page.locator('.blocklyDraggable').count())
@@ -70,7 +115,7 @@ try {
     await click('▶ Simulovat')
     const wait = (ms) => page.waitForTimeout(ms)
     const log = () => page.locator('footer pre').innerText()
-    const lit = () => page.locator('.schematic circle[fill="#ff372d"]').count()
+
     await wait(300)
     console.log('LED', await lit(), await log())
     await wait(500)
@@ -84,7 +129,9 @@ try {
       await click('▶ Simulovat')
       await wait(300)
       const btn = page.getByText('Podržet', { exact: true })
-      if (await btn.count()) {
+      if (name === 'Hrací kostka') {
+        await page.locator('[data-part=button] circle').click()
+      } else if (await btn.count()) {
         await btn.hover()
         await page.mouse.down()
         await wait(100)
@@ -92,7 +139,19 @@ try {
       }
       await wait(250)
       assert.doesNotMatch(await log(), /Error|Chyba/)
-      if (name === 'Hrací kostka') assert.ok((await lit()) > 0)
+      if (name === 'Hrací kostka') {
+        const rolls = () => log().then(text => text.split(/\s+/).filter(n => /^[1-6]$/.test(n)).map(Number))
+        assert.deepEqual(await rolls(), [await lit()])
+        await btn.hover()
+        await page.mouse.down()
+        await wait(550)
+        const result = await rolls()
+        assert.equal(result.length, 2)
+        assert.equal(await lit(), result[1])
+        await page.mouse.up()
+      }
+      if (name === 'Maják SOS') await page.locator('.schematic circle[fill="#ff372d"]').first().waitFor()
+      if (name === 'Světelný theremin') assert.match(await page.locator('.components').innerText(), /Hz/)
       if (name === 'Jingle Bells') assert.match(await page.locator('.components').innerText(), /Hz/)
       if (name === 'Displej TM1637')
         assert.match(
@@ -183,6 +242,30 @@ try {
     await page.locator('.schematic circle[fill="#ff372d"]').first().waitFor({state:'hidden'})
     await click('■')
     console.log('I²C, scan, změna adresy a živá čidla OK')
+    for (const [title, slider, value, before, after] of [
+      ['Barometr · Pokles tlaku', /^Tlak BME280/, '990', /1013.*hPa/, /990.*hPa/],
+      ['Vodováha · Náklon', /^Zrychlení Y LIS3DH/, '-0.5', /1(\.0)? g/, /-0.5.*g/],
+      ['Parkovací asistent · Vzdálenost', /^Vzdálenost VL53L0X/, '100', /450.*mm/, /100.*mm/],
+    ]) {
+      await page.locator('.project').click()
+      await click(title)
+      await click('▶ Simulovat')
+      await reading(before)
+      const level = page.getByLabel(slider)
+      const initial = title.startsWith('Vodováha') ? 1 : 0
+      assert.equal(await lit(),initial)
+      await level.fill(value)
+      await reading(after)
+      await page.waitForTimeout(150)
+      assert.equal(await lit(),1-initial)
+      if (value === '100') {
+        await level.fill('0')
+        await reading(/Mimo dosah/)
+        assert.equal(await lit(),0)
+      }
+      await click('■')
+      console.log(title,'OK')
+    }
     await page.locator('.project').click()
     await click('Události · Měření a tlačítko')
     await click('▶ Simulovat')

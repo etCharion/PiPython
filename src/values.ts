@@ -6,7 +6,7 @@ import { defs, eventsGroup, groups, render } from './python'
 import { applyContents, setupMain, conditionShape, collectionShape, collectionCode, testCode } from './shapes'
 
 export const categories = [
-  ['Importy knihoven', '#52647a'], ['Připojení komponent', groups.Komponenty], [sensorGroup, groups[sensorGroup]],
+  ['Importy knihoven', '#52647a'], ['Připojení komponent', groups.Komponenty],
   ['Kontejnery', groups.Proměnné], ['Moje názvy', groups['Moje názvy']], ['Vlastní', groups.Vlastní],
   ['Ovládání komponent', groups.Ovládání], ['Displej', groups.Displej], ['Wi-Fi', groups['Wi-Fi']],
   ['Čtení komponent', '#1165ab'], ['Čas', groups.Čas], [eventsGroup, groups[eventsGroup]], ['Smyčky', groups.Smyčky],
@@ -104,7 +104,7 @@ const modules = {
   tm1637: ['TM1637'],
   asyncio: ['sleep_ms', 'gather', 'create_task'],
   pie_events: ['schedule','every','on_press','on_release','run_events'],
-  pie_i2c: ['SHT31', 'BH1750', 'SHT31, BH1750'],
+  pie_i2c: [...Object.values(sensors).map(s => s.model), 'SHT31, BH1750'],
   math: ['sqrt', 'pi', 'sin', 'cos'],
   sys: ['version', 'platform'],
   os: ['listdir', 'remove'],
@@ -515,10 +515,10 @@ export function expression(src: string, depth = 0): any {
   if (n.name === 'CallExpression') {
     const name = text(n.firstChild!),
       args: string[] = []
-    const method = name.match(/^(\w+)\.(value|read_u16|isconnected|scan|temperature|humidity|lux)$/)
+    const method = name.match(/^(\w+)\.(\w+)$/)
     for (let x = n.lastChild?.firstChild?.nextSibling; x?.nextSibling; x = x.nextSibling)
       if (x.name !== ',') args.push(text(x))
-    if (method && !args.length)
+    if (method && !args.length && (Object.hasOwn(methods, method[2]) || ['value','read_u16','isconnected'].includes(method[2])))
       return value({
         op: 'method',
         name: method[2],
@@ -687,7 +687,7 @@ export function palette(group: string, query: string, idx: Index) {
   }
   for (const [method, info] of Object.entries(methods)) {
     const name = [...idx.values()].find(x => x.id === info.type)?.name || defs[info.type].defaults[0]
-    if (include(sensorGroup, info.label + ' ' + method + ' ' + name) || group === 'Čtení komponent')
+    if (include(sensorGroup, info.label + ' I²C ' + (sensors[info.type]?.model || '') + ' ' + method + ' ' + name))
       push(expression(name + '.' + method + '()'))
   }
   const wifi = [...idx.values()].find((x) => x.id === 'wifi_station')?.name || 'wifi'
@@ -708,9 +708,7 @@ export function palette(group: string, query: string, idx: Index) {
     push(choice)
   }
   for (const [id, d] of Object.entries(defs)) {
-    const shared = (group === 'Připojení komponent' && (id === 'i2c' || sensors[id])) ||
-      (group === 'Čtení komponent' && id.startsWith('sense_'))
-    if (!shared && ((!query && id === 'sec') || ['call', 'elif', 'else', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) || !include(category(id), d.group + ' ' + d.title + d.help + d.pattern + (id === 'if' ? ' jinak elif else' : '')))) continue
+    if ((!query && id === 'sec') || ['call', 'elif', 'else', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) || !include(category(id), d.group + ' ' + d.title + d.help + d.pattern + (id === 'if' ? ' jinak elif else' : ''))) continue
     const a = d.defaults.map((v, i) => (slot(id, i) ? '' : v))
     for (const [pos, type] of refs(id))
       a[pos] = [...idx.values()].find(x => x.id === (type === 'buttonInput' ? 'button' : type))?.name || a[pos]
@@ -748,7 +746,7 @@ export function palette(group: string, query: string, idx: Index) {
     }
   }
   if (!query) {
-    const order = ['pi_i2c', 'pi_sht31', 'pi_bh1750', 'pi_set', 'pi_increase', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if', 'pi_ms', 'pi_range']
+    const order = ['pi_led', 'pi_button', 'pi_adc', 'pi_pwm', 'pi_tm', 'pi_wifi_station', 'pi_i2c', ...Object.keys(sensors).map(s => 'pi_' + s), 'pi_set', 'pi_increase', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if', 'pi_ms', 'pi_range']
     const rank = item => order.includes(item.type) ? order.indexOf(item.type) : order.length
     items.sort((a, b) => rank(a) - rank(b))
   }

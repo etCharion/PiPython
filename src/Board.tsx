@@ -1,24 +1,22 @@
-import { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import { kinds, rows, physical, type Circuit } from './model'
+import { useState, useEffect, useLayoutEffect, useRef, type PointerEvent } from 'react'
+import { kinds, rows, physical, type Circuit, type Part } from './model'
+import { holes, nearestHole, placementAt, point } from './placement'
 import { busPins, hex, sensorAddress, sensors } from './sensors'
 import './board-zoom.css'
-export function point(id: string): number[] {
-  if (id.startsWith('P')) {
-    const n = Number(id.slice(1))
-    return [60 + 20 * (n <= 20 ? n - 1 : 40 - n), n <= 20 ? 117 : 29]
-  }
-  const row = id.split(':')[0],
-    r = rows.indexOf(row.startsWith('+') || row.startsWith('−') ? row : id[0])
-  return [
-    20 + Number(id.split(':')[1] || id.slice(1)) * 15,
-    178 + 15 * r + (r >= 2 ? 11 : 0) + (r >= 7 ? 18 : 0) + (r >= 12 ? 11 : 0),
-  ]
-}
-const holes = rows.flatMap((r) =>
-  Array.from({ length: 30 }, (_, i) => r + ('+-−'.includes(r[0]) ? ':' : '') + (i + 1)),
-)
+
 const pins = physical.map((_, i) => 'P' + (i + 1))
 const zoomLevels = [60, 75, 90, 100, 125, 150, 175, 200, 250]
+type Drag = {
+  id: number
+  type: string
+  part?: Part
+  startX: number
+  startY: number
+  offsetX: number
+  offsetY: number
+  started: boolean
+}
+
 export function Board({
   circuit,
   change,
@@ -27,8 +25,8 @@ export function Board({
   active,
 }: {
   circuit: Circuit
-  change: any
-  analysis: any
+  change: (circuit: Circuit, interactive?: boolean) => void
+  analysis: ReturnType<typeof import('./model').analyze>
   out: any
   active: boolean
 }) {
@@ -38,11 +36,19 @@ export function Board({
     [color, paint] = useState('#2683d5'),
     [zoomIndex, setZoomIndex] = useState(3),
     [hover, show] = useState(''),
-    [moving, move] = useState('')
+    [moving, move] = useState(''),
+    [anchor, setAnchor] = useState(''),
+    [reversed, setReversed] = useState(false),
+    [notice, setNotice] = useState('')
   const schematic = useRef<HTMLDivElement>(null)
   const drawing = useRef<SVGSVGElement>(null)
   const zoomAnchor = useRef<{ x: number; y: number; offsetX: number; offsetY: number } | null>(null)
+  const drag = useRef<Drag | null>(null)
+  const skipPlacementClick = useRef(false)
   const zoom = zoomLevels[zoomIndex]
+  const movingPart = parts.find(p => p.id === moving)
+  const placing = Object.hasOwn(kinds, tool)
+  const preview = placing && anchor ? placementAt(tool, anchor, circuit, analysis.root, movingPart, reversed) : null
 
   function changeZoom(next: number, cursor?: { clientX: number; clientY: number }) {
     const viewport = schematic.current
@@ -88,11 +94,17 @@ export function Board({
     return () => viewport.removeEventListener('wheel', onWheel)
   }, [zoomIndex])
   function choose(k: string) {
+    skipPlacementClick.current = false
     t(k)
     pick([])
     move('')
+    setAnchor('')
+    setReversed(false)
+    setNotice('')
   }
+
   function hit(id: string) {
+    if (placing) return
     if (tool === 'erase') {
       change({
         parts: parts.filter((p) => !p.pins.includes(id)),
@@ -100,34 +112,124 @@ export function Board({
       })
       return
     }
-    const a = [...picked, id]
-    if (picked.includes(id)) {
-      pick([])
+    if (!picked.length) {
+      pick([id])
       return
     }
-    if (a.length < (kinds[tool]?.[1].length || 2)) {
-      pick(a)
-      return
-    }
-    if (tool === 'wire') change({ parts, wires: [...wires, { a: a[0], b: a[1], color }] })
-    else
-      change({
-        wires,
-        parts: [
-          ...parts.filter((p) => p.id !== moving),
-          {
-            ...parts.find(p => p.id === moving),
-            type: tool,
-            pins: a,
-            id: moving || String(1 + Math.max(0, ...parts.map((p) => Number(p.id)))),
-            value: parts.find((p) => p.id === moving)?.value ?? kinds[tool][2],
-          },
-        ],
-      })
+    if (picked[0] !== id) change({ parts, wires: [...wires, { a: picked[0], b: id, color }] })
     choose('wire')
   }
+
+  function place(type: string, target: string, part: Part | undefined, flip: boolean) {
+    if (!target) {
+      setAnchor('')
+      setNotice('Vyber otvor na nepájivém poli.')
+      return
+    }
+    const result = placementAt(type, target, circuit, analysis.root, part, flip)
+    setAnchor(target)
+    if (result.error) {
+      setNotice(result.error)
+      return
+    }
+    if (part) {
+      if (result.pins.some((pin, i) => pin !== part.pins[i]))
+        change({ wires, parts: parts.map(p => p.id === part.id ? { ...p, pins: result.pins } : p) })
+    } else {
+      const id = String(1 + Math.max(0, ...parts.map(p => Number(p.id) || 0)))
+      change({ wires, parts: [...parts, { id, type, pins: result.pins, value: kinds[type][2] }] })
+    }
+    choose('wire')
+  }
+
+  function boardPoint(clientX: number, clientY: number) {
+    const matrix = drawing.current?.getScreenCTM()
+    return matrix && new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse())
+  }
+
+  function targetAt(event: { clientX: number; clientY: number }, offsetX = 0, offsetY = 0) {
+    const viewport = schematic.current?.getBoundingClientRect()
+    if (!viewport || event.clientX < viewport.left || event.clientX > viewport.right ||
+      event.clientY < viewport.top || event.clientY > viewport.bottom) return ''
+    const position = boardPoint(event.clientX, event.clientY)
+    return position ? nearestHole(position.x - offsetX, position.y - offsetY) || '' : ''
+  }
+
+  function beginDrag(event: PointerEvent, type: string, part?: Part) {
+    if (!event.isPrimary || event.button !== 0 || drag.current || (part && placing)) return
+    const position = boardPoint(event.clientX, event.clientY)
+    if (!position) return
+    const [x, y] = part && holes.includes(part.pins[0]) ? point(part.pins[0]) : [position.x, position.y]
+    event.currentTarget.setPointerCapture(event.pointerId)
+    drag.current = {
+      id: event.pointerId, type, part,
+      startX: event.clientX, startY: event.clientY,
+      offsetX: position.x - x, offsetY: position.y - y, started: false,
+    }
+  }
+
+  function dragOver(event: PointerEvent) {
+    const gesture = drag.current
+    if (!gesture || event.pointerId !== gesture.id) return
+    if (!gesture.started) {
+      if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) < 5) return
+      gesture.started = true
+      if (gesture.part) {
+        choose(gesture.type)
+        move(gesture.part.id)
+      }
+    }
+    setAnchor(targetAt(event, gesture.offsetX, gesture.offsetY))
+    setNotice('')
+  }
+
+  function endDrag(event: PointerEvent) {
+    const gesture = drag.current
+    if (!gesture || event.pointerId !== gesture.id) return
+    drag.current = null
+    if (!gesture.started) return
+    place(gesture.type, targetAt(event, gesture.offsetX, gesture.offsetY), gesture.part || movingPart, gesture.part ? false : reversed)
+    skipPlacementClick.current = Boolean(gesture.part)
+    if (gesture.part) setTimeout(() => { skipPlacementClick.current = false }, 0)
+  }
+
+  function cancelDrag(event: PointerEvent) {
+    if (drag.current?.id !== event.pointerId) return
+    if (drag.current.started) choose('wire')
+    drag.current = null
+  }
+
+  const dragHandlers = {
+    onPointerMove: dragOver,
+    onPointerUp: endDrag,
+    onPointerCancel: cancelDrag,
+    onLostPointerCapture: cancelDrag,
+  }
+
   function tweak(id: string, value: number) {
     change({ wires, parts: parts.map((p) => (p.id === id ? { ...p, value } : p)) }, true)
+  }
+  // A trackpad tap can begin and end between two simulation samples.
+  const presses = useRef(new Map<string,{start:number,timer?:number}>())
+  const latest = useRef(tweak)
+  latest.current = tweak
+  useEffect(() => {
+    const pending = presses.current
+    return () => { for (const press of pending.values()) clearTimeout(press.timer) }
+  }, [])
+  function press(id: string) {
+    clearTimeout(presses.current.get(id)?.timer)
+    presses.current.set(id,{start:performance.now()})
+    tweak(id,1)
+  }
+  function release(id: string) {
+    const state = presses.current.get(id)
+    if (!state) return
+    clearTimeout(state.timer)
+    state.timer = window.setTimeout(() => {
+      presses.current.delete(id)
+      latest.current(id,0)
+    },Math.max(0,100 - (performance.now()-state.start)))
   }
   const dot = (id: string) => {
     const [x, y] = point(id),
@@ -137,6 +239,7 @@ export function Board({
     return (
       <g
         key={id}
+        data-hole={id}
         onClick={() => hit(id)}
         onPointerEnter={() => show(id)}
         onPointerLeave={() => show('')}
@@ -160,11 +263,17 @@ export function Board({
   const selected = analysis.links.find((l) => l.p.id === menu?.id)
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') popup(null)
+      if (e.key === 'Escape') {
+        popup(null)
+        if (placing) {
+          drag.current = null
+          choose('wire')
+        }
+      }
     }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
-  }, [])
+  }, [placing])
   function setSensor(id: string, patch: Partial<Circuit['parts'][number]>) {
     change({ wires, parts: parts.map(p => p.id === id ? {...p, ...patch} : p) })
   }
@@ -213,11 +322,11 @@ export function Board({
           onPointerDown={(e) => {
             if (e.button !== 0) return
             e.currentTarget.setPointerCapture(e.pointerId)
-            tweak(p.id, 1)
+            press(p.id)
           }}
-          onLostPointerCapture={() => tweak(p.id, 0)}
-          onKeyDown={() => tweak(p.id, 1)}
-          onKeyUp={() => tweak(p.id, 0)}
+          onLostPointerCapture={() => release(p.id)}
+          onKeyDown={e => { if (!e.repeat && ['Enter',' '].includes(e.key)) press(p.id) }}
+          onKeyUp={() => release(p.id)} onBlur={() => release(p.id)}
         >
           {p.value ? 'Stisknuto' : 'Podržet'}
         </button>
@@ -246,12 +355,12 @@ export function Board({
       </button>
     </div>
     {sensors[p.type]?.channels.map((channel, i) => {
-      const reading = (i ? p.humidity : p.value) ?? channel.initial
+      const reading = (!i ? p.value : p.type === 'sht31' ? p.humidity : p.readings?.[channel.method]) ?? channel.initial
       return <label className="sensorReading" key={channel.method}>
         {channel.label}
         <input type="range" min={channel.min} max={channel.max} step={channel.step} value={reading}
           aria-label={channel.label + ' ' + (p.label || sensors[p.type].model) + ' ' + p.id}
-          onChange={e => setSensor(p.id, i ? {humidity: +e.target.value} : {value: +e.target.value})} />
+          onChange={e => setSensor(p.id,  !i ? {value: +e.target.value} : p.type === 'sht31' ? {humidity: +e.target.value} : {readings:{...p.readings,[channel.method]:+e.target.value}})} />
         <output>{reading.toLocaleString('cs-CZ')} {channel.unit}</output>
       </label>
     })}
@@ -305,18 +414,29 @@ export function Board({
         </div>
       </div>
       <div className="hint">
-        {tool === 'erase'
+        {placing ? <>
+          <button className="dragPart" onPointerDown={e => beginDrag(e, tool)} {...dragHandlers}>
+            ⠿ {sensors[tool]?.model || kinds[tool][0]}
+          </button>
+          <span role="status" style={{color: preview?.error || notice ? '#a31c43' : '#116650'}}>
+            {preview?.error || notice || (preview ? preview.pins.join(' · ') : 'Přetáhni nebo klikni do pole')}
+          </span>
+          <button title="Obrátit pořadí pinů" onClick={() => setReversed(!reversed)}>↻</button>
+          <button onClick={() => choose('wire')}>Zrušit</button>
+        </> : tool === 'erase'
           ? 'Vyber vývod k odpojení'
-          : tool === 'wire'
-            ? picked.length
-              ? 'Vyber konec vodiče'
-              : 'Propoj dva vývody kliknutím'
-            : kinds[tool][0] + ' · vyber vývod ' + kinds[tool][1][picked.length]}{' '}
-        <b>{hover?.startsWith('P') ? hover + ' ' + physical[Number(hover.slice(1)) - 1] : hover}</b>
+          : picked.length ? 'Vyber konec vodiče' : 'Propoj dva vývody kliknutím'}{' '}
+        <b>{!placing && hover?.startsWith('P') ? hover + ' ' + physical[Number(hover.slice(1)) - 1] : placing ? '' : hover}</b>
         {!!picked.length && <button onClick={() => pick([])}>Zrušit</button>}
       </div>
       <div className="schematic" ref={schematic}>
-        <svg ref={drawing} viewBox="0 0 505 435" width={zoom + '%'} aria-label="Pico W a nepájivé pole">
+        <svg ref={drawing}
+          onPointerMove={e => { if (placing && !drag.current) { setAnchor(targetAt(e)); setNotice('') } }}
+          onPointerLeave={() => { if (!drag.current) setAnchor('') }}
+          onClick={e => {
+            if (skipPlacementClick.current) {skipPlacementClick.current = false; return}
+            if (placing) place(tool, targetAt(e), movingPart, reversed)
+          }} viewBox="0 0 505 435" width={zoom + '%'} aria-label="Pico W a nepájivé pole">
           <rect
             x="44"
             y="16"
@@ -431,8 +551,10 @@ export function Board({
                 <g
                   key={p.id}
                   data-part={p.type}
-                  pointerEvents="visiblePainted"
-                  style={{ cursor: 'context-menu' }}
+                  pointerEvents={placing ? 'none' : 'visiblePainted'}
+                  style={{ cursor: 'grab', touchAction:'none' }}
+                  {...dragHandlers}
+                  onPointerDown={e => { if (p.type !== 'button') beginDrag(e, p.type, p) }}
                   onContextMenu={(e) => {
                     e.preventDefault()
                     popup({
@@ -486,13 +608,14 @@ export function Board({
                       </g>
                     ) : p.type === 'button' ? (
                       <g
-                        pointerEvents="all"
+                        pointerEvents={placing ? 'none' : 'all'}
                         style={{ cursor: 'pointer' }}
                         onPointerDown={(e) => {
+                          if (e.button !== 0) return
                           e.currentTarget.setPointerCapture(e.pointerId)
-                          tweak(p.id, 1)
+                          press(p.id)
                         }}
-                        onLostPointerCapture={() => tweak(p.id, 0)}
+                        onLostPointerCapture={() => release(p.id)}
                       >
                         <rect x="-12" y="-12" width="24" height="24" rx="3" fill="#78818a" />
                         <circle r={p.value ? 6 : 9} fill="#172337" />
@@ -522,6 +645,20 @@ export function Board({
               )
             })}
           </g>
+          {preview && <g pointerEvents="none" data-preview={preview.error ? 'invalid' : 'valid'}
+            fill={preview.error ? '#ba2244' : '#07755f'}>
+            <polyline points={preview.pins.filter(Boolean).map(id => point(id).join(',')).join(' ')}
+              stroke={preview.error ? '#ba2244' : '#07755f'} opacity=".55" fill="none" strokeWidth="8"/>
+            {preview.pins.map((id,i) => {
+              if (!id) return null
+              const [x,y] = point(id)
+              return <g key={i} transform={'translate('+x+' '+y+')'}>
+                <circle r="6" stroke="white" strokeWidth="1.5" />
+                <rect x="-14" width="28" y={i%2 ? 9 : -24} height="15" rx="4" />
+                <text y={i%2 ? 20 : -13} textAnchor="middle" fill="white" fontSize="10">{kinds[tool][1][i]}</text>
+              </g>
+            })}
+          </g>}
         </svg>
       </div>
       <div className="components">

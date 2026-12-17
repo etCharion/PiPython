@@ -261,3 +261,8 @@ footer pre {
   padding: 1px 5px;
 }
 .blockStage .zoom button {padding: 4px 8px}
+
+.programHeadings > path {opacity:0;pointer-events:none}
+.programHeadings > .blocklyField > text,.programHeadings > text {fill:#36475e;font-weight:700}
+.programHeadings > .blocklyField {cursor:default}
+.programHeadings > .blocklyField:has(image) {cursor:pointer}

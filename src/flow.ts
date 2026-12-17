@@ -3,6 +3,11 @@ import { defs, imports, matchLine, inspect } from './python'
 import { codeOf, kind, state, symbols, expression } from './values'
 import { controller, methods, sensors } from './sensors'
 import { sections, setupMain, testCode } from './shapes'
+export function sectionFor(id: string) {
+  return ['import', 'module'].includes(id) ? 0
+      : ['led', 'button', 'adc', 'tm', 'pwm', 'wifi_station', 'i2c', ...Object.keys(sensors)].includes(id) ? 1
+      : (['set', 'dict', 'list', 'tuple'].includes(id) || id.startsWith('sense_')) ? 2 : ['def','task'].includes(id) ? 3 : 4
+}
 export type Port = 'next' | 'yes' | 'no'
 type Edge = { from: B.BlockSvg; to: B.BlockSvg; port: Port }
 export const captions = { next: 'Pokračovat', yes: 'Ano', no: 'Ne' }
@@ -303,9 +308,7 @@ export function restore(w: B.WorkspaceSvg, project: any) {
   let section = -1
   for (let b = main.getNextBlock(); b; b = b.getNextBlock()) {
     const id = kind(b)
-    const index = ['import', 'module'].includes(id) ? 0
-      : ['led', 'button', 'adc', 'tm', 'pwm', 'wifi_station', 'i2c', ...Object.keys(sensors)].includes(id) ? 1
-      : ['set', 'dict', 'list', 'tuple'].includes(id) ? 2 : ['def','task'].includes(id) ? 3 : 4
+    const index = sectionFor(id)
     const next = index < section ? 4 : index
     if (section !== next) parts[next] = b
     section = next

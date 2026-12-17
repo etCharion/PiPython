@@ -1,3 +1,4 @@
+import { regions } from './regions'
 import * as B from 'blockly/core'
 import * as cs from 'blockly/msg/cs'
 import { useEffect, useRef, useState } from 'react'
@@ -40,7 +41,7 @@ export function Blocks({ project, change, select, line, version, visible }) {
     const fly = w.getFlyout()!
     fly.autoClose = true
     w.getCanvas().classList.add('pieCanvas')
-    const resize = new ResizeObserver(() => B.svgResize(w))
+    const resize = new ResizeObserver(() => { B.svgResize(w); draw() })
     resize.observe(host.current)
     const { main, mapping: initial } = (() => {
       B.Events.disable()
@@ -50,6 +51,7 @@ export function Blocks({ project, change, select, line, version, visible }) {
         B.Events.enable()
       }
     })()
+    const areas = regions(w,main)
     mapping.current = initial
     const layer = document.createElementNS('http://www.w3.org/2000/svg', 'g')
     layer.style.pointerEvents = 'none'
@@ -82,6 +84,7 @@ export function Blocks({ project, change, select, line, version, visible }) {
       frame = requestAnimationFrame(() => {
         if (live) {
           w.getCanvas().append(layer)
+          areas.draw()
           paint(w, layer, connect)
         }
       })
@@ -263,7 +266,7 @@ export function Blocks({ project, change, select, line, version, visible }) {
     generate(false)
     const handle = (e: any) => {
       if (!live) return
-      if (e.element === 'section') {
+      if (e.type === B.Events.VIEWPORT_CHANGE || e.element === 'section') {
         draw()
         return
       }
@@ -281,6 +284,7 @@ export function Blocks({ project, change, select, line, version, visible }) {
           close()
         } else {
           close()
+          areas.drop(w.getBlockById(e.blockId))
           generate()
         }
         return
@@ -399,7 +403,7 @@ export function Blocks({ project, change, select, line, version, visible }) {
                   ? 'Zkontroluj bloky'
                   : detached
                     ? 'Mimo main · ' + detached
-                    : 'Přetáhni blok pod main'}
+                    : 'Přetáhni blok do části programu'}
               </small>
             </>
           )}

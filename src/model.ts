@@ -1,5 +1,5 @@
 import { busPins, controller, gpioPins, hex, sensorAddress, sensors } from './sensors'
-export type Part={id:string,type:string,pins:string[],value:number,label?:string,humidity?:number,address?:number}
+export type Part={id:string,type:string,pins:string[],value:number,label?:string,humidity?:number,readings?:Record<string,number>,address?:number}
 export type Wire={a:string,b:string,color:string}
 export type Circuit={parts:Part[],wires:Wire[]}
 export type Project={name:string,code:string,circuit:Circuit,custom?:Record<string,string>,layout?:any}
@@ -78,6 +78,7 @@ export function inputs(links:ReturnType<typeof analyze>['links']){
  if(sensors[p.type]){
    const key=[gpio[2],gpio[3],sensorAddress(p)].join(':')
    values[key]=p.value
+   if(p.type!=='sht31')for(const ch of sensors[p.type].channels.slice(1))values[key+':'+ch.method]=p.readings?.[ch.method]??ch.initial
    if(p.type==='sht31')values[key+':rh']=p.humidity??sensors.sht31.channels[1].initial
  }
  if(p.type==='button'&&p.value)values[pin]=names.includes('3V3')?1:0
@@ -99,7 +100,7 @@ export function example(index:number):Project{
  if(index===3||index===4)buzz()
  if(index===3)for(const [i,n] of [[5,27],[13,26]]){wire('3V3','A'+i,'#e34d50');part('ldr','C'+i,'C'+(i+2));wire('GP'+n,'A'+(i+2));part('res','E'+(i+2),'H'+(i+2));c.parts.at(-1)!.value=10000;wire('GND','J'+(i+2),'#344459')}
  if(index===5){part('tm','E10','E11','E12','E13');['3V3','GND','GP16','GP17'].forEach((a,i)=>wire(a,'A'+(10+i),['#e34d50','#344459'][i]))}
- if(index===9||index===10||index===11){
+ if(index>=9 && index<=14){
    const sensor=(type:string,start:number)=>{
      const pins=['3V3','GND','GP4','GP5']
      part(type,...pins.map((_,i)=>'E'+(start+i)))
@@ -107,12 +108,12 @@ export function example(index:number):Project{
    }
    if(index===9)sensor('sht31',8)
    else led(0,7)
-   sensor('bh1750',index===11 ? 16 : 21)
+   sensor(['bme280','lis3dh','vl53l0x'][index-12] || 'bh1750',index===11 ? 16 : 21)
    if(index===11)button(1)
  }
  return {name:titles[index],circuit:c,code:samples[index]}
 }
-export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt','Čas bez čekání','Wi-Fi s limitem','I²C · Počasí ve třídě','I²C · Automatická lampička','Události · Měření a tlačítko']
+export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt','Čas bez čekání','Wi-Fi s limitem','I²C · Počasí ve třídě','I²C · Automatická lampička','Události · Měření a tlačítko','Barometr · Pokles tlaku','Vodováha · Náklon','Parkovací asistent · Vzdálenost']
 const samples=[
 `from machine import Pin
 from time import sleep_ms
@@ -146,15 +147,15 @@ while True:
 from time import sleep_ms
 from random import randint
 ${Array.from({length:6},(_,i)=>'led_'+(i+1)+' = Pin('+i+', Pin.OUT)').join('\n')}
-kostka = [led_1, led_2, led_3, led_4, led_5, led_6]
 start = Pin(6, Pin.IN, Pin.PULL_UP)
 while True:
     if start.value() == 0:
         hod = randint(1, 6)
+${Array.from({length:6},(_,i)=>'        led_'+(i+1)+'.value(hod >= '+(i+1)+')').join('\n')}
         print(hod)
-        for i in range(6):
-            kostka[i].value(i < hod)
-        sleep_ms(500)
+        while start.value() == 0:
+            sleep_ms(20)
+        sleep_ms(30)
     sleep_ms(20)`,
 `from machine import Pin, ADC, PWM
 from time import sleep_ms
@@ -267,4 +268,47 @@ schedule(uvod)
 every(400, mereni)
 on_press(start, stisk, 0)
 on_release(start, uvolneni, 0)
-run_events()`]
+run_events()`,
+`from machine import Pin, I2C
+from pie_i2c import BME280
+from time import sleep_ms
+sbernice = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
+barometr = BME280(sbernice, 0x76)
+led = Pin(0, Pin.OUT)
+while True:
+    tlak = barometr.pressure()
+    print(tlak, "hPa", barometr.air_temperature(), "°C", barometr.air_humidity(), "%")
+    led.value(tlak < 1000)
+    sleep_ms(300)`,
+`from machine import Pin, I2C
+from pie_i2c import LIS3DH
+from time import sleep_ms
+sbernice = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
+naklon = LIS3DH(sbernice, 0x18)
+led = Pin(0, Pin.OUT)
+while True:
+    x = naklon.accel_x()
+    y = naklon.accel_y()
+    z = naklon.accel_z()
+    print(x, y, z, "g")
+    rovne_x = abs(x) < 0.1
+    rovne_y = abs(y) < 0.1
+    vodorovne = rovne_x and rovne_y
+    nahoru = z > 0.9
+    led.value(vodorovne and nahoru)
+    sleep_ms(300)`,
+`from machine import Pin, I2C
+from pie_i2c import VL53L0X
+from time import sleep_ms
+sbernice = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
+dalkomer = VL53L0X(sbernice, 0x29)
+led = Pin(0, Pin.OUT)
+while True:
+    vzdalenost = dalkomer.distance()
+    if vzdalenost == 0:
+        print("Mimo dosah")
+        led.off()
+    else:
+        print(vzdalenost, "mm")
+        led.value(vzdalenost < 200)
+    sleep_ms(300)`]

@@ -96,16 +96,16 @@ for (const [id,label] of [['on_press','stisku'],['on_release','uvolnění']])
     'Reaguje jednou při změně stavu tlačítka. Pro PULL_UP je stisk 0, pro PULL_DOWN 1. Při držení se akce neopakuje.')
 add('runEvents',eventsGroup,'spusť události a úlohy','run_events()',[],
   'Umísti na konec programu za všechny naplánované úlohy a události. Průběžné úlohy ukončíš tlačítkem Stop.')
-add('i2c', sensorGroup, '@ = I²C @ SDA GP @ SCL GP @', '@ = I2C(@, sda=Pin(@), scl=Pin(@), freq=100000)',
+add('i2c', 'Komponenty', '@ = I²C @ SDA GP @ SCL GP @', '@ = I2C(@, sda=Pin(@), scl=Pin(@), freq=100000)',
   ['sbernice', '0', '4', '5'], 'Pojmenuj sběrnici. Pro I²C 0 zkus SDA na GP4 a SCL na GP5. Oba vodiče může sdílet více čidel s různými adresami.')
 for (const [id, spec] of Object.entries(sensors)) {
-  add(id, sensorGroup, '@ = ' + spec.model + ' na @ adresa @', '@ = ' + spec.model + '(@, @)',
-    [id === 'sht31' ? 'klima' : 'svetlo', 'sbernice', hex(spec.addresses[0])],
+  add(id, 'Komponenty', '@ = ' + spec.model + ' na @ adresa @', '@ = ' + spec.model + '(@, @)',
+    [({sht31:'klima', bh1750:'svetlo', bme280:'barometr', lis3dh:'naklon', vl53l0x:'dalkomer'} as Record<string,string>)[id], 'sbernice', hex(spec.addresses[0])],
     spec.title + '. Připoj VCC na 3V3, GND na zem a SDA a SCL na sběrnici. Adresy ' + spec.addresses.map(hex).join(' nebo ') + '. Vyžaduje pie_i2c.py.')
 }
 for (const [method, info] of Object.entries(methods)) {
   add('sense_' + method, sensorGroup, '@ = ' + info.label + ' z @', '@ = @.' + method + '()',
-    [method === 'scan' ? 'adresy' : method === 'lux' ? 'luxy' : method === 'temperature' ? 'teplota' : 'vlhkost',
+    [method === 'scan' ? 'adresy' : method === 'lux' ? 'luxy' : method === 'temperature' ? 'teplota' : method === 'humidity' ? 'vlhkost' : 'mereni',
      defs[info.type].defaults[0]], info.help)
 }
 add(
@@ -362,7 +362,7 @@ export function matchLine(text: string) {
 export function imports(code: string) {
   const needs = {
     machine: ['Pin', 'ADC', 'PWM', 'I2C'],
-    pie_i2c: ['SHT31', 'BH1750'],
+    pie_i2c: Object.values(sensors).map(s => s.model),
     pie_events: ['schedule', 'every', 'on_press', 'on_release', 'run_events'],
     time: ['sleep', 'sleep_ms', 'ticks_ms', 'ticks_diff'],
     random: ['randint', 'choice', 'uniform'],

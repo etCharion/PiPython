@@ -159,7 +159,7 @@ describe('Skládání programu', () => {
     expect(conditions.filter(x => x.extraState?.op === 'boolean').map(x => x.extraState.name)).toEqual(['True', 'False'])
     expect(conditions.some(x => x.extraState?.op === 'method')).toBe(false)
     expect(find('Čtení komponent').filter(x => x.extraState?.op === 'method').map(x => x.extraState.name))
-      .toEqual(['value', 'read_u16', 'scan', 'temperature', 'humidity', 'lux'])
+      .toEqual(['value', 'read_u16', 'scan', 'temperature', 'humidity', 'lux', 'pressure', 'air_temperature', 'air_humidity', 'accel_x', 'accel_y', 'accel_z', 'distance'])
   })
   it('přijme digitální hodnotu v podmínce a zachová větve po obnově', () => {
     const { main, build, then, append, w, block } = scene()

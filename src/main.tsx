@@ -241,6 +241,10 @@ function App() {
         (x) =>
           !Object.hasOwn(kinds, x.type) ||
           (sensors[x.type] && (!Number.isFinite(x.value) ||
+            sensors[x.type].channels.some((ch,i) => {
+              const v = i ? x.readings?.[ch.method] : x.value
+              return v != null && (!Number.isFinite(v) || v < ch.min || v > ch.max)
+            }) ||
             (x.humidity != null && (!Number.isFinite(x.humidity) || x.humidity < 0 || x.humidity > 100)) ||
             (x.address != null && !sensors[x.type].addresses.includes(x.address)))) ||
           x.pins?.length !== kinds[x.type][1].length ||

@@ -48,3 +48,11 @@
 }
 .sensorReading input {width: 100%; padding: 0; accent-color: #08736b}
 .sensorReading output {text-align: right; font-weight: 650; color: #075d59}
+
+.hint .dragPart{cursor:grab;touch-action:none;border:1px dashed #177664;background:#e4f6ef;color:#135f51;border-radius:6px;white-space:nowrap;font-weight:600}
+.hint:has(.dragPart){gap:3px;padding:4px 8px;min-height:48px}
+.hint:has(.dragPart) button{padding:5px}
+.hint [role=status]{flex:1}
+
+.board .hint{height:50px;min-height:50px}
+.board .hint [role=status]{line-height:14px}
