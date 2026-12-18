@@ -1,5 +1,11 @@
 # Projektový seznam úkolů
 
+## Rychlost otáčení v simulaci • lokálně ověřeno
+
+Rotor čerpadla mění tempo podle střídy PWM se zachováním úhlu a při nule stojí. Digitální výstup zachovává zapnutí a vypnutí. Animace zobrazuje relativní řízení, skutečné otáčky závisejí na motoru a zatížení.
+
+Na Windows s Node.js 24 prošlo npm ci, 163 testů, sestavení, smoke.mjs včetně změn otáčení a journey.mjs v Chromu. Další krok je ověřit nasazení a obě kontroly na GitHub Pages.
+
 ## Technické schéma • nasazeno a ověřeno
 
 V zapojení otevři Schéma. Zobrazí se elektrické uzly, skutečné piny Pica, vývody součástek, volné vývody a informace o propojení otvorů. V seznamu vybraného uzlu lze přejít na konkrétní vodič na poli. Schéma používá stejný model jako simulace, nerozhoduje o elektrické bezpečnosti. Při přidání součástky ověř zobrazení všech vývodů a popisků.

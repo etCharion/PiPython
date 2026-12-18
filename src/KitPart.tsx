@@ -10,12 +10,12 @@ export function KitPart({p,gpio,pin,valid,out}:{p:Part,gpio:number[],pin:number,
   const screen=valid?out['lcd:'+gpio[2]+':'+gpio[3]]:undefined
   const bits=valid?(shift?out['shift:'+shiftPins.map(i=>gpio[i]).join(':')]?.bits??0:
     (seven?segmentPins:gpio.slice(0,10).map((_,i)=>i)).reduce((acc,i,b)=>acc+(ledIntensity(out[gpio[i]],false)>0?1<<b:0),0)):0
-  const active=valid && ledIntensity(out[pin],false)>0
+  const level=valid?ledIntensity(out[pin],false):0
   if(!bar&&!shift&&!seven&&!lcd){
     const size=['diode','flyback'].includes(p.type)?44:p.type==='cap'?47:72
-    return <g data-part-body="" data-active={active}>
+    return <g data-part-body="" data-active={level>0}>
       <svg x={-size/2} y={-size/3} width={size} height={size*2/3}>
-        <PartArt type={p.type} value={p.value} on={active}/>
+        <PartArt type={p.type} value={p.value} level={level}/>
       </svg>
       {!valid&&<circle cx={size*.34} cy={-size*.21} r="4" fill="#ef922c" stroke="white"/>}
     </g>

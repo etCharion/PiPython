@@ -326,7 +326,45 @@ assert d.distance() == 135
         await page.locator('[data-part=relay] [data-active=true]').waitFor()
         await page.locator('.boardGroup').getByText('sepnuto',{exact:true}).waitFor()
       }
-      if (name.startsWith('Čerpadlo')) await page.locator('[data-part=pump] [data-rotor=true] animateTransform').waitFor({state:'attached'})
+      if (name.startsWith('Čerpadlo')) {
+        const rotorAt = rate => page.waitForFunction(rate => {
+          const rotor = document.querySelector('[data-part=pump] [data-rotor]')
+          const [rotation] = rotor?.getAnimations() ?? []
+          if (!rotation || rotation.pending) return false
+          return rate === 0 ? rotation.playState === 'paused'
+            : rotation.playState === 'running' && Math.abs(rotation.playbackRate - rate) < 0.0001
+        }, rate)
+        await rotorAt(1)
+        await click('Zastavit')
+        await rotorAt(0)
+
+        const download = page.waitForEvent('download')
+        await click('Uložit')
+        const project = JSON.parse(await (await import('node:fs/promises')).readFile(await (await download).path(), 'utf8'))
+        delete project.layout
+        project.code = [
+          'from machine import Pin, PWM',
+          'from time import sleep_ms',
+          'motor = PWM(Pin(2))',
+          'for duty in [16384, 65535, 32768, 0]:',
+          '    motor.duty_u16(duty)',
+          '    sleep_ms(900)',
+          'motor.duty_u16(65535)',
+          'while True:',
+          '    sleep_ms(100)',
+        ].join('\n')
+        await page.locator('input[accept=".pipython,.py"]').setInputFiles({
+          name:'rychlost.pipython',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project)),
+        })
+        await click('Simulovat')
+        for (const duty of [16384, 65535, 32768, 0, 65535]) await rotorAt(duty / 65535)
+        const turned = await page.locator('[data-part=pump] [data-rotor]').evaluate(async rotor => {
+          const first = getComputedStyle(rotor).transform
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          return first !== getComputedStyle(rotor).transform
+        })
+        assert.ok(turned)
+      }
       if (name.startsWith('RGB LED')) {
         await page.locator('[data-rgb="255,128,0"]').waitFor()
         await page.locator('[data-rgb="0,128,255"]').waitFor()

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 
 const metal = '#afb9c2'
 const ink = '#202830'
@@ -90,7 +90,35 @@ function PhotoCell({x, y, radius = 16}: {x: number, y: number, radius?: number})
   </g>
 }
 
-function Artwork({type, value, on}: {type: string, value: number, on: boolean}) {
+function Rotor({x, y, speed, children}: {x: number, y: number, speed: number, children: ReactNode}) {
+  const group = useRef<SVGGElement>(null)
+  const rotation = useRef<Animation>(null)
+
+  useLayoutEffect(() => {
+    const effect = new KeyframeEffect(group.current, [
+      {transform: 'rotate(0turn)'}, {transform: 'rotate(1turn)'},
+    ], {duration: 650, iterations: Infinity})
+    const animation = new Animation(effect, document.timeline)
+    rotation.current = animation
+    return () => animation.cancel()
+  }, [])
+
+  useLayoutEffect(() => {
+    const animation = rotation.current!
+    if (speed === 0) {
+      animation.pause()
+    } else {
+      // Changing the playback rate preserves the current angle.
+      animation.updatePlaybackRate(speed)
+      animation.play()
+    }
+  }, [speed])
+
+  return <g ref={group} data-rotor={speed>0} style={{transformOrigin: `${x}px ${y}px`}}>{children}</g>
+}
+
+function Artwork({type, value, level}: {type: string, value: number, level: number}) {
+  const on = level > 0
   switch (type) {
     case 'led': case 'rgb': return <Led rgb={type === 'rgb'} on={on}/>
     case 'res': {
@@ -220,10 +248,11 @@ function Artwork({type, value, on}: {type: string, value: number, on: boolean}) 
       <circle cx="79" cy="43" r="15" fill="#aebcc7" stroke="#f3f9f8" strokeWidth="2"/>
       <path d="M78 42h35v10H80" fill="#e2eceb" stroke="#778aa0" strokeWidth="2"/>
       <path d="M108 43v8" stroke="#9aa9b5"/>
-      <g data-rotor={on} fill="#32647b">
-        {on&&<animateTransform attributeName="transform" type="rotate" from="0 79 43" to="360 79 43" dur=".65s" repeatCount="indefinite"/>}
-        {[0,120,240].map(a=><path key={a} transform={'rotate('+a+' 79 43)'} d="M79 43Q68 30 82 30L81 42Z"/>)}
-        <circle cx="79" cy="43" r="3"/>
+      <g fill="#32647b">
+        <Rotor x={79} y={43} speed={level}>
+          {[0,120,240].map(a=><path key={a} transform={'rotate('+a+' 79 43)'} d="M79 43Q68 30 82 30L81 42Z"/>)}
+          <circle cx="79" cy="43" r="3"/>
+        </Rotor>
       </g>
     </>
     case 'usb': return <Pcb title="XFW-USB4" color="#22678c">
@@ -257,8 +286,8 @@ function Artwork({type, value, on}: {type: string, value: number, on: boolean}) 
   }
 }
 
-export function PartArt({type, value = 50, on = false}: {type: string, value?: number, on?: boolean}) {
+export function PartArt({type, value = 50, level = 0}: {type: string, value?: number, level?: number}) {
   return <svg viewBox="0 0 120 78" width="100%" height="100%" aria-hidden="true" focusable="false">
-    <Artwork type={type} value={value} on={on}/>
+    <Artwork type={type} value={value} level={level}/>
   </svg>
 }
