@@ -1,3 +1,4 @@
+import { partIds } from './ProjectChoices'
 import { initializeApp } from 'firebase/app'
 import { browserSessionPersistence, browserPopupRedirectResolver, connectAuthEmulator, GoogleAuthProvider,
   initializeAuth, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
@@ -5,7 +6,7 @@ import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestor
   runTransaction, serverTimestamp, type Timestamp } from 'firebase/firestore/lite'
 
 export type Entry = {
-  color?:string, id:string, revision:number, name:string, description:string, tags:string, share:string,
+  parts?:string[], color?:string, id:string, revision:number, name:string, description:string, tags:string, share:string,
   created:Timestamp, updated:Timestamp
 }
 export type Details = Pick<Entry, 'color'|'name'|'description'|'tags'>
@@ -87,7 +88,7 @@ export async function connect() {
             share = crypto.randomUUID().replaceAll('-','')
             tx.set(doc(db,'shares',share),{owner:uid,source})
           }
-          tx.set(ref,{...info,share,revision:revision+1,created:old?.created ?? serverTimestamp(),updated:serverTimestamp()})
+          tx.set(ref,{...info,parts:partIds(JSON.parse(source)),share,revision:revision+1,created:old?.created ?? serverTimestamp(),updated:serverTimestamp()})
           tx.set(content,{source})
         }
         return {share,revision:revision+1}

@@ -1,5 +1,12 @@
 # Projektový seznam úkolů
 
+## Zapojení, projekty a bloky • lokálně ověřeno
+
+- Pole seskupují osazené díly. Del maže výběr, Ctrl+Z vrací společnou historii zapojení, bloků a Pythonu. Katalog a nabídka součástek používají stejná schémata vývodů. Při rozšíření doplň [návod](src/WiringGuide.tsx) a u mechanických dílů pohyb při simulaci.
+- Knihovna zobrazuje název otevřeného projektu. Barvu a název měň při úpravě projektu. Firestore při uložení indexuje použité součástky odděleně od ručních štítků. U starších projektů se seznam získá z obsahu do prvního nového uložení.
+- Importy jedné knihovny jsou v řadě. Na pole názvu lze přetáhnout existující proměnnou. Při kreslení spojů se zohledňují překážky včetně dlouhých komentářů a oddělené vstupy a výstupy větví.
+- Windows, Node.js 24.14.0, Google Chrome. Prošly npm ci, 160 testů, produkční sestavení, smoke.mjs včetně zvukového signálu a offline provozu, journey.mjs při 1024 × 720 včetně režimu Vedle sebe, skrytého zapojení, otevřeného terminálu a tras kolem překážek i cloud.mjs s emulátory Authentication a Firestore. Vite upozorňuje na velikost balíčku. Sériový port a gesto touchpadu jsou simulované. Další krok je ověřit školní účet, fyzické Pico W / WH, bzučák a touchpad Chromebooku.
+
 ## Automatické nasazení Firestore • nasazeno a ověřeno
 
 [Běh pro 34d5cdf](https://github.com/etCharion/PiPython/actions/runs/50390315637) úspěšně sestavil aplikaci, nasadil a ověřil pravidla výchozí databáze bmackethepie a vydal web. Přístup z main používá krátkodobý token a vlastní roli pro čtyři operace s pravidly. Postup a omezení popisuje [FIREBASE.md](FIREBASE.md).

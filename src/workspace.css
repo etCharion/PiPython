@@ -281,7 +281,7 @@ footer pre {
 .canvas .needsImport > .blocklyPath {filter:grayscale(.85);fill-opacity:.82}
 .importHint {font-size:12px;color:#72471b;background:#fff2d6;padding:4px 9px;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:space-between}
 .importHint button {padding:0 6px}
-.blocklyMenuItemContent {white-space:normal;max-width:320px}
+.blocklyMenuItemContent {white-space:normal;max-width:440px}
 .flowConnect:hover circle {fill:#006b52}
 .blockStage .zoom {
   position: static;
@@ -348,14 +348,14 @@ footer.monitor{height:clamp(155px,22vh,230px)}
 .flowBar small:has(button){overflow:visible}
 .flowBar button{padding:3px 6px}
 
-.blockGuide{padding:0;border:1px solid #e3d5c6;border-top-width:6px;border-radius:14px;color:#31283b;width:min(420px,90vw);box-shadow:0 12px 60px #250f2445}
+.blockGuide{padding:0;border:1px solid #e3d5c6;border-top-width:6px;border-radius:14px;color:#31283b;width:min(560px,90vw);box-shadow:0 12px 60px #250f2445}
 .blockGuide::backdrop{background:#26132355}
 .blockGuide article{padding:20px;line-height:1.55}
 .blockGuide button{float:right;padding:3px 9px}
 .blockGuide h3{margin:5px 0}
 .blockGuide pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff5e7;padding:12px;border-radius:8px;color:#752448;margin-bottom:0}
-.blocklyWidgetDiv .blocklyMenu{max-width:min(330px,90vw);max-height:70vh;overflow:auto;border-radius:10px;box-shadow:0 6px 25px #47233330;padding:4px}
-.blocklyWidgetDiv .blocklyMenuItem{font:13px/1.35 "Segoe UI",sans-serif;padding:6px 14px 6px 24px;border-radius:6px}
+.blocklyWidgetDiv .blocklyMenu{max-width:min(490px,90vw);max-height:70vh;overflow:auto;border-radius:10px;box-shadow:0 6px 25px #47233330;padding:4px}
+.blocklyWidgetDiv .blocklyMenuItem{font:14px/1.4 "Segoe UI",sans-serif;padding:8px 18px 8px 24px;border-radius:6px}
 .blocklyWidgetDiv .blocklyMenuItem:first-child{color:#8e1940;font-weight:650;background:#fff0f3}
 .blocklyWidgetDiv .blocklyMenuItem:hover{background:#ffdfdf}
 .cm-editor .stopGutter{width:17px;color:#c51b41;text-align:center;cursor:pointer}
@@ -396,3 +396,12 @@ button.tool {
 .tool.maximize:hover { background: #fae6ea; color: #931139 }
 .traceBar select { padding: 3px }
 .toolbarIcon { display: block; flex-shrink: 0 }
+
+.blocklyWidgetDiv .blocklyMenu:has(.blockAction) {min-width:min(360px,85vw)}
+.blocklyWidgetDiv .blocklyMenuItem:has(.blocklyMenuItemContent) {border-left:3px solid transparent}
+.blocklyWidgetDiv .blocklyMenuItem:hover {border-left-color:#8e1940}
+
+.blockAction.linkAction{color:#086855;font-weight:600}
+.blockAction.deleteAction{color:#ae163e;font-weight:650}
+.blockAction.removeAction{color:#934312}
+.blocklyWidgetDiv .blocklyMenuItem:has(.deleteAction){border-top:1px solid #eccdd4}

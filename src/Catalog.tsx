@@ -1,3 +1,4 @@
+import { WiringGuide } from './WiringGuide'
 import { forPalette } from './python'
 import { useState, useRef } from 'react'
 import { kinds } from './model'
@@ -35,6 +36,7 @@ const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u
 export function Catalog({code,choose}:{code:string,choose:(key:string)=>void}) {
   const ref=useRef<HTMLDialogElement>(null)
   const [query,search]=useState(''),[group,filter]=useState(''),[only,limit]=useState(false),[sort,order]=useState('name')
+  const [help,guide]=useState('')
   const available=importedParts(code)
   const list=['board',...Object.keys(kinds)].map(id=>({
     id,name:id==='board'?'Breadboard':sensors[id]?.model||kinds[id][0],desc:descriptions[id]||kinds[id][0],
@@ -55,13 +57,14 @@ export function Catalog({code,choose}:{code:string,choose:(key:string)=>void}) {
           <label><input type="checkbox" checked={only} onChange={e=>limit(e.target.checked)}/> Jen podle importů</label>
         </div>
         <div className="partGrid">{list.map(({id,name,desc})=>
-          <button key={id} data-kind={id} onClick={()=>{ref.current?.close();choose(id)}}>
+          <button key={id} data-kind={id} title="Pravým tlačítkem zobrazíš zapojení" onContextMenu={e=>{e.preventDefault();guide(id)}} onClick={()=>{ref.current?.close();choose(id)}}>
             <div>{id==='board'?<div className="miniBoard"/>:<PartArt type={id}/>}</div>
             <strong>{name}</strong><small>{desc}</small>
           </button>)}
           {!list.length&&<p>Žádná shoda. Zkus změnit filtr.</p>}
         </div>
       </section>
+      {help&&<WiringGuide type={help} close={()=>guide('')}/>}
     </dialog>
   </>
 }

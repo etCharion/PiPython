@@ -8,7 +8,7 @@ import { applyContents, tryShape, setupMain, conditionShape, collectionShape, co
 
 export const components: Record<string, string> = {
   ...kit,
-  led: 'LED · výstup', pwm: 'PWM · bzučák', tm: 'Displej', wifi_station: 'Wi-Fi',
+  led: 'LED · výstup', pwm: 'PWM · pulzní řízení', tm: 'Displej', wifi_station: 'Wi-Fi',
   button: 'Tlačítko', adc: 'ADC · analog', i2c: 'I²C',
   ...Object.fromEntries(Object.entries(sensors).map(([id, s]) => [id, s.model])),
 }
@@ -271,23 +271,28 @@ class FirstImportChoice extends Choice {
 }
 const importField = (index: number) => index ? 'member' + index : 'f1'
 export function importMembers(b: B.Block): string[] {
-  return b.inputList.filter(input => input.name.startsWith('importMember'))
-    .map((_, i) => b.getFieldValue(importField(i)))
+  const result:string[]=[]
+  while(b.getField(importField(result.length))) result.push(b.getFieldValue(importField(result.length)))
+  return result
 }
 function setImportMembers(b: B.Block, members: string[]) {
-  const count = importMembers(b).length
-  if (count) b.getInput('importMember' + (count - 1))!.removeField('addImport', true)
-  for (let i = count - 1; i >= members.length; i--) b.removeInput('importMember' + i)
+  // A single row also keeps old layouts with inline=false horizontal.
+  const row=b.getInput('imports')||b.appendDummyInput('imports')
+  const count=importMembers(b).length
+  if(count)row.removeField('addImport',true)
+  else row.appendField('z').appendField(new ImportModuleChoice(b,'module',defs.import.defaults[0]),'f0').appendField('importuj')
+  for(let i=count-1;i>=members.length;i--){
+    row.removeField(importField(i))
+    if(i)row.removeField('and'+i)
+  }
   members.forEach((name, i) => {
     const field = importField(i)
     if (b.getField(field)) {
       b.setFieldValue(name, field)
       return
     }
-    const input = b.appendDummyInput('importMember' + i)
-    if (i === 0) input.appendField('z').appendField(new ImportModuleChoice(b, 'module', defs.import.defaults[0]), 'f0').appendField('importuj')
-    else input.appendField('a')
-    input.appendField(i === 0 ? new FirstImportChoice(b, 'member', name) : new Choice(b, 'member', name), field)
+    if(i)row.appendField('a','and'+i)
+    row.appendField(i === 0 ? new FirstImportChoice(b, 'member', name) : new Choice(b, 'member', name), field)
   })
   const label = 'Přidat položku importu'
   const icon = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26"><circle cx="13" cy="13" r="12" fill="white"/><path d="M7 13h12m-6-6v12" fill="none" stroke="#822044" stroke-width="2"/></svg>')
@@ -298,7 +303,7 @@ function setImportMembers(b: B.Block, members: string[]) {
     changeImportMembers(b, [...current, available.find(name => !current.includes(name)) ?? ''])
   })
   add.setTooltip(label)
-  b.getInput('importMember' + (members.length - 1))!.appendField(add, 'addImport')
+  row.appendField(add, 'addImport')
 }
 export function changeImportMembers(b: B.Block, members: string[]) {
   const before = b.saveExtraState!()
@@ -549,7 +554,7 @@ export function initBlocks() {
     init(this: B.Block) {
       const d = defs.import
       setImportMembers(this, [d.defaults[1]])
-      this.setInputsInline(false)
+      this.setInputsInline(true)
       this.setPreviousStatement(true)
       this.setNextStatement(true)
       this.setColour(groups[d.group])

@@ -94,7 +94,7 @@ try {
   }
   await p.locator('.brand').click()
   const projectSort = projectMenu.getByLabel('Řadit', { exact: true })
-  const projectPart = projectMenu.getByLabel('Součástka v ukázce')
+  const projectPart = projectMenu.getByLabel('Součástka',{exact:true})
   await projectSort.selectOption('name')
   const byName = new Intl.Collator('cs', { sensitivity: 'base' }).compare
   assert.deepEqual(await exampleNames(), [...projectNames].sort(byName))
@@ -125,6 +125,10 @@ try {
   await btn('Nový projekt')
   await p.locator('.pickPart').click()
   await p.locator('.catalog').screenshot({path:'.test-catalog.png'})
+  await p.locator('[data-kind=pump]').click({button:'right'})
+  const guideDialog=p.locator('.wiringGuide')
+  assert.match(await guideDialog.innerText(),/LR7843/)
+  await btn('Zavřít zapojení')
   await p.getByLabel('Jen podle importů').check()
   assert.equal(await p.locator('[data-kind=pot]').count(),0)
   assert.equal(await p.locator('[data-kind=res]').count(),1)
@@ -135,6 +139,13 @@ try {
   await hole('3/E11').click({button:'right'})
   await hole('3/E11').click()
   await p.locator('[data-part=led]').waitFor()
+  const placedPart=p.locator('.boardGroup').nth(2).locator('.part')
+  assert.equal(await placedPart.count(),1)
+  await p.locator('[data-part=led] [data-part-body]').click()
+  await p.keyboard.press('Delete')
+  assert.equal(await placedPart.count(),0)
+  await p.keyboard.press('Control+z')
+  await placedPart.waitFor()
   await hole('P3').click()
   await hole('2/B15').click()
   const colorAt = i=>p.locator('[data-wire="'+i+'"] .wireLine').getAttribute('stroke')
@@ -148,6 +159,10 @@ try {
   await p.locator('.wireList summary').click()
   await p.locator('.wireSelect').first().click()
   await btn('Barva #14a66f')
+  assert.equal(await colorAt(0),'#14a66f')
+  await p.keyboard.press('Delete')
+  assert.equal(await p.locator('.wireSelect').count(),2)
+  await p.keyboard.press('Control+z')
   assert.equal(await colorAt(0),'#14a66f')
   const downloadProject=async()=>{
     const event=p.waitForEvent('download')
@@ -163,6 +178,7 @@ try {
   await p.locator('.project').click()
   await btn('Barometr · Pokles tlaku')
   await p.locator('.project').click()
+  await p.locator('.cloud summary').click()
   await p.getByTitle('Modrá',{exact:true}).click()
   await p.locator('.modal > button').first().click()
   await p.locator('.simMode select').first().selectOption('random')
@@ -172,6 +188,9 @@ try {
   assert.equal(await p.locator('.componentPinLabels').count(),0)
   await body.click()
   await p.locator('.partMenu').waitFor()
+  await p.locator('.guideLink').click()
+  await p.locator('.wiringGuide').waitFor()
+  await btn('Zavřít zapojení')
   assert.equal(await p.locator('.partMenu input[type=range]').count(),3)
   await p.keyboard.press('Escape')
   await btn('Spustit změny')
@@ -398,6 +417,47 @@ try {
   await p.keyboard.press('Escape')
   await p.setViewportSize({ width: 1024, height: 720 })
   await btn('›_ Terminál')
+  {
+    const slot=v=>({shadow:{type:'pi_slotNumber',fields:{v}}})
+    const branch={type:'pi_if',inputs:{f0:{shadow:{type:'pi_slotBoolean',fields:{v:'True'}}},body:{block:{type:'pi_increase',fields:{f0:'pocitadlo'},inputs:{f1:slot('1')}}}}}
+    const group={type:'pi_comment',id:'comment',x:580,y:378,data:'{"area":4}',fields:{f0:'Porovnej hodnotu potenciometru s úrovní počítadla a nastav rychlost motoru.'},next:{block:branch}}
+    const stop={type:'pi_ms',data:'{"next":"comment"}',inputs:{f0:slot('100')}}
+    const first={type:'pi_forever',inputs:{body:{block:{type:'pi_comment',fields:{f0:'Řízení rychlosti motoru'},next:{block:stop}}}}}
+    const main={type:'pi_main',x:36,y:28,extraState:{sections:true},inputs:{part4:{block:first}}}
+    const fixture={format:1,code:'while True:\n    sleep_ms(100)\n    if True:\n        pocitadlo += 1',circuit:{parts:[],wires:[]},name:'Trasa',layout:{version:2,spatial:true,blocks:{languageVersion:0,blocks:[main,group]}}}
+    await p.locator('input[accept=".pipython,.py"]').setInputFiles({name:'trasa.pipython',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))})
+    await wait(600)
+    await panBlocks(230)
+    await wait()
+    const routed=blocks.locator('.flowLinks path[stroke]:not(.sectionFlow)')
+    assert.equal(await routed.count(),3)
+    const commentBox=await blocks.locator('g[data-id="comment"] > .blocklyPath').boundingBox()
+    for(const arrow of await routed.all()){
+      const crosses=await arrow.evaluate((path,box)=>{
+        const matrix=path.getScreenCTM()
+        for(let i=0;i<path.getTotalLength();i+=2){
+          const {x,y}=path.getPointAtLength(i).matrixTransform(matrix)
+          if(x>box.x && x<box.x+box.width && y>box.y && y<box.y+box.height)return true
+        }
+        return false
+      },commentBox)
+      assert.equal(crosses,false,'Šipka vede přes komentář')
+    }
+  }
+  await loadPy('pocitadlo = 0\njine = 1\nwhile True:\n    if jine:\n        pocitadlo += 1')
+  const returns=await blocks.locator('.flowReturn').evaluateAll(paths=>paths.map(path=>({
+    color:path.getAttribute('stroke'),start:path.getPointAtLength(0).y,end:path.getPointAtLength(path.getTotalLength()).y
+  })))
+  assert.ok(returns.find(r=>r.color==='#06745a').start-returns.find(r=>r.color==='#a11348').end>=16)
+  await panBlocks(140)
+  await wait()
+  await palette('Moje názvy')
+  await toSlot(fly.filter({hasText:'jine'}).first(),blocks.getByText('pocitadlo',{exact:true}).last())
+  await btn('Vedle sebe')
+  assert.match(await p.locator('.cm-content').innerText(),/jine \+= 1/)
+  await p.keyboard.press('Control+z')
+  await wait()
+  assert.match(await p.locator('.cm-content').innerText(),/pocitadlo \+= 1/)
   await loadPy('if 1:\n    print(1)')
   await btn('Vedle sebe')
   const code = () => p.locator('.cm-content').innerText()
@@ -437,7 +497,7 @@ try {
   await p.locator('[title="Znovu"]').click()
   await wait()
   assert.match(await code(), /seznam = \[1, 2, ___\]/)
-  await images.nth(6).click()
+  await blocks.getByText('= slovník',{exact:true}).locator('xpath=ancestor::*[@data-id][1]').locator('image').click()
   await wait()
   assert.match(await code(), /ceny = \{"x": 3, ___: ___\}/)
   await blocks.getByText('= seznam', {exact:true}).click({button:'right'})
@@ -575,7 +635,18 @@ try {
   assert.equal(await code(), 'from machine import Pin, ADC')
   const pin = importBlock.getByText('Pin', {exact:true})
   const adc = importBlock.getByText('ADC', {exact:true})
-  assert.ok((await adc.boundingBox()).y > (await pin.boundingBox()).y)
+  const sameRow=async(left,right)=>{
+    const a=await left.boundingBox(),b=await right.boundingBox()
+    assert.ok(Math.abs(a.y-b.y)<2 && b.x>a.x+a.width)
+  }
+  await sameRow(pin,adc)
+  await importBlock.locator('image').last().click()
+  await wait()
+  await sameRow(adc,importBlock.getByText('PWM',{exact:true}))
+  assert.equal(await code(),'from machine import Pin, ADC, PWM')
+  await p.keyboard.press('Control+z')
+  await wait()
+  await sameRow(pin,adc)
   await adc.click()
   const menu = p.locator('.blocklyMenuItem')
   assert.deepEqual((await menu.allTextContents()).map(text => text.trim()),

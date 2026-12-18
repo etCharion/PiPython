@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Account, Change, Cloud, Entry } from './cloud'
 import { example, kinds, type Project } from './model'
-import { choices, partTypes, byName } from './ProjectChoices'
+import { choices, partTypes, byName, partIds, partLabels } from './ProjectChoices'
 import './cloud.css'
 
 const enabled = Boolean(import.meta.env.VITE_FIREBASE_CONFIG ||
@@ -73,7 +73,7 @@ export function useCloud(p:Project, serialize:(name?:string)=>string, parse:(sou
     try { await task() } catch(e) { error(explain(e)) }
     finally { setPending(n=>n-1) }
   }
-  function save(action:Change='save',copy=false,title=p.name) {
+  function save(action:Change='save',copy=false,title=p.name,color=p.color) {
     if (!account) return true
     if (!api || !file || file!==current.current) return false
     let name=title
@@ -90,8 +90,8 @@ export function useCloud(p:Project, serialize:(name?:string)=>string, parse:(sou
     const target = copy ? {...blank(),description:file.description,tags:file.tags} : file
     const {description,tags} = target
     const before = file.edits
-    const source = serialize(name)
-    const info = {name,description,tags,...(p.color?{color:p.color}:{})}
+    const source = color===p.color?serialize(name):JSON.stringify({...JSON.parse(serialize(name)),color})
+    const info = {name,description,tags,...(color?{color}:{})}
     message('')
     setPending(n=>n+1)
     queue.current=queue.current.then(async()=>{
@@ -143,13 +143,15 @@ export function useCloud(p:Project, serialize:(name?:string)=>string, parse:(sou
       save()
     }
   },[file])
-  function create() {
+  function create(){if(account)show("Nový projekt");else start()}
+  function start(title?:string,color?:string) {
     const next=example(6)
     if(account) {
-      const name=prompt('Název nového projektu')?.trim()
+      const name=title?.trim()
       if (!name) return
       if(name.length>150) return alert('Název může mít nejvýše 150 znaků.')
       next.name=name
+      next.color=color
     }
     if(replace(next) && account) {
       dirty.current=true
@@ -163,7 +165,7 @@ export function useCloud(p:Project, serialize:(name?:string)=>string, parse:(sou
     await api.change(account.uid,crypto.randomUUID(),0,'save',{name:project.name,description:'',tags:'',...(project.color?{color:project.color}:{})},JSON.stringify(project))
     bump(n=>n+1)
   }
-  return {create,copyShared,show,refreshList:()=>bump(n=>n+1),enabled,api,account,failure,status,pending,link,file,refresh,reset,edited,save,
+  return {create,start,copyShared,show,refreshList:()=>bump(n=>n+1),enabled,api,account,failure,status,pending,link,file,refresh,reset,edited,save,
     change,perform,load,dismiss,logout:async()=>{
       if (replace(example(0))) await api?.logout()
     }}
@@ -188,11 +190,19 @@ export function CloudButton({state:s}:{state:State}) {
 }
 
 export const projectColors=['#ffffff','#fce5ea','#e2f5ee','#e3efff','#efe7fc','#f9e6d9','#e8edf1']
+function Colors({color,recolor}:{color?:string,recolor:(v:string)=>void}){
+  return (<div className="projectColors" role="group" aria-label="Barva projektu">
+          Barva projektu
+          {projectColors.map((v,i)=><button key={v} title={['Bílá','Růžová','Zelená','Modrá','Fialová','Broskvová','Šedá'][i]}
+            aria-pressed={(color||projectColors[0])===v} style={{background:v}} onClick={()=>recolor(v)}/>)}
+        </div>)
+}
 type Props={color?:string,recolor:(color:string)=>void,state:State,name:string,rename:(v:string)=>void,dialog:string,
   downloadProject:()=>void,python:()=>void,upload:()=>void,onOpen:(p:Project)=>void}
 type Bookmark=Awaited<ReturnType<Cloud['inbox']>>[number]
 export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadProject,python,upload,onOpen}:Props) {
   const {account,api,file,link,pending}=s
+  const [title,setTitle]=useState(''), [tint,setTint]=useState(projectColors[0])
   const [entries,setEntries]=useState<Entry[]>()
   const [inbox,setInbox]=useState<Bookmark[]>([])
   const [last,setLast]=useState('')
@@ -206,11 +216,25 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
   const [copied,mark]=useState('')
   const welcome=dialog==='Jak chceš pokračovat?'
   useEffect(()=>{
-    if (!api || !account || dialog==='Účet') return
+    if (!api || !account || dialog==='Účet'||dialog==='Nový projekt') return
     let stale=false
     failed('')
     const fail=(e:unknown)=>{if(!stale) failed(explain(e))}
-    api.list(account.uid).then(data=>{if(!stale)setEntries(data)}).catch(fail)
+    api.list(account.uid).then(async data=>{
+      if(stale)return
+      setEntries(data)
+      if(welcome)return
+      // Older project headers have no part index until their next save.
+      for(const entry of data){
+        if(stale)return
+        if(entry.parts)continue
+        try{
+          const {source}=await api.read(account.uid,entry.id)
+          const parts=partIds(JSON.parse(source))
+          if(!stale)setEntries(list=>list?.map(e=>e.id===entry.id?{...e,parts}:e))
+        }catch(e){fail(e)}
+      }
+    }).catch(fail)
     if(welcome) api.last(account.uid).then(id=>{if(!stale)setLast(id||'')}).catch(fail)
     else api.inbox(account.uid).then(data=>{if(!stale)setInbox(data)}).catch(fail)
     return ()=>{stale=true}
@@ -240,10 +264,11 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
     if(e.id===file.id && action==='delete') {s.save('delete');return}
     if(e.id===file.id && action==='edit') {
       rename(e.name)
+      recolor(e.color||projectColors[0])
       s.change('description',e.description)
       s.change('tags',e.tags)
       edit(undefined)
-      s.save('save',false,e.name)
+      s.save('save',false,e.name,e.color)
       return
     }
     void s.perform(async()=>{
@@ -253,7 +278,7 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
         const {source}=await api.read(account.uid,e.id)
         const title=copy?('Kopie · '+e.name).slice(0,150):e.name
         await api.change(account.uid,copy?crypto.randomUUID():e.id,copy?0:e.revision,'save',
-          {name:title,description:e.description,tags:e.tags,...(e.color?{color:e.color}:{})},JSON.stringify({...JSON.parse(source),name:title}))
+          {name:title,description:e.description,tags:e.tags,...(e.color?{color:e.color}:{})},JSON.stringify({...JSON.parse(source),name:title,color:e.color}))
       }
       edit(undefined)
       s.refreshList()
@@ -261,6 +286,11 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
   }
   const alert=s.failure || listError
   const warning=alert && <p role="alert">{alert}</p>
+  if(dialog==='Nový projekt')return <div className="cloud">
+    <label>Název nového projektu<input autoFocus maxLength={150} value={title} onChange={e=>setTitle(e.target.value)}/></label>
+    <Colors color={tint} recolor={setTint}/>
+    <button className="primary" disabled={!title.trim()} onClick={()=>s.start(title,tint)}>Vytvořit projekt</button>
+  </div>
   if(dialog==='Účet') return <div className="cloud">{warning}<p>{account?.email}</p>
     <button disabled={!!pending} onClick={()=>s.perform(s.logout)}>Odhlásit se</button></div>
   const recent=entries?.find(e=>e.id===last)
@@ -281,20 +311,23 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
   </div>
   const url=location.origin+location.pathname+'#projekt='+file?.share
   const matches=(...fields:string[])=>fields.join(' ').toLowerCase().includes(query.trim().toLowerCase())
-  const tags=[...new Set([...choices.flatMap(c=>c.tags),...(entries||[]).flatMap(e=>tagsOf(e.tags))])].sort(byName)
-  const own=account && !part && (tab==='Vše'||tab==='Vlastní')
+  const manual=(tags:string)=>tagsOf(tags).filter(t=>!partTypes.some(id=>byName(kinds[id][0],t)===0))
+  const tags=[...new Set([...choices.flatMap(c=>c.tags),...(entries||[]).flatMap(e=>manual(e.tags))])].sort(byName)
+  const own=account && (tab==='Vše'||tab==='Vlastní')
   const received=account && !part && !tag && (tab==='Vše'||tab==='Sdílené')
   const examples=tab==='Vše'||tab==='Ukázkové'
   const cards=[
-    ...(own?entries||[]:[]).filter(e=>(!tag||tagsOf(e.tags).includes(tag))&&matches(e.name,e.description,e.tags)).map(e=>({
-      name:e.name,updated:e.updated.toMillis(),created:e.created.toMillis(),tags:tagsOf(e.tags),
-      view:<article key={e.id} style={{background:e.color}}>
+    ...(own?entries||[]:[]).filter(e=>(!tag||manual(e.tags).includes(tag))&&
+      (!part||(part==='none'?e.parts?.length===0:e.parts?.includes(part)))&&
+      matches(e.name,e.description,e.tags,...partLabels(e.parts||[]))).map(e=>({
+      name:e.name,updated:e.updated.toMillis(),created:e.created.toMillis(),tags:manual(e.tags),
+      view:<article className="ownProject" key={e.id} style={{background:e.color||"#e3efff"}}>
         <button className="tile" disabled={!!pending} onClick={()=>open(e.id)}>
-          <strong>{e.name}</strong><small>{file?.id===e.id?'Otevřený · ':''}{e.share?'Sdílíš · ':''}{format.format(e.updated.toDate())}</small>
-          {e.description && <small>{e.description}</small>}<div>{tagsOf(e.tags).map((t,i)=><span key={i}>{t}</span>)}</div>
+          <strong className="exampleTitle">{e.name}</strong>{e.description && <small>{e.description}</small>}<small className="updated">{file?.id===e.id?'Otevřený · ':''}{e.share?'Sdílíš · ':''}{format.format(e.updated.toDate())}</small>
+          <div>{[...manual(e.tags),...partLabels(e.parts||[])].map((t,i)=><span key={i}>{t}</span>)}</div>
         </button>
         <div className="actions">
-          <button aria-label={'Upravit '+e.name} title="Upravit název, popis a štítky" onClick={()=>edit(file?.id===e.id?{...e,name,tags:file.tags,description:file.description}:e)}>✎</button>
+          <button aria-label={'Upravit '+e.name} title="Upravit název, popis a štítky" onClick={()=>edit(file?.id===e.id?{...e,name,color,tags:file.tags,description:file.description}:e)}>✎</button>
           <button disabled={!!pending} onClick={()=>manage(e,'copy')}>Duplikovat</button>
           <button disabled={!!pending} className="danger" onClick={()=>manage(e,'delete')}>Smazat</button>
         </div>
@@ -313,12 +346,12 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
         <button disabled={!!pending} onClick={()=>s.perform(async()=>{await api!.remove(account!.uid,e.id);s.refreshList()})}>Odebrat</button></div>
       </article>
     })),
-    ...(examples?choices:[]).filter(c=>(!tag||c.tags.includes(tag)) && matches(c.name,c.goal,...c.tags) &&
+    ...(examples?choices:[]).filter(c=>(!tag||c.tags.includes(tag)) && matches(c.name,c.goal,...c.tags,...partLabels(c.parts)) &&
       (part==='none'?!c.parts.length:!part||c.parts.includes(part))).map(c=>({
       name:c.name,updated:0,created:0,tags:c.tags,
       view:<button className="tile lesson" key={c.index} aria-label={c.name} onClick={()=>onOpen(example(c.index))}>
         <strong className="exampleTitle">{c.name}</strong><small><span className="difficulty">{c.level}</span> {c.goal}</small>
-        <div>{c.tags.slice(1).map(t=><span key={t}>{t}</span>)}</div>
+        <div>{partLabels(c.parts).map(t=><span key={t}>{t}</span>)}</div>
       </button>
     }))
   ].sort((a,b)=>sort==='name'?byName(a.name,b.name):sort==='tags'?byName(a.tags.join(),b.tags.join()):
@@ -329,12 +362,8 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
       <img className="photo" src="./pie.jpg" width={1408} height={768} alt="Malinový koláč s deskou Raspberry Pi Pico uprostřed"/>
       <div>
         <div className="nameRow"><button className="blankProject" onClick={s.create}>{account?'＋ Nový projekt':'Prázdný projekt'}</button>
-          <input aria-label="Název projektu" value={name} maxLength={150} onChange={e=>rename(e.target.value)}/></div>
-        <div className="projectColors" role="group" aria-label="Barva projektu">
-          Barva projektu
-          {projectColors.map((v,i)=><button key={v} title={['Bílá','Růžová','Zelená','Modrá','Fialová','Broskvová','Šedá'][i]}
-            aria-pressed={(color||projectColors[0])===v} style={{background:v}} onClick={()=>recolor(v)}/>)}
-        </div>
+          <div className="currentTitle"><small>Otevřený projekt</small><strong>{name}</strong></div></div>
+
         {account && file && <>
           <button className="primary" disabled={!!pending} onClick={()=>s.save()}>Uložit online</button>
           <button disabled={!!pending} onClick={()=>{
@@ -347,11 +376,15 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
         <p>{account?'Při spuštění se projekt uloží online. Do kódu nepiš hesla.':'Bez účtu si před zavřením stáhni celý projekt včetně zapojení.'}</p>
       </div>
     </div>
-    {account && file && <>
-      <details><summary>Popis a štítky projektu</summary>
+    <details><summary>Upravit otevřený projekt</summary>
+      <label>Název projektu<input value={name} maxLength={150} onChange={e=>rename(e.target.value)}/></label>
+      <Colors color={color} recolor={recolor}/>
+      {account && file && <>
         <label>Popis<textarea rows={2} maxLength={1500} value={file.description} onChange={e=>s.change('description',e.target.value)}/></label>
-        <label>Štítky oddělené čárkou<input placeholder="LED, 1. ročník, smyčky" maxLength={500} value={file.tags} onChange={e=>s.change('tags',e.target.value)}/></label>
-      </details>
+        <label>Štítky oddělené čárkou · součástky se doplní automaticky<input placeholder="1. ročník, smyčky" maxLength={500} value={file.tags} onChange={e=>s.change('tags',e.target.value)}/></label>
+      </>}
+    </details>
+    {account && file && <>
       {file.share && <aside>Odkaz předává verzi z okamžiku sdílení.
         <input readOnly aria-label="Odkaz na kopii" value={url} onFocus={e=>e.target.select()}/>
         <button onClick={()=>s.perform(async()=>{await navigator.clipboard.writeText(url);mark(url)})}>{copied===url?'Zkopírováno':'Kopírovat odkaz'}</button>
@@ -364,6 +397,7 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
     </>}
     {editing && <fieldset disabled={!!pending} ref={el=>{el?.scrollIntoView({block:'nearest'})}}>
       <label>Upravit název<input value={editing.name} maxLength={150} onChange={e=>edit({...editing,name:e.target.value})}/></label>
+      <Colors color={editing.color} recolor={v=>edit({...editing,color:v})}/>
       <label>Upravit popis<textarea value={editing.description} maxLength={1500} onChange={e=>edit({...editing,description:e.target.value})}/></label>
       <label>Upravit štítky<input value={editing.tags} maxLength={500} onChange={e=>edit({...editing,tags:e.target.value})}/></label>
       <button className="primary" disabled={!editing.name.trim()} onClick={()=>manage(editing,'edit')}>Uložit změny</button>
@@ -371,10 +405,10 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
     </fieldset>}
     <div className="projectFilters">
       <label>Hledat<input type="search" placeholder="Název, popis…" value={query} onChange={e=>search(e.target.value)}/></label>
-      {tab!=='Sdílené' && <label>Štítek<select aria-label="Štítek" value={tag} onChange={e=>filter(e.target.value)}><option value="">Všechny štítky</option>
+      {tab!=='Sdílené' && <label>Štítky<select aria-label="Štítek" value={tag} onChange={e=>filter(e.target.value)}><option value="">Štítky</option>
         {tags.map(t=><option key={t}>{t}</option>)}</select></label>}
-      {examples && <label>Součástka v ukázce<select value={part} onChange={e=>setPart(e.target.value)}>
-        <option value="">Všechny ukázky</option><option value="none">Bez součástek</option>
+      {tab!=='Sdílené' && <label>Součástka<select aria-label="Součástka" value={part} onChange={e=>setPart(e.target.value)}>
+        <option value="">Všechny součástky</option><option value="none">Bez součástek</option>
         {partTypes.map(t=><option key={t} value={t}>{kinds[t][0]}</option>)}</select></label>}
       <label>Řadit<select aria-label="Řadit" value={sort} onChange={e=>order(e.target.value)}>
         {examples && <option value="difficulty">Od nejjednodušších</option>}

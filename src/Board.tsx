@@ -1,3 +1,4 @@
+import { WiringGuide } from './WiringGuide'
 import { Catalog } from './Catalog'
 import { PartArt } from './PartArt'
 import { adjustable, modes, type Mode } from './simulation'
@@ -63,6 +64,15 @@ export function Board({
   const first=boards<=5?0:Math.min(windowRange[0],boards-1)
   const end=boards<=5?boards:Math.min(windowRange[1],boards)
   const indices=Array.from({length:Math.max(0,end-first)},(_,i)=>i+first)
+  const groups = new Map<number,typeof analysis.links>()
+  for(const link of analysis.links){
+    const index=boardIndex(link.p.pins[0])
+    if(!groups.has(index))groups.set(index,[])
+    groups.get(index)!.push(link)
+  }
+  // Imported projects can have very large stretches of empty boards.
+  const listedBoards=boards<=100?Array.from({length:boards},(_,i)=>i)
+    :[...new Set([0,...indices,...groups.keys(),boards-1])].sort((a,b)=>a-b)
   const contacts=[...pins,...indices.flatMap(i=>holes.map(h=>onBoard(i,h)))]
   const [turns,rotate]=useState(0)
   const turning=useRef<{id:string,x:number,y:number,value:number}|null>(null)
@@ -72,6 +82,7 @@ export function Board({
   }
   useEffect(()=>{if(active)choose('wire');popup(null);show('')},[active])
 
+  const [help,guide]=useState(''), [selectedId,selectPart]=useState('')
   const [tool, t] = useState('wire'),
     [picked, pick] = useState<string[]>([]),
     [color, paint] = useState('#2683d5'),
@@ -164,7 +175,7 @@ export function Board({
     rotate(0)
     setReversed(false)
     setNotice('')
-    highlightWire(null)
+    highlightWire(null); selectPart('')
     hoverPart('')
   }
 
@@ -175,7 +186,7 @@ export function Board({
       if (remaining.length !== parts.length) change({ ...circuit, parts: remaining, wires })
       return
     }
-    highlightWire(null)
+    highlightWire(null); selectPart('')
     if (!picked.length) {
       pick([id])
       return
@@ -185,7 +196,10 @@ export function Board({
   }
 
   function selectWire(wire: Wire) {
+    if(active||placing)return
+    if(tool==='erase')return change({...circuit,wires:wires.filter(w=>w!==wire)})
     pick([])
+    selectPart('')
     highlightWire(wire)
     if (wireList.current) wireList.current.open = true
   }
@@ -343,9 +357,18 @@ export function Board({
   const selected = analysis.links.find((l) => l.p.id === menu?.id)
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if(e.key==='Delete' && !active && !placing && !help && (selectedWire || selectedId) &&
+        !(e.target as Element)?.closest?.('input,textarea,select,[contenteditable],dialog') && !document.querySelector('dialog[open],.modal')) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        if(selectedWire)change({...circuit,wires:wires.filter(w=>w!==selectedWire)})
+        else if(parts.some(p=>p.id===selectedId))change({...circuit,parts:parts.filter(p=>p.id!==selectedId)})
+        choose('wire')
         popup(null)
-        highlightWire(null)
+      }
+      if (e.key === 'Escape' && !help) {
+        popup(null)
+        highlightWire(null); selectPart('')
         pick([])
         if (placing) {
           drag.current = null
@@ -353,9 +376,16 @@ export function Board({
         }
       }
     }
-    window.addEventListener('keydown', esc)
-    return () => window.removeEventListener('keydown', esc)
-  }, [placing])
+    window.addEventListener('keydown', esc,true)
+    function outside(e:Event){
+      if(!(e.target as Element).closest('.board :is([data-part],.schematicWire,.part,.partMenu,.wireList,.tools)')){
+        selectPart('')
+        highlightWire(null)
+      }
+    }
+    window.addEventListener('pointerdown',outside,true)
+    return () => {window.removeEventListener('keydown', esc,true);window.removeEventListener('pointerdown',outside,true)}
+  })
   function setSensor(id: string, patch: Partial<Circuit['parts'][number]>) {
     change({ ...circuit, wires, parts: parts.map(p => p.id === id ? {...p, ...patch} : p) })
   }
@@ -369,14 +399,14 @@ export function Board({
     return (
     <div className={sensors[p.type] ? 'sensorPanel' : ''} key={p.id}
       onPointerEnter={() => hoverPart(p.id)} onPointerLeave={() => hoverPart('')}>
-    <div className="part">
+    <div className="part" data-picked={selectedId===p.id} onPointerDown={e=>{if(!active&&!placing&&!(e.target as Element).closest("button,input,select")){highlightWire(null);selectPart(p.id)}}}>
       <i
         style={{ background: !valid ? '#e89437' : p.type === 'rgb' ? 'rgb('+rgb(gpio)+')' : p.type === 'led' ? ledColor(level) : '#0e9384' }}
       />
       <span>
         {p.label || sensors[p.type]?.model || kinds[p.type][0]} <small>{sensors[p.type]
           ? valid ? 'SDA ' + gpio[2] + ' · SCL ' + gpio[3] : 'Zkontroluj zapojení'
-          : p.type==='pump' ? 'přes MOSFET' : dip.includes(p.type) ? valid ? 'zapojeno' : 'zkontroluj' : pin >= 0 ? 'GP' + pin : p.pins.join('–')}</small>
+          : p.type==='pump' ? !valid?'Zkontroluj zapojení':ledIntensity(out[pin],false)?'Čerpá':'Stojí' : dip.includes(p.type) ? valid ? 'zapojeno' : 'zkontroluj' : pin >= 0 ? 'GP' + pin : p.pins.join('–')}</small>
       </span>
       {p.type === 'led' && valid && <output className="ledPercent" aria-label="Jas LED" title="Jas LED" aria-live="off">
         {Math.round(level * 100)} %
@@ -425,6 +455,7 @@ export function Board({
           {p.value ? 'Stisknuto' : 'Podržet'}
         </button>
       )}
+      {valid&&['relay','switchDC'].includes(p.type)&&<small>{ledIntensity(out[pin],false)?'sepnuto':'rozepnuto'}</small>}
       {p.type === 'buzz' && <small>{out[pin]?.duty ? out[pin].hz + ' Hz' : 'Ticho'}</small>}
       {!active && <> <button
         title="Přepojit"
@@ -484,11 +515,12 @@ export function Board({
           }else choose(id)
         }}/>
         <button className="wireTool" aria-pressed={tool==='wire'} onClick={()=>choose('wire')}>╱ Vodič</button>
-        <button title="Odebrat součástku" aria-pressed={tool==='erase'} className="wireTool" onClick={()=>choose(tool==='erase'?'wire':'erase')}>⌫</button>
-        {['#2683d5', '#e34d50', '#000000', '#ff0000', '#14a66f', '#eb9330'].map((c) => (
+        <button title="Odebrat součástku nebo vodič (Del)" aria-pressed={tool==='erase'} className="wireTool" onClick={()=>choose(tool==='erase'?'wire':'erase')}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
+        {['#2683d5', '#000000', '#ff0000', '#14a66f', '#eb9330', '#f4cc00', '#803bc1', '#ed54ac', '#84909b', '#80bf16', '#884819'].map((c) => (
           <button
             key={c}
             aria-label={'Barva ' + c}
+            aria-pressed={(selectedWire?.color??color)===c}
             onClick={() => {
               if(!selectedWire)return paint(c)
               const updated={...selectedWire,color:c}
@@ -499,9 +531,7 @@ export function Board({
           />
         ))}
         </>}
-        {!active&&boards>1&&<button className="removeBoard" title="Odebrat poslední prázdné pole"
-          disabled={parts.some(p=>p.pins.some(id=>boardIndex(id)===boards-1))||wires.some(w=>[w.a,w.b].some(id=>boardIndex(id)===boards-1))}
-          onClick={()=>{choose('wire');change({...circuit,boards:boards-1})}}>− Pole {boards}</button>}
+
         <div className="boardZoom" role="group" aria-label="Měřítko zapojení">
           <button
             type="button"
@@ -542,9 +572,9 @@ export function Board({
         </> : labelledPart ? pinGuide[labelledPart.p.type] || 'VCC na 3V3 · GND na zem · SDA a SCL na stejnou sběrnici I²C'
           : picoPinName(hover) ? pinTooltip(hover)
           : selectedWire
-          ? 'Změň barvu vodiče nahoře nebo ho odeber v seznamu.'
+          ? 'Změň barvu nahoře nebo smaž vodič klávesou Del.'
           : tool === 'erase'
-          ? 'Klikni na součástku k odebrání'
+          ? 'Klikni na součástku nebo vodič k odebrání.'
           : picked.length ? 'Vyber konec vodiče' : parts.some(p=>p.type==='pump') ? 'Motor napájej mimo pole z vlastního zdroje, nikdy z Pica. Před spuštěním ho ponoř.' : 'Propoj dva vývody kliknutím'}{' '}
         <b>{placing ? '' : picoPinName(hover) || labelledPart ? '' : hover}</b>
         {!!picked.length && <button onClick={() => pick([])}>Zrušit</button>}
@@ -688,7 +718,7 @@ export function Board({
               return (
                 <g
                   key={p.id}
-                  data-part={p.type}
+                  data-part={p.type} data-picked={p.id===selectedId} aria-label={"V poli · "+kinds[p.type][0]}
                   data-led-brightness={p.type === 'led' ? Math.round(level * 100) : undefined}
                   pointerEvents={placing ? 'none' : 'visiblePainted'}
                   style={{ cursor: active ? adjustable(p.type)?'pointer':'default' : tool === 'erase' ? 'pointer' : 'grab', touchAction:'none' }}
@@ -696,7 +726,7 @@ export function Board({
                   onPointerEnter={() => hoverPart(p.id)}
                   onPointerLeave={() => hoverPart('')}
                   onPointerDown={e=>{
-                    if(!active){if(p.type!=='button'&&tool!=='erase')beginDrag(e,p.type,p);return}
+                    if(!active){highlightWire(null);selectPart(p.id);if(p.type!=='button'&&tool!=='erase')beginDrag(e,p.type,p);return}
                     if(e.button!==0||!adjustable(p.type)||p.type==='button')return
                     if(['pot','ldr','light','sound'].includes(p.type)){
                       turning.current={id:p.id,x:e.clientX,y:e.clientY,value:p.value}
@@ -719,7 +749,7 @@ export function Board({
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault()
-                    if(active||placing)return
+                    if(placing)return
                     popup({
                       id: p.id,
                       x: Math.min(innerWidth - 360, e.clientX),
@@ -734,7 +764,7 @@ export function Board({
                       stroke={['#cd3b45','#33465f','#137768','#6251aa'][i]} strokeWidth="2.5">
                       {!active&&<title>{busPins[i]} · {id}</title>}</line>
                       : <line key={i} x1={px} y1={py}
-                        x2={adapters[p.type] ? px : p.type === 'pot' ? a + Math.min(7, Math.max(-7, px - a)) : a}
+                        x2={adapters[p.type] ? dip.includes(p.type)?px:a+(i-(p.pins.length-1)/2)*10 : p.type === 'pot' ? a + Math.min(7, Math.max(-7, px - a)) : a}
                         y2={b} stroke="#65707e" strokeWidth="3">
                         {!active&&<title>{componentPinLabel(p.type, i, names[i])} · {id}</title>}
                       </line>
@@ -752,7 +782,7 @@ export function Board({
                       </g>
                     ) : spec ? (
                       <g textAnchor="middle" fill="white" fontWeight="bold" pointerEvents="none">
-                        <rect data-part-body="" x="-32" y="-21" width="64" height="42" rx="4" fill={valid?'#08745e':'#f24b40'} pointerEvents={placing?'none':'all'}/>
+                        <rect data-part-body="" x="-32" y="-21" width="64" height="42" rx="4" fill="transparent" stroke={valid?"none":"#ef922c"} pointerEvents={placing?'none':'all'}/>
                         <svg x="-39" y="-25" width="78" height="50"><PartArt type={p.type}/></svg>
                       </g>
                     ) : p.type === 'tm' ? (
@@ -810,6 +840,7 @@ export function Board({
                       <>
                         <circle data-part-body="" r="15" fill="#192738" stroke="#fff" strokeWidth="2" />
                         <circle r="11" fill="#344459" stroke="#576678" pointerEvents="none" />
+                        {active&&valid&&out[pin]?.duty>0&&<circle r="17" fill="none" stroke="#08745e" strokeWidth="2"><animate attributeName="r" values="15;23" dur=".45s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur=".45s" repeatCount="indefinite"/></circle>}
                         <circle r="3.5" fill="#111a24" stroke="#a0aebb" pointerEvents="none" />
                       </>
                     ) : p.type === 'rgb' ? (
@@ -860,7 +891,15 @@ export function Board({
           <button aria-label={automatic?"Pozastavit změny":"Spustit změny"} disabled={!active} aria-pressed={automatic} onClick={()=>toggleAuto(!automatic)}>{automatic?'Ⅱ Pozastavit změny':'▶ Spustit změny'}</button>
           <select aria-label="Nastavit všem vstupům" value="" onChange={e=>setMode(e.target.value as Mode)}><option value="" disabled>Nastavit všem…</option>{options}</select>
         </div>}
-        {analysis.links.map(controls)}
+        {listedBoards.map(i=><section className="boardGroup" key={i}>
+          <div className="boardHeading">Breadboard · Pole {i+1}
+            {!active&&boards>1&&i===boards-1&&<button className="removeBoard" title="Odebrat poslední prázdné pole"
+              disabled={parts.some(p=>p.pins.some(id=>boardIndex(id)===i))||wires.some(w=>[w.a,w.b].some(id=>boardIndex(id)===i))}
+              onClick={()=>{choose('wire');change({...circuit,boards:boards-1})}}>− Pole {boards}</button>}
+          </div>
+          {groups.get(i)?.map(controls)}
+        </section>)}
+        {help&&<WiringGuide type={help} close={()=>guide('')}/>}
         {menu && selected && (
           <div
             className="contextShade"
@@ -883,6 +922,7 @@ export function Board({
                 {kinds[selected.p.type][0]} {!active&&selected.p.pins.join(' → ')}
               </b>
               {!active&&guides[selected.p.type] && <p>{guides[selected.p.type]}</p>}
+              <button className="guideLink" onClick={()=>guide(selected.p.type)}>Jak zapojit součástku</button>
               {controls(selected)}
               {!active&&<label>
                 Popisek{' '}

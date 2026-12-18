@@ -1,11 +1,13 @@
 import {expect,it} from 'vitest'
 import * as B from 'blockly/core'
-import {analyze, kinds, net, type Circuit} from './model'
+import {analyze, example, kinds, net, type Circuit} from './model'
 import {placementAt, nearestHole, point} from './placement'
 import {initBlocks,palette,codeOf,symbols} from './values'
 import {compile,restore,syncImports} from './flow'
 import {tick} from './simulation'
 import {importedParts} from './Catalog'
+import {plans} from './WiringGuide'
+import {partIds,partLabels,choices} from './ProjectChoices'
 
 initBlocks()
 it('rozliší stejně označené otvory i lišty a přenese spoj mezi poli',()=>{
@@ -79,4 +81,29 @@ it('mění jen běžící hodnoty ve zvoleném rozsahu, zachová výchozí hodno
   expect(live['3'].value).toBe(300)
   expect(live['3'].readings?.air_temperature).toBe(-20)
   expect(circuit.parts[1].value).toBe(22)
+})
+
+it('má schéma každého vývodu a informaci o importu pro celý katalog',()=>{
+  for(const [id,[,pins]] of Object.entries(kinds)){
+    expect(plans[id]?.[0],id).toHaveLength(pins.length)
+    expect(plans[id][0].every(Boolean)).toBe(true)
+    expect(plans[id][1]).toMatch(/^(from |Bez importu)/)
+  }
+  expect(plans.board).toBeDefined()
+})
+it('odděluje štítky a osazené součástky bez duplicit',()=>{
+  const ids=partIds(example(2))
+  expect(ids.filter(id=>id==='led')).toHaveLength(1)
+  expect(choices.every(c=>!c.tags.some(t=>partLabels(c.parts).includes(t)))).toBe(true)
+})
+
+it('starší blok importu zobrazí všechny položky v jedné řadě',()=>{
+  const w=new B.Workspace()
+  const b=B.serialization.blocks.append({
+    type:'pi_import',inline:false,extraState:{members:['Pin','ADC','PWM']},
+    fields:{f0:'machine',f1:'Pin',member1:'ADC',member2:'PWM'}
+  },w)
+  expect(b.inputList).toHaveLength(1)
+  expect(codeOf(b)).toBe('from machine import Pin, ADC, PWM')
+  w.dispose()
 })

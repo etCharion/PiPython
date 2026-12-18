@@ -14,6 +14,16 @@ try {
   page.on('dialog', (d) => d.accept())
   page.on('requestfailed', (r) => console.log('failed', r.url(), r.failure()))
   page.setDefaultTimeout(8000)
+  // Tap the real Web Audio gain node without changing sound output or system volume.
+  await page.addInitScript(()=>{
+    const create=AudioContext.prototype.createGain
+    AudioContext.prototype.createGain=function(){
+      const gain=create.call(this)
+      window.toneMeter=this.createAnalyser()
+      gain.connect(window.toneMeter)
+      return gain
+    }
+  })
   await page.goto(process.argv[2] || 'http://127.0.0.1:4173/')
   // Exercise physical register decoding independently of the slider shortcuts.
   await page.evaluate(async () => {
@@ -313,16 +323,24 @@ assert d.distance() == 135
       if (name.startsWith('Grove · Ultrazvuk')) assert.match(await log(), /45 cm/)
       if (name.startsWith('PIR ·')) {
         await click('Pohyb')
-        await page.locator('[data-part=relay]').getByText('sepnuto',{exact:true}).waitFor()
+        await page.locator('[data-part=relay] [data-active=true]').waitFor()
+        await page.locator('.boardGroup').getByText('sepnuto',{exact:true}).waitFor()
       }
-      if (name.startsWith('Čerpadlo')) await page.locator('[data-part=pump]').getByText('čerpá').waitFor()
+      if (name.startsWith('Čerpadlo')) await page.locator('[data-part=pump] [data-rotor=true] animateTransform').waitFor({state:'attached'})
       if (name.startsWith('RGB LED')) {
         await page.locator('[data-rgb="255,128,0"]').waitFor()
         await page.locator('[data-rgb="0,128,255"]').waitFor()
       }
       if (name === 'Maják SOS') await page.locator('[data-part=led][data-led-brightness="100"]').first().waitFor()
       if (name === 'Světelný theremin') assert.match(await page.locator('.components').innerText(), /Hz/)
-      if (name === 'Jingle Bells') assert.match(await page.locator('.components').innerText(), /Hz/)
+      if (name === 'Jingle Bells') {
+        await page.locator('.components').filter({hasText:/Hz/}).waitFor()
+        await page.waitForFunction(()=>{
+          const samples=new Float32Array(512)
+          window.toneMeter?.getFloatTimeDomainData(samples)
+          return Math.max(...samples)>0.01
+        })
+      }
       if (name === 'Displej TM1637')
         assert.match(
           await page

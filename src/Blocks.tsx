@@ -7,7 +7,7 @@ import * as cs from 'blockly/msg/cs'
 import { useEffect, useRef, useState } from 'react'
 import { methods, sensors } from './sensors'
 import { defs, imports, matchLine } from './python'
-import { state, components, symbols, categories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
+import { named, state, components, symbols, categories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
 import { areaOf, compile, syncImports, join, links, captions, paint, refreshNames, restore, type Port } from './flow'
 import { setSection, removalOptions, restoreSlots, updateArguments } from './shapes'
 B.setLocale(cs as any)
@@ -31,7 +31,7 @@ function reveal(b: B.BlockSvg) {
     if (shiftX || shiftY) w.scroll(w.scrollX-shiftX,w.scrollY-shiftY)
   })
 }
-export function Blocks({ project, trace, toggleStop, change, select, line, tracing, path, follow, locate, version, visible }) {
+export function Blocks({ session, travel, project, trace, toggleStop, change, select, line, tracing, path, follow, locate, version, visible }) {
   const host = useRef<HTMLDivElement>(null),
     workspace = useRef<B.WorkspaceSvg | null>(null)
   const [group, setGroup] = useState(''),
@@ -56,6 +56,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
   const [pending, waiting] = useState(false),
     tools = useRef<Tools | null>(null)
   const lastJump = useRef(locate)
+  const viewport=useRef<{session:number,x:number,y:number,scale:number}|null>(null)
   const mapping = useRef<Record<number, string>>({})
   const latest = useRef({ change, select, trace, project, toggleStop, follow, tracing })
   latest.current = { change, select, trace, project, toggleStop, follow, tracing }
@@ -171,12 +172,25 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
     // scroll limits and shifts the socket away from the pointer.
     let pressed = false
     let deferred: B.BlockSvg | null | undefined
+    let gesture=0
+    let dropName: B.Field | undefined
     let dropSlot: B.BlockSvg | undefined
     function release(e: Event) {
       // Blockly checks the expression's connector. Also accept the pointer
       // itself over a blank, compatible socket on a small or zoomed workspace.
       if (pressed && e.type === 'pointerup' && w.isDragging()) {
         const {clientX:x,clientY:y} = e as PointerEvent
+        // Name fields stay editable and keep the layout v2 serialization.
+        for(const target of w.getAllBlocks(false)){
+          const id=kind(target)
+          if(!named.includes(id)&&!['range','rangeStep','for','pairs','global','increase'].includes(id))continue
+          for(const input of target.inputList)for(const field of input.fieldRow){
+            if(!(field instanceof B.FieldTextInput)||!field.name||
+              !(field.name==='f0'||/^var\d+$/.test(field.name)||field.name==='f1'&&['pairs','asyncClimate'].includes(id)))continue
+            const box=field.getSvgRoot()?.getBoundingClientRect()
+            if(box?.width&&x>=box.left-3&&x<=box.right+3&&y>=box.top-4&&y<=box.bottom+4)dropName=field
+          }
+        }
         dropSlot = w.getAllBlocks(false).find(b => {
           if (!b.isShadow() || !b.type.startsWith('pi_slot') || b.getFieldValue('v')?.trim()) return false
           const box = b.getSvgRoot().getBoundingClientRect()
@@ -245,7 +259,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
           lines: result.mapping,
           spatial: result.spatial,
           issues: result.issues,
-        },stops)
+        },stops,'blocks:'+gesture)
         if (current && !current.isDisposed()) mark(current)
       }
       draw()
@@ -281,6 +295,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
         for(let i=opts.length-1;i>=0;i--) {
           if (!opts[i].enabled || /^(Nápověda|Help)$/.test(String(opts[i].text))) opts.splice(i,1)
         }
+        const defaults=opts.splice(0)
         const items = [{text:'ⓘ  Nápověda k bloku', enabled:true, callback:()=>showHelp(info)}]
         if (!b.isInFlyout) {
           const n = Number(Object.keys(mapping.current).find(k=>mapping.current[k] === b.id))
@@ -290,8 +305,8 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
             items.push({text:set ? '◯  Odebrat bod zastavení' : '●  Přidat bod zastavení',enabled:true,callback:()=>toggleStop(n)})
           }
         }
-        opts.unshift(...items)
-        if (!b.isInFlyout) opts.splice(items.length, 0, ...removalOptions(b), ...importRemovalOptions(b))
+        opts.push(...items)
+        const remove:typeof defaults=b.isInFlyout?[]:[...removalOptions(b),...importRemovalOptions(b)]
         const shape = (b as any).shape
         if (!b.isInFlyout && shape?.op === 'call') {
           const fn = refreshNames(w).get(b.getFieldValue('name'))
@@ -302,14 +317,36 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
             })
           }
         }
-        if (b.outputConnection || b.isInFlyout || !b.nextConnection && kind(b)!=='main') return
-        const list: Port[] = kind(b) === 'if' ? ['next', 'yes', 'no'] : ['next']
-        for (const port of list)
-          opts.push({
-            text: (links(b)[port] ? 'Odpojit ' : 'Propojit → ') + captions[port],
-            enabled: true,
-            callback: () => connect(b, port),
-          })
+        if (!b.outputConnection && !b.isInFlyout && (b.nextConnection || kind(b)==='main')) {
+          const list: Port[] = kind(b) === 'if' ? ['next', 'yes', 'no'] : ['next']
+          for (const port of list)
+            opts.push({
+              text: (links(b)[port] ? 'Odpojit šipku' : 'Připojit další skupinu šipkou') + (port==='next'?' · po této skupině':port==='yes'?' · větev Ano':' · větev Ne'),
+              enabled: true,
+              callback: () => connect(b, port),
+            })
+        }
+        const deletion: typeof defaults=[]
+        for(const item of defaults){
+          const label=String(item.text)
+          if(/vnější vstupy|externí vstupy/i.test(label))item.text='Zobrazit vstupy pod sebou'
+          if(/vložené vstupy|vnitřní vstupy|inline vstupy|vstupy na řádku/i.test(label))item.text='Zobrazit vstupy vedle sebe'
+          if(label===cs.DELETE_BLOCK||/^Smazat \d+ blok/.test(label)){
+            item.text='Smazat blok i s jeho vstupy'
+            deletion.push(item)
+          }
+          else opts.push(item)
+        }
+        opts.push(...remove,...deletion)
+        for(const item of opts){
+          if(typeof item.text!=='string')continue
+          const label=document.createElement('span')
+          label.className='blockAction '+(deletion.includes(item)?'deleteAction':
+            item.text.includes('šipku')||item.text.includes('šipkou')?'linkAction':
+            remove.includes(item)?'removeAction':'')
+          label.textContent=item.text
+          item.text=label
+        }
       }
     }
     tools.current = {
@@ -359,6 +396,8 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
       generate()
     }
     function pointer(e: PointerEvent) {
+      gesture++
+      dropName=undefined
       dropSlot = undefined
       if (e.button === 0 && !source) pressed = true
       const el = (e.target as Element).closest('.blocklyDraggable[data-id]')
@@ -398,6 +437,11 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
     setGroup('')
     setQuery('')
     generate(false)
+    const saved=viewport.current
+    if(saved&&saved.session===session){
+      w.setScale(saved.scale)
+      w.scroll(saved.x,saved.y)
+    }
     const handle = (e: any) => {
       if (!live) return
       if (e.type === B.Events.VIEWPORT_CHANGE || e.element === 'section') {
@@ -420,6 +464,18 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
         } else {
           close()
           const block = w.getBlockById(e.blockId)
+          if(dropName && (block as any)?.shape?.op==='symbol' && !block?.getParent()){
+            B.Events.setGroup(e.group||true)
+            try{
+              const name=block!.getFieldValue('name')
+              // Assigning an existing name here must not rename references elsewhere.
+              B.Events.disable()
+              try { dropName.setValue(name) } finally { B.Events.enable() }
+              if(dropName.getValue()===name)block!.dispose(false)
+              generate()
+            } finally {B.Events.setGroup(false);dropName=undefined}
+            return
+          }
           const socket = dropSlot && !dropSlot.isDisposed() && dropSlot.outputConnection?.targetConnection
           if (block?.outputConnection && !block.getParent() && socket &&
             dropSlot?.getRootBlock() !== block && w.connectionChecker.canConnect(socket,block.outputConnection,false))
@@ -487,6 +543,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
       window.removeEventListener('pointercancel', release, true)
       window.removeEventListener('blur', release)
       window.removeEventListener('keydown', esc)
+      viewport.current={session,x:w.scrollX,y:w.scrollY,scale:w.scale}
       workspace.current = null
       tools.current = null
       areas.preview(null)
@@ -611,8 +668,8 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
         <button title={compact ? 'Zobrazit knihovnu bloků' : 'Skrýt knihovnu bloků'}
           onClick={()=>{tools.current?.open('','');compactSet(!compact)}}><Icon name="leftPanel"/></button>
         {[
-          ['↶', 'Zpět', () => workspace.current?.undo(false)],
-          ['↷', 'Znovu', () => workspace.current?.undo(true)],
+          ['↶', 'Zpět', () => travel(false)],
+          ['↷', 'Znovu', () => travel(true)],
           ['−', 'Oddálit', () => workspace.current?.zoomCenter(-1)],
           ['+', 'Přiblížit', () => workspace.current?.zoomCenter(1)],
           [<Icon name="expand"/>, 'Zobrazit vše', () => workspace.current?.zoomToFit()],

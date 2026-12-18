@@ -1,3 +1,4 @@
+import { route, rounded, type Box } from './routes'
 import { kit } from './kit'
 import * as B from 'blockly/core'
 import { defs, imports, matchLine, inspect } from './python'
@@ -524,17 +525,35 @@ export function paint(
       edge += 26
     }
   }
+  const obstacles:Box[]=[]
+  for(const block of w.getAllBlocks(false)){
+    if(kind(block)==='main'||!visible(block)||(block.outputConnection&&block.getParent()))continue
+    const {left,right,top,bottom}=block.getBoundingRectangleWithoutChildren()
+    const bodies=block.inputList.filter(input=>input.type===B.inputs.inputTypes.STATEMENT && input.isVisible())
+      .map(input=>input.connection?.targetBlock() as B.BlockSvg|null).filter((child):child is B.BlockSvg=>!!child)
+    // Keep the open side of a C-shaped block available for its children's ports.
+    let y=top
+    for(const child of bodies){
+      const bounds=child.getBoundingRectangle()
+      obstacles.push({left,right,top:y,bottom:bounds.top})
+      obstacles.push({left,right:bounds.left,top:bounds.top,bottom:bounds.bottom})
+      y=bounds.bottom
+    }
+    if(y<bottom)obstacles.push({left,right,top:y,bottom})
+  }
   const colors = { next: '#a11348', yes: '#06745a', no: '#be5713', functions: '#704894' }
+  const connections:Box[]=[]
+  const returns:(()=>void)[]=[]
   const arrow = (x: number, y: number, u: number, v: number, color: string, returning = false, clearance = 0, section?: string) => {
-    const bend = Math.max(42, Math.abs(x - u) * 0.35)
     const lane = Math.max(x, u, clearance) + 35
-    const radius = Math.min(12, Math.abs(y - v) / 2)
-    const dy = Math.sign(v - y) * radius
     const fromRight = returning || !!section
+    const points=route([x,y],[u,v],fromRight,lane,obstacles,returning?connections:[])
+    if(!returning)for(let i=1;i<points.length;i++){
+      const [a,b]=points[i-1],[c,d]=points[i]
+      connections.push({left:Math.min(a,c)-12,right:Math.max(a,c)+12,top:Math.min(b,d)-12,bottom:Math.max(b,d)+12})
+    }
     const shaft = svg('path', {
-      d: fromRight
-        ? `M${x} ${y} H${lane-radius} Q${lane} ${y} ${lane} ${y+dy} V${v-dy} Q${lane} ${v} ${lane-radius} ${v} H${u + 5}`
-        : `M${x} ${y} C${x + bend} ${y} ${u - bend} ${v} ${u - 5} ${v}`,
+      d: rounded(points),
       fill: 'none',
       stroke: color,
       'stroke-width': '2',
@@ -653,11 +672,13 @@ export function paint(
       if (seen.has(last) || !visible(last) || ['ret', 'break', 'continue'].includes(kind(last)))
         continue
       const end = last.getBoundingRectangleWithoutChildren()
-      const point = loop ? box.top + 28 : endY
-      arrow(end.right + 15, end.bottom - 9, box.right + (loop ? 0 : 17), point,
-        loop ? colors.yes : colors.next, true, (clearance.get(b) || 0) + (loop ? 44 : 0))
+      // Keep the incoming tip above the outgoing line and its + button.
+      const point = loop ? box.top + 28 : endY - 19
+      returns.push(()=>arrow(end.right + 15, end.bottom - 9, box.right + 3, point,
+        loop ? colors.yes : colors.next, true, Math.max(box.right,clearance.get(b) || 0) + (loop ? 44 : 0)))
     }
   }
+  for(const draw of returns)draw()
 }
 export function refreshNames(w: B.WorkspaceSvg) {
   const idx = symbols(w)

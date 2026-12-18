@@ -25,7 +25,8 @@ service cloud.firestore {
     match /users/{uid}/projects/{id} {
       allow read, delete: if owner(uid);
       function valid(data) {
-        return owner(uid) && data.keys().hasOnly(['name','description','tags','created','updated','revision','share','color'])
+        return owner(uid) && data.keys().hasOnly(['name','description','tags','created','updated','revision','share','color','parts'])
+          && (!('parts' in data) || (data.parts is list && data.parts.size() <= 100))
           && (!('color' in data) || data.color in ['#ffffff','#fce5ea','#e2f5ee','#e3efff','#efe7fc','#f9e6d9','#e8edf1'])
           && data.name is string && data.name.size() > 0 && data.name.size() <= 150
           && data.description is string && data.description.size() <= 1500

@@ -129,7 +129,7 @@ function App() {
         }
         const [osc, gain] = voices.current.get(part.id)!
         osc.frequency.value = Math.min(18000, Math.max(1, out[pin].hz || 440))
-        gain.gain.value = 0.055 * Math.sin((Math.PI * out[pin].duty) / 65535)
+        gain.gain.value = 0.085 * Math.sin((Math.PI * out[pin].duty) / 65535)
       }
   }, [out, analysis, active, paused])
   function stop(clear = true) {
@@ -235,11 +235,59 @@ function App() {
     const points = p.breakpoints || []
     setStops(points.includes(line) ? points.filter(n=>n!==line) : [...points,line])
   }
-  function modify(data: Partial<Project>) {
+  // Keep immutable program and circuit snapshots together. Metadata belongs to the library.
+  const history=useRef({past:[] as Project[], future:[] as Project[], current:p, group:'', time:0})
+  function travel(redo=false){
+    const h=history.current
+    const next=(redo?h.future:h.past).pop()
+    if(!next)return
+    const old=h.current
+    ;(redo?h.past:h.future).push(old)
+    h.group=''
+    if(worker.current||trace.count||failure)stop()
+    if(old.layout!==next.layout || old.code!==next.code){
+      select(undefined)
+      reload(n=>n+1)
+      if(!next.layout && inspect(next.code).errors.length)modeSet('Python')
+    }
+    h.current={...old,circuit:next.circuit,code:next.code,layout:next.layout,breakpoints:next.breakpoints}
+    cloud.edited()
+    dirty.current=true
+    set(h.current)
+  }
+  useEffect(()=>{
+    function shortcut(e:KeyboardEvent){
+      if(dialog||document.querySelector('dialog[open]')||!(e.ctrlKey||e.metaKey)||e.altKey||
+        (e.target as Element)?.closest?.('input,textarea,select,[contenteditable]:not(.cm-content)'))return
+      const key=e.key.toLowerCase()
+      if(key!=='z'&&key!=='y')return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      travel(key==='y'||e.shiftKey)
+    }
+    window.addEventListener('keydown',shortcut,true)
+    return ()=>window.removeEventListener('keydown',shortcut,true)
+  })
+  function modify(data: Partial<Project>,group='') {
+    const h=history.current
+    const prev=h.current
+    if(data.layout && prev.code===data.code && JSON.stringify(prev.layout)===JSON.stringify(data.layout)
+      && JSON.stringify(prev.breakpoints)===JSON.stringify(data.breakpoints))return
+    if(data.circuit||data.code!==undefined||data.breakpoints){
+      const now=performance.now()
+      if(!group||group!==h.group||now-h.time>550){
+        h.past.push(prev)
+        if(h.past.length>80)h.past.shift()
+      }
+      h.group=group
+      h.time=now
+      h.future=[]
+    }
+    h.current={...prev,...data}
     if (data.code !== undefined && data.code !== p.code && (worker.current || trace.count || failure)) stop()
     cloud.edited()
     dirty.current = true
-    set((prev) => ({ ...prev, ...data }))
+    set(h.current)
   }
   function text(code: string) {
     if (
@@ -252,7 +300,7 @@ function App() {
       set((prev) => ({ ...prev }))
       return
     }
-    modify({ code, layout: undefined, breakpoints: [] })
+    modify({ code, layout: undefined, breakpoints: [] },'python')
     if (!inspect(code).errors.length) reload((x) => x + 1)
   }
   function switchMode(m: string) {
@@ -269,6 +317,7 @@ function App() {
     stop()
     sessionSet((x) => x + 1)
     dirty.current = false
+    history.current={past:[],future:[],current:next,group:"",time:0}
     set(next)
     lastValid.current = next
     reload((x) => x + 1)
@@ -518,8 +567,9 @@ function App() {
               project={lastValid.current}
               trace={trace}
               toggleStop={toggleStop}
-              change={(code, layout, breakpoints) => {
-                if (!invalid || p.layout) modify({ code, layout, breakpoints })
+              session={session} travel={travel}
+              change={(code, layout, breakpoints, group) => {
+                if (!invalid || p.layout) modify({ code, layout, breakpoints },group)
               }}
               version={ver}
               select={select}
@@ -574,7 +624,7 @@ function App() {
                 if(!active) {
                   if(interactive && next.parts.some((x,i)=>x.type==='button'&&p.circuit.parts[i]?.value!==x.value))
                     set(prev=>({...prev,circuit:next}))
-                  else modify({circuit:next})
+                  else modify({circuit:next},interactive?'input:'+next.parts.find((part,i)=>part!==p.circuit.parts[i])?.id:'')
                   return
                 }
                 const updated={...live}
@@ -719,7 +769,7 @@ function App() {
                 dialog
               )}
             </h2>
-            {['Projekt','Jak chceš pokračovat?','Účet'].includes(dialog) ? (
+            {['Projekt','Nový projekt','Jak chceš pokračovat?','Účet'].includes(dialog) ? (
               <CloudPanel color={p.color} recolor={color=>modify({color})} state={cloud} name={p.name} rename={name=>modify({name})} dialog={dialog}
                 downloadProject={save} python={()=>download(p.name+'.py',p.code)} upload={()=>file.current?.click()} onOpen={replace}/>
             ) : (

@@ -172,6 +172,7 @@ function Artwork({type, value, on}: {type: string, value: number, on: boolean}) 
     case 'relay': return <Pcb title="GROVE RELAY" grove>
       <rect x="24" y="23" width="45" height="27" rx="2" fill={on ? '#407ba9' : '#174a79'} stroke="#629ad0"/>
       <Mark x={46} y={35} size={6}>RELAY</Mark><Mark x={46} y={43} size={5}>3V</Mark>
+      <path d="M34 47h22" stroke="white" strokeWidth="2" style={{transformOrigin:"34px 47px",transform:on?"rotate(0deg)":"rotate(-18deg)",transition:"transform .16s"}}/>
       <Terminal x={76} y={26}/>
     </Pcb>
     case 'ranger': return <Pcb title="ULTRASONIC V2" grove>
@@ -219,6 +220,11 @@ function Artwork({type, value, on}: {type: string, value: number, on: boolean}) 
       <circle cx="79" cy="43" r="15" fill="#aebcc7" stroke="#f3f9f8" strokeWidth="2"/>
       <path d="M78 42h35v10H80" fill="#e2eceb" stroke="#778aa0" strokeWidth="2"/>
       <path d="M108 43v8" stroke="#9aa9b5"/>
+      <g data-rotor={on} fill="#32647b">
+        {on&&<animateTransform attributeName="transform" type="rotate" from="0 79 43" to="360 79 43" dur=".65s" repeatCount="indefinite"/>}
+        {[0,120,240].map(a=><path key={a} transform={'rotate('+a+' 79 43)'} d="M79 43Q68 30 82 30L81 42Z"/>)}
+        <circle cx="79" cy="43" r="3"/>
+      </g>
     </>
     case 'usb': return <Pcb title="XFW-USB4" color="#22678c">
       <rect x="36" y="22" width="48" height="31" rx="3" fill="#bcc5c9" stroke="#f4f6f7"/>

@@ -8,7 +8,7 @@ Pro spuštění online verze použij [návod k Firebase krok za krokem](FIREBASE
 
 1. Zvol **+** pro čistou plochu. Pod logem nebo názvem projektu najdeš ukázky a otevření souboru z PC.
 2. Přetáhni příkaz do příslušné části. Program se vykonává shora dolů přes importy, připojení komponent, počáteční proměnné a definice funkcí až do **Program · main**. Znaménko u nadpisu část sbalí nebo rozbalí. Sbalení nemění běh programu. Kliknutí na blok ukáže jeho Python. Odpojené bloky zůstanou v projektu, ale nevykonají se.
-3. Do bílého pole napiš hodnotu nebo přetáhni výraz. V **Moje názvy** jsou pojmenované objekty. Tlačítko je vstup, pro zjištění jeho stavu použij value(). Výstupní pin lze přepínat pomocí toggle().
+3. Do bílého pole napiš hodnotu nebo přetáhni výraz. V **Moje názvy** jsou pojmenované objekty. Proměnnou můžeš přetáhnout i na jméno vlevo v přiřazení nebo do prvního pole bloku **zvyš o**. Tlačítko je vstup, pro zjištění jeho stavu použij value(). Výstupní pin lze přepínat pomocí toggle().
 4. V **Kontejnerech** vytvoř definici funkce, pojmenuj ji a přidej parametry oddělené čárkou. Do jejího těla přetáhni **vrať**. Na konci nabídky **Moje názvy** najdeš volání jako příkaz i jako hodnotu do jiného bloku. Zapoj definici do programu před použitím.
 5. Pro pokračování šipkou klikni na malinové **+** u konce skupiny a vyber první příkaz volné skupiny. Přerušovaná šipka ukazuje návrat z těla smyčky nebo větve. U podmínky lze stejným způsobem zapojit **Ano** a **Ne**. Po větvi následuje společné pokračování. Pro opakování použij smyčku.
 6. V zapojení otevři **＋ Součástka** a vyber dlaždici. Hledej podle označení nebo běžného názvu. Filtr **Jen podle importů** vždy ponechá pasivní součástky. Přetáhni štítek na pole nebo klikni na první otvor. Zelený náhled ukazuje rozteč a popisky všech vývodů. Červený vysvětlí kolizi, přesah nebo spojené vývody. Tlačítko patří mezi E a F. Pravým tlačítkem na poli nebo šipkou ↻ otoč náhled. Tlačítka a pouzdra přes střed pole se obracejí o 180°, ostatní díly po 90°. Esc ruší umístění. Osazenou součástku přesuň tažením za tělo nebo přes ↗ v seznamu. Vodiče zůstávají na původních otvorech. Pravým tlačítkem na těle součástky otevřeš její nastavení. Tlačítko můžeš držet přímo v zapojení. Ikony s postranním pruhem otevírají i zavírají levý a pravý panel.
@@ -19,13 +19,15 @@ Disketa po přihlášení ukládá online. Bez účtu stáhne celý projekt. ▶
 
 ## Větší zapojení a simulace
 
+Pravým tlačítkem na dílu v katalogu otevři schéma vývodů, potřebné další díly a importy. Po osazení zvol pravým tlačítkem **Jak zapojit součástku**. V seznamu najdeš díly pod polem, na kterém leží.
+
 V katalogu vyber **Breadboard**. Další pole přibude pod předchozí. Jeho řady i napájecí lišty jsou samostatné. Spoj je vodiči. Vodič začínající na GND je černý, na 3V3 červený. Při opačném směru platí zvolená barva. Klikni na hotový vodič a vyber novou barvu v liště.
 
 Během simulace táhni po potenciometru doprava či nahoru pro zvýšení hodnoty. Tlačítko podrž, pohybový senzor přepni kliknutím. Kliknutím na složitější čidlo otevři jeho posuvníky.
 
 V seznamu **Součástky** vyber pro každý vstup stálou hodnotu, postupné změny nebo zcela náhodné změny. **Nastavit všem** sjednotí režimy. **Spustit změny** je spustí společně. Při pozastavení změn program dál čte poslední hodnoty. Do projektu se uloží režimy a ruční nastavení, náhodné vzorky se neukládají.
 
-Okrové dlaždice v knihovně označují ukázky se štítkem obtížnosti. Barvu vlastního projektu vybereš pod jeho názvem.
+Okrové dlaždice v knihovně označují ukázky se štítkem obtížnosti. Název a barvu měníš v nabídce **Upravit otevřený projekt** nebo tužkou na kartě. Štítky popisují téma a obtížnost. Filtr součástek vychází z osazení uložených projektů i ukázek.
 
 ## Stmívač a zapojení
 
@@ -33,7 +35,7 @@ V nabídce projektů otevři **Stmívač · Potenciometr a LED**. Spusť simulac
 
 - Prostřední vývod potenciometru vede na GP26 (ADC0). Krajní jsou na 3V3 a GND. LED s předřadným rezistorem je mezi GP4 a GND. `read_u16()` i `duty_u16()` používají rozsah 0 až 65535, takže hodnotu můžeš předat přímo. Čekání 50 ms jen zpomaluje výpis. Procenta ukazují podíl času, kdy LED svítí. Skutečný vjem jasu se může lišit. [MicroPython pro RP2](https://docs.micropython.org/en/latest/rp2/quickref.html)
 - Najeď na součástku pro označení jednotlivých vývodů. Na pinu Pico se zobrazí jeho funkce. Pro externí analogové měření jsou na Pico W vyvedené GP26, GP27 a GP28. [Schéma Pico W](https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf) a [funkce GPIO](https://www.raspberrypi.com/documentation/pico-sdk/hardware.html)
-- Klikni na vodič v nákresu nebo na jeho barevný řádek v seznamu **Vodiče**. Zkontroluj zvýrazněnou trasu. Smažeš ji křížkem u příslušného řádku.
+- Klikni na vodič v nákresu nebo na jeho barevný řádek v seznamu **Vodiče**. Zkontroluj zvýrazněnou trasu. Součástku nebo vodič vyber kliknutím a smaž klávesou Del. Koš v liště zapne mazání kliknutím. Ctrl+Z (na Macu ⌘Z) vrací úpravy zapojení, bloků i Pythonu v pořadí změn. Ctrl+Shift+Z změnu zopakuje.
 
 ## První program krok za krokem
 
@@ -52,7 +54,7 @@ Krokování je pomůcka simulátoru. Při jednotlivých krocích přeskočí če
 ## Jak skládat bloky
 
 - Dole v nabídce bloků otevři **trychtýřem** výběr viditelných komponent. **Oko** automaticky skryje bloky, kterým v programu chybí importy nebo potřebné pojmenované objekty. Počítají se i automatické importy. Dalším kliknutím omezení vypneš. Oba filtry platí i při hledání a nemění program ani zapojení.
-- Příkazy najdeš také pod názvem komponenty. Fotorezistor a potenciometr sdílejí **ADC · analog**, stmívání LED i zvuk bzučáku používají **PWM · bzučák**. Na nákresu Pico poznáš zemní piny GND a AGND podle čtvercového rámečku.
+- Příkazy najdeš také pod názvem komponenty. Fotorezistor a potenciometr sdílejí **ADC · analog**, stmívání LED i zvuk bzučáku používají **PWM · pulzní řízení**. Na nákresu Pico poznáš zemní piny GND a AGND podle čtvercového rámečku.
 - V **Další Python** vlož `try` a přes **+ větev** přidej `except` pro zachycení chyby nebo `finally` pro úklid po skončení. Můžeš použít obě větve. Pravým tlačítkem na bloku větev odebereš. Její obsah zůstane vedle programu.
 
 - Do hledání zkus zadat „zvuk“, „světlo“, „teplota“ nebo „náklon“. Funguje i zápis bez diakritiky. Přes pravé tlačítko a **Nápověda k bloku** otevřeš vysvětlení s ukázkou Pythonu.
@@ -61,7 +63,7 @@ Krokování je pomůcka simulátoru. Při jednotlivých krocích přeskočí če
 - V **Podmínkách** najdeš `True`, `False` i porovnání. Vstup můžeš číst přímo z **Čtení komponent**. Nula v podmínce znamená nepravdu, jednička pravdu. U tlačítka s PULL_UP znamená stisk nulu.
 - V bloku **pokud** přidá horní bílé **+** další podmínku. Ve výběru změň „a zároveň“ na „nebo“. Spodní **+ větev** nabízí „jinak pokud“ a „jinak“. Stejné horní **+** najdeš u „dokud platí“.
 - **Kontejnery** obsahují proměnné, funkce, seznamy a slovníky. Vlož hodnoty do bílých políček, další položku nebo dvojici přidá **+**. V **Matematice** můžeš také náhodně vybrat položku z neprázdného seznamu nebo vlastních možností.
-- Šedá barva v nabídce upozorňuje na chybějící import. Po zapojení příkazu nebo definice součástky se potřebný import doplní v blocích i Pythonu. Po smazání příkazu zůstane. Výběr ADC nebo PWM doplní také Pin. Čtení ADC se při zapnutém oku objeví až po pojmenování analogového vstupu.
+- Šedá barva v nabídce upozorňuje na chybějící import. Po zapojení příkazu nebo definice součástky se potřebný import doplní v blocích i Pythonu. Po smazání příkazu zůstane. Výběr ADC nebo PWM doplní také Pin. Položky ze stejné knihovny leží v bloku vedle sebe. Přidej je tlačítkem + a jednotlivě odeber pravým tlačítkem. Čtení ADC se při zapnutém oku objeví až po pojmenování analogového vstupu.
 - V zapojení mění **−** a **+** velikost celého nákresu. Kliknutí na procenta obnoví 100 %. Funguje i Ctrl s kolečkem.
 - Ve **Wi-Fi** vytvoř stanici, zapni ji a připoj k síti. Před čtením adresy ověř `isconnected()`. Simulace používá virtuální stanici bez skutečné sítě. **Heslo zadané přímo do programu je čitelné i v exportu. Projekt s heslem nesdílej.**
 

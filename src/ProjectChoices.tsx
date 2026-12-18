@@ -36,9 +36,16 @@ export const choices = lessons.map(([index, level, goal]) => ({
   index,
   level: levels[level],
   goal,
-  tags: [...new Set([levels[level],...example(index).circuit.parts.map(({type})=>kinds[type][0])])],
+  tags: [levels[level]],
   name: titles[index],
   parts: example(index).circuit.parts.map(({ type }) => type),
 }))
-export const partTypes = [...new Set(choices.flatMap(({ parts }) => parts))]
+export const partTypes = Object.keys(kinds)
   .sort((a, b) => byName(kinds[a][0], kinds[b][0]))
+
+export function partIds(project:ReturnType<typeof example>) {
+  return [...new Set(project.circuit.parts.map(p=>p.type).filter(t=>Object.hasOwn(kinds,t)))]
+}
+export function partLabels(ids:string[]){
+  return [...new Set(ids.filter(id=>Object.hasOwn(kinds,id)).map(id=>kinds[id][0]))]
+}

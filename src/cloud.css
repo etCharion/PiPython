@@ -49,3 +49,16 @@ section.modal.cloudModal {width:min(920px,95vw)}
 .cloud .projectColors button,.projectDot{width:19px;height:19px;border:1px solid #44546a55;border-radius:50%;padding:0;margin:0;display:inline-block;vertical-align:middle}
 .cloud .projectColors button[aria-pressed=true]{outline:2px solid #08745e;outline-offset:1px}
 .projectDot{margin-right:5px;width:13px;height:13px}
+
+.currentTitle{padding-left:12px;min-width:0}
+.currentTitle small,.currentTitle strong{display:block}
+.currentTitle small,.cloud .ownProject .updated{font-size:12px;color:#62586c}
+.cloud details{margin:8px 0}
+.cloud details summary{cursor:pointer;margin-bottom:8px}
+.cloud .projectChoices .ownProject{overflow:hidden;border-color:#485b792e}
+.cloud .ownProject button.tile{flex:1;width:100%;border:0;border-radius:0}
+.cloud .ownProject .tile span{background:#ffffffb8;color:#354765}
+.cloud .ownProject .actions{padding:5px 8px;gap:4px;border-top:1px solid #485b7926;background:#ffffff55}
+.cloud .ownProject .actions button{background:transparent;font-weight:600}
+.cloud .ownProject .actions button:hover{background:#fff}
+.cloud .ownProject .actions .danger{margin-left:auto;color:#92163d}
