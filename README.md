@@ -15,7 +15,7 @@ Pro spuštění online verze použij [návod k Firebase krok za krokem](FIREBASE
 
 Ikonou čtyř rohů vpravo vedle přepínačů editoru zvětšíš pracovní plochu. Stejným tlačítkem vrátíš původní panely. Dvěma prsty posouvej blokovou plochu do stran i nahoru a dolů. Roztažením prstů přibližuj, stažením oddaluj. Myší použij Ctrl a kolečko.
 
-Disketa stáhne celý projekt. ▶ π spustí program na připojeném Pico bez přepsání main.py. Tečka u π ukazuje stav připojení a otevře správu desky. ▶ s obrazovkou spustí simulaci. Běžící program zastavíš čtvercem na stejném místě.
+Disketa po přihlášení ukládá online. Bez účtu stáhne celý projekt. ▶ π spustí program na připojeném Pico bez přepsání main.py. Tečka u π ukazuje stav připojení a otevře správu desky. ▶ s obrazovkou spustí simulaci. Běžící program zastavíš čtvercem na stejném místě.
 
 ## Stmívač a zapojení
 
@@ -141,9 +141,11 @@ Otevři **Události · Měření a tlačítko** a spusť simulaci. Podrž tlač�
 
 Bez účtu si před zavřením stáhni celý soubor `.pipython`. Obsahuje i zapojení. Soubor `.py` obsahuje samotný kód. Spouštěj jen důvěryhodné projekty. Simulátor běží ve webovém workeru s MicroPythonem a jeho JavaScriptovým rozhraním.
 
-Po zapnutí online funkcí vyber **Přihlásit se → Přihlásit přes Google**. V **Moje projekty** zadáš název, soukromý popis a štítky oddělené čárkou. Podle těchto údajů lze hledat, filtrovat podle štítku a řadit podle názvu, vytvoření nebo poslední změny. Vybraný projekt otevři pro úpravy, vytvoření kopie, sdílení nebo smazání.
+Tlačítko **Přihlásit se** otevře Google. Po přihlášení můžeš ponechat rozdělanou práci, založit nový projekt nebo otevřít poslední vlastní projekt. U ponechané práce potvrď název při prvním uložení nebo spuštění. Odhlásíš se přes své jméno v horní liště.
 
-Přihlášeným se projekt ukládá při spuštění simulace, spuštění na Pico a přenosu main.py či celého projektu. Před zavřením počkej na **Uloženo**. Změny mezi spuštěními ulož přes **Uložit online**. Při výpadku použij disketu. Ta vždy stáhne místní soubor bez soukromých poznámek z knihovny.
+Pod názvem projektu najdeš společnou knihovnu. Přepínej mezi vlastními projekty, ukázkami a přijatými odkazy. Hledej podle názvu, popisu i štítků. Tužkou na dlaždici upravíš údaje. Duplikování vytvoří kopii uložené verze. V části **Sdílené** si můžeš projekt zkopírovat do vlastních nebo odebrat odkaz ze svého seznamu.
+
+Přihlášeným se projekt ukládá při spuštění simulace, spuštění na Pico a přenosu main.py či celého projektu. Před zavřením počkej na **Uloženo**. Změny mezi spuštěními ulož přes **Uložit online**. Při výpadku zvol v nabídce projektu **Stáhnout projekt**. Soubor neobsahuje soukromé poznámky z knihovny.
 
 Přes **Sdílet odkazem** získáš odkaz na kopii pro kohokoli přihlášeného s odkazem. Zkontroluj i odložené bloky, zda neobsahují hesla. **Nahradit odkaz** vytvoří novou kopii a zruší předchozí adresu. **Zrušit odkaz** zabrání dalšímu načtení. Už získané kopie tím nezmizí.
 

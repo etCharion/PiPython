@@ -61,8 +61,8 @@ Doporučuji samostatný projekt Firebase pod školním účtem správce. Při pu
 ## 7. Vyzkoušej před hodinou
 
 1. Jako host spusť simulaci, stáhni disketou soubor a znovu ho otevři. Přihlášení se nesmí vynucovat.
-2. Zvol **Přihlásit se → Přihlásit přes Google**. V **Moje projekty** vyplň název, popis a štítky oddělené čárkou. Zavři okno a spusť simulaci. Počkej na **Uloženo**. Znovu otevři knihovnu a ověř filtr a datum změny.
-3. Z jiného zařízení se přihlas stejným účtem. Otevři uložený projekt a zkontroluj Python, zapojení a bloky. Dřívější soubor z počítače převedeš přes **Otevřít z PC → Moje projekty → Uložit online**.
+2. Zvol **Přihlásit se** a po přihlášení **Ponechat rozdělanou práci**. V nabídce projektu vyplň název, popis a štítky oddělené čárkou. Zavři okno a spusť simulaci. Počkej na **Uloženo**. Znovu otevři knihovnu a ověř filtr a datum změny.
+3. Z jiného zařízení se přihlas stejným účtem. Otevři uložený projekt a zkontroluj Python, zapojení a bloky. Dřívější soubor z počítače převedeš přes **Otevřít z PC → nabídka projektu → Uložit online**.
 4. U bezpečné ukázky zvol **Sdílet odkazem → Kopírovat odkaz**. Otevři odkaz ve druhém profilu Chrome pod jiným účtem. Příjemce zvolí **Otevřít kopii**. Ověř, že nevidí tvoje ostatní projekty. Změny originálu se do kopie nepromítnou. Po **Zrušit odkaz** zkus stejnou adresu znovu. Dříve získané kopie příjemci zůstanou.
 5. Ověř také přenos na školní Pico. Po úpravě kódu použij **Nahrát na Pico** a zkontroluj, že se v knihovně změnil čas u stejného projektu. Před odchodem ze sdíleného počítače se odhlas v aplikaci i z Google účtu.
 6. Volitelně ověř nasazený web automaticky. Ve složce PiPython s Node.js 24 a nainstalovaným Chromem spusť v PowerShellu postupně tyto příkazy.
@@ -78,8 +78,8 @@ node journey.mjs "https://etcharion.github.io/PiPython/"
 - **Chybí přihlášení.** Zkontroluj název proměnné v **Variables**, platný JSON a úspěšný běh po poslední změně. Zavři všechny karty s aplikací a otevři web znovu.
 
 - **Okno se neotevře.** Povol vyskakovací okna pro doménu webu. Při `auth/unauthorized-domain` zkontroluj krok 2. Při `permission-denied` ověř správné ID projektu, databázi a nasazená pravidla.
-- **Offline nebo vyčerpaná kvóta.** Ulož práci disketou. Zápis do cloudu se potvrdí až po odpovědi serveru. Po obnovení připojení znovu vyber **Uložit online**. Sleduj využití Firestore v konzoli. Každé běžné uložení zapisuje dva dokumenty. [Kvóty Firestore](https://firebase.google.com/docs/firestore/quotas)
-- **Data.** Přihlášení používá relaci karty. Vlastní projekty jsou v `users/{uid}/projects/{id}`, obsah ve vnořeném dokumentu `content/current`. Maximální velikost exportu pro online uložení je 900 000 bajtů. Popis a štítky zůstávají v soukromé knihovně. Uložený soubor i sdílená kopie obsahují celý program včetně odložených bloků. Hesla patří mimo projekt.
+- **Offline nebo vyčerpaná kvóta.** Použij **Stáhnout projekt** v nabídce projektu. Zápis do cloudu se potvrdí až po odpovědi serveru. Po obnovení připojení znovu vyber **Uložit online**. Sleduj využití Firestore v konzoli. Každé běžné uložení zapisuje dva dokumenty. [Kvóty Firestore](https://firebase.google.com/docs/firestore/quotas)
+- **Data.** Přihlášení používá relaci karty. Před vydáním aktualizuj pravidla Firestore také pro poslední otevřený projekt v `users/{uid}` a přijaté odkazy v `users/{uid}/inbox/{token}`. Vlastní projekty jsou v `users/{uid}/projects/{id}`, obsah ve vnořeném dokumentu `content/current`. Maximální velikost exportu pro online uložení je 900 000 bajtů. Popis a štítky zůstávají v soukromé knihovně. Uložený soubor i sdílená kopie obsahují celý program včetně odložených bloků. Hesla patří mimo projekt.
 - **Sdílení.** Každý přihlášený s odkazem může získat obsah i technické ID autora. Výpis kolekce `shares` je zakázaný. Zrušení odkazu či smazání projektu nahradí sdílený obsah příznakem zrušení, aby starou adresu nemohl obsadit někdo další. Spouštěj jen důvěryhodný kód. Simulátor má rozhraní do JavaScriptu.
 - **Správa dat.** Před použitím s žáky určete, kdo ve škole spravuje projekt a kdy se práce mažou. Smazání účtu v Authentication samo neodstraňuje data Firestore. Před zrušením účtu smaž projekty v aplikaci, případně správcovsky odstraň i obsah podkolekcí a sdílení vlastníka.
 

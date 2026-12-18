@@ -1,9 +1,7 @@
 .cloudButton { color:#790b2d; line-height:1.15; padding:2px 10px }
 .cloudButton small:not(:empty) { display:block; font-size:11px; color:#086c60 }
 .cloudButton.cloudError small, .cloud [role=alert], .cloud button.danger { color:#ad172b }
-section.cloudModal { width:min(660px,94vw) }
 .cloud { overflow-wrap:anywhere }
-.cloud .account, .cloud .filters { display:flex; align-items:center; gap:6px; justify-content:space-between }
 .cloud fieldset { border:none; margin:10px 0; padding:12px 0; border-block:var(--border); min-width:0 }
 .cloud label { display:block; margin-bottom:8px; font-size:13px; font-weight:600 }
 .cloud label input, .cloud textarea { font-weight:400; margin-top:2px }
@@ -11,10 +9,34 @@ section.cloudModal { width:min(660px,94vw) }
 .cloud p { margin:8px 0; font-size:13px }
 .cloud aside { background:#fcf2e1; border-radius:9px; padding:10px; margin:8px 0 }
 .cloud output, .cloud article small { display:block; color:#086c60; margin-top:4px }
-.cloud .filters { margin:8px 0; font-size:13px }
-.cloud .filters input { margin:0 }
-.cloud .filters select { max-width:32% }
-.cloud article { border-top:var(--border); padding:12px 0; font-size:13px }
-.cloud article button { float:right }
-.cloud article span { display:inline-block; background:#fae6ea; color:#790b2d; padding:1px 7px; margin:4px 5px 0 0; border-radius:6px }
 .cloud button:disabled { opacity:.6; cursor:progress }
+header .cloudButton {max-width:145px;flex-shrink:0}
+.cloudButton svg {vertical-align:middle;margin-right:6px}
+.cloudButton span {display:block;overflow:hidden;text-overflow:ellipsis}
+section.modal.cloudModal {width:min(920px,95vw)}
+.cloud .projectTop {display:grid;grid-template-columns:24% 1fr;gap:18px;align-items:center;margin-bottom:10px}
+.cloudModal .projectTop .photo {width:100%;height:135px;object-fit:cover;margin:0}
+.cloud .nameRow,.cloud .tabs,.cloud .actions {display:flex;align-items:center;gap:5px}
+.cloud .nameRow {margin:0 3px 4px}
+.cloud .nameRow input {margin:0;font-weight:600}
+.cloud .nameRow .blankProject {width:auto;flex:none}
+.cloud .tabs {margin-top:12px;border-top:var(--border);padding-top:12px;flex-wrap:wrap}
+.cloud .tabs button:last-child {margin-left:auto}
+.cloud button[aria-pressed=true] {background:#790b2d;color:white}
+.cloud .projectFilters {grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.cloud .projectFilters label {margin:0}
+.cloud .projectFilters input {margin-top:4px;padding:7px}
+.cloud .projectChoices {grid-template-columns:repeat(auto-fill,minmax(min(245px,100%),1fr));gap:10px}
+.cloud .projectChoices article,.cloud button.tile {display:flex;flex-direction:column;border:var(--border);border-radius:10px;padding:12px;margin:0}
+.cloud .projectChoices article {padding:0}
+.cloud button.lesson {background:#fff4f5;border-color:#f1d4db}
+.cloud button.tile:hover {background:#fce5ea;box-shadow:inset 0 0 0 1px #be5e76}
+.cloud .tile span {display:inline-block;background:#fae6ea;color:#790b2d;padding:2px 6px;margin:6px 4px 0 0;border-radius:5px;font-size:11px}
+.cloud .tile small {font-weight:400;color:#62586c;white-space:pre-line}
+.cloud .actions {padding:0 8px 8px;gap:0;flex-wrap:wrap}
+.cloud .actions button {padding:4px 7px;font-size:12px}
+.cloud .received button.tile {background:#e5f6ef}
+.cloud summary {font-size:13px;font-weight:600;color:#790b2d}
+.welcome>button {display:block;width:100%;margin:8px 0;white-space:normal}
+@media(max-width:1100px){header .cloudButton{max-width:115px}header:has(.cloudButton) .brand strong{display:none}}
+@media(max-width:680px){.cloud .projectTop{grid-template-columns:1fr}.cloudModal .projectTop .photo{display:none}}

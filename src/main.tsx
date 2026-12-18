@@ -11,7 +11,6 @@ import { Board } from './Board'
 import { Blocks } from './Blocks'
 import { TerminalDivider } from './TerminalDivider'
 import { Icon } from './ToolbarIcon'
-import { ProjectChoices } from './ProjectChoices'
 import { CloudButton, CloudPanel, useCloud } from './CloudPanel'
 import './style.css'
 import './workspace.css'
@@ -156,6 +155,7 @@ function App() {
       write(p.layout?.issues?.join('\n') || 'Připoj alespoň jeden příkaz pod main nebo použij šipku.')
       return
     }
+    if (!cloud.save()) return
     stop()
     select(undefined)
     collapse(false)
@@ -169,7 +169,6 @@ function App() {
       stop()
       return
     }
-    cloud.save()
     const { code, map } = traced(p.code)
     runSet(true)
     pauseSet(step)
@@ -308,10 +307,11 @@ function App() {
       throw Error('Neplatný projekt b(m)acke the Pi.')
     return data
   }
-  const projectText = () =>
+  const projectText = (name=p.name) =>
     JSON.stringify(
       {
         ...p,
+        name,
         circuit: {
           ...p.circuit,
           parts: p.circuit.parts.map((x) => (x.type === 'button' ? { ...x, value: 0 } : x)),
@@ -321,8 +321,8 @@ function App() {
       null,
       2,
     )
-  const showCloud = () => modal('Moje projekty')
-  const cloud = useCloud(p, projectText, parse, replace, dirty, showCloud)
+  const showCloud = (title='Projekt') => modal(title)
+  const cloud = useCloud(p, projectText, parse, replace, dirty, showCloud, name=>modify({name}))
   const save = () => {
     download(p.name + '.pipython', projectText())
     dirty.current = !!cloud.file?.detailsChanged
@@ -348,8 +348,9 @@ function App() {
           !confirm('Přepsat projekt.pipython na Pico?')
         )
           return
-        cloud.save()
-        await pico.upload('projekt.pipython', bytes(projectText()))
+        const saved=cloud.save()
+        if (!saved) return
+        await pico.upload('projekt.pipython', bytes(projectText(typeof saved==='string'?saved:p.name)))
         if (!cloud.account) dirty.current = false
         return
       }
@@ -364,7 +365,7 @@ function App() {
       await pico.dependencies(p.code)
       if (action === 'run') {
         stop()
-        cloud.save()
+        if (!cloud.save()) return
         await pico.raw(p.code, true)
       } else {
         if (
@@ -372,7 +373,7 @@ function App() {
           !confirm('Přepsat main.py na Pico? Při dalším startu se spustí nový program.')
         )
           return
-        cloud.save()
+        if (!cloud.save()) return
         await pico.upload('main.py', bytes(p.code))
       }
     })
@@ -403,7 +404,8 @@ function App() {
             b<em>(m)</em>acke <span>the Pi</span>
           </strong>
         </button>
-        <button className="tool newProject" aria-label="Nový projekt" title="Vytvořit nový projekt" onClick={() => replace(example(6))}>
+        <CloudButton state={cloud}/>
+        <button className="tool newProject" aria-label="Nový projekt" title="Vytvořit nový projekt" onClick={cloud.create}>
           <Icon name="new"/>
         </button>
         <button
@@ -413,10 +415,9 @@ function App() {
         >
           {p.name} ▾
         </button>
-        <button className="tool" aria-label="Uložit" title="Stáhnout celý projekt včetně zapojení" onClick={save}>
+        <button className="tool" aria-label="Uložit" title={cloud.account?'Uložit online':'Stáhnout celý projekt včetně zapojení'} onClick={()=>cloud.account ? cloud.save() : save()}>
           <Icon name="save"/>
         </button>
-        <CloudButton state={cloud} show={showCloud}/>
         <div className="spacer" />
         {upload}
         <button className={'tool ' + (active ? 'stop' : 'primary')} disabled={sending}
@@ -664,7 +665,7 @@ function App() {
             if (e.target === e.currentTarget) modal('')
           }}
         >
-          <section className={dialog === 'Moje projekty' ? 'modal cloudModal' : 'modal'}>
+          <section className={dialog === 'Projekt' ? 'modal cloudModal' : 'modal'}>
             <button style={{ float: 'right' }} onClick={() => modal('')}>
               ×
             </button>
@@ -680,30 +681,9 @@ function App() {
                 dialog
               )}
             </h2>
-            {dialog === 'Moje projekty' ? (
-              <CloudPanel state={cloud} name={p.name} rename={name=>modify({name})}/>
-            ) : dialog === 'Projekt' ? (
-              <>
-                <img
-                  className="photo"
-                  src="./pie.jpg"
-                  width={1408}
-                  height={768}
-                  alt="Malinový koláč s deskou Raspberry Pi Pico uprostřed"
-                />
-                <label>
-                  Název projektu
-                  <input value={p.name} onChange={(e) => modify({ name: e.target.value })} />
-                </label>
-                {cloud.account ? <p>Online projekty najdeš v nabídce <button onClick={showCloud}>Moje projekty</button></p> :
-                  <p>Pracuješ bez účtu. Před zavřením stránky stáhni celý projekt včetně zapojení.</p>}
-                <button className="primary" onClick={save}>
-                  Stáhnout projekt
-                </button>
-                <button onClick={() => download(p.name + '.py', p.code)}>Stáhnout .py</button>
-                <button onClick={() => file.current?.click()}>Otevřít z PC</button>
-                <ProjectChoices onOpen={replace} />
-              </>
+            {['Projekt','Jak chceš pokračovat?','Účet'].includes(dialog) ? (
+              <CloudPanel state={cloud} name={p.name} rename={name=>modify({name})} dialog={dialog}
+                downloadProject={save} python={()=>download(p.name+'.py',p.code)} upload={()=>file.current?.click()} onOpen={replace}/>
             ) : (
               <>
                 <p>{status} · Pico W / WH</p>

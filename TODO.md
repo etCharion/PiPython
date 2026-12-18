@@ -1,6 +1,14 @@
 # Projektový seznam úkolů
 
-## Firebase • Codex, ověření vydání na GitHub Pages rozpracováno
+## Přihlášení a společná knihovna • lokálně ověřeno
+
+Přímé přihlášení Google nabízí ponechání práce, nový projekt a poslední otevřený vlastní projekt. Disketa po přihlášení ukládá online. V nabídce projektu jsou vlastní projekty, ukázky se štítky a přijaté odkazy. Odebrání odkazu se týká jen příjemce.
+
+Na Windows s Node 24 prošly npm ci, 148 testů, sestavení, smoke.mjs a journey.mjs v Chromu včetně simulovaného gesta touchpadu. Test cloud.mjs při 1024 × 720 s emulátory Firebase ověřil dva účty, název při spuštění, založení projektu, rychlé uložení, správu dlaždic, soukromí, sdílení, návrat k poslednímu projektu a odhlášení. Pico zastoupil náhradní sériový port.
+
+V projektu bmackethepie byla nasazena [pravidla Firestore](firestore.rules) pro poslední projekt a soukromé odkazy. Zbývá ověřit školní účet, fyzické Pico W / WH a touchpad Chromebooku.
+
+## Firebase • Codex, vydáno na GitHub Pages
 
 Sestavení s testovací konfigurací z VITE_FIREBASE_CONFIG prošlo. Ověřeno vložení hodnoty do balíčku a relativní cesty pro /PiPython/.
 
@@ -8,7 +16,7 @@ Sestavení s testovací konfigurací z VITE_FIREBASE_CONFIG prošlo. Ověřeno v
 
 Windows, Node 24, npm ci, 146 testů, sestavení, [smoke](smoke.mjs) i [journey](journey.mjs) v Chromu prošly včetně offline režimu a simulovaného gesta touchpadu. [Test Firebase](cloud.mjs) prošel v Chromu při 1024 × 720 s emulátory Authentication a Firestore, dvěma účty a náhradním sériovým portem. Ověřil uložení při simulaci i spuštění na Pico, soukromí popisu, kopii, odvolání odkazu, zákaz jeho opětovného obsazení, smazání, odhlášení a [pravidla](firestore.rules).
 
-Správce dokončil [nastavení Firebase a GitHubu](FIREBASE.md). Cílem je ověřit nasazení nové verze na /PiPython/, dostupnost přihlášení a oba průchody v Chromu. Zbývá ověřit skutečné Google účty včetně školního, přenos na fyzické Pico W / WH a touchpad Chromebooku.
+[Vydání fc79c40](https://github.com/etCharion/PiPython/actions/runs/50299163291) po opravě načítání konfigurace bez vnějších závorek uspělo. Prošlo 148 testů včetně [konfigurace](src/cloud.test.ts). Na [veřejném webu](https://etcharion.github.io/PiPython/) prošly smoke.mjs i journey.mjs a Chrome otevřel přihlašovací stránku Googlu. Další krok je dokončit přihlášení školním účtem, ověřit obnovení projektu a sdílení s druhým účtem v produkci. Fyzické Pico W / WH a touchpad Chromebooku zůstávají k ověření.
 
 ## Displeje a školní moduly • lokálně ověřeno
 

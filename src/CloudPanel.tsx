@@ -1,25 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Account, Change, Cloud, Entry } from './cloud'
-import { example, type Project } from './model'
+import { example, kinds, type Project } from './model'
+import { choices, partTypes, byName } from './ProjectChoices'
 import './cloud.css'
 
 const enabled = Boolean(import.meta.env.VITE_FIREBASE_CONFIG ||
   (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS==='1') ||
   /\.(web\.app|firebaseapp\.com)$/.test(location.hostname))
 const tokenFromUrl = ()=>location.hash.match(/^#projekt=([a-f0-9]{32})$/)?.[1]
-const blank = ()=>({id:String(crypto.randomUUID()),revision:0,share:'',description:'',tags:'',edits:0,detailsChanged:false})
+const blank = ()=>({id:String(crypto.randomUUID()),revision:0,share:'',description:'',tags:'',edits:0,detailsChanged:false,ask:false})
 const tagsOf = (s:string)=>s.split(',').map(t=>t.trim()).filter(Boolean)
 const format = new Intl.DateTimeFormat('cs',{dateStyle:'short',timeStyle:'short'})
 function explain(e:any) {
-  if (!navigator.onLine) return 'Jsi offline. Změny si stáhni disketou.'
+  if (!navigator.onLine) return 'Jsi offline. Změny si stáhni přes nabídku Projekt.'
   if (e.code==='auth/popup-blocked') return 'Povol v prohlížeči vyskakovací okna pro přihlášení.'
   if (e.code==='auth/popup-closed-by-user') return 'Přihlášení bylo zrušeno.'
   if (e.code==='auth/unauthorized-domain') return 'Správce musí povolit doménu webu ve Firebase.'
-  return e.code ? 'Firebase hlásí chybu ('+e.code+'). Zkus to znovu nebo stáhni projekt disketou.' : e.message
+  return e.code ? 'Firebase hlásí chybu ('+e.code+'). Zkus to znovu nebo stáhni projekt přes nabídku Projekt.' : e.message
 }
 
-export function useCloud(p:Project, serialize:()=>string, parse:(source:string)=>Project,
-  replace:(next:Project)=>boolean, dirty:React.RefObject<boolean>, show:()=>void) {
+export function useCloud(p:Project, serialize:(name?:string)=>string, parse:(source:string)=>Project,
+  replace:(next:Project)=>boolean, dirty:React.RefObject<boolean>, show:(title?:string)=>void, rename:(name:string)=>void) {
   const [api,setApi] = useState<Cloud>()
   const [account,setAccount] = useState<Account|null>(null)
   const [failure,error] = useState('')
@@ -54,7 +55,11 @@ export function useCloud(p:Project, serialize:()=>string, parse:(source:string)=
     let off:(()=>void)|undefined
     import('./cloud').then(m=>m.connect()).then(service=>{
       setApi(service)
-      off=service.observe(user=>{setAccount(user); reset()})
+      off=service.observe(user=>{setAccount(user); reset()
+        if (user && current.current) {
+          current.current.ask=true
+          show('Jak chceš pokračovat?')
+        }})
     }).catch(()=>error('Firebase se nepodařilo připojit. Pokračuj bez účtu nebo obnov stránku.'))
     return ()=>{off?.(); window.removeEventListener('hashchange',handle)}
   },[])
@@ -68,17 +73,30 @@ export function useCloud(p:Project, serialize:()=>string, parse:(source:string)=
     try { await task() } catch(e) { error(explain(e)) }
     finally { setPending(n=>n-1) }
   }
-  function save(action:Change='save',copy=false) {
-    if (!api || !account || !file || file!==current.current) return
+  function save(action:Change='save',copy=false,title=p.name) {
+    if (!account) return true
+    if (!api || !file || file!==current.current) return false
+    let name=title
+    if (file.ask && (action==='save'||action==='publish')) {
+      const answer=prompt('Název projektu pro uložení online',name)?.trim()
+      if (!answer || answer.length>150) {
+        if(answer) alert('Název může mít nejvýše 150 znaků.')
+        return false
+      }
+      name=answer
+      rename(name)
+      file.ask=false
+    }
     const target = copy ? {...blank(),description:file.description,tags:file.tags} : file
     const {description,tags} = target
     const before = file.edits
-    const source = serialize()
-    const info = {name:p.name,description,tags}
+    const source = serialize(name)
+    const info = {name,description,tags}
     message('')
     setPending(n=>n+1)
     queue.current=queue.current.then(async()=>{
       const result = await api.change(account.uid,target.id,target.revision,action,info,source)
+      const first=!target.revision
       Object.assign(target,result)
       if (current.current!==file) return
       error('')
@@ -88,6 +106,7 @@ export function useCloud(p:Project, serialize:()=>string, parse:(source:string)=
         message('Smazáno online. V editoru zůstala místní kopie.')
       } else {
         if (copy) current.current=target
+        if (first) void perform(()=>api.remember(account.uid,target.id))
         if (action!=='revoke' && file.edits===before) {
           target.detailsChanged=false
           dirty.current=false
@@ -97,6 +116,7 @@ export function useCloud(p:Project, serialize:()=>string, parse:(source:string)=
       }
     }).catch(e=>{if (file===current.current) error(explain(e))})
       .finally(()=>setPending(n=>n-1))
+    return name || true
   }
   function change(field:'description'|'tags',value:string) {
     if (!file) return
@@ -112,105 +132,251 @@ export function useCloud(p:Project, serialize:()=>string, parse:(source:string)=
     if (!entry) next.name=('Kopie · '+next.name).slice(0,150)
     if (replace(next)) {
       reset(entry)
+      if (entry && account && api) void perform(()=>api.remember(account.uid,entry.id))
       if (!entry) {dismiss(); dirty.current=true}
     }
   }
-  return {enabled,api,account,failure,status,pending,link,file,refresh,reset,edited,save,
+  const newFile=useRef<typeof file>(null)
+  useEffect(()=>{
+    if(file && file===newFile.current) {
+      newFile.current=null
+      save()
+    }
+  },[file])
+  function create() {
+    const next=example(6)
+    if(account) {
+      const name=prompt('Název nového projektu')?.trim()
+      if (!name) return
+      if(name.length>150) return alert('Název může mít nejvýše 150 znaků.')
+      next.name=name
+    }
+    if(replace(next) && account) {
+      dirty.current=true
+      newFile.current=current.current
+    }
+  }
+  async function copyShared(token:string) {
+    if(!api || !account) return
+    const project=parse(await api.shared(token))
+    project.name=('Kopie · '+project.name).slice(0,150)
+    await api.change(account.uid,crypto.randomUUID(),0,'save',{name:project.name,description:'',tags:''},JSON.stringify(project))
+    bump(n=>n+1)
+  }
+  return {create,copyShared,show,refreshList:()=>bump(n=>n+1),enabled,api,account,failure,status,pending,link,file,refresh,reset,edited,save,
     change,perform,load,dismiss,logout:async()=>{
       if (replace(example(0))) await api?.logout()
     }}
 }
 
 type State = ReturnType<typeof useCloud>
-export function CloudButton({state:s,show}:{state:State,show:()=>void}) {
+
+export function CloudButton({state:s}:{state:State}) {
   if (!s.enabled) return null
-  return <button className={'cloudButton'+(s.failure?' cloudError':'')} onClick={show}
+  return <button className={'cloudButton'+(s.failure?' cloudError':'')} disabled={!s.api || (!s.account && !!s.pending)}
+    onClick={()=>s.account?s.show('Účet'):s.perform(()=>s.api!.login())}
     title={s.failure || s.account?.email || 'Přihlášení přes Google'}>
-    {s.account?'Moje projekty':'Přihlásit se'}
-    <small aria-live="polite">{s.failure?'⚠ Chyba online':s.pending?'Probíhá přenos…':s.status==='Uloženo'?s.status:(s.account?'Online':'')}</small>
+    {s.account?<span>{s.account.name}</span>:<>
+      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24">
+        <path fill="#4285F4" d="M22.6 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.94a5.08 5.08 0 0 1-2.2 3.34v2.76h3.56c2.09-1.92 3.3-4.75 3.3-8.11"/>
+        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.3-2.64l-3.56-2.76c-.99.66-2.25 1.05-3.74 1.05-2.86 0-5.29-1.93-6.16-4.53H2.16v2.84A11 11 0 0 0 12 23"/>
+        <path fill="#FBBC05" d="M5.84 14.12a6.6 6.6 0 0 1 0-4.24V7.04H2.16a11 11 0 0 0 0 9.92z"/>
+        <path fill="#EA4335" d="M12 5.35c1.62 0 3.07.56 4.21 1.65l3.15-3.15A11 11 0 0 0 2.16 7.04l3.68 2.84A6.52 6.52 0 0 1 12 5.35"/>
+      </svg>Přihlásit se</>}
+    <small aria-live="polite">{s.failure?'⚠ Chyba online':s.pending?'Probíhá přenos…':s.status==='Uloženo'?s.status:''}</small>
   </button>
 }
 
-export function CloudPanel({state:s,name,rename}:{state:State,name:string,rename:(v:string)=>void}) {
-  const {account,api,file,link,pending} = s
-  const [entries,setEntries] = useState<Entry[]>()
-  const [query,search] = useState('')
-  const [tag,filter] = useState('')
-  const [sort,order] = useState('updated')
-  const [listError,failed] = useState('')
-  const [copied,mark] = useState('')
-  const [retry,again] = useState(0)
+type Props={state:State,name:string,rename:(v:string)=>void,dialog:string,
+  downloadProject:()=>void,python:()=>void,upload:()=>void,onOpen:(p:Project)=>void}
+type Bookmark=Awaited<ReturnType<Cloud['inbox']>>[number]
+export function CloudPanel({state:s,name,rename,dialog,downloadProject,python,upload,onOpen}:Props) {
+  const {account,api,file,link,pending}=s
+  const [entries,setEntries]=useState<Entry[]>()
+  const [inbox,setInbox]=useState<Bookmark[]>([])
+  const [last,setLast]=useState('')
+  const [listError,failed]=useState('')
+  const [tab,select]=useState('Vše')
+  const [query,search]=useState('')
+  const [tag,filter]=useState('')
+  const [part,setPart]=useState('')
+  const [sort,order]=useState(account?'updated':'difficulty')
+  const [editing,edit]=useState<Entry>()
+  const [copied,mark]=useState('')
+  const welcome=dialog==='Jak chceš pokračovat?'
   useEffect(()=>{
-    if (!api || !account) return
+    if (!api || !account || dialog==='Účet') return
     let stale=false
     failed('')
-    api.list(account.uid).then(data=>{if(!stale) setEntries(data)})
-      .catch(e=>{if(!stale) failed(explain(e))})
+    const fail=(e:unknown)=>{if(!stale) failed(explain(e))}
+    api.list(account.uid).then(data=>{if(!stale)setEntries(data)}).catch(fail)
+    if(welcome) api.last(account.uid).then(id=>{if(!stale)setLast(id||'')}).catch(fail)
+    else api.inbox(account.uid).then(data=>{if(!stale)setInbox(data)}).catch(fail)
     return ()=>{stale=true}
-  },[api,account,s.refresh,retry])
-  const tags = [...new Set(entries?.flatMap(e=>tagsOf(e.tags)))].sort((a,b)=>a.localeCompare(b,'cs'))
-  const results = entries?.filter(e=>(!tag || tagsOf(e.tags).includes(tag)) &&
-    [e.name,e.description,e.tags].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
-    .sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'cs'):sort==='created'?
-      b.created.toMillis()-a.created.toMillis():b.updated.toMillis()-a.updated.toMillis())
-  const url = location.origin+location.pathname+'#projekt='+file?.share
-  return <div className="cloud">
-    {s.failure && <p role="alert">{s.failure}</p>}
-    {link && <aside>
-      <strong>Sdílený projekt</strong>
-      <p>Otevřeš vlastní kopii. Spouštěj jen kód od lidí, kterým důvěřuješ. Před spuštěním zkontroluj Python i zapojení.</p>
-      {account && api && <button className="primary" disabled={!!pending}
-        onClick={()=>s.perform(async()=>s.load(await api.shared(link)))}>Otevřít kopii</button>}
-      <button onClick={s.dismiss}>Zahodit odkaz</button>
-    </aside>}
-    {!account || !api || !file ? <>
-      <p>Po přihlášení se celý projekt automaticky uloží při spuštění simulace nebo přenosu na Pico. Do programu nepiš hesla.</p>
-      <button className="primary" disabled={!api || !!pending} onClick={()=>s.perform(()=>api!.login())}>Přihlásit přes Google</button>
-      <p>Bez účtu stačí zavřít toto okno. Práci si stáhni disketou.</p>
-    </> : <>
-      <div className="account">{account.email}<button disabled={!!pending} onClick={()=>s.perform(s.logout)}>Odhlásit se</button></div>
-      <fieldset disabled={!!pending}>
-        <label>Název projektu<input value={name} maxLength={150} onChange={e=>rename(e.target.value)}/></label>
-        <label>Popis<textarea rows={2} maxLength={1500} value={file.description} onChange={e=>s.change('description',e.target.value)}/></label>
-        <label>Štítky a klíčová slova oddělené čárkou<input placeholder="LED, 1. ročník, smyčky" maxLength={500}
-          value={file.tags} onChange={e=>s.change('tags',e.target.value)}/></label>
-        <p>Automaticky ukládáme při simulaci a přenosu na Pico. Úpravy mezi spuštěními ulož ručně.</p>
-        <button className="primary" onClick={()=>s.save()}>Uložit online</button>
-        {!!file.revision && <button onClick={()=>s.save('save',true)}>Uložit jako kopii</button>}
-        <button onClick={()=>{
-          if(confirm('Každý přihlášený s odkazem získá kopii včetně kódu a odložených bloků. Zkontroluj, že neobsahuje hesla ani osobní údaje. Vytvořit odkaz a zrušit případný předchozí?')) s.save('publish')
-        }}>{file.share?'Nahradit odkaz':'Sdílet odkazem'}</button>
-        {!!file.revision && <button className="danger" onClick={()=>{
-          if(confirm('Smazat otevřený projekt z účtu včetně odkazu? V editoru zůstane místní kopie.')) s.save('delete')
-        }}>Smazat</button>}
-        {file.share && <aside>Odkaz předává verzi z okamžiku sdílení.
-          <input readOnly aria-label="Odkaz na kopii" value={url} onFocus={e=>e.target.select()}/>
-          <button onClick={()=>s.perform(async()=>{await navigator.clipboard.writeText(url); mark(url)})}>{copied===url?'Zkopírováno':'Kopírovat odkaz'}</button>
-          <button onClick={()=>s.save('revoke')}>Zrušit odkaz</button>
-        </aside>}
-        <output>{pending?'Probíhá přenos…':s.status}</output>
-      </fieldset>
-      <div className="account"><strong>Knihovna projektů</strong><button onClick={()=>again(n=>n+1)}>Obnovit</button></div>
-      <div className="filters">
-        <input type="search" aria-label="Hledat projekty" placeholder="Hledat…" value={query} onChange={e=>search(e.target.value)}/>
-        <select aria-label="Štítek" value={tag} onChange={e=>filter(e.target.value)}><option value="">Všechny štítky</option>
-          {tags.map(t=><option key={t}>{t}</option>)}</select>
-        <select aria-label="Řazení" value={sort} onChange={e=>order(e.target.value)}>
-          <option value="updated">Naposledy změněné</option><option value="created">Nejnovější</option><option value="name">Název A–Ž</option>
-        </select>
-      </div>
-      {listError ? <p role="alert">{listError}</p> : !results ? 'Načítám…' : !results.length ?
-        entries?.length?'Nic neodpovídá výběru.':'Zatím nemáš uložený žádný projekt.' :
-        results.map(e=><article key={e.id}>
-          <button disabled={!!pending} onClick={()=>s.perform(async()=>{
-            const data=await api.read(account.uid,e.id)
-            s.load(data.source,data.entry)
-          })}>Otevřít</button>
-          <strong>{e.name}</strong> {file.id===e.id && '· otevřený'} {e.share && '· sdílený'}
-          {e.description && <div>{e.description}</div>}
-          {tagsOf(e.tags).map((t,i)=><span key={i}>{t}</span>)}
-          <small>Vytvořeno {format.format(e.created.toDate())} · Změněno {format.format(e.updated.toDate())}</small>
-        </article>)}
-    </>}
+  },[api,account,s.refresh,dialog,welcome])
+  function open(id:string) {
+    if(api && account) void s.perform(async()=>{
+      const data=await api.read(account.uid,id)
+      s.load(data.source,data.entry)
+    })
+  }
+  function receive(token:string,copy:boolean) {
+    if(api && account) void s.perform(async()=>{
+      const source=await api.shared(token)
+      if(token===link) {
+        const title=String(JSON.parse(source).name).slice(0,150)
+        await api.bookmark(account.uid,token,title)
+        s.dismiss()
+        s.refreshList()
+      }
+      if(copy) s.load(source)
+      else {s.show();select('Sdílené')}
+    })
+  }
+  function manage(e:Entry,action:'edit'|'delete'|'copy') {
+    if(!api || !account || !file) return
+    if(action==='delete' && !confirm('Smazat projekt „'+e.name+'“ včetně odkazu?')) return
+    if(e.id===file.id && action==='delete') {s.save('delete');return}
+    if(e.id===file.id && action==='edit') {
+      rename(e.name)
+      s.change('description',e.description)
+      s.change('tags',e.tags)
+      edit(undefined)
+      s.save('save',false,e.name)
+      return
+    }
+    void s.perform(async()=>{
+      if(action==='delete') await api.change(account.uid,e.id,e.revision,'delete',e,'')
+      else {
+        const copy=action==='copy'
+        const {source}=await api.read(account.uid,e.id)
+        const title=copy?('Kopie · '+e.name).slice(0,150):e.name
+        await api.change(account.uid,copy?crypto.randomUUID():e.id,copy?0:e.revision,'save',
+          {name:title,description:e.description,tags:e.tags},JSON.stringify({...JSON.parse(source),name:title}))
+      }
+      edit(undefined)
+      s.refreshList()
+    })
+  }
+  const alert=s.failure || listError
+  const warning=alert && <p role="alert">{alert}</p>
+  if(dialog==='Účet') return <div className="cloud">{warning}<p>{account?.email}</p>
+    <button disabled={!!pending} onClick={()=>s.perform(s.logout)}>Odhlásit se</button></div>
+  const recent=entries?.find(e=>e.id===last)
+  const shared=link && <aside>
+    <strong>Sdílený projekt</strong>
+    <p>Spouštěj jen důvěryhodný kód. Před spuštěním zkontroluj Python i zapojení.</p>
+    {account?<><button className="primary" disabled={!!pending} onClick={()=>receive(link,true)}>Otevřít kopii</button>
+      <button disabled={!!pending} onClick={()=>receive(link,false)}>Přidat do sdílených</button></>:
+      <CloudButton state={s}/>}
+    <button onClick={s.dismiss}>Zahodit odkaz</button>
+  </aside>
+  if(welcome) return <div className="cloud welcome">{warning}{shared}
+    <button className="primary" onClick={()=>s.show('')}>Ponechat rozdělanou práci</button>
+    <p>Při prvním uložení nebo spuštění zadáš název projektu.</p>
+    <button onClick={s.create}>Nový projekt</button>
+    <button disabled={!recent || !!pending} onClick={()=>open(last)}>Otevřít poslední projekt{recent?' · '+recent.name:''}</button>
+    {!recent && entries && !alert && <p>Zatím nemáš žádný naposledy otevřený projekt.</p>}
   </div>
+  const url=location.origin+location.pathname+'#projekt='+file?.share
+  const matches=(...fields:string[])=>fields.join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  const tags=[...new Set([...choices.flatMap(c=>c.tags),...(entries||[]).flatMap(e=>tagsOf(e.tags))])].sort(byName)
+  const own=account && !part && (tab==='Vše'||tab==='Vlastní')
+  const received=account && !part && !tag && (tab==='Vše'||tab==='Sdílené')
+  const examples=tab==='Vše'||tab==='Ukázkové'
+  const cards=[
+    ...(own?entries||[]:[]).filter(e=>(!tag||tagsOf(e.tags).includes(tag))&&matches(e.name,e.description,e.tags)).map(e=>({
+      name:e.name,updated:e.updated.toMillis(),created:e.created.toMillis(),tags:tagsOf(e.tags),
+      view:<article key={e.id}>
+        <button className="tile" disabled={!!pending} onClick={()=>open(e.id)}>
+          <strong>{e.name}</strong><small>{file?.id===e.id?'Otevřený · ':''}{e.share?'Sdílíš · ':''}{format.format(e.updated.toDate())}</small>
+          {e.description && <small>{e.description}</small>}<div>{tagsOf(e.tags).map((t,i)=><span key={i}>{t}</span>)}</div>
+        </button>
+        <div className="actions">
+          <button aria-label={'Upravit '+e.name} title="Upravit název, popis a štítky" onClick={()=>edit(file?.id===e.id?{...e,name,tags:file.tags,description:file.description}:e)}>✎</button>
+          <button disabled={!!pending} onClick={()=>manage(e,'copy')}>Duplikovat</button>
+          <button disabled={!!pending} className="danger" onClick={()=>manage(e,'delete')}>Smazat</button>
+        </div>
+      </article>
+    })),
+    ...(received?inbox:[]).filter(e=>matches(e.name)).map(e=>({
+      name:e.name,updated:e.updated.toMillis(),created:e.updated.toMillis(),tags:[] as string[],
+      view:<article key={e.id} className="received">
+        <button className="tile" disabled={!!pending} onClick={()=>receive(e.id,true)}><strong>{e.name}</strong><small>Sdíleno se mnou</small></button>
+        <div className="actions"><button disabled={!!pending} onClick={()=>s.perform(async()=>{
+          await s.copyShared(e.id)
+          select('Vlastní')
+          search('')
+          order('updated')
+        })}>Kopírovat do vlastních</button>
+        <button disabled={!!pending} onClick={()=>s.perform(async()=>{await api!.remove(account!.uid,e.id);s.refreshList()})}>Odebrat</button></div>
+      </article>
+    })),
+    ...(examples?choices:[]).filter(c=>(!tag||c.tags.includes(tag)) && matches(c.name,c.goal,...c.tags) &&
+      (part==='none'?!c.parts.length:!part||c.parts.includes(part))).map(c=>({
+      name:c.name,updated:0,created:0,tags:c.tags,
+      view:<button className="tile lesson" key={c.index} aria-label={c.name} onClick={()=>onOpen(example(c.index))}>
+        <strong className="exampleTitle">{c.name}</strong><small>{c.level} · {c.goal}</small>
+        <div>{c.tags.slice(1).map(t=><span key={t}>{t}</span>)}</div>
+      </button>
+    }))
+  ].sort((a,b)=>sort==='name'?byName(a.name,b.name):sort==='tags'?byName(a.tags.join(),b.tags.join()):
+    sort==='created'?b.created-a.created:sort==='updated'?b.updated-a.updated:0)
+  return <section className="cloud">
+    {warning}{shared}
+    <div className="projectTop">
+      <img className="photo" src="./pie.jpg" width={1408} height={768} alt="Malinový koláč s deskou Raspberry Pi Pico uprostřed"/>
+      <div>
+        <div className="nameRow"><button className="blankProject" onClick={s.create}>{account?'＋ Nový projekt':'Prázdný projekt'}</button>
+          <input aria-label="Název projektu" value={name} maxLength={150} onChange={e=>rename(e.target.value)}/></div>
+        {account && file && <>
+          <button className="primary" disabled={!!pending} onClick={()=>s.save()}>Uložit online</button>
+          <button disabled={!!pending} onClick={()=>{
+            if(confirm('Každý přihlášený s odkazem získá kopii včetně odložených bloků. Zkontroluj hesla a osobní údaje. Vytvořit odkaz a zrušit případný předchozí?')) s.save('publish')
+          }}>{file.share?'Nahradit odkaz':'Sdílet odkazem'}</button>
+          {!!file.revision && <button disabled={!!pending} onClick={()=>s.save('save',true)}>Uložit jako kopii</button>}
+        </>}
+        <button className={account?'':'primary'} onClick={downloadProject}>Stáhnout projekt</button>
+        <button onClick={python}>Stáhnout .py</button><button onClick={upload}>Otevřít z PC</button>
+        <p>{account?'Při spuštění se projekt uloží online. Do kódu nepiš hesla.':'Bez účtu si před zavřením stáhni celý projekt včetně zapojení.'}</p>
+      </div>
+    </div>
+    {account && file && <>
+      <details><summary>Popis a štítky projektu</summary>
+        <label>Popis<textarea rows={2} maxLength={1500} value={file.description} onChange={e=>s.change('description',e.target.value)}/></label>
+        <label>Štítky oddělené čárkou<input placeholder="LED, 1. ročník, smyčky" maxLength={500} value={file.tags} onChange={e=>s.change('tags',e.target.value)}/></label>
+      </details>
+      {file.share && <aside>Odkaz předává verzi z okamžiku sdílení.
+        <input readOnly aria-label="Odkaz na kopii" value={url} onFocus={e=>e.target.select()}/>
+        <button onClick={()=>s.perform(async()=>{await navigator.clipboard.writeText(url);mark(url)})}>{copied===url?'Zkopírováno':'Kopírovat odkaz'}</button>
+        <button disabled={!!pending} onClick={()=>s.save('revoke')}>Zrušit odkaz</button>
+      </aside>}
+      <output>{pending?'Probíhá přenos…':s.status}</output>
+      <div className="tabs">{['Vše','Vlastní','Ukázkové','Sdílené'].map(t=><button key={t} aria-pressed={tab===t}
+        onClick={()=>{select(t);filter('');setPart('');search('');order(t==='Ukázkové'?'difficulty':'updated')}}>{t}</button>)}
+        <button onClick={s.refreshList}>Obnovit</button></div>
+    </>}
+    {editing && <fieldset disabled={!!pending} ref={el=>{el?.scrollIntoView({block:'nearest'})}}>
+      <label>Upravit název<input value={editing.name} maxLength={150} onChange={e=>edit({...editing,name:e.target.value})}/></label>
+      <label>Upravit popis<textarea value={editing.description} maxLength={1500} onChange={e=>edit({...editing,description:e.target.value})}/></label>
+      <label>Upravit štítky<input value={editing.tags} maxLength={500} onChange={e=>edit({...editing,tags:e.target.value})}/></label>
+      <button className="primary" disabled={!editing.name.trim()} onClick={()=>manage(editing,'edit')}>Uložit změny</button>
+      <button onClick={()=>edit(undefined)}>Zrušit</button>
+    </fieldset>}
+    <div className="projectFilters">
+      <label>Hledat<input type="search" placeholder="Název, popis…" value={query} onChange={e=>search(e.target.value)}/></label>
+      {tab!=='Sdílené' && <label>Štítek<select aria-label="Štítek" value={tag} onChange={e=>filter(e.target.value)}><option value="">Všechny štítky</option>
+        {tags.map(t=><option key={t}>{t}</option>)}</select></label>}
+      {examples && <label>Součástka v ukázce<select value={part} onChange={e=>setPart(e.target.value)}>
+        <option value="">Všechny ukázky</option><option value="none">Bez součástek</option>
+        {partTypes.map(t=><option key={t} value={t}>{kinds[t][0]}</option>)}</select></label>}
+      <label>Řadit<select aria-label="Řadit" value={sort} onChange={e=>order(e.target.value)}>
+        {examples && <option value="difficulty">Od nejjednodušších</option>}
+        {account && <><option value="updated">Poslední úprava</option><option value="created">Nejnovější</option></>}
+        <option value="name">Podle názvu (A–Ž)</option>{tab!=='Sdílené' && <option value="tags">Podle štítků</option>}
+      </select></label>
+    </div>
+    <div className="projectChoices">{cards.map(c=>c.view)}</div>
+    {!cards.length && <p>{tab==='Vlastní' && !entries?.length?'Zatím nemáš uložený žádný projekt.':tab==='Sdílené' && !inbox.length?'Tady najdeš odkazy, které ti někdo poslal.':'Nic neodpovídá výběru.'}</p>}
+  </section>
 }

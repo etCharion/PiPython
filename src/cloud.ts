@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app'
 import { browserSessionPersistence, browserPopupRedirectResolver, connectAuthEmulator, GoogleAuthProvider,
   initializeAuth, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
-import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore,
+import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, setDoc, deleteDoc,
   runTransaction, serverTimestamp, type Timestamp } from 'firebase/firestore/lite'
 
 export type Entry = {
@@ -9,7 +9,7 @@ export type Entry = {
   created:Timestamp, updated:Timestamp
 }
 export type Details = Pick<Entry, 'name'|'description'|'tags'>
-export type Account = {uid:string, email:string}
+export type Account = {uid:string, email:string, name:string}
 export type Cloud = Awaited<ReturnType<typeof connect>>
 export type Change = 'save'|'publish'|'revoke'|'delete'
 
@@ -28,7 +28,18 @@ export async function connect() {
   }
   const projects = (uid:string)=>collection(db,'users',uid,'projects')
   return {
-    observe: (notify:(account:Account|null)=>void)=>onAuthStateChanged(auth,u=>notify(u && {uid:u.uid,email:u.email || 'Google'})),
+    observe: (notify:(account:Account|null)=>void)=>onAuthStateChanged(auth,u=>notify(u && {uid:u.uid,email:u.email || 'Google',name:u.displayName || u.email || 'Google'})),
+    async last(uid:string) {
+      return (await getDoc(doc(db,'users',uid))).data()?.last as string|undefined
+    },
+    remember: (uid:string,last:string)=>setDoc(doc(db,'users',uid),{last}),
+    async inbox(uid:string) {
+      return (await getDocs(collection(db,'users',uid,'inbox'))).docs.map(d=>({
+        id:d.id,name:String(d.data().name),updated:d.data().updated as Timestamp
+      }))
+    },
+    bookmark: (uid:string,token:string,name:string)=>setDoc(doc(db,'users',uid,'inbox',token),{name,updated:serverTimestamp()}),
+    remove: (uid:string,token:string)=>deleteDoc(doc(db,'users',uid,'inbox',token)),
     login: ()=>signInWithPopup(auth,new GoogleAuthProvider().setCustomParameters({prompt:'select_account'})),
     logout: ()=>signOut(auth),
     async list(uid:string) {
@@ -52,7 +63,7 @@ export async function connect() {
     async change(uid:string, id:string, revision:number, action:Change, info:Details, source:string) {
       if (action !== 'delete' && action !== 'revoke') {
         if (!info.name.trim() || info.name.length>150) throw Error('Zadej název o délce 1 až 150 znaků.')
-        if (new TextEncoder().encode(source).length>900000) throw Error('Projekt přesahuje 900 kB. Stáhni ho disketou.')
+        if (new TextEncoder().encode(source).length>900000) throw Error('Projekt přesahuje 900 kB. V nabídce projektu zvol Stáhnout projekt.')
       }
       const ref = doc(projects(uid),id)
       const content = doc(ref,'content/current')

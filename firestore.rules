@@ -10,6 +10,18 @@ service cloud.firestore {
     function payload(data) {
       return data.source is string && data.source.toUtf8().size() <= 900000;
     }
+    match /users/{uid} {
+      allow get: if owner(uid);
+      allow create, update: if owner(uid) && request.resource.data.keys().hasOnly(['last'])
+        && request.resource.data.last is string && request.resource.data.last.size() <= 150;
+      match /inbox/{token} {
+        allow read, delete: if owner(uid);
+        allow create, update: if owner(uid) && token.matches('[a-f0-9]{32}')
+          && request.resource.data.keys().hasOnly(['name','updated'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 150
+          && request.resource.data.updated == request.time;
+      }
+    }
     match /users/{uid}/projects/{id} {
       allow read, delete: if owner(uid);
       function valid(data) {
