@@ -1,0 +1,86 @@
+import { initializeApp } from 'firebase/app'
+import { browserSessionPersistence, browserPopupRedirectResolver, connectAuthEmulator, GoogleAuthProvider,
+  initializeAuth, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
+import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore,
+  runTransaction, serverTimestamp, type Timestamp } from 'firebase/firestore/lite'
+
+export type Entry = {
+  id:string, revision:number, name:string, description:string, tags:string, share:string,
+  created:Timestamp, updated:Timestamp
+}
+export type Details = Pick<Entry, 'name'|'description'|'tags'>
+export type Account = {uid:string, email:string}
+export type Cloud = Awaited<ReturnType<typeof connect>>
+export type Change = 'save'|'publish'|'revoke'|'delete'
+
+const emulator = import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS === '1'
+export async function connect() {
+  const config = emulator ? {projectId:'demo-pipython',apiKey:'demo',authDomain:'demo-pipython.firebaseapp.com'}
+    : import.meta.env.VITE_FIREBASE_CONFIG ? JSON.parse(import.meta.env.VITE_FIREBASE_CONFIG)
+    : await fetch('/__/firebase/init.json', {cache:'no-store'}).then(r=>r.json())
+  if (!config.apiKey || !config.projectId || !config.authDomain) throw Error('Konfigurace Firebase není úplná.')
+  const app = initializeApp(config)
+  const auth = initializeAuth(app, {persistence:browserSessionPersistence,popupRedirectResolver:browserPopupRedirectResolver})
+  const db = getFirestore(app)
+  if (emulator) {
+    connectAuthEmulator(auth,'http://127.0.0.1:9099')
+    connectFirestoreEmulator(db,'127.0.0.1',8080)
+  }
+  const projects = (uid:string)=>collection(db,'users',uid,'projects')
+  return {
+    observe: (notify:(account:Account|null)=>void)=>onAuthStateChanged(auth,u=>notify(u && {uid:u.uid,email:u.email || 'Google'})),
+    login: ()=>signInWithPopup(auth,new GoogleAuthProvider().setCustomParameters({prompt:'select_account'})),
+    logout: ()=>signOut(auth),
+    async list(uid:string) {
+      const result = await getDocs(projects(uid))
+      return result.docs.map(d=>({...d.data(),id:d.id} as Entry))
+    },
+    async read(uid:string,id:string) {
+      const ref = doc(projects(uid),id)
+      return runTransaction(db,async tx=>{
+        const entry = await tx.get(ref)
+        const content = await tx.get(doc(ref,'content/current'))
+        if (!entry.exists() || !content.exists()) throw Error('Projekt už není dostupný.')
+        return {entry:{...entry.data(),id} as Entry,source:content.data().source as string}
+      })
+    },
+    async shared(token:string) {
+      const snap = await getDoc(doc(db,'shares',token))
+      if (!snap.exists() || snap.data().revoked) throw Error('Odkaz už není platný.')
+      return snap.data().source as string
+    },
+    async change(uid:string, id:string, revision:number, action:Change, info:Details, source:string) {
+      if (action !== 'delete' && action !== 'revoke') {
+        if (!info.name.trim() || info.name.length>150) throw Error('Zadej název o délce 1 až 150 znaků.')
+        if (new TextEncoder().encode(source).length>900000) throw Error('Projekt přesahuje 900 kB. Stáhni ho disketou.')
+      }
+      const ref = doc(projects(uid),id)
+      const content = doc(ref,'content/current')
+      return runTransaction(db,async tx=>{
+        const snap = await tx.get(ref)
+        const old = snap.data() as Entry|undefined
+        if ((old?.revision ?? 0)!==revision)
+          throw Error('Projekt se mezitím změnil nebo byl smazán. Ulož vlastní kopii nebo ho otevři znovu.')
+        let share = old?.share || ''
+        if (action!=='save' && share) {
+          tx.set(doc(db,'shares',share),{revoked:true})
+          share = ''
+        }
+        if (action==='delete') {
+          tx.delete(content)
+          tx.delete(ref)
+        } else if (action==='revoke') {
+          tx.update(ref,{share,revision:revision+1,updated:serverTimestamp()})
+        } else {
+          if (action==='publish') {
+            share = crypto.randomUUID().replaceAll('-','')
+            tx.set(doc(db,'shares',share),{owner:uid,source})
+          }
+          tx.set(ref,{...info,share,revision:revision+1,created:old?.created ?? serverTimestamp(),updated:serverTimestamp()})
+          tx.set(content,{source})
+        }
+        return {share,revision:revision+1}
+      })
+    }
+  }
+}

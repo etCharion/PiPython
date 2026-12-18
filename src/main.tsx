@@ -12,6 +12,7 @@ import { Blocks } from './Blocks'
 import { TerminalDivider } from './TerminalDivider'
 import { Icon } from './ToolbarIcon'
 import { ProjectChoices } from './ProjectChoices'
+import { CloudButton, CloudPanel, useCloud } from './CloudPanel'
 import './style.css'
 import './workspace.css'
 
@@ -168,6 +169,7 @@ function App() {
       stop()
       return
     }
+    cloud.save()
     const { code, map } = traced(p.code)
     runSet(true)
     pauseSet(step)
@@ -226,6 +228,7 @@ function App() {
   }
   function modify(data: Partial<Project>) {
     if (data.code !== undefined && data.code !== p.code && (worker.current || trace.count || failure)) stop()
+    cloud.edited()
     dirty.current = true
     set((prev) => ({ ...prev, ...data }))
   }
@@ -252,7 +255,8 @@ function App() {
     modeSet(m)
   }
   function replace(next: Project) {
-    if (dirty.current && !confirm('Otevřením se zahodí neuložené změny. Pokračovat?')) return
+    if (dirty.current && !confirm('Otevřením se zahodí neuložené změny. Pokračovat?')) return false
+    cloud.reset()
     stop()
     sessionSet((x) => x + 1)
     dirty.current = false
@@ -265,6 +269,7 @@ function App() {
     write('')
     panel('Zapojení')
     expand(false)
+    return true
   }
   function open(name: string, source: string) {
     if (name.endsWith('.py'))
@@ -273,6 +278,9 @@ function App() {
         code: source.replace(/\r\n/g, '\n'),
         circuit: { parts: [], wires: [] },
       })
+    return replace(parse(source))
+  }
+  function parse(source:string):Project {
     const data = JSON.parse(source)
     if (
       data.format !== 1 ||
@@ -297,8 +305,8 @@ function App() {
       ) ||
       data.circuit.wires.some((w) => typeof w.a !== 'string' || typeof w.b !== 'string')
     )
-      throw Error('Neplatný projekt b(M)acke the Pie.')
-    replace(data)
+      throw Error('Neplatný projekt b(m)acke the Pi.')
+    return data
   }
   const projectText = () =>
     JSON.stringify(
@@ -313,12 +321,18 @@ function App() {
       null,
       2,
     )
+  const showCloud = () => modal('Moje projekty')
+  const cloud = useCloud(p, projectText, parse, replace, dirty, showCloud)
   const save = () => {
     download(p.name + '.pipython', projectText())
-    dirty.current = false
+    dirty.current = !!cloud.file?.detailsChanged
     modal('')
   }
-  const files = async () => list(await pico.files())
+  const [readingFiles, setReadingFiles] = useState(false)
+  const files = async () => {
+    setReadingFiles(true)
+    try { list(await pico.files()) } finally { setReadingFiles(false) }
+  }
   const send = (action: string) =>
     attempt(async () => {
       modal('')
@@ -334,8 +348,9 @@ function App() {
           !confirm('Přepsat projekt.pipython na Pico?')
         )
           return
+        cloud.save()
         await pico.upload('projekt.pipython', bytes(projectText()))
-        dirty.current = false
+        if (!cloud.account) dirty.current = false
         return
       }
       if (p.layout?.issues?.length || !p.code.trim())
@@ -349,6 +364,7 @@ function App() {
       await pico.dependencies(p.code)
       if (action === 'run') {
         stop()
+        cloud.save()
         await pico.raw(p.code, true)
       } else {
         if (
@@ -356,11 +372,12 @@ function App() {
           !confirm('Přepsat main.py na Pico? Při dalším startu se spustí nový program.')
         )
           return
+        cloud.save()
         await pico.upload('main.py', bytes(p.code))
       }
     })
   const upload = (
-    <button className={'tool ' + (onPico ? 'stop' : 'usb')} disabled={sending}
+    <button className={'tool ' + (onPico ? 'stop' : 'usb')} disabled={sending || readingFiles}
       aria-label={onPico ? 'Zastavit na Pico' : 'Nahrát na Pico'}
       title={onPico ? 'Zastavit program na Pico' : 'Nahrát a spustit na Pico bez přepsání main.py'}
       onClick={async () => {
@@ -383,7 +400,7 @@ function App() {
         <button className="brand" onClick={() => modal('Projekt')}>
           <img src="./pie.png" alt="" />
           <strong>
-            b<em>(M)</em>acke <span>the Pie</span>
+            b<em>(m)</em>acke <span>the Pi</span>
           </strong>
         </button>
         <button className="tool newProject" aria-label="Nový projekt" title="Vytvořit nový projekt" onClick={() => replace(example(6))}>
@@ -399,6 +416,7 @@ function App() {
         <button className="tool" aria-label="Uložit" title="Stáhnout celý projekt včetně zapojení" onClick={save}>
           <Icon name="save"/>
         </button>
+        <CloudButton state={cloud} show={showCloud}/>
         <div className="spacer" />
         {upload}
         <button className={'tool ' + (active ? 'stop' : 'primary')} disabled={sending}
@@ -646,7 +664,7 @@ function App() {
             if (e.target === e.currentTarget) modal('')
           }}
         >
-          <section className="modal">
+          <section className={dialog === 'Moje projekty' ? 'modal cloudModal' : 'modal'}>
             <button style={{ float: 'right' }} onClick={() => modal('')}>
               ×
             </button>
@@ -654,7 +672,7 @@ function App() {
               {dialog === 'Projekt' ? (
                 <>
                   <span className="titlePie">
-                    b(M)acke <em>the Pie</em>
+                    b(m)acke <em>the Pi</em>
                   </span>{' '}
                   · Projekt
                 </>
@@ -662,7 +680,9 @@ function App() {
                 dialog
               )}
             </h2>
-            {dialog === 'Projekt' ? (
+            {dialog === 'Moje projekty' ? (
+              <CloudPanel state={cloud} name={p.name} rename={name=>modify({name})}/>
+            ) : dialog === 'Projekt' ? (
               <>
                 <img
                   className="photo"
@@ -675,7 +695,8 @@ function App() {
                   Název projektu
                   <input value={p.name} onChange={(e) => modify({ name: e.target.value })} />
                 </label>
-                <p>Pracuješ bez účtu. Před zavřením stránky stáhni celý projekt včetně zapojení.</p>
+                {cloud.account ? <p>Online projekty najdeš v nabídce <button onClick={showCloud}>Moje projekty</button></p> :
+                  <p>Pracuješ bez účtu. Před zavřením stránky stáhni celý projekt včetně zapojení.</p>}
                 <button className="primary" onClick={save}>
                   Stáhnout projekt
                 </button>
@@ -698,7 +719,7 @@ function App() {
                   >
                     Vybrat USB port
                   </button>
-                ) : (
+                ) : readingFiles ? <p>Načítám soubory z Pico…</p> : (
                   <>
                     <button className="primary" onClick={() => send('run')}>
                       Spustit na Pico

@@ -1,5 +1,15 @@
 # Projektový seznam úkolů
 
+## Firebase • Codex, ověření vydání na GitHub Pages rozpracováno
+
+Sestavení s testovací konfigurací z VITE_FIREBASE_CONFIG prošlo. Ověřeno vložení hodnoty do balíčku a relativní cesty pro /PiPython/.
+
+[Moje projekty](src/CloudPanel.tsx) a [Firebase](src/cloud.ts) přidávají dobrovolné přihlášení Google, soukromé štítky a popis, řazení, vyhledávání, automatické uložení a odvolatelné sdílení kopie. Titulek, hlavička a manifest používají b(m)acke the Pi. GitHub Pages načítá konfiguraci při sestavení z proměnné GitHub Actions.
+
+Windows, Node 24, npm ci, 146 testů, sestavení, [smoke](smoke.mjs) i [journey](journey.mjs) v Chromu prošly včetně offline režimu a simulovaného gesta touchpadu. [Test Firebase](cloud.mjs) prošel v Chromu při 1024 × 720 s emulátory Authentication a Firestore, dvěma účty a náhradním sériovým portem. Ověřil uložení při simulaci i spuštění na Pico, soukromí popisu, kopii, odvolání odkazu, zákaz jeho opětovného obsazení, smazání, odhlášení a [pravidla](firestore.rules).
+
+Správce dokončil [nastavení Firebase a GitHubu](FIREBASE.md). Cílem je ověřit nasazení nové verze na /PiPython/, dostupnost přihlášení a oba průchody v Chromu. Zbývá ověřit skutečné Google účty včetně školního, přenos na fyzické Pico W / WH a touchpad Chromebooku.
+
 ## Displeje a školní moduly • lokálně ověřeno
 
 - Osm nových ukázek pokrývá LED sloupec, 74HC595, sedmisegment, světlo a zvuk, PIR s relé, ultrazvuk, DHT s LCD V4 a čerpadlo s LR7843. Podrobnosti zapojení a náměty pro výuku jsou v README. Kamera CSI se přímo připojit nedá.
@@ -208,7 +218,7 @@ Další krok po vydání je školní ověření P1. Spustit na Pico W a WH se sa
 
 ## 4. Až po stabilizaci školní verze
 
-- [ ] **P4.1 • Online úložiště, uživatelé a třídy.** Nejdřív navrhni oprávnění učitele a studenta, ochranu dat, export a migraci formátu. Odděl službu od statického klienta na GitHub Pages. Zachovej anonymní režim bez účtu.
+- [ ] **P4.1 • Třídy.** Na soukromé projekty ve Firebase navázat návrhem rolí učitele a studenta a správou dat tříd. Zachovat režim bez účtu.
 - [ ] **P4.2 • Sdílení.** Až po vyřešení oprávnění a izolace nedůvěryhodného kódu přidej sdílení bloků, komponent a spravovaný školní katalog. Nyní se předává celý projekt nebo samotný Python.
 
 ## Hotovo v této etapě

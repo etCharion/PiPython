@@ -1,6 +1,8 @@
-# b(M)acke the Pie
+# b(m)acke the Pi
 
 České prostředí pro Raspberry Pi Pico W / WH. [Otevřít aplikaci](https://etcharion.github.io/PiPython/)
+
+Pro spuštění online verze použij [návod k Firebase krok za krokem](FIREBASE.md). Web hostuje GitHub Pages. Přihlášení a knihovna se zapnou po nastavení proměnné `VITE_FIREBASE_CONFIG` v GitHub Actions.
 
 ## Začínáme
 
@@ -137,7 +139,13 @@ Otevři **Události · Měření a tlačítko** a spusť simulaci. Podrž tlač�
 
 ## Soubory a provoz
 
-Stáhni si před zavřením celý soubor `.pipython`. Obsahuje i zapojení. Soubor `.py` obsahuje samotný kód. Aplikace nemá účty ani serverové úložiště. Spouštěj jen důvěryhodné projekty. Simulátor běží ve webovém workeru s MicroPythonem a jeho JavaScriptovým rozhraním.
+Bez účtu si před zavřením stáhni celý soubor `.pipython`. Obsahuje i zapojení. Soubor `.py` obsahuje samotný kód. Spouštěj jen důvěryhodné projekty. Simulátor běží ve webovém workeru s MicroPythonem a jeho JavaScriptovým rozhraním.
+
+Po zapnutí online funkcí vyber **Přihlásit se → Přihlásit přes Google**. V **Moje projekty** zadáš název, soukromý popis a štítky oddělené čárkou. Podle těchto údajů lze hledat, filtrovat podle štítku a řadit podle názvu, vytvoření nebo poslední změny. Vybraný projekt otevři pro úpravy, vytvoření kopie, sdílení nebo smazání.
+
+Přihlášeným se projekt ukládá při spuštění simulace, spuštění na Pico a přenosu main.py či celého projektu. Před zavřením počkej na **Uloženo**. Změny mezi spuštěními ulož přes **Uložit online**. Při výpadku použij disketu. Ta vždy stáhne místní soubor bez soukromých poznámek z knihovny.
+
+Přes **Sdílet odkazem** získáš odkaz na kopii pro kohokoli přihlášeného s odkazem. Zkontroluj i odložené bloky, zda neobsahují hesla. **Nahradit odkaz** vytvoří novou kopii a zruší předchozí adresu. **Zrušit odkaz** zabrání dalšímu načtení. Už získané kopie tím nezmizí.
 
 Použij aktuální desktopový Chrome nebo Edge s WebAssembly JSPI a Web Serial. Přístup k USB může omezit správce zařízení. Nabídka Připojit Pico obsahuje postup instalace firmwaru. Ověř skutečné zapojení před napájením. Simulace používá zjednodušený model pro podporované obvody, nepočítá proudy obecné sítě. Převod kódu rozpozná podporované příkazy po řádcích. Před složitější úpravou ulož originál.
 
@@ -147,6 +155,6 @@ Node 24, `npm ci`, `npm run dev`. Testy spustí `npm test`, produkční sestaven
 
 Před změnami přečti [průvodce pro agenty](AGENTS.md) a [živý seznam úkolů](TODO.md). Interakce myší ověří `node journey.mjs`.
 
-Katalog bloků je v src/python.ts, model obvodů a projekty v src/model.ts. Přidání nového hardwaru vyžaduje doplnění jeho vývodů, chování v simulátoru, generování kódu a případných knihoven. Budoucí sdílení a správa tříd nejsou součástí aktuální verze.
+Katalog bloků je v src/python.ts, model obvodů a projekty v src/model.ts. Přidání nového hardwaru vyžaduje doplnění jeho vývodů, chování v simulátoru, generování kódu a případných knihoven. Správa tříd a samostatné sdílení bloků nejsou součástí aktuální verze.
 
 Použité knihovny zahrnují [Blockly](https://github.com/google/blockly), [CodeMirror](https://codemirror.net/), [React](https://react.dev/), [MicroPython](https://github.com/micropython/micropython) a [ovladač TM1637](https://github.com/mcauser/micropython-tm1637) s licencí v public/tm1637.py.

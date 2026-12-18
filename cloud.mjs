@@ -1,0 +1,140 @@
+// Run only with local emulators. Never use a real Google account.
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { chromium } from 'playwright'
+import { createServer } from 'vite'
+import { initializeApp, setLogLevel } from 'firebase/app'
+import { connectFirestoreEmulator, getFirestore, getDoc, getDocs, setDoc, deleteDoc, doc, collection } from 'firebase/firestore/lite'
+
+function database(uid) {
+  const db=getFirestore(initializeApp({projectId:'demo-pipython'},randomUUID()))
+  connectFirestoreEmulator(db,'127.0.0.1',8080,uid?{mockUserToken:{sub:uid,firebase:{sign_in_provider:'google.com',identities:{}}}}:{})
+  return db
+}
+async function checkRules(){
+  const owner=randomUUID(), path='users/'+owner+'/projects/one/content/current'
+  const a=database(owner), b=database(randomUUID()), guest=database()
+  const share='shares/'+randomUUID().replaceAll('-','')
+  const denied=task=>assert.rejects(task,e=>e.code==='permission-denied')
+  await setDoc(doc(a,path),{source:'private'})
+  await setDoc(doc(a,share),{source:'snapshot',owner})
+  assert.equal((await getDoc(doc(b,share))).data().source,'snapshot')
+  await denied(getDoc(doc(b,path)))
+  await denied(setDoc(doc(b,path),{source:'change'}))
+  await denied(getDocs(collection(b,'users/'+owner+'/projects')))
+  await denied(getDocs(collection(b,'shares')))
+  await denied(getDoc(doc(guest,share)))
+  await denied(deleteDoc(doc(b,share)))
+  await denied(setDoc(doc(a,share),{source:'overwrite',owner}))
+  await denied(setDoc(doc(b,share),{revoked:true}))
+  await setDoc(doc(a,share),{revoked:true})
+  assert.deepEqual((await getDoc(doc(b,share))).data(),{revoked:true})
+  await denied(setDoc(doc(b,share),{owner:'other',source:'reuse'}))
+  await deleteDoc(doc(a,path))
+  console.log('Firestore access rules OK')
+}
+
+process.env.VITE_FIREBASE_EMULATORS='1'
+const server=await createServer({server:{host:'127.0.0.1',port:5193,strictPort:true}})
+await server.listen()
+const base='http://127.0.0.1:5193/'
+const browser=await chromium.launch({channel:'chrome'})
+const button=(page,name)=>page.getByRole('button',{name,exact:true})
+async function login(url) {
+  const page=await browser.newPage({viewport:{width:1024,height:720}})
+  page.setDefaultTimeout(12000)
+  page.on('pageerror',console.error)
+  page.on('dialog',d=>d.accept())
+  page.on('console',m=>{if(m.type()==='error') console.error(m.text().slice(0,200))})
+  await page.goto(url)
+  if(url===base) await page.locator('.cloudButton').click()
+  const popup=page.waitForEvent('popup')
+  await button(page,'Přihlásit přes Google').click()
+  const auth=await popup
+  await auth.waitForLoadState('load')
+  for(let n=0;n<3 && !(await auth.locator('#email-input').isVisible());n++){
+    await auth.getByText('Add new account').click()
+    await auth.locator('#email-input').waitFor({timeout:1500}).catch(()=>{})
+  }
+  await auth.locator('#email-input').fill(randomUUID()+'@example.com')
+  await auth.locator('#sign-in').click()
+  await button(page,'Odhlásit se').waitFor()
+  return page
+}
+const close=page=>page.locator('.cloudModal > button').click()
+const saved=page=>page.locator('.cloudButton small').filter({hasText:'Uloženo'}).waitFor()
+try {
+  setLogLevel('silent')
+  await checkRules()
+  const a=await login(base)
+  await a.getByLabel('Název projektu').fill('Pokus')
+  await a.locator('.cloud textarea').fill('Soukromá poznámka')
+  await a.getByPlaceholder('LED, 1. ročník, smyčky').fill('LED, první')
+  await close(a)
+  await button(a,'Simulovat').click()
+  await saved(a)
+  await button(a,'Zastavit').click()
+  await a.locator('.cloudButton').click()
+  await a.locator('.cloud article').getByText('Soukromá poznámka').waitFor()
+  await a.getByLabel('Název projektu').fill('Přenos')
+  await close(a)
+  // Fake only the USB endpoint. Exercise the real connect, compile and raw REPL code.
+  await a.evaluate(()=>{
+    let controller, command=''
+    const reply=s=>controller.enqueue(new TextEncoder().encode(s))
+    const port={
+      async open(){},
+      readable:new ReadableStream({start(c){controller=c}}),
+      writable:new WritableStream({write(bytes){
+        const s=new TextDecoder().decode(bytes)
+        if(s==='\r\x01'){command='';reply('raw REPL; CTRL-B to exit\n>')}
+        else if(s==='\x04'){
+          const output=command.includes('sys.implementation')?'micropython':
+            command.includes('os.listdir')?'["test.py"]':''
+          reply('OK'+output+'\x04\x04>')
+        } else command+=s
+      }})
+    }
+    Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>port}})
+  })
+  await button(a,'Nahrát na Pico').click()
+  await button(a,'Vybrat USB port').click()
+  await a.locator('.modal').getByText('test.py').waitFor()
+  await button(a,'Spustit na Pico').click()
+  await saved(a).catch(async e=>{console.error(await a.locator('footer').innerText());throw e})
+  await a.locator('.cloudButton').click()
+  await a.locator('.cloud article').getByText('Přenos').waitFor()
+  assert.equal(await a.locator('.cloud article').count(),1)
+  await a.getByLabel('Název projektu').fill('Pokus')
+  await a.getByLabel('Štítek',{exact:true}).selectOption('LED')
+  await button(a,'Sdílet odkazem').click()
+  const url=await a.getByLabel('Odkaz na kopii').inputValue()
+  await a.getByLabel('Název projektu').fill('Změněný')
+  await button(a,'Uložit online').click()
+  await a.locator('.cloud article').getByText('Změněný').waitFor()
+  const b=await login(url)
+  await button(b,'Otevřít kopii').click()
+  await b.locator('header .project').filter({hasText:'Kopie · Pokus'}).waitFor()
+  await b.locator('.cloudButton').click()
+  assert.equal(await b.locator('.cloud textarea').inputValue(),'')
+  await button(b,'Uložit online').click()
+  await b.locator('.cloud article').getByText('Kopie · Pokus').waitFor()
+  assert.equal(await b.locator('.cloud article').count(),1)
+  await button(a,'Zrušit odkaz').click()
+  await a.getByLabel('Odkaz na kopii').waitFor({state:'hidden'})
+  await close(b)
+  await b.goto(url)
+  await button(b,'Otevřít kopii').click()
+  await b.getByText('Odkaz už není platný.').waitFor()
+  await button(a,'Otevřít').click()
+  await a.locator('.cloudButton').click()
+  assert.equal(await a.locator('.cloud textarea').inputValue(),'Soukromá poznámka')
+  await button(a,'Smazat').click()
+  await a.getByText('Zatím nemáš uložený žádný projekt.').waitFor()
+  await button(a,'Odhlásit se').click()
+  await a.locator('.cloudButton').filter({hasText:'Přihlásit se'}).waitFor()
+  console.log('Google emulator, autosave, metadata, sharing, revocation, deletion and logout OK')
+} finally {
+  await browser.close()
+  await server.close()
+}

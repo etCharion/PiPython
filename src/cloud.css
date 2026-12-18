@@ -1,0 +1,20 @@
+.cloudButton { color:#790b2d; line-height:1.15; padding:2px 10px }
+.cloudButton small:not(:empty) { display:block; font-size:11px; color:#086c60 }
+.cloudButton.cloudError small, .cloud [role=alert], .cloud button.danger { color:#ad172b }
+section.cloudModal { width:min(660px,94vw) }
+.cloud { overflow-wrap:anywhere }
+.cloud .account, .cloud .filters { display:flex; align-items:center; gap:6px; justify-content:space-between }
+.cloud fieldset { border:none; margin:10px 0; padding:12px 0; border-block:var(--border); min-width:0 }
+.cloud label { display:block; margin-bottom:8px; font-size:13px; font-weight:600 }
+.cloud label input, .cloud textarea { font-weight:400; margin-top:2px }
+.cloud textarea { display:block; resize:vertical; width:100%; border:var(--border); border-radius:7px; padding:7px 10px; font:inherit }
+.cloud p { margin:8px 0; font-size:13px }
+.cloud aside { background:#fcf2e1; border-radius:9px; padding:10px; margin:8px 0 }
+.cloud output, .cloud article small { display:block; color:#086c60; margin-top:4px }
+.cloud .filters { margin:8px 0; font-size:13px }
+.cloud .filters input { margin:0 }
+.cloud .filters select { max-width:32% }
+.cloud article { border-top:var(--border); padding:12px 0; font-size:13px }
+.cloud article button { float:right }
+.cloud article span { display:inline-block; background:#fae6ea; color:#790b2d; padding:1px 7px; margin:4px 5px 0 0; border-radius:6px }
+.cloud button:disabled { opacity:.6; cursor:progress }
