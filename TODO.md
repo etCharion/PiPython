@@ -1,6 +1,12 @@
 # Projektový seznam úkolů
 
-## Zapojení, projekty a bloky • lokálně ověřeno
+## Technické schéma • lokálně ověřeno
+
+V zapojení otevři Schéma. Zobrazí se elektrické uzly, skutečné piny Pica, vývody součástek, volné vývody a informace o propojení otvorů. V seznamu vybraného uzlu lze přejít na konkrétní vodič na poli. Schéma používá stejný model jako simulace, nerozhoduje o elektrické bezpečnosti. Při přidání součástky ověř zobrazení všech vývodů a popisků.
+
+Na Windows s Node.js 24 a Google Chrome prošlo 163 testů, sestavení, smoke.mjs i journey.mjs. Ověřeno na šířce 1024 px včetně přechodu z uzlu na fyzický vodič v nákresu a zobrazení během simulace. Zbývá kontrola nasazení a zkouška ve třídě.
+
+## Zapojení, projekty a bloky • [první vydání](https://github.com/etCharion/PiPython/actions/runs/50411112480)
 
 - Pole seskupují osazené díly. Del maže výběr, Ctrl+Z vrací společnou historii zapojení, bloků a Pythonu. Katalog a nabídka součástek používají stejná schémata vývodů. Při rozšíření doplň [návod](src/WiringGuide.tsx) a u mechanických dílů pohyb při simulaci.
 - Knihovna zobrazuje název otevřeného projektu. Barvu a název měň při úpravě projektu. Firestore při uložení indexuje použité součástky odděleně od ručních štítků. U starších projektů se seznam získá z obsahu do prvního nového uložení.

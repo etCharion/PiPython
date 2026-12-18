@@ -1,3 +1,4 @@
+import { Diagram } from './Diagram'
 import { WiringGuide } from './WiringGuide'
 import { Catalog } from './Catalog'
 import { PartArt } from './PartArt'
@@ -82,6 +83,7 @@ export function Board({
   }
   useEffect(()=>{if(active)choose('wire');popup(null);show('')},[active])
 
+  const [diagram,showDiagram]=useState(false)
   const [help,guide]=useState(''), [selectedId,selectPart]=useState('')
   const [tool, t] = useState('wire'),
     [picked, pick] = useState<string[]>([]),
@@ -196,8 +198,8 @@ export function Board({
   }
 
   function selectWire(wire: Wire) {
-    if(active||placing)return
-    if(tool==='erase')return change({...circuit,wires:wires.filter(w=>w!==wire)})
+    if(placing)return
+    if(tool==='erase'&&!active)return change({...circuit,wires:wires.filter(w=>w!==wire)})
     pick([])
     selectPart('')
     highlightWire(wire)
@@ -366,7 +368,7 @@ export function Board({
         choose('wire')
         popup(null)
       }
-      if (e.key === 'Escape' && !help) {
+      if (e.key === 'Escape' && !help && !diagram) {
         popup(null)
         highlightWire(null); selectPart('')
         pick([])
@@ -505,7 +507,21 @@ export function Board({
   }
   return (
     <div className="board">
+      {diagram&&<Diagram circuit={circuit} analysis={analysis} initial={selectedWire?analysis.root(selectedWire.a):undefined}
+        close={i=>{
+          showDiagram(false)
+          if(i===undefined)return
+          const wire=wires[i]
+          choose('wire')
+          highlightWire(wire)
+          requestAnimationFrame(()=>drawing.current?.querySelector('[data-wire="'+i+'"]')?.scrollIntoView({block:'center',inline:'center'}))
+        }}/>}
       <div className="tools">
+        <button className="wireTool diagramToggle" title="Technické schéma zapojení" aria-label="Technické schéma" onClick={()=>showDiagram(true)}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+            <path d="M2 5h6m8 0h5v14H3V5M12 5v14"/><rect x="8" y="2" width="8" height="6" fill="white"/><circle cx="12" cy="19" r="2" fill="currentColor"/>
+          </svg>Schéma
+        </button>
         {!active&&<>
         <Catalog code={code} choose={id=>{
           if(id==='board'){

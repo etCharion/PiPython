@@ -1,0 +1,25 @@
+.diagramToggle{display:flex;align-items:center;gap:4px;color:#08745e}
+dialog.diagram{padding:0;border:0;border-radius:14px;color:#28394a;width:min(1240px,96vw);height:90vh;box-shadow:0 12px 55px #20334742}
+.diagram::backdrop{background:#15223866}
+.diagramPanel{height:100%;display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,29vw,350px);grid-template-rows:auto minmax(0,1fr)}
+.diagramBar{grid-column:1/-1;display:flex;align-items:center;gap:5px;border-bottom:var(--border);padding:10px 14px}
+.diagramBar strong{margin-right:auto;font-size:17px}
+.diagramBar button{padding:5px 10px;font-size:14px}
+.diagramBar button:last-child{margin-left:10px;color:#93183c}
+.diagramSheet,.netList{overflow:auto;overscroll-behavior:contain}
+.diagramSheet{background:radial-gradient(#d5dfe6 .8px,transparent 1px) 0 0/16px 16px #f7fafb}
+.diagramSheet svg{display:block;margin:12px auto;max-width:none;max-height:none}
+.diagramSheet p{margin:28px;max-width:400px}
+.netList{padding:16px;border-left:var(--border);font-size:13px;line-height:1.55}
+.netList>strong{font-size:15px}
+.netList p{margin:7px 0 12px}
+.netList button{padding:3px 4px;white-space:normal;text-align:left;font-size:13px}
+.netList .allNets{margin-left:8px;color:#08745e;font-size:12px}
+.netWarnings{background:#fff1df;color:#903816;padding:7px 10px;border-radius:7px;margin:10px 0}
+.netWarnings summary{font-weight:bold}
+.nodeInfo{border-left:3px solid;margin-bottom:16px;padding-left:9px;overflow-wrap:anywhere}
+.nodeInfo>button:first-child{border:0;font-weight:700;margin:0 0 2px -4px}
+.nodeInfo small{display:block;color:#546679;font-size:12px}
+.nodeInfo .diagramWire{display:flex;align-items:center;gap:6px;margin-top:5px;width:100%;font-size:12px}
+.diagramWire i{height:4px;width:16px;flex-shrink:0;border-radius:3px}
+@media(max-width:720px){.diagramPanel{grid-template-columns:100%;grid-template-rows:auto minmax(0,3fr) minmax(0,2fr)}.diagramBar{flex-wrap:wrap}.netList{border-top:var(--border)}}

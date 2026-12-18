@@ -21,6 +21,8 @@ Disketa po přihlášení ukládá online. Bez účtu stáhne celý projekt. ▶
 
 Pravým tlačítkem na dílu v katalogu otevři schéma vývodů, potřebné další díly a importy. Po osazení zvol pravým tlačítkem **Jak zapojit součástku**. V seznamu najdeš díly pod polem, na kterém leží.
 
+Přes **Schéma** zobrazíš elektrické uzly aktuálního projektu i za běhu simulace. Klikni na spoj a sleduj zvýrazněné vývody. Tečka znamená spoj, křížení bez tečky se nepropojuje. Vpravo najdeš čísla polí, řady a vodiče ve skutečných barvách. Tlačítko s vodičem tě vrátí na pole a zvýrazní ho. Uzly N1, N2 a další nejsou přímo připojené na pin Pica. Rezistor tvoří hranici dvou uzlů.
+
 V katalogu vyber **Breadboard**. Další pole přibude pod předchozí. Jeho řady i napájecí lišty jsou samostatné. Spoj je vodiči. Vodič začínající na GND je černý, na 3V3 červený. Při opačném směru platí zvolená barva. Klikni na hotový vodič a vyber novou barvu v liště.
 
 Během simulace táhni po potenciometru doprava či nahoru pro zvýšení hodnoty. Tlačítko podrž, pohybový senzor přepni kliknutím. Kliknutím na složitější čidlo otevři jeho posuvníky.
