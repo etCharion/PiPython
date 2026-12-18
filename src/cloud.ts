@@ -16,7 +16,7 @@ export type Change = 'save'|'publish'|'revoke'|'delete'
 const emulator = import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS === '1'
 export async function connect() {
   const config = emulator ? {projectId:'demo-pipython',apiKey:'demo',authDomain:'demo-pipython.firebaseapp.com'}
-    : import.meta.env.VITE_FIREBASE_CONFIG ? JSON.parse(import.meta.env.VITE_FIREBASE_CONFIG)
+    : import.meta.env.VITE_FIREBASE_CONFIG ? parseFirebaseConfig(import.meta.env.VITE_FIREBASE_CONFIG)
     : await fetch('/__/firebase/init.json', {cache:'no-store'}).then(r=>r.json())
   if (!config.apiKey || !config.projectId || !config.authDomain) throw Error('Konfigurace Firebase není úplná.')
   const app = initializeApp(config)
@@ -83,4 +83,10 @@ export async function connect() {
       })
     }
   }
+}
+
+// GitHub Actions may receive just the quoted fields copied from inside the object.
+export function parseFirebaseConfig(raw:string) {
+  const text = raw.trim()
+  return JSON.parse(text.startsWith('"') ? '{' + text + '}' : text)
 }
