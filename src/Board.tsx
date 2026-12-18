@@ -8,6 +8,7 @@ import './board-zoom.css'
 const pins = physical.map((_, i) => 'P' + (i + 1))
 const contacts = [...holes, ...pins]
 const pinGuide:Record<string,string> = {
+  rgb: 'R, G a B každý přes vlastní rezistor na jiný GPIO · společná katoda na GND · jas nastav třemi PWM',
   led: '+ přes rezistor na GPIO (PWM pro stmívání) · − na GND',
   pot: '+ na 3V3 · prostřední vývod na GP26, GP27 nebo GP28 (ADC) · − na GND',
   ldr: 'Bez polarity · s rezistorem vytvoř dělič mezi 3V3 a GND · střed na ADC',
@@ -313,6 +314,7 @@ export function Board({
   function setSensor(id: string, patch: Partial<Circuit['parts'][number]>) {
     change({ wires, parts: parts.map(p => p.id === id ? {...p, ...patch} : p) })
   }
+  const rgb = (gpio:number[]) => [0,2,3].map(i => Math.round(255*ledIntensity(out[gpio[i]],false))).join(',')
   const controls = ({ p, pin, valid, gpio, names }: typeof analysis.links[number]) => {
     const level = p.type === 'led' && valid ? ledIntensity(out[pin], names[0] === '3V3') : 0
     return (
@@ -320,7 +322,7 @@ export function Board({
       onPointerEnter={() => hoverPart(p.id)} onPointerLeave={() => hoverPart('')}>
     <div className="part">
       <i
-        style={{ background: !valid ? '#e89437' : p.type === 'led' ? ledColor(level) : '#0e9384' }}
+        style={{ background: !valid ? '#e89437' : p.type === 'rgb' ? 'rgb('+rgb(gpio)+')' : p.type === 'led' ? ledColor(level) : '#0e9384' }}
       />
       <span>
         {p.label || sensors[p.type]?.model || kinds[p.type][0]} <small>{sensors[p.type]
@@ -577,7 +579,7 @@ export function Board({
           {/* Keep every contact clickable, including those beneath a wire. */}
           {contacts.map(hitArea)}
           <g pointerEvents="none">
-            {analysis.links.map(({ p, pin, names, valid }) => {
+            {analysis.links.map(({ p, pin, names, valid, gpio }) => {
               const [x, y] = point(p.pins[0]),
                 [u, v] = point(p.pins[1]),
                 spec = sensors[p.type]
@@ -586,6 +588,9 @@ export function Board({
               if (spec) {
                 a = Math.min(458, Math.max(47, p.pins.reduce((sum,id) => sum + point(id)[0], 0) / 4))
                 b = Math.min(408, Math.max(30, y + 31))
+              } else if (p.type === 'rgb') {
+                a = (x + point(p.pins[3])[0])/2
+                b += p.pins[0][0] === 'F' ? -16 : 16
               } else if (p.type === 'pot') {
                 const [w, z] = point(p.pins[2])
                 a = (x + u + w) / 3
@@ -715,6 +720,12 @@ export function Board({
                         <circle data-part-body="" r="15" fill="#192738" stroke="#fff" strokeWidth="2" />
                         <circle r="11" fill="#344459" stroke="#576678" pointerEvents="none" />
                         <circle r="3.5" fill="#111a24" stroke="#a0aebb" pointerEvents="none" />
+                      </>
+                    ) : p.type === 'rgb' ? (
+                      <>
+                        <circle data-part-body="" r="12" stroke="white" strokeWidth="2"
+                          data-rgb={valid ? rgb(gpio) : undefined} fill={valid ? 'rgb('+rgb(gpio)+')' : '#e89437'} />
+                        <circle cx="-4" cy="-4" r="3" fill="white" opacity=".55" pointerEvents="none" />
                       </>
                     ) : p.type === 'led' ? (
                       <>

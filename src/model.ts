@@ -4,6 +4,7 @@ export type Wire={a:string,b:string,color:string}
 export type Circuit={parts:Part[],wires:Wire[]}
 export type Project={name:string,code:string,circuit:Circuit,custom?:Record<string,string>,layout?:any,breakpoints?:number[]}
 export const kinds:Record<string,[string,string[],number]>={
+ rgb:['RGB LED',['R','GND','G','B'],0],
  led:['LED',['+','−'],0],button:['Tlačítko',['A','B'],0],res:['Rezistor',['A','B'],330],
  ldr:['Fotorezistor',['A','B'],50],pot:['Potenciometr',['+','S','−'],50],
  buzz:['Bzučák',['+','−'],0],tm:['TM1637',['VCC','GND','CLK','DIO'],5]
@@ -37,6 +38,17 @@ export function analyze(c:Circuit,code:string){
  const err=(s:string)=>errors.push((p.label||kinds[p.type][0])+' '+p.id+' · '+s)
  if(new Set(p.pins.map(root)).size!==p.pins.length)err('Vývody jsou ve stejné vodivé řadě.')
  if(p.type!=='res'&&pin<0)err('Chybí signál GPIO.')
+ if(p.type==='rgb'){
+   if(find(p.pins[1])!=='GND')err('Společnou katodu připoj na GND.')
+   const channels=[0,2,3]
+   if(new Set(channels.map(i=>gpio[i])).size!==3)err('Každá barva potřebuje vlastní GPIO.')
+   for(const i of channels){
+     const label=kinds.rgb[1][i]
+     if(find(p.pins[i])||paths[i].length!==1||gpio[i]<0||!(paths[i][0].p.value>0))
+       err(label+' potřebuje vlastní sériový rezistor a GPIO.')
+     else if(code.trim()&&!new RegExp('Pin\\(\\s*'+gpio[i]+'\\b').test(code))err(label+' · GP'+gpio[i]+' v programu nenalezen.')
+   }
+ }
  if(p.type==='led'&&!paths.some((r,i)=>!find(p.pins[i])&&r.length))err('Přidej sériový rezistor.')
  if(['led','buzz'].includes(p.type)&&!(gpio[0]>=0&&names[1]==='GND'||names[0]==='3V3'&&gpio[1]>=0))err('Zkontroluj polaritu a napájení.')
  if(p.type==='button'&&!names.some(n=>n==='GND'||n==='3V3'))err('Připoj GND nebo 3V3.')
@@ -50,7 +62,7 @@ export function analyze(c:Circuit,code:string){
    if(controller(gpio[2],gpio[3])<0)err('Zkontroluj SDA a SCL. Zkus GP4 a GP5 pro I²C 0.')
    if(!sensor.addresses.includes(sensorAddress(p)))err('Neplatná adresa pro '+sensor.model+'.')
  }
- if(!sensor&&pin>=0&&code.trim()&&!new RegExp('Pin\\(\\s*'+pin+'\\b').test(code))err('GP'+pin+' v programu nenalezen.')
+ if(!sensor&&p.type!=='rgb'&&pin>=0&&code.trim()&&!new RegExp('Pin\\(\\s*'+pin+'\\b').test(code))err('GP'+pin+' v programu nenalezen.')
  return {p,pin,names,gpio,divider,valid:errors.length===initialErrors,xBus:sensor?controller(gpio[2],gpio[3]):-1}
  })
  const occupied=new Map<string,typeof links[number]>()
@@ -95,6 +107,14 @@ export function example(index:number):Project{
  const button=(n:number)=>{wire('GP'+n,'A25');part('button','E25','F25');wire('GND','J25','#344459')}
  const buzz=()=>{wire('GP15','A22');part('buzz','E22','F22');wire('GND','J22','#344459')}
  if(index===0||index===1||index===7)led(0,8)
+ if(index===16){
+   part('rgb','D12','D13','D14','D15')
+   wire('GND','A13','#344459')
+   for(const [gp,col] of [[0,12],[1,14],[2,15]]){
+     part('res','E'+col,'G'+col)
+     wire('GP'+gp,'J'+col,['#cd3b45','#137768','#2683d5'][gp])
+   }
+ }
  if(index===15){
    led(4,17)
    part('pot','E7','E8','E9')
@@ -120,7 +140,7 @@ export function example(index:number):Project{
  }
  return {name:titles[index],circuit:c,code:samples[index]}
 }
-export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt','Čas bez čekání','Wi-Fi s limitem','I²C · Počasí ve třídě','I²C · Automatická lampička','Události · Měření a tlačítko','Barometr · Pokles tlaku','Vodováha · Náklon','Parkovací asistent · Vzdálenost','Stmívač · Potenciometr a LED']
+export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt','Čas bez čekání','Wi-Fi s limitem','I²C · Počasí ve třídě','I²C · Automatická lampička','Události · Měření a tlačítko','Barometr · Pokles tlaku','Vodováha · Náklon','Parkovací asistent · Vzdálenost','Stmívač · Potenciometr a LED','RGB LED · Míchání barev']
 const samples=[
 `from machine import Pin
 from time import sleep_ms
@@ -327,4 +347,18 @@ while True:
     poten_hodnota = potenciometr.read_u16()
     print(poten_hodnota)
     led.duty_u16(poten_hodnota)
-    sleep_ms(50)`]
+    sleep_ms(50)`,
+`from machine import Pin, PWM
+from time import sleep_ms
+cervena = PWM(Pin(0))
+zelena = PWM(Pin(1))
+modra = PWM(Pin(2))
+while True:
+    cervena.duty_u16(65535)
+    zelena.duty_u16(32768)
+    modra.duty_u16(0)
+    sleep_ms(1000)
+    cervena.duty_u16(0)
+    zelena.duty_u16(32768)
+    modra.duty_u16(65535)
+    sleep_ms(1000)`]

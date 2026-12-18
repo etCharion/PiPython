@@ -69,7 +69,7 @@ try {
   const projectNames = await exampleNames()
   const blank = 'Prázdný projekt'
   assert.equal(await projectMenu.locator('section button').first().textContent(), blank)
-  assert.equal(projectNames.length, 15)
+  assert.equal(projectNames.length, 16)
   assert.equal(projectNames[0], 'Blikající LED')
   assert.equal(projectNames.at(-1), 'Události · Měření a tlačítko')
   await projectMenu.getByRole('button', { name: '×', exact: true }).click()
@@ -430,7 +430,18 @@ try {
   await defs.nth(1).click()
   await wait()
   assert.match(await code(),/def prvni[\s\S]+def druha/)
-  console.log('Funkce vedle sebe seřazené šipkou OK')
+  const anchor = await defs.first().boundingBox()
+  await drag(defs.nth(1),anchor.x-canvas.x+90,anchor.y-canvas.y+22)
+  const stackBounds = await defs.evaluateAll(labels => labels.map(label => {
+    const {left,top,right,bottom} = label.closest('g[data-id]').getBoundingClientRect()
+    return {left,top,right,bottom}
+  }))
+  const [firstStack,secondStack] = stackBounds
+  assert.ok(firstStack.right <= secondStack.left || firstStack.bottom <= secondStack.top ||
+    secondStack.right <= firstStack.left || secondStack.bottom <= firstStack.top,
+    'Skupiny funkcí se po přesunu překrývají ' + JSON.stringify(stackBounds))
+  assert.match(await code(),/def prvni[\s\S]+def druha/)
+  console.log('Funkce vedle sebe, odsunutí při kolizi a zachování šipky OK')
   await loadPy('try:\n    print(1)\nfinally:\n    print(2)')
   await btn('Vedle sebe')
   await wait()

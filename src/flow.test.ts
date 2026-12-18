@@ -1,8 +1,9 @@
+import { freeOffset } from './regions'
 import { describe, it, expect } from 'vitest'
 import * as B from 'blockly/core'
 import { compile, areaOf, join, restore, setArea } from './flow'
 import { initBlocks, codeOf, state, symbols, palette, kind, importRemovalOptions } from './values'
-import { removalOptions, updateArguments } from './shapes'
+import { setupMain, removalOptions, updateArguments } from './shapes'
 import { matchLine } from './python'
 initBlocks()
 function scene() {
@@ -287,4 +288,47 @@ describe('Skládání programu', () => {
     block('print(99)')
     expect(compile(w, main).code).toBe('from machine import Pin\nled = Pin(0, Pin.OUT)\nx = 0\ndef f():\n    pass\nled.value(True)')
   })
+})
+
+describe('I²C přímo i na pojmenované sběrnici', () => {
+  function program(...items: string[][]) {
+    const {w,main,append,then,build} = scene()
+    const blocks = items.map(([id,...args]) => append(state(id,args)))
+    setupMain(main)
+    main.getInput('part1')!.connection!.connect(blocks[0].previousConnection!)
+    blocks.slice(1).forEach((b,i) => then(blocks[i],b))
+    return {...build(), index:symbols(w)}
+  }
+  const light = ['direct_bh1750','svetlo','2','3']
+  const bus = ['i2c','linka','1','2','3']
+  it('sdílí piny a zachová typ pro čtení', () => {
+    const p = program(light,['direct_sht31','klima','2','3'])
+    expect(p.issues).toEqual([])
+    expect(p.code.match(/I2C\(/g)).toHaveLength(1)
+    expect(p.code).toContain('I2C(1, sda=Pin(2), scl=Pin(3)')
+    expect(p.code).toContain('BH1750(_i2c1, 0x23)')
+    expect(p.index.get('klima')?.id).toBe('sht31')
+    const w = new B.Workspace() as B.WorkspaceSvg
+    const {main} = restore(w,{code:p.code})
+    expect(compile(w,main).code).toBe(p.code)
+  })
+  it('kombinuje oba způsoby i druhou adresu', () => {
+    const p = program(bus,light,['device','druhe','BH1750','linka','0x5C'])
+    expect(p.issues).toEqual([])
+    expect(p.code).toContain('druhe = BH1750(linka, 0x5C)')
+    expect(p.code).toContain('svetlo = BH1750(linka, 0x23)')
+    expect(p.index.get('druhe')?.id).toBe('bh1750')
+  })
+  it('odhalí konflikty', () => {
+    expect(program(light,['direct_bh1750','druhe','2','3']).issues.join()).toContain('už použitá')
+    expect(program(['direct_sht31','klima','3','2']).issues.join()).toContain('Neplatné')
+    expect(program(light,['direct_sht31','klima','6','7']).issues.join()).toContain('stejnou dvojici')
+  })
+})
+
+it('zachová volné místo a odsune překryv za celou skupinu', () => {
+  const box = {left:20,top:50,right:120,bottom:100}
+  expect(freeOffset(box,[],44)).toEqual({x:0,y:0})
+  expect(freeOffset(box,[box],44)).toEqual({x:0,y:74})
+  expect(freeOffset(box,[box,{...box,top:124,bottom:300}],44)).toEqual({x:136,y:0})
 })

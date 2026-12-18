@@ -279,7 +279,7 @@ assert d.distance() == 135
     await wait(500)
     console.log('LED', await lit(), await log())
     await click('Zastavit')
-    for (const name of ['Maják SOS', 'Hrací kostka', 'Světelný theremin', 'Jingle Bells', 'Displej TM1637']) {
+    for (const name of ['RGB LED · Míchání barev', 'Maják SOS', 'Hrací kostka', 'Světelný theremin', 'Jingle Bells', 'Displej TM1637']) {
       await page.locator('.project').click()
       await click(name)
       await click('Simulovat')
@@ -305,6 +305,10 @@ assert d.distance() == 135
         assert.equal(result.length, 2)
         assert.equal(await lit(), result[1])
         await page.mouse.up()
+      }
+      if (name.startsWith('RGB LED')) {
+        await page.locator('[data-rgb="255,128,0"]').waitFor()
+        await page.locator('[data-rgb="0,128,255"]').waitFor()
       }
       if (name === 'Maják SOS') await page.locator('[data-part=led][data-led-brightness="100"]').first().waitFor()
       if (name === 'Světelný theremin') assert.match(await page.locator('.components').innerText(), /Hz/)

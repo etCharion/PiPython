@@ -61,7 +61,17 @@ Krokování je pomůcka simulátoru. Při jednotlivých krocích přeskočí če
 - U čekání přepneš ms a s. Číslo v poli zůstává stejné. V ukázce **Čas bez čekání** bliká LED pomocí časových značek. Pro sestupnou řadu použij záporný krok. Konec rozsahu se nezapočítává.
 - Ukázka **Wi-Fi s limitem** čeká na spojení nejvýš 10 sekund. V simulaci používá cvičnou síť. Na Pico vyžaduje samostatný soubor `wifi_config.py` s proměnnými `SSID` a `PASSWORD`. Tento soubor si připrav pouze na desce. IDE ho nepřenáší ani nepřidává do exportu. U vkládání vlastních bloků vyber ve Wi-Fi import obou názvů a připojení s těmito proměnnými.
 
+## RGB LED a míchání barev
+
+Spusť ukázku **RGB LED · Míchání barev**. Než změníš hodnotu zeleného kanálu z 32768 na 0 v obou částech smyčky, zkus předpovědět výsledné barvy. Porovnej výsledek se simulací. Pak zkus rozsvítit všechny tři kanály stejnou intenzitou.
+
+Model má společnou katodu na GND. Červená, zelená a modrá používají GP0, GP1 a GP2, každá přes svůj rezistor 330 Ω. Pro zapnutí a vypnutí stačí bloky digitálního výstupu, pro plynulé míchání použij tři výstupy PWM. U skutečné diody ověř typ a pořadí vývodů podle její dokumentace. Simulace zobrazuje poměr hodnot PWM a nepočítá skutečný proud ani světelný výkon.
+
 ## I²C a senzory
+
+**Pro první měření** najdi v Připojení komponent přímo BH1750, pojmenuj ho třeba `svetlo` a vyber SDA GP4 a SCL GP5. V zapojení použij stejné piny a výchozí adresu 0x23. Do výpisu přetáhni osvětlenost z Čtení komponent a vyber `svetlo`. Přidáš-li na stejné piny SHT31, editor v Pythonu vytvoří jedinou společnou sběrnici. Pro zachování jednoduchých bloků ulož projekt jako `.pipython`. Při načtení samotného Pythonu uvidíš sběrnici samostatně.
+
+**Pro jinou adresu nebo hledání zařízení** nejprve vytvoř pojmenovanou sběrnici. Vyhledej „externí“ a v bloku s adresou zvol jeden z pěti podporovaných modelů. Na stejné piny pak můžeš přidávat také jednoduché bloky. Pokud chceš dvě čidla BH1750, jedno musí být fyzicky nastaveno na druhou adresu.
 
 V ukázce **I²C · Počasí ve třídě** spusť simulaci. V zapojení změň teplotu, vlhkost a osvětlenost. Výpis začíná seznamem adres `[35, 68]`. Jde o desetinný zápis adres 0x23 a 0x44. Uprav adresu SHT31 jen v zapojení a sleduj chybu. Potom ji sjednoť s adresou v bloku a spusť program znovu.
 

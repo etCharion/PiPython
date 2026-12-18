@@ -2,6 +2,23 @@ import { sectionFor, links, edges, join, groupError, outletSection, restrictedSe
 import * as B from 'blockly/core'
 import { sections } from './shapes'
 
+type Bounds = {left:number, top:number, right:number, bottom:number}
+
+// Keep a lane for connectors and trace values. Move a whole stack, never its children.
+export function freeOffset(box: Bounds, occupied: Bounds[], floor: number) {
+  const minimum = Math.max(0, floor - box.top)
+  const hits = (x:number,y:number) => occupied.some(r =>
+    box.left + x < r.right + 36 && box.right + x > r.left - 36 &&
+    box.top + y < r.bottom + 24 && box.bottom + y > r.top - 24)
+  if (!hits(0,minimum)) return {x:0,y:minimum}
+  const choices = occupied.flatMap(r => [
+    {x:Math.ceil(r.right + 36 - box.left), y:minimum},
+    {x:0, y:Math.ceil(r.bottom + 24 - box.top)},
+  ]).filter(p => p.x >= 0 && p.y >= minimum)
+  choices.sort((a,b) => Math.hypot(a.x,a.y) - Math.hypot(b.x,b.y))
+  return choices.find(p => !hits(p.x,p.y))!
+}
+
 const ink = ['#486380', '#136f68', '#86501b', '#704894', '#9d2751']
 const ns = 'http://www.w3.org/2000/svg'
 
@@ -87,6 +104,35 @@ export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolea
       return origin.y + (box.top - rootTop) / w.scale + (box.height / w.scale - 40)/2
     })
   }
+  let lastDrop: B.BlockSvg | null = null
+  const hint = document.createElementNS(ns,'rect')
+  hint.setAttribute('fill','#136f681c')
+  hint.setAttribute('stroke','#136f68')
+  hint.setAttribute('stroke-dasharray','6 4')
+  hint.setAttribute('rx','6')
+  let frame = 0
+  function preview(block: B.BlockSvg | null) {
+    cancelAnimationFrame(frame)
+    hint.remove()
+    if (!block?.previousConnection || block.isDisposed() || block.getParent()) return
+    frame = requestAnimationFrame(() => preview(block))
+    const {x,y} = block.getRelativeToSurfaceXY()
+    const i = bands.findIndex(({rect}) => x >= rect.x.baseVal.value && x < rect.x.baseVal.value + rect.width.baseVal.value &&
+      y >= rect.y.baseVal.value && y < rect.y.baseVal.value + rect.height.baseVal.value)
+    if (i < 0 || !main.getInput('part'+i)?.isVisible() || (i !== 4 && sectionFor(block.type.slice(3)) !== i)) return
+    const fixed = main.getInputTargetBlock('part'+i) as B.BlockSvg | null
+    if (i !== 3 && areaOf(block) !== i && !(i === 4 && links(main).next) && (!fixed || x <= fixed.getBoundingRectangle().right + 12)) return
+    const others = w.getTopBlocks(false).filter(b => b !== block && areaOf(b) === i)
+    if (fixed) others.push(fixed)
+    const box = block.getBoundingRectangle()
+    const offset = freeOffset(box, others.map(b => b.getBoundingRectangle()), bands[i].rect.y.baseVal.value + 44)
+    if (!offset.x && !offset.y) return
+    hint.setAttribute('x', String(box.left + offset.x))
+    hint.setAttribute('y', String(box.top + offset.y))
+    hint.setAttribute('width', String(box.right - box.left))
+    hint.setAttribute('height', String(box.bottom - box.top))
+    panel.append(hint)
+  }
   const previousTop: number[] = []
   const hidden = new Set<B.BlockSvg>()
   function draw() {
@@ -127,6 +173,17 @@ export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolea
           top = headings()
         }
         if (reserve) {
+          const fixed = main.getInputTargetBlock('part'+i) as B.BlockSvg | null
+          const occupied = fixed ? [fixed.getBoundingRectangle()] : []
+          groups.sort((a,b) => Number(a === lastDrop) - Number(b === lastDrop))
+          B.Events.disable()
+          try {
+            for (const b of groups) {
+              const {x,y} = freeOffset(b.getBoundingRectangle(), occupied, top[i]+44)
+              if (x || y) b.moveBy(x,y)
+              occupied.push(b.getBoundingRectangle())
+            }
+          } finally { B.Events.enable() }
           const bottom = groups.reduce((max,b) => Math.max(max,b.getBoundingRectangle().bottom + minimum), top[i] + 74)
           const end = top[i+1] ?? origin.y + main.height
           const gap = Math.max(minimum, Math.ceil(bottom - end + space.height))
@@ -139,6 +196,7 @@ export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolea
       }
       if (expanded) for (const b of groups) width = Math.max(width, b.getBoundingRectangle().right - left + 24)
     }
+    if (!w.isDragging()) lastDrop = null
     actions.setAttribute('x',String(origin.x+18))
     actions.setAttribute('y',String(top[4]+41))
     actions.style.display = main.getInput('part4')!.isVisible() && !main.getInputTargetBlock('part4') && !links(main).next ? '' : 'none'
@@ -160,6 +218,7 @@ export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolea
     }
   }
   function drop(block: B.BlockSvg | null) {
+    lastDrop = block
     if (!block?.previousConnection || block.getParent() || block.isDisposed()) return
     const {x,y} = block.getRelativeToSurfaceXY()
     const i = bands.findIndex(({rect}) =>
@@ -200,5 +259,5 @@ export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolea
     if (links(previous).next) return
     socket?.connect(block.previousConnection)
   }
-  return {draw,drop}
+  return {draw,drop,preview}
 }

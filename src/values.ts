@@ -1,5 +1,5 @@
 import * as B from 'blockly/core'
-import { methods, sensors, sensorGroup, hex } from './sensors'
+import { methods, sensors, sensorGroup, hex, controller, gpioPins } from './sensors'
 import { parser } from '@lezer/python'
 import { imports, defs, eventsGroup, groups, render } from './python'
 
@@ -29,7 +29,7 @@ function category(id: string) {
 
 export const named = [
   'task', 'asyncLight', 'asyncClimate',
-  'wifi_station', 'i2c', ...Object.keys(sensors), ...Object.keys(methods).map(x => 'sense_' + x),
+  'wifi_station', 'i2c', 'device', ...Object.keys(sensors).map(id => 'direct_' + id), ...Object.keys(sensors), ...Object.keys(methods).map(x => 'sense_' + x),
   'led',
   'button',
   'adc',
@@ -67,6 +67,7 @@ const targets: Record<string, [number, string]> = {
   duty: [0, 'pwm'],
   percent: [0, 'pwm'],
 }
+targets.device = [2, 'i2c']
 for (const type of Object.keys(sensors)) targets[type] = [1, 'i2c']
 for (const [method, info] of Object.entries(methods)) targets['sense_' + method] = [1, info.type]
 const refs = (id: string): [number, string][] => {
@@ -135,10 +136,15 @@ function indexOf(b: B.Block): Index {
   return indices.get((b.workspace as B.WorkspaceSvg).targetWorkspace || b.workspace) || new Map()
 }
 export const kind = (b: B.Block) => b.type.slice(3)
+export function componentType(b: B.Block) {
+  const id = kind(b)
+  if (id === 'device') return Object.keys(sensors).find(key => sensors[key].model === b.getFieldValue('f1')) || 'bh1750'
+  return id.replace(/^direct_/, '')
+}
 export function symbols(w: B.Workspace, active?: Set<string>) {
   const idx: Index = new Map()
   for (const b of w.getAllBlocks(false)) {
-    const id = kind(b)
+    const id = componentType(b)
     if (active && !active.has(b.id)) continue
     if (!named.includes(id) && !['range', 'rangeStep', 'pairs', 'for'].includes(id)) continue
     const fields = id === 'for' || id === 'pairs' ? iteratorFields(b)
@@ -172,13 +178,15 @@ function matchingNames(idx: Index, type: string) {
   return [...idx.values()].filter(x => x.id === (type === 'buttonInput' ? 'button' : type)).map(x => x.name)
 }
 function choices(b: B.Block, type: string) {
+  if (type === 'sda') return gpioPins.filter(pin => pin % 2 === 0).map(String)
+  if (type === 'scl') return gpioPins.filter(pin => controller(Number(b.getFieldValue('f1')),pin) >= 0).map(String)
   if (type === 'controller') return ['0', '1']
-  if (type === 'address') return sensors[kind(b)].addresses.map(hex)
+  if (type === 'address') return sensors[componentType(b)].addresses.map(hex)
   if (type === 'module') return Object.keys(modules)
   if (type === 'member') return moduleMembers(b.getFieldValue('f0'))
   return matchingNames(indexOf(b), type)
 }
-const fixedChoices = new Set(['controller', 'address', 'module', 'member'])
+const fixedChoices = new Set(['sda','scl','controller', 'address', 'module', 'member'])
 const choiceHint: Record<string, string> = {
   task: 'vyber úlohu', i2c: 'vyber sběrnici', wifi_station: 'vyber stanici', pwm: 'vyber PWM',
   led: 'vyber výstup', button: 'vyber vstup', buttonInput: 'vyber vstup', adc: 'vyber ADC', tm: 'vyber displej',
@@ -195,6 +203,7 @@ class Choice extends B.FieldDropdown {
       const items = choices(block, type)
       const current = (this as Choice).pending ?? this.getValue() ?? initial
       const values = [...new Set([...(fixedChoices.has(type) ? [] : ['']), ...items, current])]
+      if (type === 'sda' || type === 'scl') return (items.length ? items : [current]).map(pin => [pin,pin] as [string,string])
       const opts = values.map((name) => {
         const info = indexOf(block).get(name)
         return [
@@ -355,6 +364,8 @@ export function slot(id: string, i: number) {
     return ''
   if (['on_press','on_release','asyncClimate'].includes(id)) return ''
   if (id === 'awaitMs' || (id === 'every' && i === 0)) return 'Number'
+  if (id === 'device') return ''
+  if (id.startsWith('direct_')) return ''
   if (id === 'i2c') return i === 1 ? '' : 'Number'
   if (sensors[id] && i === 2) return ''
   if (id === 'button' && i === 2) return ''
@@ -575,8 +586,10 @@ export function initBlocks() {
               })
             if ((id === 'on_press' || id === 'on_release') && i === 2)
               field = new B.FieldDropdown([['0 · PULL_UP','0'],['1 · PULL_DOWN','1']])
+            if (id.startsWith('direct_') && i) field = new Choice(this, i === 1 ? 'sda' : 'scl', def)
             if (id === 'i2c' && i === 1) field = new Choice(this, 'controller', def)
-            if (sensors[id] && i === 2) field = new Choice(this, 'address', def)
+            if (id === 'device' && i === 1) field = new B.FieldDropdown(Object.values(sensors).map(({model}) => [model, model] as [string,string]))
+            if ((id === 'device' && i === 3) || (sensors[id] && i === 2)) field = new Choice(this, 'address', def)
             if (ref?.[0] === i) field = new Choice(this, ref[1], def)
             if (id === 'button' && i === 2)
               field = new B.FieldDropdown([
@@ -603,7 +616,7 @@ export function initBlocks() {
         this.setInputsInline(true)
         this.setPreviousStatement(true)
         this.setNextStatement(true)
-        this.setColour(colors[id] || groups[d.group])
+        this.setColour(colors[id.replace(/^direct_/, '')] || groups[d.group])
         this.setTooltip(d.help + '\n' + render(d))
       },
       saveExtraState() { return this.form || this.shape || null },
@@ -860,7 +873,7 @@ export function codeOf(b: B.Block | null, missing?: Set<string>): string {
     return name + '(' + s.args.map((_, i) => read('a' + i)).join(', ') + ')'
   }
   const d = defs[id === 'ms' || id === 'sec' ? b.getFieldValue('unit') : id]
-  return render(
+  const result = render(
     d,
     d.defaults.map((_, i) => {
       const k = 'f' + i
@@ -871,6 +884,11 @@ export function codeOf(b: B.Block | null, missing?: Set<string>): string {
       return v || ''
     }),
   )
+  if (id.startsWith('direct_')) {
+    const bus = controller(Number(b.getFieldValue('f1')), Number(b.getFieldValue('f2')))
+    return result.replace('I2C(0,', 'I2C(' + bus + ',')
+  }
+  return result
 }
 const searchKeywords: Record<string, string> = {
   module: 'knihovna načti balíček modul',
@@ -878,7 +896,7 @@ const searchKeywords: Record<string, string> = {
   led: 'LED dioda žárovka světlo Pin.OUT digitální',
   button: 'tlačítko spínač vypínač dotyk Pin.IN digitální',
   adc: 'ADC analog potenciometr světlo osvětlení jas fotorezistor mikrofon hlasitost zvuk',
-  pwm: 'PWM zvuk tón hudba bzučák reproduktor piezo jas LED světlo stmívání',
+  pwm: 'PWM RGB míchání barev zvuk tón hudba bzučák reproduktor piezo jas LED světlo stmívání',
   tm: 'TM1637 displej čas čísla teplota',
   i2c: 'sběrnice senzor čidlo teplota vlhkost tlak světlo osvětlení vzdálenost',
   bh1750: 'světlo jas lux čidlo senzor',
@@ -1020,11 +1038,14 @@ export function palette(group: string, query: string, idx: Index,
   }
   for (const [id, d] of Object.entries(defs)) {
     const type = refs(id)[0]?.[1]?.replace('buttonInput', 'button')
-    const component = components[id] ? id : components[type] ? type : undefined
+    if (sensors[id]) continue
+    const model = id.replace(/^direct_/, '')
+    const component = components[model] ? model : components[type] ? type : undefined
     if (hidden.has(type) || (available !== undefined && refs(id).some(([, t]) => !matchingNames(idx, t).length))) continue
     const targetNames = refs(id).flatMap(([, type]) => matchingNames(idx, type))
     const methodKeywords = id.startsWith('sense_') ? searchKeywords[id.slice(6)] || '' : ''
-    const words = [d.group, d.title, d.help, d.pattern, searchKeywords[id] || '', methodKeywords, ...targetNames]
+    const words = [d.group, d.title, d.help, d.pattern, searchKeywords[model] || '', methodKeywords, ...targetNames]
+    if (id === 'device') words.push(...Object.values(sensors).map(s => s.model), 'externí čidlo senzor')
     if (id === 'try') words.push('except finally výjimka chyba')
     if (id === 'if') words.push('jinak elif else podmínka rozhodnutí')
     if (['sec', 'pairs', 'rangeStep', 'print', 'call', 'elif', 'else', 'except', 'finally', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) ||
@@ -1037,6 +1058,13 @@ export function palette(group: string, query: string, idx: Index,
     if (named.includes(id)) a[0] = ''
     if (['range', 'for', 'increase', 'global', 'raw', 'comment'].includes(id)) a[0] = ''
     if (id === 'asyncClimate') a[1] = ''
+    if (id.startsWith('direct_')) a.splice(1, 2, '4', '5')
+    if (id === 'device' && available !== undefined) {
+      const model = Object.values(sensors).find(s => !imports(available + '\n' + s.model + '(').length)
+      if (!model) continue
+      a[1] = model.model
+      a[3] = hex(model.addresses[0])
+    }
     if (id === 'i2c') a.splice(1, 3, '0', '4', '5')
     if (id === 'def') a[1] = ''
     if (id === 'wifi_active') a[1] = 'True'
@@ -1087,7 +1115,7 @@ export function palette(group: string, query: string, idx: Index,
     }
     items.sort((a,b) => rank(a)-rank(b))
   } else {
-    const order = ['pi_led', 'pi_button', 'pi_adc', 'pi_pwm', 'pi_tm', 'pi_wifi_station', 'pi_i2c', ...Object.keys(sensors).map(s => 'pi_' + s), 'pi_set', 'pi_increase', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if', 'pi_ms', 'pi_range']
+    const order = ['pi_led', 'pi_button', 'pi_adc', 'pi_pwm', 'pi_tm', 'pi_wifi_station', ...Object.keys(sensors).map(s => 'pi_direct_' + s), 'pi_i2c', 'pi_device', 'pi_set', 'pi_increase', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if', 'pi_ms', 'pi_range']
     const rank = item => order.includes(item.type) ? order.indexOf(item.type) : order.length
     items.sort((a, b) => rank(a) - rank(b))
   }
@@ -1102,6 +1130,13 @@ export function palette(group: string, query: string, idx: Index,
 }
 export function adjustField(b: B.Block, e: any, w: B.WorkspaceSvg) {
   const id = kind(b)
+  if (id.startsWith('direct_') && e.name === 'f1' && e.newValue === b.getFieldValue('f1')) {
+    const valid = choices(b, 'scl')
+    const adjacent = String(Number(e.newValue)+1)
+    if (valid.length && !valid.includes(b.getFieldValue('f2'))) b.setFieldValue(valid.includes(adjacent) ? adjacent : valid[0], 'f2')
+  }
+  if (id === 'device' && e.name === 'f1' && e.newValue === b.getFieldValue('f1'))
+    b.setFieldValue(hex(sensors[componentType(b)].addresses[0]), 'f3')
   if ((id === 'on_press' || id === 'on_release') && e.name === 'f0') {
     const active = indexOf(b).get(e.newValue)?.pressed
     if (active) b.setFieldValue(active, 'f2')

@@ -124,7 +124,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
     let needsHelp: B.Block | null = null
     const required = (b: B.Block) => {
       const id = kind(b)
-      const sample = defs[b.getFieldValue('unit') || id]?.pattern || codeOf(b)
+      const sample = id === 'device' ? codeOf(b) : defs[b.getFieldValue('unit') || id]?.pattern || codeOf(b)
       const deps = imports(available + '\n' + sample)
       const method = (b as any).shape?.op === 'method' && (b as any).shape.name
       const sensor = methods[method || (id.startsWith('sense_') ? id.slice(6) : '')]
@@ -407,6 +407,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
         return
       }
       if (e.type === B.Events.BLOCK_DRAG) {
+        areas.preview(e.isStart ? w.getBlockById(e.blockId) : null)
         if (e.isStart) {
           close()
         } else {
@@ -481,6 +482,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
       window.removeEventListener('keydown', esc)
       workspace.current = null
       tools.current = null
+      areas.preview(null)
       w.dispose()
     }
   }, [visible, version])

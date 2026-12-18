@@ -9,6 +9,7 @@ const lessons: [index: number, level: number, goal: string][] = [
   [0, 0, 'Digitální výstup, smyčka a čekání'],
   [5, 0, 'Počítání v cyklu a výpis na displej'],
   [15, 0, 'Analogový vstup a řízení jasu přes PWM'],
+  [16, 0, 'Míchání barev třemi výstupy PWM'],
   [7, 1, 'Podmínka a časování bez čekání'],
   [1, 1, 'Tlačítko a funkce s parametrem'],
   [4, 1, 'Tóny přes PWM a seznam dvojic'],

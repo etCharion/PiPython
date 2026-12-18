@@ -115,7 +115,12 @@ add('runEvents',eventsGroup,'spusť události a úlohy','run_events()',[],
   'Umísti na konec programu za všechny naplánované úlohy a události. Průběžné úlohy ukončíš tlačítkem Stop.')
 add('i2c', 'Komponenty', '@ = I²C @ SDA GP @ SCL GP @', '@ = I2C(@, sda=Pin(@), scl=Pin(@), freq=100000)',
   ['sbernice', '0', '4', '5'], 'Pojmenuj sběrnici. Pro I²C 0 zkus SDA na GP4 a SCL na GP5. Oba vodiče může sdílet více čidel s různými adresami.')
+add('device', 'Komponenty', '@ = @ na I²C @ adresa @', '@ = @(@, @)',
+  ['cidlo', 'BH1750', 'sbernice', '0x23'], 'I²C zařízení na pojmenované sběrnici. Vyber model a nastav adresu podle zapojení modulu. Dvě zařízení na stejné sběrnici potřebují různé adresy.')
 for (const [id, spec] of Object.entries(sensors)) {
+  add('direct_' + id, 'Komponenty', '@ = ' + spec.model + ' SDA GP @ SCL GP @',
+    '@ = ' + spec.model + '(I2C(0, sda=Pin(@), scl=Pin(@), freq=100000), ' + hex(spec.addresses[0]) + ')',
+    ['cidlo', '4', '5'], spec.title + '. I²C s výchozí adresou ' + hex(spec.addresses[0]) + '. Připoj VCC na 3V3, GND na zem. Stejné piny sdílejí sběrnici. Pro jinou adresu vyber I²C zařízení na pojmenované sběrnici.')
   add(id, 'Komponenty', '@ = ' + spec.model + ' na @ adresa @', '@ = ' + spec.model + '(@, @)',
     [({sht31:'klima', bh1750:'svetlo', bme280:'barometr', lis3dh:'naklon', vl53l0x:'dalkomer'} as Record<string,string>)[id], 'sbernice', hex(spec.addresses[0])],
     spec.title + '. Připoj VCC na 3V3, GND na zem a SDA a SCL na sběrnici. Adresy ' + spec.addresses.map(hex).join(' nebo ') + '. Vyžaduje pie_i2c.py.')
@@ -365,7 +370,7 @@ export function matchLine(text: string) {
   const dict = text.match(defs.dict.regex)
   if (dict) return { id: 'dict', fields: dict.slice(1) }
   for (const [id, d] of Object.entries(defs)) {
-    if (id === 'raw' || id === 'call' || id === 'dict' || id === 'wifi_connect') continue
+    if (id === 'device' || id.startsWith('direct_') || id === 'raw' || id === 'call' || id === 'dict' || id === 'wifi_connect') continue
     // Rozdělení podle samotné čárky by poškodilo vnořená volání a text.
     if (['tm_pair', 'tm_scrollDelay', 'tm_segments', 'rangeStep'].includes(id)) {
       const match = text.match(d.regex)

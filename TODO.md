@@ -1,5 +1,13 @@
 # Projektový seznam úkolů
 
+## I²C, rozmístění bloků a RGB LED • lokálně ověřeno
+
+- BH1750, SHT31, BME280, LIS3DH a VL53L0X mají přímé připojení přes výběr SDA a SCL. Čidla sdílejí řadič na stejných pinech. Pro jinou adresu vytvoř nejprve pojmenovanou sběrnici a vyber model v bloku s adresou. Vlastní neznámé ovladače blok nepodporuje. Při načtení samotného Pythonu se zobrazí explicitní sběrnice.
+- Při kolizi skupin v téže sekci se nabídne místo vpravo nebo dole. Kontrola pracuje s obdélníkem celé skupiny a rezervou pro šipky. Neřeší všechna křížení šipek ani bloky odložené mimo sekce.
+- RGB LED se společnou katodou má kontrolu tří rezistorů, simulaci Pin a PWM a ukázku Míchání barev. Model nezohledňuje fyzikální charakteristiky diody.
+- Windows, Node 24 a Google Chrome přes Playwright. Prošlo 133 testů, produkční sestavení, smoke.mjs a journey.mjs včetně 1024 × 720, skrytého zapojení, režimu Vedle sebe, terminálu a simulovaného gesta touchpadu. Samostatně vyzkoušeno myší přepnutí SDA na GP2, doplnění GP3 a změna modelu na SHT31 s adresou 0x44. Fyzické Pico ani skutečný touchpad nebyly testovány.
+- Další krok je LED sloupec, posuvný registr 74HC595 a sedmisegmentový displej. Poté servo, řízení motoru a další základní součástky. Pro každou připravit zapojení, bloky, diagnostiku, simulaci a ověřenou ukázku.
+
 ## Zkouška editoru očima začátečníka • lokálně ověřeno
 
 Při skládání myší z prázdné plochy prošly tři úrovně bodovacího programu. Dva spojené výpisy ukázaly Body a 7. Přepojení výpisu zevnitř cyklu až za něj změnilo 2, 4, 6 na jedinou 6. Pro seznam [2, 4, 3] podmínka se součtem alespoň 8 vypsala maximum 4, při hranici 10 se výpis přeskočil. Po exportu a otevření se všechny tři projekty chovaly stejně. U Blikající LED byla ověřena změna prodlev na 100 a 900 ms a opakovaný přechod zapnuto, vypnuto, zapnuto.

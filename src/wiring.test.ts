@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { physical } from './model'
+import { physical, example, analyze } from './model'
 import { componentPinLabel, ledIntensity, pinTooltip, wireEndpoint } from './wiring'
 
 describe('pinout zapojení', () => {
@@ -39,4 +39,11 @@ describe('jas LED', () => {
     expect(ledIntensity({ led: 1 }, true)).toBe(0)
     expect(ledIntensity(undefined, true)).toBe(0)
   })
+})
+
+it('RGB LED potřebuje rezistor u každé barvy', () => {
+  const {circuit,code} = example(16)
+  expect(analyze(circuit,code).errors).toEqual([])
+  circuit.parts.pop()
+  expect(analyze(circuit,code).errors.join()).toContain('B potřebuje')
 })

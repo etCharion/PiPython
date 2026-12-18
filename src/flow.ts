@@ -1,9 +1,10 @@
 import * as B from 'blockly/core'
 import { defs, imports, matchLine, inspect } from './python'
-import { codeOf, kind, state, symbols, expression } from './values'
-import { controller, methods, sensors } from './sensors'
+import { codeOf, componentType, kind, state, symbols, expression } from './values'
+import { controller, hex, methods, sensors } from './sensors'
 import { sections, setupMain, testCode } from './shapes'
 export function sectionFor(id: string) {
+  if (id === 'device' || id.startsWith('direct_')) return 1
   return ['import', 'module'].includes(id) ? 0
       : ['led', 'button', 'adc', 'tm', 'pwm', 'wifi_station', 'i2c', ...Object.keys(sensors)].includes(id) ? 1
       : (['set', 'dict', 'list', 'tuple'].includes(id) || id.startsWith('sense_')) ? 2 : ['def','task'].includes(id) ? 3 : 4
@@ -144,6 +145,9 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
   const tasks = new Set<string>()
   const buttons = new Map<string,string>()
   let scheduled = 0, started = false
+  const buses = new Map<string,string>()
+  const automatic = new Map<string,string>()
+  const reserved = new Set(w.getAllBlocks(false).map(b => b.getFieldValue('f0')))
   function walk(first: B.Block | null, level = 0, inTask = false) {
     for (let b: B.Block | null = first; b; b = b.getNextBlock() || target(b, 'next') || null) {
       if (visited.has(b.id)) {
@@ -188,7 +192,28 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
         if (Number.isFinite(delay) && (!Number.isInteger(delay) || delay < (key === 'every' ? 1 : 0)))
           issues.push('Čas v ms musí být celé číslo, pro opakování alespoň 1.')
       }
-      emit(codeOf(b, missing), level, b)
+      const statement = codeOf(b, missing)
+      if (key === 'i2c') {
+        const pair = [2,3].map(n => Number(codeOf(b!.getInputTargetBlock('f' + n)))).join()
+        buses.set(pair, b.getFieldValue('f0'))
+      }
+      if (key.startsWith('direct_')) {
+        const sda = Number(b.getFieldValue('f1')), scl = Number(b.getFieldValue('f2'))
+        const channel = controller(sda, scl)
+        if (channel < 0) issues.push('Neplatné piny I²C. Zadej čísla GPIO, například SDA GP4 a SCL GP5.')
+        const pair = [sda,scl].join()
+        let bus = buses.get(pair)
+        if (!bus) {
+          bus = '_i2c' + Math.max(0,channel)
+          while (reserved.has(bus)) bus += '_'
+          reserved.add(bus)
+          buses.set(pair, bus)
+          automatic.set(bus, String(channel))
+          emit(bus + ' = I2C(' + channel + ', sda=Pin(' + sda + '), scl=Pin(' + scl + '), freq=100000)', level, b)
+        }
+        const spec = sensors[componentType(b)]
+        emit((b.getFieldValue('f0') || '___') + ' = ' + spec.model + '(' + bus + ', ' + hex(spec.addresses[0]) + ')', level, b)
+      } else emit(statement, level, b)
       if (defs[key]?.body) {
         const body = b.getInputTargetBlock('body') || target(b, 'yes')
         const start = lines.length
@@ -235,10 +260,15 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
   const emptyLists = new Set<string>()
   const i2cNames = new Map<string,string>()
   const controllers = new Set<string>()
+  for (const [bus, channel] of automatic) {
+    if (controllers.has(channel)) issues.push('Pro I²C ' + channel + ' použij stejnou dvojici pinů.')
+    controllers.add(channel)
+    i2cNames.set(bus, 'i2c')
+  }
   const addresses = new Set<string>()
   for (const id of visited) {
     const b = w.getBlockById(id)!
-    const k = kind(b)
+    const k = componentType(b)
     const input = (i: number) => codeOf(b.getInputTargetBlock('f' + i))
     if (k === 'i2c' || sensors[k]) {
       const name = b.getFieldValue('f0')
@@ -252,8 +282,10 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
         if (controllers.has(bus)) issues.push('Pro více čidel sdílej jednu definici I²C ' + bus + '.')
         controllers.add(bus)
       } else {
-        const bus = b.getFieldValue('f1')
-        const addr = Number(b.getFieldValue('f2'))
+        const direct = kind(b).startsWith('direct_')
+        const offset = kind(b) === 'device' ? 1 : 0
+        const bus = direct ? buses.get([b.getFieldValue('f1'),b.getFieldValue('f2')].join())! : b.getFieldValue('f' + (1 + offset))
+        const addr = direct ? sensors[k].addresses[0] : Number(b.getFieldValue('f' + (2 + offset)))
         if (i2cNames.get(bus) !== 'i2c') issues.push('Nejdřív vytvoř sběrnici I²C s názvem ' + bus + '.')
         if (!sensors[k].addresses.includes(addr)) issues.push('Zkontroluj adresu čidla ' + sensors[k].model + '.')
         const key = bus + ':' + addr
