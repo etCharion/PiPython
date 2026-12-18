@@ -1,10 +1,10 @@
 # Projektový seznam úkolů
 
-## Technické schéma • lokálně ověřeno
+## Technické schéma • nasazeno a ověřeno
 
 V zapojení otevři Schéma. Zobrazí se elektrické uzly, skutečné piny Pica, vývody součástek, volné vývody a informace o propojení otvorů. V seznamu vybraného uzlu lze přejít na konkrétní vodič na poli. Schéma používá stejný model jako simulace, nerozhoduje o elektrické bezpečnosti. Při přidání součástky ověř zobrazení všech vývodů a popisků.
 
-Na Windows s Node.js 24 a Google Chrome prošlo 163 testů, sestavení, smoke.mjs i journey.mjs. Ověřeno na šířce 1024 px včetně přechodu z uzlu na fyzický vodič v nákresu a zobrazení během simulace. Zbývá kontrola nasazení a zkouška ve třídě.
+Na Windows s Node.js 24 a Google Chrome prošlo 163 testů, sestavení, smoke.mjs i journey.mjs. Ověřeno na šířce 1024 px včetně přechodu z uzlu na fyzický vodič v nákresu a zobrazení během simulace. [Běh pro 587f018](https://github.com/etCharion/PiPython/actions/runs/50411953149) úspěšně sestavil web, ověřil pravidla Firestore a publikoval GitHub Pages. Na [veřejném webu](https://etcharion.github.io/PiPython/) prošly smoke.mjs i journey.mjs. Zbývá zkouška ve třídě s fyzickým Pico W / WH a školním účtem.
 
 ## Zapojení, projekty a bloky • [první vydání](https://github.com/etCharion/PiPython/actions/runs/50411112480)
 
