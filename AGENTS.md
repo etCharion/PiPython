@@ -1,4 +1,4 @@
-# b(M)acke the Pie
+# b(M)acke the Pi
 
 Výukové IDE pro MicroPython a Raspberry Pi Pico W / WH. Studenti pracují v češtině především na školních Chromeboocích, také v Chrome na macOS a v Chrome nebo Edge na Windows. Zachovej přesný název, logo malinového koláče s Pico a přístup bez přihlášení.
 
@@ -33,5 +33,8 @@ Výukové IDE pro MicroPython a Raspberry Pi Pico W / WH. Studenti pracují v č
 - Spouštěj pouze příkazy dosažitelné z main. Odložené bloky musí přežít export .pipython. Šipky odkazují na ID bloků ve stejném projektu. Nepoužívej pořadí na ploše jako pořadí vykonávání.
 - Neztrať ručně psaný kód při převodu. Neznámé konstrukce zachovej jako text a rozšíření parseru vždy doprovoď testem převodu tam i zpět. Změna Pythonu může znovu sestavit celý graf, proto je u prostorových projektů potvrzení.
 - Student pojmenovává součástky. Při rozšíření přidej společně blok, generování Pythonu, nápovědu, simulaci, požadavky na knihovny a test. Nezaměňuj digitální vstup s výstupem.
+- U každé nové součástky doplň český název, ilustraci a podporované importy v katalogu. Pokud jí stačí Pin, ADC nebo PWM, musí se nabídnout podle tohoto rozhraní bez vlastní knihovny. Pasivní díly zůstávají dostupné vždy. Ověř to testem.
+- Importní bloky používají pouze `from … import …`. Při výběru ADC nebo PWM doplň Pin. Generovaný import musí mít skutečný blok a po odstranění posledního použití zůstává. Ručně psané importy zachovej.
+- Do projektu ukládej režimy vstupů a ruční hodnoty. Automaticky generované vzorky patří jen do simulace. Elektrické uzly různých nepájivých polí jsou nezávislé, dokud je student nepropojí.
 - Školní projekty, přístupové údaje a nevyžádané podklady nepatří do veřejného repozitáře. Uživatel výslovně schválil public/pie.jpg. Nevkládej do aplikace tokeny pro GitHub nebo budoucí účty.
 - Účty, správa tříd, online ukládání a sdílení bloků jsou závěrečná fáze. Udržuj možnost jednorázového použití bez účtu.

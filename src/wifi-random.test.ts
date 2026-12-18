@@ -7,7 +7,7 @@ initBlocks()
 
 describe('Wi-Fi a náhodný výběr', () => {
   it.each([
-    ['wifi_station', 'wifi = network.WLAN()'],
+    ['wifi_station', 'wifi = WLAN()'],
     ['wifi_active', 'wifi.active(True)'],
     ['wifi_connect', 'wifi.connect("Ukázka, Wi-Fi", "heslo")'],
     ['wifi_connect', 'wifi.connect(ssid, heslo)'],

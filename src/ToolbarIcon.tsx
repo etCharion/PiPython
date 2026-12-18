@@ -1,4 +1,6 @@
 const paths = {
+  leftPanel:'M3 4H21V20H3ZM9 4V20M6 7V17',
+  rightPanel:'M3 4H21V20H3ZM15 4V20M18 7V17',
   new: 'M12 5v14M5 12h14',
   save: 'M4 3h12l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM8 3v6h8V3M7 21v-8h10v8',
   screen: 'M4 4h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 17v4M8 21h8',

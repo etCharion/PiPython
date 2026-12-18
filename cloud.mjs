@@ -51,6 +51,11 @@ async function login(url) {
   page.on('dialog',d=>d.accept(d.type()==='prompt'?(d.defaultValue()?'Pokus':'Nová práce'):undefined))
   page.on('console',m=>{if(m.type()==='error') console.error(m.text().slice(0,200))})
   await page.goto(url)
+  if(url===base) {
+    await page.locator('header .project').click()
+    await button(page,'Stmívač · Potenciometr a LED').click()
+    await page.locator('.simMode select').first().selectOption('gradual')
+  }
   const popup=page.waitForEvent('popup')
   await page.locator(url===base?'header .cloudButton':'.cloud .cloudButton').click()
   const auth=await popup
@@ -72,6 +77,7 @@ try {
   await checkRules()
   const a=await login(base)
   await a.locator('header .project').click()
+  await a.getByTitle('Modrá',{exact:true}).click()
   await a.locator('.cloud summary').click()
   await a.getByLabel('Název projektu').fill('Před přihlášením')
   await a.locator('.cloud textarea').fill('Soukromá poznámka')
@@ -83,6 +89,7 @@ try {
   await a.locator('header .project').filter({hasText:'Pokus'}).waitFor()
   await a.locator('header .project').click()
   await a.locator('.cloud article').getByText('Soukromá poznámka').waitFor()
+  assert.equal(await a.locator('.cloud article').first().evaluate(el=>el.style.backgroundColor),'rgb(227, 239, 255)')
   await a.screenshot({path:'.test-cloud.png'})
   await a.getByLabel('Název projektu').fill('Přenos')
   await close(a)
@@ -156,6 +163,8 @@ try {
   await a.locator('article').nth(1).waitFor({state:'hidden'})
   await a.reload()
   await a.getByRole('button',{name:/Otevřít poslední projekt · Změněný/}).click()
+  assert.equal(await a.locator('.simMode select').first().inputValue(),'gradual')
+  assert.equal(await a.getByLabel('Potenciometr',{exact:true}).inputValue(),'50')
   await a.locator('header .project').click()
   await button(a,'Vlastní').click()
   await button(a,'Smazat').click()

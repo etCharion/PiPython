@@ -91,7 +91,7 @@ export function useCloud(p:Project, serialize:(name?:string)=>string, parse:(sou
     const {description,tags} = target
     const before = file.edits
     const source = serialize(name)
-    const info = {name,description,tags}
+    const info = {name,description,tags,...(p.color?{color:p.color}:{})}
     message('')
     setPending(n=>n+1)
     queue.current=queue.current.then(async()=>{
@@ -160,7 +160,7 @@ export function useCloud(p:Project, serialize:(name?:string)=>string, parse:(sou
     if(!api || !account) return
     const project=parse(await api.shared(token))
     project.name=('Kopie · '+project.name).slice(0,150)
-    await api.change(account.uid,crypto.randomUUID(),0,'save',{name:project.name,description:'',tags:''},JSON.stringify(project))
+    await api.change(account.uid,crypto.randomUUID(),0,'save',{name:project.name,description:'',tags:'',...(project.color?{color:project.color}:{})},JSON.stringify(project))
     bump(n=>n+1)
   }
   return {create,copyShared,show,refreshList:()=>bump(n=>n+1),enabled,api,account,failure,status,pending,link,file,refresh,reset,edited,save,
@@ -187,10 +187,11 @@ export function CloudButton({state:s}:{state:State}) {
   </button>
 }
 
-type Props={state:State,name:string,rename:(v:string)=>void,dialog:string,
+export const projectColors=['#ffffff','#fce5ea','#e2f5ee','#e3efff','#efe7fc','#f9e6d9','#e8edf1']
+type Props={color?:string,recolor:(color:string)=>void,state:State,name:string,rename:(v:string)=>void,dialog:string,
   downloadProject:()=>void,python:()=>void,upload:()=>void,onOpen:(p:Project)=>void}
 type Bookmark=Awaited<ReturnType<Cloud['inbox']>>[number]
-export function CloudPanel({state:s,name,rename,dialog,downloadProject,python,upload,onOpen}:Props) {
+export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadProject,python,upload,onOpen}:Props) {
   const {account,api,file,link,pending}=s
   const [entries,setEntries]=useState<Entry[]>()
   const [inbox,setInbox]=useState<Bookmark[]>([])
@@ -252,7 +253,7 @@ export function CloudPanel({state:s,name,rename,dialog,downloadProject,python,up
         const {source}=await api.read(account.uid,e.id)
         const title=copy?('Kopie · '+e.name).slice(0,150):e.name
         await api.change(account.uid,copy?crypto.randomUUID():e.id,copy?0:e.revision,'save',
-          {name:title,description:e.description,tags:e.tags},JSON.stringify({...JSON.parse(source),name:title}))
+          {name:title,description:e.description,tags:e.tags,...(e.color?{color:e.color}:{})},JSON.stringify({...JSON.parse(source),name:title}))
       }
       edit(undefined)
       s.refreshList()
@@ -287,7 +288,7 @@ export function CloudPanel({state:s,name,rename,dialog,downloadProject,python,up
   const cards=[
     ...(own?entries||[]:[]).filter(e=>(!tag||tagsOf(e.tags).includes(tag))&&matches(e.name,e.description,e.tags)).map(e=>({
       name:e.name,updated:e.updated.toMillis(),created:e.created.toMillis(),tags:tagsOf(e.tags),
-      view:<article key={e.id}>
+      view:<article key={e.id} style={{background:e.color}}>
         <button className="tile" disabled={!!pending} onClick={()=>open(e.id)}>
           <strong>{e.name}</strong><small>{file?.id===e.id?'Otevřený · ':''}{e.share?'Sdílíš · ':''}{format.format(e.updated.toDate())}</small>
           {e.description && <small>{e.description}</small>}<div>{tagsOf(e.tags).map((t,i)=><span key={i}>{t}</span>)}</div>
@@ -316,7 +317,7 @@ export function CloudPanel({state:s,name,rename,dialog,downloadProject,python,up
       (part==='none'?!c.parts.length:!part||c.parts.includes(part))).map(c=>({
       name:c.name,updated:0,created:0,tags:c.tags,
       view:<button className="tile lesson" key={c.index} aria-label={c.name} onClick={()=>onOpen(example(c.index))}>
-        <strong className="exampleTitle">{c.name}</strong><small>{c.level} · {c.goal}</small>
+        <strong className="exampleTitle">{c.name}</strong><small><span className="difficulty">{c.level}</span> {c.goal}</small>
         <div>{c.tags.slice(1).map(t=><span key={t}>{t}</span>)}</div>
       </button>
     }))
@@ -329,6 +330,11 @@ export function CloudPanel({state:s,name,rename,dialog,downloadProject,python,up
       <div>
         <div className="nameRow"><button className="blankProject" onClick={s.create}>{account?'＋ Nový projekt':'Prázdný projekt'}</button>
           <input aria-label="Název projektu" value={name} maxLength={150} onChange={e=>rename(e.target.value)}/></div>
+        <div className="projectColors" role="group" aria-label="Barva projektu">
+          Barva projektu
+          {projectColors.map((v,i)=><button key={v} title={['Bílá','Růžová','Zelená','Modrá','Fialová','Broskvová','Šedá'][i]}
+            aria-pressed={(color||projectColors[0])===v} style={{background:v}} onClick={()=>recolor(v)}/>)}
+        </div>
         {account && file && <>
           <button className="primary" disabled={!!pending} onClick={()=>s.save()}>Uložit online</button>
           <button disabled={!!pending} onClick={()=>{

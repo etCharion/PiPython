@@ -1,4 +1,4 @@
-"""b(M)acke the Pie · ovladače I²C pro MicroPython, verze 3."""
+"""b(M)acke the Pi · ovladače I²C pro MicroPython, verze 3."""
 from time import sleep_ms
 
 

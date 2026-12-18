@@ -1,4 +1,4 @@
-# b(m)acke the Pi
+# b(M)acke the Pi
 
 České prostředí pro Raspberry Pi Pico W / WH. [Otevřít aplikaci](https://etcharion.github.io/PiPython/)
 
@@ -11,11 +11,21 @@ Pro spuštění online verze použij [návod k Firebase krok za krokem](FIREBASE
 3. Do bílého pole napiš hodnotu nebo přetáhni výraz. V **Moje názvy** jsou pojmenované objekty. Tlačítko je vstup, pro zjištění jeho stavu použij value(). Výstupní pin lze přepínat pomocí toggle().
 4. V **Kontejnerech** vytvoř definici funkce, pojmenuj ji a přidej parametry oddělené čárkou. Do jejího těla přetáhni **vrať**. Na konci nabídky **Moje názvy** najdeš volání jako příkaz i jako hodnotu do jiného bloku. Zapoj definici do programu před použitím.
 5. Pro pokračování šipkou klikni na malinové **+** u konce skupiny a vyber první příkaz volné skupiny. Přerušovaná šipka ukazuje návrat z těla smyčky nebo větve. U podmínky lze stejným způsobem zapojit **Ano** a **Ne**. Po větvi následuje společné pokračování. Pro opakování použij smyčku.
-6. V zapojení vyber součástku. Přetáhni štítek na pole nebo klikni na první otvor. Zelený náhled ukazuje rozteč a popisky všech vývodů. Červený vysvětlí kolizi, přesah nebo spojené vývody. Tlačítko patří mezi E a F. Šipka ↻ obrátí vývody, Esc ruší umístění. Osazenou součástku přesuň tažením za tělo nebo přes ↗ v seznamu. Vodiče zůstávají na původních otvorech. Pravým tlačítkem na těle součástky otevřeš její nastavení. Tlačítko můžeš držet přímo v zapojení. Křížky skryjí panel zapojení nebo terminál, znovu je otevřeš nad editorem.
+6. V zapojení otevři **＋ Součástka** a vyber dlaždici. Hledej podle označení nebo běžného názvu. Filtr **Jen podle importů** vždy ponechá pasivní součástky. Přetáhni štítek na pole nebo klikni na první otvor. Zelený náhled ukazuje rozteč a popisky všech vývodů. Červený vysvětlí kolizi, přesah nebo spojené vývody. Tlačítko patří mezi E a F. Pravým tlačítkem na poli nebo šipkou ↻ otoč náhled. Tlačítka a pouzdra přes střed pole se obracejí o 180°, ostatní díly po 90°. Esc ruší umístění. Osazenou součástku přesuň tažením za tělo nebo přes ↗ v seznamu. Vodiče zůstávají na původních otvorech. Pravým tlačítkem na těle součástky otevřeš její nastavení. Tlačítko můžeš držet přímo v zapojení. Ikony s postranním pruhem otevírají i zavírají levý a pravý panel.
 
 Ikonou čtyř rohů vpravo vedle přepínačů editoru zvětšíš pracovní plochu. Stejným tlačítkem vrátíš původní panely. Dvěma prsty posouvej blokovou plochu do stran i nahoru a dolů. Roztažením prstů přibližuj, stažením oddaluj. Myší použij Ctrl a kolečko.
 
 Disketa po přihlášení ukládá online. Bez účtu stáhne celý projekt. ▶ π spustí program na připojeném Pico bez přepsání main.py. Tečka u π ukazuje stav připojení a otevře správu desky. ▶ s obrazovkou spustí simulaci. Běžící program zastavíš čtvercem na stejném místě.
+
+## Větší zapojení a simulace
+
+V katalogu vyber **Breadboard**. Další pole přibude pod předchozí. Jeho řady i napájecí lišty jsou samostatné. Spoj je vodiči. Vodič začínající na GND je černý, na 3V3 červený. Při opačném směru platí zvolená barva. Klikni na hotový vodič a vyber novou barvu v liště.
+
+Během simulace táhni po potenciometru doprava či nahoru pro zvýšení hodnoty. Tlačítko podrž, pohybový senzor přepni kliknutím. Kliknutím na složitější čidlo otevři jeho posuvníky.
+
+V seznamu **Součástky** vyber pro každý vstup stálou hodnotu, postupné změny nebo zcela náhodné změny. **Nastavit všem** sjednotí režimy. **Spustit změny** je spustí společně. Při pozastavení změn program dál čte poslední hodnoty. Do projektu se uloží režimy a ruční nastavení, náhodné vzorky se neukládají.
+
+Okrové dlaždice v knihovně označují ukázky se štítkem obtížnosti. Barvu vlastního projektu vybereš pod jeho názvem.
 
 ## Stmívač a zapojení
 
@@ -28,7 +38,7 @@ V nabídce projektů otevři **Stmívač · Potenciometr a LED**. Spusť simulac
 ## První program krok za krokem
 
 1. V novém projektu v části **Program · main** klikni na **＋ Počítej do 5**. Zkus předpovědět první číslo, které se vypíše. Tlačítka se zobrazí jen v prázdném hlavním programu.
-2. Vyber **Vedle sebe** a **stopy** (Krok). První kliknutí zastaví simulaci před prvním příkazem. Žlutý obrys označuje blok na řadě, žlutý pruh jeho řádek v Pythonu. Automaticky doplněný import nemusí mít vlastní blok. Knihovnu můžeš schovat tlačítkem **«** a vrátit pomocí **☰ Bloky**.
+2. Vyber **Vedle sebe** a **stopy** (Krok). První kliknutí zastaví simulaci před prvním příkazem. Žlutý obrys označuje blok na řadě, žlutý pruh jeho řádek v Pythonu. V části **Importy knihoven** najdeš i automaticky doplněné bloky.
 3. Každým dalším krokem proveď příkaz. V **Proměnné** sleduj hodnotu `i` a v **Terminálu** ji porovnej s výsledkem `i + 1`. Při změně se vedle nové hodnoty ukáže i předchozí. **Pomalu** postupuje automaticky. V běžné rychlosti se zobrazuje jen výběr kroků. Číslo řádku tě přenese k příkazu.
 4. Spusť ukázku **Barometr · Pokles tlaku**. Otevři **Graf**, vyber `tlak` a pohybuj posuvníkem. Graf ukazuje až 90 posledních vzorků vybrané číselné proměnné v pořadí pozorování. Rozestupy neznamenají sekundy. Rychlé změny mezi vzorky se mohou ztratit. Po přirozeném skončení výsledky zůstanou dostupné. Zastavení nebo nové spuštění je vymaže.
 5. Upozornění **Mimo main** tě zavede k odložené skupině. **Zkontroluj bloky** ukáže radu a při chybějících hodnotách vyhledá nedoplněný blok. Dalším kliknutím projdeš další místa.
@@ -51,7 +61,7 @@ Krokování je pomůcka simulátoru. Při jednotlivých krocích přeskočí če
 - V **Podmínkách** najdeš `True`, `False` i porovnání. Vstup můžeš číst přímo z **Čtení komponent**. Nula v podmínce znamená nepravdu, jednička pravdu. U tlačítka s PULL_UP znamená stisk nulu.
 - V bloku **pokud** přidá horní bílé **+** další podmínku. Ve výběru změň „a zároveň“ na „nebo“. Spodní **+ větev** nabízí „jinak pokud“ a „jinak“. Stejné horní **+** najdeš u „dokud platí“.
 - **Kontejnery** obsahují proměnné, funkce, seznamy a slovníky. Vlož hodnoty do bílých políček, další položku nebo dvojici přidá **+**. V **Matematice** můžeš také náhodně vybrat položku z neprázdného seznamu nebo vlastních možností.
-- Šedá barva v nabídce upozorňuje na chybějící import. Po zapojení příkazu nebo definice součástky se potřebný import doplní v Pythonu. Samotný import ještě nevytvoří součástku.
+- Šedá barva v nabídce upozorňuje na chybějící import. Po zapojení příkazu nebo definice součástky se potřebný import doplní v blocích i Pythonu. Po smazání příkazu zůstane. Výběr ADC nebo PWM doplní také Pin. Čtení ADC se při zapnutém oku objeví až po pojmenování analogového vstupu.
 - V zapojení mění **−** a **+** velikost celého nákresu. Kliknutí na procenta obnoví 100 %. Funguje i Ctrl s kolečkem.
 - Ve **Wi-Fi** vytvoř stanici, zapni ji a připoj k síti. Před čtením adresy ověř `isconnected()`. Simulace používá virtuální stanici bez skutečné sítě. **Heslo zadané přímo do programu je čitelné i v exportu. Projekt s heslem nesdílej.**
 

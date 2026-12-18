@@ -1,4 +1,4 @@
-"""b(M)acke the Pie · spolupracující úlohy pro MicroPython, verze 1."""
+"""b(M)acke the Pi · spolupracující úlohy pro MicroPython, verze 1."""
 import asyncio
 
 _jobs = []

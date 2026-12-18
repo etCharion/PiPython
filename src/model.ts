@@ -1,9 +1,9 @@
 import { adapters, dip, dipPins, segmentPins, shiftPins } from './kit'
 import { busPins, controller, gpioPins, hex, sensorAddress, sensors } from './sensors'
-export type Part={id:string,type:string,pins:string[],value:number,label?:string,humidity?:number,readings?:Record<string,number>,address?:number}
+export type Part={mode?:"fixed"|"gradual"|"random",rotation?:number,id:string,type:string,pins:string[],value:number,label?:string,humidity?:number,readings?:Record<string,number>,address?:number}
 export type Wire={a:string,b:string,color:string}
-export type Circuit={parts:Part[],wires:Wire[]}
-export type Project={name:string,code:string,circuit:Circuit,custom?:Record<string,string>,layout?:any,breakpoints?:number[]}
+export type Circuit={boards?:number,parts:Part[],wires:Wire[]}
+export type Project={color?:string,name:string,code:string,circuit:Circuit,custom?:Record<string,string>,layout?:any,breakpoints?:number[]}
 export const kinds:Record<string,[string,string[],number]>={
  ...adapters,
  rgb:['RGB LED',['R','GND','G','B'],0],
@@ -16,6 +16,11 @@ export const rows=['+','−',...'ABCDE',...'FGHIJ','+2','−2']
 export const gp=gpioPins
 export const physical=['GP0','GP1','GND','GP2','GP3','GP4','GP5','GND','GP6','GP7','GP8','GP9','GND','GP10','GP11','GP12','GP13','GND','GP14','GP15','GP16','GP17','GND','GP18','GP19','GP20','GP21','GND','GP22','RUN','GP26','GP27','AGND','GP28','ADC_VREF','3V3','3V3_EN','GND','VSYS','VBUS']
 export function net(id:string){
+ const slash=id.indexOf("/")
+ if(slash>0)return id.slice(0,slash+1)+localNet(id.slice(slash+1))
+ return localNet(id)
+}
+function localNet(id:string){
  const key=physical[Number(id.slice(1))-1]
  if(id.startsWith('P'))return key==='AGND'?'GND':key||id
  return id.replace(/^[A-E](?=\d)/,'L').replace(/^[F-J](?=\d)/,'R').replace(/^([+−]2?):\d+$/,'$1')
@@ -354,10 +359,10 @@ while True:
     if doba >= 500:
         led.toggle()
         zacatek = ticks_ms()`,
-`import network
+`from network import WLAN
 from wifi_config import SSID, PASSWORD
 from time import sleep_ms, ticks_ms, ticks_diff
-wifi = network.WLAN()
+wifi = WLAN()
 wifi.active(True)
 wifi.connect(SSID, PASSWORD)
 zacatek = ticks_ms()
@@ -397,7 +402,7 @@ while True:
 `from machine import Pin, I2C
 from pie_i2c import BH1750
 from pie_events import every, on_press, on_release, schedule, run_events
-import asyncio
+from asyncio import sleep_ms as async_sleep_ms
 sbernice = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
 svetlo = BH1750(sbernice, 0x23)
 start = Pin(1, Pin.IN, Pin.PULL_UP)
@@ -412,7 +417,7 @@ async def uvolneni():
     lampa.off()
     print("Uvolnění")
 async def uvod():
-    await asyncio.sleep_ms(100)
+    await async_sleep_ms(100)
     print("Měření běží")
 schedule(uvod)
 every(400, mereni)

@@ -230,7 +230,7 @@ export function Help({ insert }) {
         ))}
       </div>
       {Object.entries(defs)
-        .filter(([id, d]) => norm(d.title + d.group + d.pattern + d.help).includes(norm(q)))
+        .filter(([id, d]) => !['legacyWifi','module'].includes(id) && norm(d.title + d.group + d.pattern + d.help).includes(norm(q)))
         .map(([id, d]) => (
           <article key={id}>
             <small>{d.group}</small>

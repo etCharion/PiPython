@@ -1,13 +1,13 @@
 import { kit } from './kit'
 import * as B from 'blockly/core'
 import { defs, imports, matchLine, inspect } from './python'
-import { codeOf, componentType, kind, state, symbols, expression } from './values'
+import { codeOf, componentType, kind, state, symbols, expression, importMembers, changeImportMembers } from './values'
 import { controller, hex, methods, sensors } from './sensors'
 import { sections, setupMain, testCode } from './shapes'
 export function sectionFor(id: string) {
   if (id === 'device' || id.startsWith('direct_')) return 1
   return ['import', 'module'].includes(id) ? 0
-      : [...Object.keys(kit), 'led', 'button', 'adc', 'tm', 'pwm', 'wifi_station', 'i2c', ...Object.keys(sensors)].includes(id) ? 1
+      : [...Object.keys(kit), 'led', 'button', 'adc', 'tm', 'pwm', 'wifi_station','legacyWifi', 'i2c', ...Object.keys(sensors)].includes(id) ? 1
       : (['set', 'dict', 'list', 'tuple'].includes(id) || id.startsWith('sense_')) ? 2 : ['def','task'].includes(id) ? 3 : 4
 }
 export type Port = 'next' | 'yes' | 'no' | 'functions'
@@ -357,6 +357,39 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
   const disconnected = w.getTopBlocks(false).filter((b) => !visited.has(b.id)).length
   const spatial = all.length > 0 || disconnected > 0
   return { code, mapping, visited, missing, issues: [...new Set(issues)], disconnected, spatial, pre }
+}
+
+export function syncImports(w: B.WorkspaceSvg, main: B.BlockSvg) {
+  const result = compile(w, main)
+  const blocks = w.getBlocksByType('pi_import', false).filter(b=>result.visited.has(b.id))
+  const pending = new Map<string,string[]>()
+  for (const line of result.pre) {
+    const m = /^from (\w+) import (.+)$/.exec(line)
+    if (m) pending.set(m[1], m[2].split(', '))
+  }
+  const machine = blocks.filter(b=>b.getFieldValue('f0')==='machine')
+  const names = machine.flatMap(importMembers)
+  if (names.some(n=>n==='ADC'||n==='PWM') && !names.includes('Pin'))
+    pending.set('machine',['Pin',...(pending.get('machine')||[])])
+  if (!pending.size) return result
+  for (const [module, extra] of [...pending].reverse()) {
+    const block = blocks.find(b=>b.getFieldValue('f0')===module)
+    if (block) {
+      const current = importMembers(block)
+      const members = [...new Set([...current,...extra])]
+      if (extra.includes('Pin')) members.unshift(...members.splice(members.indexOf('Pin'),1))
+      changeImportMembers(block,members)
+    } else {
+      const entry = state('import',[module,[...new Set(extra)].join(', ')])
+      const fresh = B.serialization.blocks.append(entry,w)
+      const head = main.getInput('part0')!.connection!
+      const previous = head.targetConnection
+      if (previous) head.disconnect()
+      head.connect(fresh.previousConnection!)
+      if (previous) fresh.nextConnection!.connect(previous)
+    }
+  }
+  return compile(w,main)
 }
 export function restore(w: B.WorkspaceSvg, project: any) {
   let mapping: Record<number, string> = {}

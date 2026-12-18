@@ -1,4 +1,4 @@
-# b(m)acke the Pi na GitHub Pages s Firebase
+# b(M)acke the Pi na GitHub Pages s Firebase
 
 Studenti budou dál používat [https://etcharion.github.io/PiPython/](https://etcharion.github.io/PiPython/). GitHub Pages hostuje aplikaci. Firebase zajišťuje přihlášení přes Google a databázi projektů včetně sdílení. Vše nastavíš v prohlížeči s přístupem správce k projektu Firebase a repozitáři GitHub.
 
@@ -8,13 +8,13 @@ Doporučuji samostatný projekt Firebase pod školním účtem správce. Při pu
 
 1. Přihlas se do [konzole Firebase](https://console.firebase.google.com/) a zvol **Create a project**. Zadej třeba `bmake-the-pi`. Zapiš si **Project ID** včetně případné koncovky. Najdeš ho také pod ozubeným kolem v **Project settings → General**.
 2. Google Analytics můžeš vypnout. Pro začátek ponech tarif Spark.
-3. Na **Project overview** vyber ikonu **Web** (`</>`), případně **Add app → Web**. Zadej přezdívku **b(m)acke the Pi**. Políčko **Also set up Firebase Hosting** nech prázdné a klikni na **Register app**.
+3. Na **Project overview** vyber ikonu **Web** (`</>`), případně **Add app → Web**. Zadej přezdívku **b(M)acke the Pi**. Políčko **Also set up Firebase Hosting** nech prázdné a klikni na **Register app**.
 4. V konfiguraci webové aplikace si najdi hodnoty **apiKey**, **authDomain**, **projectId** a **appId**. Později je najdeš v **Project settings → General → Your apps → SDK setup and configuration → Config**. SDK je už v projektu.
 
 ## 2. Zapni Google
 
 1. V **Authentication → Get started → Sign-in method** zvol **Add new provider → Google**.
-2. Zapni **Enable**, nastav veřejný název **b(m)acke the Pi**, vyber e-mail podpory a potvrď **Save**. Další způsoby přihlašování včetně Anonymous nech vypnuté. Host pracuje lokálně.
+2. Zapni **Enable**, nastav veřejný název **b(M)acke the Pi**, vyber e-mail podpory a potvrď **Save**. Další způsoby přihlašování včetně Anonymous nech vypnuté. Host pracuje lokálně.
 3. V **Authentication → Settings → Authorized domains** klikni na **Add domain** a přidej přesně `etcharion.github.io`. Vynech `https://` i cestu `/PiPython/`. Výchozí doménu Firebase ponech. Hodnota **authDomain** v konfiguraci zůstává taková, jakou ti přidělil Firebase.
 
 4. Pokud školní Google Workspace přihlášení blokuje, požádej správce školy o povolení aplikace. Před hodinou ověř i studentský účet. Pravidla umožňují přihlášení libovolným účtem Google. Provoz není omezen na školní doménu.
@@ -33,7 +33,9 @@ Doporučuji samostatný projekt Firebase pod školním účtem správce. Při pu
 
 1. Otevři [firestore.rules](firestore.rules) a zkopíruj celý obsah souboru.
 2. V konzoli Firebase otevři **Firestore Database → Rules** u databáze `(default)`. Nahraď celý obsah editoru zkopírovanými pravidly a stiskni **Publish**.
-3. Při každé změně souboru pravidla znovu publikuj. GitHub Actions nasazuje pouze web. [Dokumentace pravidel Firestore](https://firebase.google.com/docs/firestore/security/get-started)
+3. Ruční kroky výše jsou pro založení nové databáze. Pro `bmackethepie` spravuj pravidla v repozitáři. [PiPython Pages](https://github.com/etCharion/PiPython/actions/workflows/pages.yml) při pushi do `main` nebo ručním spuštění nad `main` po testech a sestavení porovná obsah s aktivní verzí. Změnu vydá přes Firebase Rules API a před vydáním webu ověří aktivní pravidla. Ruční změny v konzoli se při dalším běhu přepíšou. Při chybě zkontroluj úlohu `rules`. Pro návrat obnov předchozí obsah souboru v novém commitu na `main`.
+
+Přístup používá [Workload Identity Federation](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines). Poskytovatel `pipython-github/github-main` ověřuje číselné ID repozitáře a vlastníka, větev, cestu workflow, událost a prostředí `firestore-rules`. Při přejmenování uprav i podmínku poskytovatele. Účet `pipython-rules` má vlastní roli `piPythonRules` s oprávněními `firebaserules.releases.get`, `firebaserules.releases.update`, `firebaserules.rulesets.get` a `firebaserules.rulesets.create`. GitHub získává token na deset minut. Chraň zápis do větve main, protože autor pravidel může změnit přístup k datům. Pro zastavení automatizace deaktivuj poskytovatele v Google Cloud IAM.
 
 ## 5. Předej konfiguraci GitHubu
 
@@ -56,7 +58,7 @@ Doporučuji samostatný projekt Firebase pod školním účtem správce. Při pu
 
 1. V [Settings → Pages](https://github.com/etCharion/PiPython/settings/pages) ověř, že v **Build and deployment → Source** je vybráno **GitHub Actions**.
 2. Jakmile jsou změny aplikace a [workflow PiPython Pages](.github/workflows/pages.yml) ve větvi `main`, push do ní spouští vydání automaticky. Pokud jsi proměnnou přidal nebo změnil až poté, otevři [Actions → PiPython Pages](https://github.com/etCharion/PiPython/actions/workflows/pages.yml), klikni na **Run workflow**, vyber **main** a potvrď **Run workflow**. Samotné uložení proměnné web nepřestaví.
-3. Počkej na zelenou fajfku u nového běhu pro správný commit. Otevři [b(m)acke the Pi](https://etcharion.github.io/PiPython/). Bez nastavené proměnné se sestaví verze pro hosty.
+3. Počkej na zelenou fajfku u nového běhu pro správný commit. Otevři [b(M)acke the Pi](https://etcharion.github.io/PiPython/). Bez nastavené proměnné se sestaví verze pro hosty.
 
 ## 7. Vyzkoušej před hodinou
 
@@ -79,7 +81,7 @@ node journey.mjs "https://etcharion.github.io/PiPython/"
 
 - **Okno se neotevře.** Povol vyskakovací okna pro doménu webu. Při `auth/unauthorized-domain` zkontroluj krok 2. Při `permission-denied` ověř správné ID projektu, databázi a nasazená pravidla.
 - **Offline nebo vyčerpaná kvóta.** Použij **Stáhnout projekt** v nabídce projektu. Zápis do cloudu se potvrdí až po odpovědi serveru. Po obnovení připojení znovu vyber **Uložit online**. Sleduj využití Firestore v konzoli. Každé běžné uložení zapisuje dva dokumenty. [Kvóty Firestore](https://firebase.google.com/docs/firestore/quotas)
-- **Data.** Přihlášení používá relaci karty. Před vydáním aktualizuj pravidla Firestore také pro poslední otevřený projekt v `users/{uid}` a přijaté odkazy v `users/{uid}/inbox/{token}`. Vlastní projekty jsou v `users/{uid}/projects/{id}`, obsah ve vnořeném dokumentu `content/current`. Maximální velikost exportu pro online uložení je 900 000 bajtů. Popis a štítky zůstávají v soukromé knihovně. Uložený soubor i sdílená kopie obsahují celý program včetně odložených bloků. Hesla patří mimo projekt.
+- **Data.** Přihlášení používá relaci karty. Před vydáním nasaď aktualizovaná pravidla Firestore pro volitelnou barvu projektu (`color`), poslední otevřený projekt v `users/{uid}` a přijaté odkazy v `users/{uid}/inbox/{token}`. Vlastní projekty jsou v `users/{uid}/projects/{id}`, obsah ve vnořeném dokumentu `content/current`. Maximální velikost exportu pro online uložení je 900 000 bajtů. Popis a štítky zůstávají v soukromé knihovně. Uložený soubor i sdílená kopie obsahují celý program včetně odložených bloků. Hesla patří mimo projekt.
 - **Sdílení.** Každý přihlášený s odkazem může získat obsah i technické ID autora. Výpis kolekce `shares` je zakázaný. Zrušení odkazu či smazání projektu nahradí sdílený obsah příznakem zrušení, aby starou adresu nemohl obsadit někdo další. Spouštěj jen důvěryhodný kód. Simulátor má rozhraní do JavaScriptu.
 - **Správa dat.** Před použitím s žáky určete, kdo ve škole spravuje projekt a kdy se práce mažou. Smazání účtu v Authentication samo neodstraňuje data Firestore. Před zrušením účtu smaž projekty v aplikaci, případně správcovsky odstraň i obsah podkolekcí a sdílení vlastníka.
 

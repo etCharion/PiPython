@@ -99,7 +99,7 @@ export function add(
 }
 add('task', eventsGroup, 'úloha @', 'async def @():', ['blikni'],
   'Pojmenuj úlohu a vlož do ní příkazy. Přidej její spuštění, časovač nebo reakci na tlačítko. Nakonec spusť události.')
-add('awaitMs', eventsGroup, 'v úloze počkej @ ms', 'await asyncio.sleep_ms(@)', ['250'],
+add('awaitMs', eventsGroup, 'v úloze počkej @ ms', 'await async_sleep_ms(@)', ['250'],
   'Pouze uvnitř úlohy. Během čekání se mohou spustit ostatní úlohy. V opakování takto pravidelně předávej řízení.')
 add('asyncLight', eventsGroup, '@ = počkej na lx z @', '@ = await @.lux_async()', ['luxy', 'svetlo'],
   'Měří s BH1750 a mezitím nechá pokračovat jiné úlohy. Jedno čidlo obsluhuj z jedné úlohy.')
@@ -238,8 +238,9 @@ for (const [id, args, help] of [
   ['write', '[63], 0', 'Bitové masky segmentů a pozice'],
 ])
   add('tm_' + id, 'Displej', '@ ' + id + ' ( @ )', '@.' + id + '(@)', ['displej', args], help)
-add('wifi_station', 'Wi-Fi', '@ = stanice Wi-Fi', '@ = network.WLAN()', ['wifi'],
+add('wifi_station', 'Wi-Fi', '@ = stanice Wi-Fi', '@ = WLAN()', ['wifi'],
   'Vytvoří stanici Wi-Fi pro Pico W nebo WH. Potom zapni rozhraní. Simulátor používá virtuální stanici.')
+add('legacyWifi', 'Wi-Fi', '@ = stanice Wi-Fi', '@ = network.WLAN()', ['wifi'], defs.wifi_station.help)
 add('wifi_active', 'Wi-Fi', 'nastav Wi-Fi @ na @', '@.active(@)', ['wifi', 'True'],
   'True zapne rozhraní, False ho vypne. Například wifi.active(True).')
 add('wifi_connect', 'Wi-Fi', 'připoj @ k síti @ s heslem @', '@.connect(@, @)', ['wifi', '"NÁZEV_SÍTĚ"', '"HESLO"'],
@@ -399,6 +400,13 @@ export function matchLine(text: string) {
   }
   return { id: 'raw', fields: [text] }
 }
+// A hand-written module import exposes its operations in the palette.
+// Generated calls still request their own explicit, unqualified imports.
+export function forPalette(code:string) {
+  return code.replace(/^import[ \t]+([^#\n]+)/gm,(_,list:string)=>
+    list.split(',').map(part=>'from '+part.trim().split(/\s/)[0]+' import *').join('\n'))
+}
+
 export function imports(code: string) {
   const needs = {
     machine: ['Pin', 'ADC', 'PWM', 'I2C'],
@@ -408,16 +416,23 @@ export function imports(code: string) {
     time: ['sleep', 'sleep_ms', 'ticks_ms', 'ticks_diff'],
     random: ['randint', 'choice', 'uniform'],
     tm1637: ['TM1637'],
+    network: ['WLAN'],
+  }
+  const explicit = new Set<string>()
+  for(const [,mod,list] of code.matchAll(/^from[ \t]+(\w+)[ \t]+import[ \t]+([^#\n]+)/gm)) {
+    for(const item of list.split(','))explicit.add(mod+'.'+item.trim())
   }
   const missing: string[] = []
   for (const [module, names] of Object.entries(needs)) {
     const required = names.filter(
       (name) =>
         new RegExp('(?<![.\\w])' + name + '\\(').test(code) &&
-        !new RegExp('^from ' + module + ' import .*\\b' + name + '\\b', 'm').test(code),
+        !explicit.has(module+'.*') && !explicit.has(module+'.'+name),
     )
     if (required.length) missing.push('from ' + module + ' import ' + required.join(', '))
   }
+  if (/\basync_sleep_ms\(/.test(code) && !/^from asyncio import .*\bsleep_ms as async_sleep_ms\b/m.test(code))
+    missing.push('from asyncio import sleep_ms as async_sleep_ms')
   if (/\bnetwork\.WLAN\s*\(/.test(code) && !/^\s*import\s+(?:[^#\n]+,\s*)?network(?=\s*(?:,|#|$))/m.test(code))
     missing.push('import network')
   if (/\basyncio\./.test(code) && !/^import asyncio\b/m.test(code)) missing.push('import asyncio')

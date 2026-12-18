@@ -1,3 +1,4 @@
+import { PartArt } from './PartArt'
 import type { Part } from './model'
 import { segmentPins, shiftPins } from './kit'
 import { ledIntensity } from './wiring'
@@ -31,8 +32,9 @@ export function KitPart({p,gpio,pin,valid,out}:{p:Part,gpio:number[],pin:number,
           <rect x="-54" y="-13" width="108" height="26" rx="2" fill={screen?'rgb('+[4,3,2].map(n=>screen['rgb'+n]??0).join(',')+')':'#9dafa7'}/>
           {[1,2].map(n=><text key={n} x="-49" y={n===1?-2:10} textAnchor="start" fill="#162435">{screen?.['row'+n]}</text>)}
         </> : <>
-          <text y="-3">{short[p.type]}</text>
-          <text y="10" fill={active?'#ffe882':'#adeaf7'}>{valid?reading:'zapojení?'}</text>
+          <svg x="-42" y="-13" width="38" height="26"><PartArt type={p.type} value={p.value} on={active}/></svg>
+          <text x="17" y="-3" fontSize="7.5">{short[p.type]}</text>
+          <text x="17" y="9" fontSize="7.5" fill={active?'#ffe882':'#adeaf7'}>{valid?reading:'zapojení?'}</text>
         </>}
     </g>
   </g>

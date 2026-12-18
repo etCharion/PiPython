@@ -1,3 +1,4 @@
+import { tick, type Live } from './simulation'
 import { emptyTrace, errorHelp, recordTrace, pathAt } from './trace'
 import { Graph, Variables } from './Monitor'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
@@ -11,7 +12,7 @@ import { Board } from './Board'
 import { Blocks } from './Blocks'
 import { TerminalDivider } from './TerminalDivider'
 import { Icon } from './ToolbarIcon'
-import { CloudButton, CloudPanel, useCloud } from './CloudPanel'
+import { CloudButton, CloudPanel, useCloud, projectColors } from './CloudPanel'
 import './style.css'
 import './workspace.css'
 
@@ -70,7 +71,16 @@ function App() {
     [],
   )
   const connected = status === 'Připojeno'
-  const analysis = useMemo(() => analyze(p.circuit, p.code), [p.circuit, p.code])
+  const [live,setLive]=useState<Live>({})
+  const [automatic,toggleAuto]=useState(false)
+  useEffect(()=>{
+    if(!active){setLive({});toggleAuto(false);return}
+    if(!automatic||paused)return
+    const timer=setInterval(()=>setLive(old=>tick(p.circuit,old)),1000)
+    return ()=>clearInterval(timer)
+  },[active,automatic,paused,p.circuit])
+  const circuit=useMemo(()=>!active?p.circuit:{...p.circuit,parts:p.circuit.parts.map(x=>live[x.id]?{...x,...live[x.id]}:x)},[active,p.circuit,live])
+  const analysis = useMemo(() => analyze(circuit, p.code), [circuit, p.code])
   const warnings = useMemo(
     () => [...(p.layout?.issues || []), ...checks(p.code), ...analysis.errors],
     [analysis, p.layout],
@@ -287,10 +297,13 @@ function App() {
         data.breakpoints.some(n=>!Number.isInteger(n) || n<1))) ||
       typeof data.name !== 'string' ||
       typeof data.code !== 'string' ||
+      (data.circuit?.boards!=null&&(!Number.isSafeInteger(data.circuit.boards)||data.circuit.boards<1)) ||
       !Array.isArray(data.circuit?.parts) ||
       !Array.isArray(data.circuit?.wires) ||
       data.circuit.parts.some(
         (x) =>
+          (x.rotation!=null&&![0,90,180,270].includes(x.rotation)) ||
+          (x.mode!=null&&!['fixed','random','gradual'].includes(x.mode)) ||
           !Object.hasOwn(kinds, x.type) ||
           (sensors[x.type] && (!Number.isFinite(x.value) ||
             sensors[x.type].channels.some((ch,i) => {
@@ -304,7 +317,8 @@ function App() {
       ) ||
       data.circuit.wires.some((w) => typeof w.a !== 'string' || typeof w.b !== 'string')
     )
-      throw Error('Neplatný projekt b(m)acke the Pi.')
+      throw Error('Neplatný projekt b(M)acke the Pi.')
+    if (!projectColors.includes(data.color)) delete data.color
     return data
   }
   const projectText = (name=p.name) =>
@@ -401,7 +415,7 @@ function App() {
         <button className="brand" onClick={() => modal('Projekt')}>
           <img src="./pie.png" alt="" />
           <strong>
-            b<em>(m)</em>acke <span>the Pi</span>
+            b<em>(M)</em>acke <span>the Pi</span>
           </strong>
         </button>
         <CloudButton state={cloud}/>
@@ -413,7 +427,7 @@ function App() {
           className="project"
           onClick={() => modal('Projekt')}
         >
-          {p.name} ▾
+          {p.color&&<i className="projectDot" style={{background:p.color}}/>}{p.name} ▾
         </button>
         <button className="tool" aria-label="Uložit" title={cloud.account?'Uložit online':'Stáhnout celý projekt včetně zapojení'} onClick={()=>cloud.account ? cloud.save() : save()}>
           <Icon name="save"/>
@@ -454,7 +468,7 @@ function App() {
                 ›_ Terminál
               </button>
             )}
-            {!maximized && hidden && <button onClick={() => hide(false)}>◧ Zapojení</button>}
+            {!maximized && hidden && <button title="Zobrazit postranní panel" aria-label="Zobrazit postranní panel" onClick={() => hide(false)}><Icon name="rightPanel"/></button>}
             {maximized && upload}
             <button className="tool maximize" onClick={() => maximize(!maximized)}
               title={maximized ? 'Obnovit původní rozložení' : 'Zvětšit editor a skrýt ostatní panely'}
@@ -545,7 +559,7 @@ function App() {
                 hide(true)
               }}
             >
-              ×
+              <Icon name="rightPanel"/>
             </button>
             <button title={wide ? 'Obnovit panel' : 'Zvětšit panel'} onClick={() => expand(!wide)}>
               <Icon name={wide ? 'restore' : 'expand'}/>
@@ -554,14 +568,38 @@ function App() {
           {right === 'Zapojení' ? (
             <Board
               key={session}
-              circuit={p.circuit}
-              change={(circuit, interactive) => {
-                if (
-                  interactive &&
-                  circuit.parts.some((x, i) => x.type === 'button' && p.circuit.parts[i]?.value !== x.value)
-                )
-                  set((prev) => ({ ...prev, circuit }))
-                else modify({ circuit })
+              circuit={circuit}
+              code={p.code} automatic={automatic} toggleAuto={toggleAuto}
+              change={(next, interactive) => {
+                if(!active) {
+                  if(interactive && next.parts.some((x,i)=>x.type==='button'&&p.circuit.parts[i]?.value!==x.value))
+                    set(prev=>({...prev,circuit:next}))
+                  else modify({circuit:next})
+                  return
+                }
+                const updated={...live}
+                const parts=next.parts.map((x,i)=>{
+                  const old=circuit.parts[i], base=p.circuit.parts[i]
+                  if(old===x)return base
+                  const copy={...base}
+                  for(const key of ['mode','value','humidity','address'] as const) {
+                    if(old[key]!==x[key])Object.assign(copy,{[key]:x[key]})
+                  }
+                  if(x.readings!==old.readings) {
+                    copy.readings={...base.readings}
+                    for(const [key,value] of Object.entries(x.readings||{}))
+                      if(value!==old.readings?.[key])copy.readings[key]=value
+                  }
+                  if(x.type==='button'&&old.value!==x.value){
+                    updated[x.id]={value:x.value}
+                    return base
+                  }
+                  if(x.mode!==old.mode||x.value!==old.value||x.humidity!==old.humidity||x.readings!==old.readings)
+                    delete updated[x.id]
+                  return copy
+                })
+                setLive(updated)
+                if(parts.some((x,i)=>x!==p.circuit.parts[i]))modify({circuit:{...p.circuit,parts}})
               }}
               analysis={analysis}
               out={out}
@@ -673,7 +711,7 @@ function App() {
               {dialog === 'Projekt' ? (
                 <>
                   <span className="titlePie">
-                    b(m)acke <em>the Pi</em>
+                    b(M)acke <em>the Pi</em>
                   </span>{' '}
                   · Projekt
                 </>
@@ -682,7 +720,7 @@ function App() {
               )}
             </h2>
             {['Projekt','Jak chceš pokračovat?','Účet'].includes(dialog) ? (
-              <CloudPanel state={cloud} name={p.name} rename={name=>modify({name})} dialog={dialog}
+              <CloudPanel color={p.color} recolor={color=>modify({color})} state={cloud} name={p.name} rename={name=>modify({name})} dialog={dialog}
                 downloadProject={save} python={()=>download(p.name+'.py',p.code)} upload={()=>file.current?.click()} onOpen={replace}/>
             ) : (
               <>

@@ -1,6 +1,6 @@
 import { example, kinds, titles } from './model'
 
-const levels = ['Základy', 'Mírně pokročilé', 'Pokročilé', 'Nejnáročnější']
+const levels = ['Začátečnický', 'Mírně pokročilý', 'Těžký', 'Velmi těžký']
 
 // Pedagogické pořadí od jednoduchých smyček přes práci se vstupy až k souběžným úlohám.
 // Při změně ukázky přehodnoť její místo podle konstrukcí Pythonu, rozsahu kódu a zapojení.

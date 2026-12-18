@@ -5,10 +5,10 @@ import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestor
   runTransaction, serverTimestamp, type Timestamp } from 'firebase/firestore/lite'
 
 export type Entry = {
-  id:string, revision:number, name:string, description:string, tags:string, share:string,
+  color?:string, id:string, revision:number, name:string, description:string, tags:string, share:string,
   created:Timestamp, updated:Timestamp
 }
-export type Details = Pick<Entry, 'name'|'description'|'tags'>
+export type Details = Pick<Entry, 'color'|'name'|'description'|'tags'>
 export type Account = {uid:string, email:string, name:string}
 export type Cloud = Awaited<ReturnType<typeof connect>>
 export type Change = 'save'|'publish'|'revoke'|'delete'

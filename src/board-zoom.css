@@ -85,3 +85,31 @@
 .wireSelect[aria-pressed="true"] {background: #ebf5f5; border-color: #42817b}
 .wireColor {border-radius: 100px; height: 4px; width: 18px; flex: none}
 .wireRemove {padding: 2px 8px; font-size: 16px; line-height: 1}
+
+.board .tools {gap:8px}
+.tools .pickPart,.tools .wireTool,.simAll button {padding:5px 8px;border:var(--border);font-size:12px}
+.tools .wireTool[aria-pressed=true],.simAll button[aria-pressed=true]{background:#08745e;color:white}
+.catalog {width:min(810px,94vw);padding:0;border:var(--border);border-radius:16px;color:#243750;box-shadow:0 12px 50px #19263b33}
+.catalog::backdrop{background:#19263b55}
+.catalog section{padding:18px;background:#fffcf8}
+.catalogTitle{display:flex;align-items:center;font-size:19px;height:auto;justify-content:space-between;padding:0;background:none;color:inherit;border:0}
+.catalogTitle button{font-size:18px}
+.catalogFilters,.simAll,.simMode{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;margin:6px 0 10px}
+.catalogFilters input[type=search]{flex:1;min-width:120px}
+.catalogFilters label{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.partGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:9px;overflow:auto;max-height:62vh;padding:2px 6px 2px 2px}
+.catalog .partGrid button{border:var(--border);border-radius:10px;background:white;padding:8px 5px;white-space:normal;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px}
+.catalog .partGrid button:hover,.catalog .partGrid button:focus-visible{background:#e8f6f1;border-color:#08745e}
+.partGrid button>div{height:74px;width:114px;display:grid;place-items:center}
+.partGrid small{color:#4b6172;font-weight:400;font-size:12px}
+.miniBoard{width:106px;height:53px;border:4px solid #e8e9e9;border-radius:4px;background:linear-gradient(transparent 46%,#d1d8dd 46% 54%,transparent 54%),radial-gradient(#556471 1px,#edf0f3 1.5px) 0 0/5px 5px;box-shadow:inset 0 2px #dc6156,inset 0 -2px #408abd}
+.simMode{justify-content:flex-end;color:#516379}
+.simMode select,.simAll select{padding:3px 6px;font-size:12px}
+.simAll{justify-content:space-between}
+.board .partMenu{max-height:85vh;overflow:auto}
+
+.board .tools{gap:7px}
+.tools .removeBoard{font-size:12px;padding:4px 7px}
+.hint .dragPart{min-width:45px;max-width:40%;overflow:hidden;text-overflow:ellipsis}
+.hint [role=status]{max-height:42px;overflow:auto;overflow-wrap:anywhere}
+.hint button{white-space:nowrap}

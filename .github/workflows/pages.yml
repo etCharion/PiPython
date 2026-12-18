@@ -12,13 +12,16 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  publish:
+  build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      artifact_name: github-pages-${{ github.run_attempt }}
     env:
       PAGES_ARTIFACT: github-pages-${{ github.run_attempt }}
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -50,7 +53,37 @@ jobs:
           done
           echo "::error::Pages artifact $ARTIFACT_ID is missing from this workflow run"
           exit 1
+  rules:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: firestore-rules
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: projects/626634819197/locations/global/workloadIdentityPools/pipython-github/providers/github-main
+          service_account: pipython-rules@bmackethepie.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 600s
+          create_credentials_file: false
+      - name: Publish and verify default Firestore rules
+        run: node .github/deploy-rules.mjs
+        env:
+          RULES_TOKEN: ${{ steps.auth.outputs.access_token }}
+  publish:
+    needs: [build, rules]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v4
         with:
-          artifact_name: ${{ env.PAGES_ARTIFACT }}
+          artifact_name: ${{ needs.build.outputs.artifact_name }}

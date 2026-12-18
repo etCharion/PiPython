@@ -1,12 +1,24 @@
 # Projektový seznam úkolů
 
-## Přihlášení a společná knihovna • lokálně ověřeno
+## Automatické nasazení Firestore • rozpracováno
+
+Cílem je nasadit pravidla z main před vydáním webu, ověřit pravidla v produkci a zkontrolovat zveřejněnou verzi v Chromu.
+
+## b(M)acke the Pi • lokálně ověřeno
+
+- Importy vznikají jako bloky a zůstávají po odebrání příkazu. ADC a PWM doplní Pin. Čtení ADC při zapnutém oku vyžaduje aktivní pojmenovaný vstup. Ruční Python může používat celé moduly.
+- Katalog s 30 ilustracemi, filtrem podle importů, samostatnými poli, otočením před vložením a úpravami barev vodičů. Simulace podporuje ovládání na obrázku, stálé, postupné a náhodné hodnoty i společnou pauzu. Projekt uchovává režimy a ruční nastavení.
+- Oba panely mají vlastní přepínací ikonu. Ukázky používají okrové pozadí a čtyři stupně obtížnosti. Vlastní projekty nabízejí sedm barev.
+- Windows, Node.js 24.14.0 a Chrome. Prošly npm ci, 155 testů, produkční sestavení, smoke.mjs a journey.mjs včetně 1024 × 720, režimu Vedle sebe, skrytého zapojení, terminálu a simulovaného gesta touchpadu. cloud.mjs ověřil barvu, obnovení režimu a výchozí hodnoty s místními emulátory Firebase. Sériový port byl náhradní. Fyzické Pico W / WH, Chromebook a skutečný účet nebyly ověřeny.
+- Další krok před vydáním je nasadit pravidla Firestore pro pole color, poté vydat web a ověřit konkrétní SHA a oba průchody na veřejné URL. Vite upozorňuje na velikost hlavního balíčku.
+
+## Přihlášení a společná knihovna • vydáno na GitHub Pages
 
 Přímé přihlášení Google nabízí ponechání práce, nový projekt a poslední otevřený vlastní projekt. Disketa po přihlášení ukládá online. V nabídce projektu jsou vlastní projekty, ukázky se štítky a přijaté odkazy. Odebrání odkazu se týká jen příjemce.
 
 Na Windows s Node 24 prošly npm ci, 148 testů, sestavení, smoke.mjs a journey.mjs v Chromu včetně simulovaného gesta touchpadu. Test cloud.mjs při 1024 × 720 s emulátory Firebase ověřil dva účty, název při spuštění, založení projektu, rychlé uložení, správu dlaždic, soukromí, sdílení, návrat k poslednímu projektu a odhlášení. Pico zastoupil náhradní sériový port.
 
-V projektu bmackethepie byla nasazena [pravidla Firestore](firestore.rules) pro poslední projekt a soukromé odkazy. Zbývá ověřit školní účet, fyzické Pico W / WH a touchpad Chromebooku.
+[Nasazení 874a1e7](https://github.com/etCharion/PiPython/actions/runs/50340991830) uspělo. Na [veřejném webu](https://etcharion.github.io/PiPython/) prošly smoke.mjs i journey.mjs a Chrome otevřel přímo přihlášení Googlu. V projektu bmackethepie byla nasazena [pravidla Firestore](firestore.rules) pro poslední projekt a soukromé odkazy. Zbývá ověřit školní účet, fyzické Pico W / WH a touchpad Chromebooku.
 
 ## Firebase • Codex, vydáno na GitHub Pages
 

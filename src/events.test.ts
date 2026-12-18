@@ -41,7 +41,7 @@ describe('Události a úlohy', () => {
     expect(build().issues).toEqual([])
     expect(build().code).toBe(code)
   })
-  it.each(['t, h = await trida.measure_async()', 'luxy = await svetlo.lux_async()', 'await asyncio.sleep_ms(0)'])('zachová %s po uložení', line => {
+  it.each(['t, h = await trida.measure_async()', 'luxy = await svetlo.lux_async()', 'await async_sleep_ms(0)'])('zachová %s po uložení', line => {
     const {w,add} = scene()
     const block = add(line)
     const saved = B.serialization.blocks.save(block)!
@@ -51,18 +51,18 @@ describe('Události a úlohy', () => {
     const {add,w,build} = scene()
     add('vstup = Pin(1, Pin.IN, Pin.PULL_UP)')
     const task = add('async def pozdrav():')
-    add('await asyncio.sleep_ms(20)',task)
+    add('await async_sleep_ms(20)',task)
     const options = palette(eventsGroup,'',symbols(w))
     const press = options.find(x => x.type === 'pi_on_press')
     expect(press.fields).toMatchObject({f0:'vstup', f1:'pozdrav', f2:'0'})
     add('on_press(vstup, pozdrav, 0)')
     add('run_events()')
-    expect(build().pre).toEqual(['from machine import Pin','from pie_events import on_press, run_events','import asyncio'])
+    expect(build().pre).toEqual(['from machine import Pin','from pie_events import on_press, run_events','from asyncio import sleep_ms as async_sleep_ms'])
     expect(build().issues).toEqual([])
   })
   it('odmítne await mimo úlohu, nulový interval a neznámou úlohu', () => {
     const {add,build} = scene()
-    add('await asyncio.sleep_ms(100)')
+    add('await async_sleep_ms(100)')
     add('every(0, nic)')
     const errors = build().issues.join(' ')
     expect(errors).toMatch(/dovnitř/)

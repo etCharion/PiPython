@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { methods, sensors } from './sensors'
 import { defs, imports, matchLine } from './python'
 import { state, components, symbols, categories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
-import { areaOf, compile, join, links, captions, paint, refreshNames, restore, type Port } from './flow'
+import { areaOf, compile, syncImports, join, links, captions, paint, refreshNames, restore, type Port } from './flow'
 import { setSection, removalOptions, restoreSlots, updateArguments } from './shapes'
 B.setLocale(cs as any)
 initBlocks()
@@ -90,7 +90,14 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
     const { main, mapping: initial } = (() => {
       B.Events.disable()
       try {
-        return restore(w, project)
+        const restored=restore(w, project)
+        if(project.layout?.version===2){
+          const result=compile(w,restored.main)
+          // Older layouts stored generated imports only in the Python text.
+          if(result.pre.length && result.code===project.code)
+            restored.mapping=syncImports(w,restored.main).mapping
+        }
+        return restored
       } finally {
         B.Events.enable()
       }
@@ -134,7 +141,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
         deps.push(...imports(available + '\n' + member + '('))
       }
       if ((id.startsWith('wifi_') && id !== 'wifi_station') || ['isconnected','ifconfig'].includes(method))
-        deps.push(...imports(available + '\nnetwork.WLAN()'))
+        deps.push(...imports(available + '\nWLAN()'))
       if (id.startsWith('tm_') && !/from tm1637 import .*TM1637/.test(available)) deps.push('from tm1637 import TM1637')
       return deps.join(' · ')
     }
@@ -211,7 +218,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
             if (!dest || dest.getParent() || occupied) join(w, b, k, null)
           }
         }
-      const result = compile(w, main)
+      const result = save ? syncImports(w, main) : compile(w, main)
       available = result.code.split('\n').filter(line => /^(from |import )/.test(line)).join('\n')
       if (needsHelp && (needsHelp.isDisposed() || result.visited.has(needsHelp.id) || !required(needsHelp))) {
         needsHelp = null
@@ -419,8 +426,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
             socket.connect(block.outputConnection)
           dropSlot = undefined
           B.Events.setGroup(e.group || true)
-          try { areas.drop(block) } finally { B.Events.setGroup(false) }
-          generate()
+          try { areas.drop(block); generate() } finally { B.Events.setGroup(false) }
         }
         return
       }
@@ -464,7 +470,8 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
       if (e.type === B.Events.BLOCK_CHANGE && e.element === 'field' && b && !e.isUiEvent) adjustField(b, e, w)
       if (current?.isDisposed()) mark(null)
       if (source?.from.isDisposed()) clear()
-      generate()
+      B.Events.setGroup(e.group || true)
+      try { generate() } finally { B.Events.setGroup(false) }
     }
     const timer = setTimeout(() => {
       if (live) w.addChangeListener(handle)
@@ -602,7 +609,7 @@ export function Blocks({ project, trace, toggleStop, change, select, line, traci
         <div className={'canvas' + (pending ? ' linking' : '')} ref={host} />
         <div className="zoom">
         <button title={compact ? 'Zobrazit knihovnu bloků' : 'Skrýt knihovnu bloků'}
-          onClick={()=>{tools.current?.open('','');compactSet(!compact)}}>{compact ? '☰ Bloky' : '«'}</button>
+          onClick={()=>{tools.current?.open('','');compactSet(!compact)}}><Icon name="leftPanel"/></button>
         {[
           ['↶', 'Zpět', () => workspace.current?.undo(false)],
           ['↷', 'Znovu', () => workspace.current?.undo(true)],

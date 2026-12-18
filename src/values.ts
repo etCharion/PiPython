@@ -2,7 +2,7 @@ import { kit, kitModules } from './kit'
 import * as B from 'blockly/core'
 import { methods, sensors, sensorGroup, hex, controller, gpioPins } from './sensors'
 import { parser } from '@lezer/python'
-import { imports, defs, eventsGroup, groups, render } from './python'
+import { imports, forPalette, defs, eventsGroup, groups, render } from './python'
 
 import { applyContents, tryShape, setupMain, conditionShape, collectionShape, collectionCode, testCode, iteratorFields, iteratorShape, rangeShape } from './shapes'
 
@@ -119,7 +119,7 @@ const modules = {
   wifi_config: ['SSID', 'PASSWORD'],
   random: ['randint', 'choice', 'random', 'uniform'],
   tm1637: ['TM1637'],
-  asyncio: ['sleep_ms', 'gather', 'create_task'],
+  asyncio: ['sleep_ms as async_sleep_ms', 'gather', 'create_task'],
   pie_events: ['schedule','every','on_press','on_release','run_events'],
   pie_kit: kitModules,
   pie_i2c: Object.values(sensors).map(s => s.model),
@@ -148,6 +148,7 @@ function indexOf(b: B.Block): Index {
 }
 export const kind = (b: B.Block) => b.type.slice(3)
 export function componentType(b: B.Block) {
+  if(kind(b)==='legacyWifi')return 'wifi_station'
   const id = kind(b)
   if (id === 'device') return Object.keys(sensors).find(key => sensors[key].model === b.getFieldValue('f1')) || 'bh1750'
   return id.replace(/^direct_/, '')
@@ -269,7 +270,7 @@ class FirstImportChoice extends Choice {
   }
 }
 const importField = (index: number) => index ? 'member' + index : 'f1'
-function importMembers(b: B.Block): string[] {
+export function importMembers(b: B.Block): string[] {
   return b.inputList.filter(input => input.name.startsWith('importMember'))
     .map((_, i) => b.getFieldValue(importField(i)))
 }
@@ -299,7 +300,7 @@ function setImportMembers(b: B.Block, members: string[]) {
   add.setTooltip(label)
   b.getInput('importMember' + (members.length - 1))!.appendField(add, 'addImport')
 }
-function changeImportMembers(b: B.Block, members: string[]) {
+export function changeImportMembers(b: B.Block, members: string[]) {
   const before = b.saveExtraState!()
   B.Events.disable()
   try { setImportMembers(b, members) } finally { B.Events.enable() }
@@ -368,7 +369,7 @@ class Suggest extends B.FieldTextInput {
   }
 }
 export function slot(id: string, i: number) {
-  if (i === 0 && named.includes(id)) return ''
+  if (i === 0 && (named.includes(id)||id==='legacyWifi')) return ''
   if (
     ['import', 'module', 'def', 'comment', 'raw', 'global', 'increase', 'list', 'dict'].includes(id) &&
     !(id === 'increase' && i === 1)
@@ -774,6 +775,7 @@ export function state(id: string, fields: string[]): {
   fields: Record<string, string>
   extraState?: unknown
 } {
+  if (id === 'module') return state('raw',[render(defs.module,fields)])
   if (id === 'print') {
     const parsed = parsePrint(render(defs.print, fields))
     if (parsed) return parsed
@@ -974,6 +976,7 @@ const searchKeywords: Record<string, string> = {
 }
 export function palette(group: string, query: string, idx: Index,
   hidden = new Set<string>(), available?: string) {
+  if(available!==undefined)available=forPalette(available)
   const items: any[] = []
   const norm = (s: string) =>
     s
@@ -1050,7 +1053,7 @@ export function palette(group: string, query: string, idx: Index,
   }
   for (const [id, d] of Object.entries(defs)) {
     const type = refs(id)[0]?.[1]?.replace('buttonInput', 'button')
-    if (sensors[id]) continue
+    if (sensors[id] || id === 'module'||id==='legacyWifi') continue
     const model = id.replace(/^direct_/, '')
     const component = components[model] ? model : components[type] ? type : undefined
     if (hidden.has(type) || (available !== undefined && refs(id).some(([, t]) => !matchingNames(idx, t).length))) continue
@@ -1060,7 +1063,8 @@ export function palette(group: string, query: string, idx: Index,
     if (id === 'device') words.push(...Object.values(sensors).map(s => s.model), 'externí čidlo senzor')
     if (id === 'try') words.push('except finally výjimka chyba')
     if (id === 'if') words.push('jinak elif else podmínka rozhodnutí')
-    if (['sec', 'pairs', 'rangeStep', 'print', 'call', 'elif', 'else', 'except', 'finally', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) ||
+    if (id === 'sec' && (available === undefined || !imports(available + '\nsleep_ms(').length)) continue
+    if (['pairs', 'rangeStep', 'print', 'call', 'elif', 'else', 'except', 'finally', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) ||
       !include(category(id), words.join(' '), component)) continue
     const a = d.defaults.map((v, i) => (slot(id, i) ? '' : v))
     for (const [pos, type] of refs(id))
