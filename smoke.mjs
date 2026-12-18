@@ -279,7 +279,7 @@ assert d.distance() == 135
     await wait(500)
     console.log('LED', await lit(), await log())
     await click('Zastavit')
-    for (const name of ['RGB LED · Míchání barev', 'Maják SOS', 'Hrací kostka', 'Světelný theremin', 'Jingle Bells', 'Displej TM1637']) {
+    for (const name of ['LED sloupec · Hladina', '74HC595 · Binární čítač', 'Sedmisegment · Odpočet', 'Grove · Světlo a zvuk', 'PIR · Pohyb a relé', 'Grove · Ultrazvuk', 'Grove · Klima na LCD', 'Čerpadlo · Časovaný impulz', 'RGB LED · Míchání barev', 'Maják SOS', 'Hrací kostka', 'Světelný theremin', 'Jingle Bells', 'Displej TM1637']) {
       await page.locator('.project').click()
       await click(name)
       await click('Simulovat')
@@ -306,6 +306,16 @@ assert d.distance() == 135
         assert.equal(await lit(), result[1])
         await page.mouse.up()
       }
+      if (name.startsWith('LED sloupec')) await page.waitForFunction(selector=>!!document.querySelector(selector), '[data-part=bar] [data-bits="7"]')
+      if (name.startsWith('Sedmisegment')) await page.waitForFunction(selector=>!!document.querySelector(selector), '[data-part=seven] [data-bits="127"]')
+      if (name.startsWith('74HC595')) await page.waitForFunction(selector=>!!document.querySelector(selector), '[data-part=shift] [data-bits="3"]')
+      if (name.startsWith('Grove · Klima')) await page.locator('[data-part=lcd]').getByText('Teplota 22').waitFor()
+      if (name.startsWith('Grove · Ultrazvuk')) assert.match(await log(), /45 cm/)
+      if (name.startsWith('PIR ·')) {
+        await click('Pohyb')
+        await page.locator('[data-part=relay]').getByText('sepnuto',{exact:true}).waitFor()
+      }
+      if (name.startsWith('Čerpadlo')) await page.locator('[data-part=pump]').getByText('čerpá').waitFor()
       if (name.startsWith('RGB LED')) {
         await page.locator('[data-rgb="255,128,0"]').waitFor()
         await page.locator('[data-rgb="0,128,255"]').waitFor()

@@ -69,7 +69,7 @@ try {
   const projectNames = await exampleNames()
   const blank = 'Prázdný projekt'
   assert.equal(await projectMenu.locator('section button').first().textContent(), blank)
-  assert.equal(projectNames.length, 16)
+  assert.equal(projectNames.length, 24)
   assert.equal(projectNames[0], 'Blikající LED')
   assert.equal(projectNames.at(-1), 'Události · Měření a tlačítko')
   await projectMenu.getByRole('button', { name: '×', exact: true }).click()

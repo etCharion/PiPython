@@ -1,9 +1,11 @@
+import { adapters, dip, dipPins, segmentPins, shiftPins } from './kit'
 import { busPins, controller, gpioPins, hex, sensorAddress, sensors } from './sensors'
 export type Part={id:string,type:string,pins:string[],value:number,label?:string,humidity?:number,readings?:Record<string,number>,address?:number}
 export type Wire={a:string,b:string,color:string}
 export type Circuit={parts:Part[],wires:Wire[]}
 export type Project={name:string,code:string,circuit:Circuit,custom?:Record<string,string>,layout?:any,breakpoints?:number[]}
 export const kinds:Record<string,[string,string[],number]>={
+ ...adapters,
  rgb:['RGB LED',['R','GND','G','B'],0],
  led:['LED',['+','−'],0],button:['Tlačítko',['A','B'],0],res:['Rezistor',['A','B'],330],
  ldr:['Fotorezistor',['A','B'],50],pot:['Potenciometr',['+','S','−'],50],
@@ -28,16 +30,64 @@ export function analyze(c:Circuit,code:string){
  for(const k of power){if(used.has(root(k)))errors.push('Přímé propojení pinů desky u '+k+' – zkontroluj zkrat.');used.add(root(k))}
  function find(pin:string){return power.find(k=>root(k)===root(pin))}
  function adjacent(pin:string){return c.parts.filter(p=>p.type==='res'&&p.pins.some(x=>root(x)===root(pin))).map(p=>({p,other:find(p.pins.find(x=>root(x)!==root(pin))||'')}))}
+ const supplies=c.parts.filter(p=>p.type==='supply')
+ const switches=c.parts.filter(p=>p.type==='switchDC')
+ const passive=['supply','pump','cap','diode','flyback','usb']
+ const same=(a:string,b:string)=>root(a)===root(b)
+ const source=supplies[0]?.pins
+ const isolated=(pins:string[])=>pins.every(h=>!find(h))
+ const supplyOK=supplies.length===1&&isolated(source)&&!same(source[0],source[1])
+ const onSupply=(pos:string,neg:string)=>supplyOK&&same(pos,source[0])&&same(neg,source[1])
+ const driver=(low:string)=>switches.find(({pins})=>onSupply(pins[2],pins[3])&&same(low,pins[4])&&
+   !same(low,pins[2])&&!same(low,pins[3])&&!find(low)&&find(pins[1])==='GND'&&find(pins[0])?.startsWith('GP'))
  const links=c.parts.map(p=>{
  const initialErrors=errors.length
  const sensor=sensors[p.type]
  const paths=p.pins.map(adjacent)
- const names=p.pins.map((x,i)=>find(x)||(sensor?undefined:paths[i][0]?.other))
+ const names=p.pins.map((x,i)=>find(x)||(sensor||adapters[p.type]&&!['bar','seven'].includes(p.type)?undefined:paths[i][0]?.other))
  const gpio=names.map(n=>n?.startsWith('GP')?Number(n.slice(2)):-1)
- const pin=sensor||p.type==='tm'?gpio[2]:Math.max(...gpio)
+ let pin=sensor||p.type==='tm'?gpio[2]:Math.max(...gpio)
  const err=(s:string)=>errors.push((p.label||kinds[p.type][0])+' '+p.id+' · '+s)
- if(new Set(p.pins.map(root)).size!==p.pins.length)err('Vývody jsou ve stejné vodivé řadě.')
- if(p.type!=='res'&&pin<0)err('Chybí signál GPIO.')
+ if(!dip.includes(p.type)&&new Set(p.pins.map(root)).size!==p.pins.length)err('Vývody jsou ve stejné vodivé řadě.')
+ if(p.type!=='res'&&!passive.includes(p.type)&&pin<0)err('Chybí signál GPIO.')
+ if(p.type==='bar'||p.type==='seven'){
+   const channels=p.type==='bar'?Array.from({length:10},(_,i)=>i):segmentPins
+   if(new Set(channels.map(i=>gpio[i])).size!==channels.length)err('Každý segment potřebuje jiné GPIO.')
+   p.pins.forEach((hole,i)=>{
+     if(channels.includes(i)){
+       if(find(hole)||paths[i].length!==1||gpio[i]<0||!(paths[i][0].p.value>=330))
+         err(kinds[p.type][1][i]+' potřebuje vlastní rezistor (zkus 1 kΩ) a GPIO.')
+     }else if(find(hole)!=='GND')err(kinds[p.type][1][i]+' připoj na GND.')
+   })
+ }else if(passive.includes(p.type)||p.type==='switchDC'){
+   const [a,b]=p.pins
+   if(p.type==='switchDC'&&driver(p.pins[4])!==p)err('Zkontroluj PWM, GND a oddělené napájení 5 V.')
+   if(p.type==='supply'&&!supplyOK)err('Použij jeden samostatný zdroj bez propojení s Pico.')
+   if(p.type==='cap'&&!onSupply(a,b))err('Zkontroluj polaritu kondenzátoru na externím zdroji.')
+   if(p.type==='usb'&&(!onSupply(a,p.pins[3])||p.pins.slice(1,3).some(h=>c.wires.some(w=>same(w.a,h)||same(w.b,h)))))
+     err('Pouze VCC a GND na externí zdroj. Datové vývody nech volné.')
+   if(p.type==='diode'&&!onSupply(b,a))err('Model 1N5819 vyžaduje katodu na plus a anodu na mínus zdroje.')
+   if(p.type==='flyback'&&(!driver(a)||!same(b,source[0])))err('Katodu na +5 V a anodu na OUT−.')
+   if(p.type==='pump'){
+     const sw=driver(b)
+     if(!sw||!same(a,source[0]))err('Čerpadlo vyžaduje externí +5 V a OUT− modulu LR7843.')
+     else pin=Number(find(sw.pins[0])!.slice(2))
+     if(!c.parts.some(d=>d.type==='flyback'&&same(d.pins[0],b)&&same(d.pins[1],a)))err('Doplň správně orientovanou ochrannou diodu motoru.')
+   }
+ }else if(adapters[p.type]){
+   const labels=kinds[p.type][1]
+   labels.forEach((label,i)=>{
+     const supply=label==='5V'?'VBUS':['VCC','3V3','/MR'].includes(label)?'3V3':['GND','/OE'].includes(label)?'GND':''
+     if(supply&&names[i]!==supply)err(label+' patří na '+supply+'.')
+     if(['SIG','OUT','PWM','CLK','LAT','DS'].includes(label)&&gpio[i]<0)err(label+' připoj na GPIO.')
+     if(label==='NC'&&(names[i]||c.wires.some(w=>[w.a,w.b].some(h=>root(h)===root(p.pins[i])))))err('NC nech volný.')
+     if(label.startsWith('Q')&&names[i])err('Výstup '+label+' nepřipojuj přímo na napájení ani GPIO.')
+   })
+   if(p.type==='shift'&&new Set(p.pins.map((h,i)=>labels[i].startsWith('Q')?root(h):i)).size!==16)err('Nespojuj výstupy registru dohromady.')
+   if(p.type==='shift'&&new Set(shiftPins.map(i=>gpio[i])).size!==3)err('Použij tři různé GPIO.')
+   if(p.type==='lcd'&&controller(gpio[2],gpio[3])<0)err('Zkontroluj SDA a SCL.')
+   if(['light','sound'].includes(p.type)&&![26,27,28].includes(pin))err('Použij GP26, GP27 nebo GP28.')
+ }
  if(p.type==='rgb'){
    if(find(p.pins[1])!=='GND')err('Společnou katodu připoj na GND.')
    const channels=[0,2,3]
@@ -62,7 +112,7 @@ export function analyze(c:Circuit,code:string){
    if(controller(gpio[2],gpio[3])<0)err('Zkontroluj SDA a SCL. Zkus GP4 a GP5 pro I²C 0.')
    if(!sensor.addresses.includes(sensorAddress(p)))err('Neplatná adresa pro '+sensor.model+'.')
  }
- if(!sensor&&p.type!=='rgb'&&pin>=0&&code.trim()&&!new RegExp('Pin\\(\\s*'+pin+'\\b').test(code))err('GP'+pin+' v programu nenalezen.')
+ if(!sensor&&p.type!=='res'&&!adapters[p.type]&&p.type!=='rgb'&&pin>=0&&code.trim()&&!new RegExp('Pin\\(\\s*'+pin+'\\b').test(code))err('GP'+pin+' v programu nenalezen.')
  return {p,pin,names,gpio,divider,valid:errors.length===initialErrors,xBus:sensor?controller(gpio[2],gpio[3]):-1}
  })
  const occupied=new Map<string,typeof links[number]>()
@@ -93,6 +143,12 @@ export function inputs(links:ReturnType<typeof analyze>['links']){
    if(p.type!=='sht31')for(const ch of sensors[p.type].channels.slice(1))values[key+':'+ch.method]=p.readings?.[ch.method]??ch.initial
    if(p.type==='sht31')values[key+':rh']=p.humidity??sensors.sht31.channels[1].initial
  }
+ if(p.type==='shift')values['shift:'+shiftPins.map(i=>gpio[i]).join(':')]=1
+ if(p.type==='lcd')for(const addr of [62,98])values[[gpio[2],gpio[3],addr].join(':')]=1
+ if(p.type==='pir')values[pin]=p.value
+ if(p.type==='ranger')values['cm'+pin]=p.value
+ if(p.type==='climate'){values['temp'+pin]=p.value;values['rh'+pin]=p.humidity??55}
+ if(p.type==='light'||p.type==='sound')values[pin]=Math.round(65535*p.value/100*(p.type==='sound'?3/3.3:1))
  if(p.type==='button'&&p.value)values[pin]=names.includes('3V3')?1:0
  if(p.type==='pot')values[pin]=Math.round(65535*p.value/100)
  if(p.type==='ldr'&&divider){const r=100000*Math.pow(.001,p.value/100),fixed=divider.p.value;values[pin]=Math.round(65535*(names.includes('3V3')?fixed:r)/(fixed+r))}
@@ -138,9 +194,76 @@ export function example(index:number):Project{
    sensor(['bme280','lis3dh','vl53l0x'][index-12] || 'bh1750',index===11 ? 16 : 21)
    if(index===11)button(1)
  }
+ if(index===17||index===19){
+   const bar=index===17
+   const pins=dipPins(14,bar?20:10)
+   part(bar?'bar':'seven',...pins)
+   pins.forEach((hole,i)=>{
+     const n=bar?(i<10?i:-1):segmentPins.indexOf(i)
+     const end=(hole[0]==='F'?'J':'A')+hole.slice(1)
+     if(n<0)wire('GND',end,'#344459')
+     else {
+       const col=n+1
+       wire('GP'+n,'A'+col)
+       part('res','E'+col,'F'+col)
+       c.parts.at(-1)!.value=1000
+       wire('J'+col,end,'#138679')
+     }
+   })
+ }
+ if(index===18){
+   part('shift',...dipPins(11,16))
+   wire('3V3','A11','#cd3b45')
+   wire('3V3','A17','#cd3b45')
+   wire('GND','A14','#344459')
+   wire('GND','J18','#344459')
+   wire('GP2','A13')
+   wire('GP3','A16','#138679')
+   wire('GP4','A15','#8055bf')
+ }
+ function moduleAt(type:string,start:number,...signals:string[]){
+   part(type,...signals.map((_,i)=>'E'+(start+i)))
+   signals.forEach((s,i)=>{if(s)wire(s,'A'+(start+i),s==='GND'?'#344459':s.startsWith('GP')?'#138679':'#cd3b45')})
+ }
+ if(index===20){
+   moduleAt('light',5,'GP26','','3V3','GND')
+   moduleAt('sound',20,'GP27','','P40','GND')
+ }
+ if(index===21){
+   moduleAt('pir',5,'P40','GP2','GND')
+   moduleAt('relay',20,'GP3','','3V3','GND')
+ }
+ if(index===22)moduleAt('ranger',12,'GP2','','3V3','GND')
+ if(index===23){
+   moduleAt('climate',5,'GP2','','3V3','GND')
+   moduleAt('lcd',19,'P40','GND','GP4','GP5','3V3')
+ }
+ if(index===24){
+   moduleAt('switchDC',4,'GP2','GND','','','')
+   part('supply','E22','E23')
+   part('pump','F13','F14')
+   part('cap','F22','F23')
+   part('flyback','F6','F7')
+   wire('A6','A22','#cd3b45')
+   wire('B7','A23','#344459')
+   wire('B22','J22','#cd3b45')
+   wire('B23','J23','#344459')
+   wire('I22','J13','#cd3b45')
+   wire('I13','J7','#cd3b45')
+   wire('A8','J14')
+   wire('I14','I6')
+ }
  return {name:titles[index],circuit:c,code:samples[index]}
 }
-export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt','Čas bez čekání','Wi-Fi s limitem','I²C · Počasí ve třídě','I²C · Automatická lampička','Události · Měření a tlačítko','Barometr · Pokles tlaku','Vodováha · Náklon','Parkovací asistent · Vzdálenost','Stmívač · Potenciometr a LED','RGB LED · Míchání barev']
+export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt','Čas bez čekání','Wi-Fi s limitem','I²C · Počasí ve třídě','I²C · Automatická lampička','Události · Měření a tlačítko','Barometr · Pokles tlaku','Vodováha · Náklon','Parkovací asistent · Vzdálenost','Stmívač · Potenciometr a LED','RGB LED · Míchání barev',
+'LED sloupec · Hladina',
+'74HC595 · Binární čítač',
+'Sedmisegment · Odpočet',
+'Grove · Světlo a zvuk',
+'PIR · Pohyb a relé',
+'Grove · Ultrazvuk',
+'Grove · Klima na LCD',
+'Čerpadlo · Časovaný impulz']
 const samples=[
 `from machine import Pin
 from time import sleep_ms
@@ -361,4 +484,78 @@ while True:
     cervena.duty_u16(0)
     zelena.duty_u16(32768)
     modra.duty_u16(65535)
-    sleep_ms(1000)`]
+    sleep_ms(1000)`,
+`from pie_kit import LedBar
+from time import sleep_ms
+sloupec = LedBar([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+while True:
+    for pocet in range(11):
+        sloupec.level(pocet)
+        sleep_ms(300)`,
+`from pie_kit import Shift595
+from time import sleep_ms
+registr = Shift595(2, 3, 4)
+while True:
+    for cislo in range(256):
+        registr.write_byte(cislo)
+        print(cislo)
+        sleep_ms(400)`,
+`from pie_kit import SevenSegment
+from time import sleep_ms
+displej = SevenSegment([0, 1, 2, 3, 4, 5, 6, 7])
+while True:
+    for krok in range(10):
+        displej.digit(9 - krok)
+        sleep_ms(500)
+    displej.segments(128)
+    sleep_ms(500)`,
+`from machine import ADC, Pin
+from time import sleep_ms
+svetlo = ADC(Pin(26))
+zvuk = ADC(Pin(27))
+while True:
+    jas = svetlo.read_u16()
+    signal = zvuk.read_u16()
+    print(jas, signal)
+    sleep_ms(100)`,
+`from machine import Pin
+from time import sleep_ms
+pohyb = Pin(2, Pin.IN, Pin.PULL_DOWN)
+rele = Pin(3, Pin.OUT)
+while True:
+    stav = pohyb.value()
+    rele.value(stav)
+    sleep_ms(100)`,
+`from pie_kit import GroveRange
+from time import sleep_ms
+sonar = GroveRange(2)
+while True:
+    vzdalenost = sonar.cm()
+    if vzdalenost == 0:
+        print("Bez odezvy")
+    else:
+        print(vzdalenost, "cm")
+    sleep_ms(200)`,
+`from machine import Pin, I2C
+from pie_kit import GroveDHT, GroveLCD
+from time import sleep_ms
+sbernice = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
+panel = GroveLCD(sbernice)
+klima = GroveDHT(2, 11)
+panel.backlight(80, 220, 180)
+while True:
+    sleep_ms(2000)
+    klima.sample()
+    teplota = klima.celsius()
+    vlhkost = klima.relative()
+    panel.line(1, "Teplota " + str(teplota))
+    panel.line(2, "Vlhkost " + str(vlhkost))`,
+`from machine import Pin
+from time import sleep_ms
+motor = Pin(2, Pin.OUT)
+motor.off()
+try:
+    motor.on()
+    sleep_ms(1500)
+finally:
+    motor.off()`]

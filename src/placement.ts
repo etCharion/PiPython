@@ -1,3 +1,4 @@
+import { dip } from './kit'
 import { kinds, net, rows, type Circuit, type Part } from './model'
 
 const rail = (row: string) => row.startsWith('+') || row.startsWith('−')
@@ -35,7 +36,12 @@ export function placementAt(
   let [row, column] = grid(anchor)
   let offsets = labels.map((_, i) => [0, type === 'res' || type === 'ldr' ? i * 2 : i])
   let error = ''
-  if (type !== 'button' && moving?.pins.every(pin => holes.includes(pin))) {
+  if (dip.includes(type)) {
+    if (row === 7) row = 6
+    if (row !== 6) error = 'Použij střed pole mezi řadami E a F.'
+    offsets = labels.map((_,i)=>i<labels.length/2?[1,i]:[0,labels.length-i-1])
+    if (moving?.pins[0].startsWith('E')) offsets.reverse()
+  } else if (type !== 'button' && moving?.pins.every(pin => holes.includes(pin))) {
     const [firstRow, firstColumn] = grid(moving.pins[0])
     offsets = moving.pins.map(pin => {
       const [pinRow, pinColumn] = grid(pin)
@@ -52,7 +58,7 @@ export function placementAt(
   })
   const pins = reversed ? positions.reverse() : positions
   if (!error && pins.includes('')) error = 'Některé vývody jsou mimo nepájivé pole.'
-  if (!error && new Set(pins.map(root)).size !== pins.length)
+  if (!error && new Set(pins.map(dip.includes(type) ? net : root)).size !== pins.length)
     error = 'Dva vývody by byly na stejné vodivé řadě nebo napájecí liště.'
   if (!error) {
     const occupied = pins.find(pin => circuit.parts.some(part => part.id !== moving?.id && part.pins.includes(pin)) ||

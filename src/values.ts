@@ -1,3 +1,4 @@
+import { kit, kitModules } from './kit'
 import * as B from 'blockly/core'
 import { methods, sensors, sensorGroup, hex, controller, gpioPins } from './sensors'
 import { parser } from '@lezer/python'
@@ -6,6 +7,7 @@ import { imports, defs, eventsGroup, groups, render } from './python'
 import { applyContents, tryShape, setupMain, conditionShape, collectionShape, collectionCode, testCode, iteratorFields, iteratorShape, rangeShape } from './shapes'
 
 export const components: Record<string, string> = {
+  ...kit,
   led: 'LED · výstup', pwm: 'PWM · bzučák', tm: 'Displej', wifi_station: 'Wi-Fi',
   button: 'Tlačítko', adc: 'ADC · analog', i2c: 'I²C',
   ...Object.fromEntries(Object.entries(sensors).map(([id, s]) => [id, s.model])),
@@ -13,9 +15,9 @@ export const components: Record<string, string> = {
 export const categories = [
   ['Importy knihoven', '#52647a'], ['Připojení komponent', groups.Komponenty],
   ['Kontejnery', groups.Proměnné], ['Moje názvy', groups['Moje názvy']],
-  ['Ovládání komponent', groups.Ovládání], [components.led, '#087759'], [components.pwm, '#8a4c99'], ['Displej', groups.Displej], ['Wi-Fi', groups['Wi-Fi']],
+  ['Ovládání komponent', groups.Ovládání], [components.led, '#087759'], [components.pwm, '#8a4c99'], ['Displej', groups.Displej], ...[kit.bar, kit.shift, kit.seven, kit.lcd].map(name=>[name,'#267894']), ['Wi-Fi', groups['Wi-Fi']],
   ['Čtení komponent', '#1165ab'], [components.button, '#1165ab'], [components.adc, '#087c81'],
-  [components.i2c, '#455d87'], ...Object.values(sensors).map(s => [s.model, s.color]), ['Čas', groups.Čas], [eventsGroup, groups[eventsGroup]], ['Smyčky', groups.Smyčky],
+  [kit.ranger,'#1165ab'], [kit.climate,'#1165ab'], [components.i2c, '#455d87'], ...Object.values(sensors).map(s => [s.model, s.color]), ['Čas', groups.Čas], [eventsGroup, groups[eventsGroup]], ['Smyčky', groups.Smyčky],
   ['Podmínky', groups.Podmínky], ['Matematika', groups.Matematika], ['Další Python', groups.Python],
 ]
 function category(id: string) {
@@ -28,6 +30,7 @@ function category(id: string) {
 }
 
 export const named = [
+  ...Object.keys(kit), 'celsius','relative','readCm',
   'task', 'asyncLight', 'asyncClimate',
   'wifi_station', 'i2c', 'device', ...Object.keys(sensors).map(id => 'direct_' + id), ...Object.keys(sensors), ...Object.keys(methods).map(x => 'sense_' + x),
   'led',
@@ -67,6 +70,11 @@ const targets: Record<string, [number, string]> = {
   duty: [0, 'pwm'],
   percent: [0, 'pwm'],
 }
+Object.assign(targets, {
+  level:[0,'bar'], bars:[0,'bar'], digit:[0,'seven'], segments:[0,'seven'], sendByte:[0,'shift'],
+  lcd:[1,'i2c'], lcdLine:[0,'lcd'], backlight:[0,'lcd'], sampleDHT:[0,'climate'],
+  celsius:[1,'climate'], relative:[1,'climate'], readCm:[1,'ranger'],
+})
 targets.device = [2, 'i2c']
 for (const type of Object.keys(sensors)) targets[type] = [1, 'i2c']
 for (const [method, info] of Object.entries(methods)) targets['sense_' + method] = [1, info.type]
@@ -76,6 +84,7 @@ const refs = (id: string): [number, string][] => {
   return targets[id] ? [targets[id]] : []
 }
 const labels = {
+  ...kit,
   task: 'úloha',
   i2c: 'sběrnice I²C',
   ...Object.fromEntries(Object.entries(sensors).map(([id,s]) => [id, s.model])),
@@ -91,6 +100,7 @@ const labels = {
   def: 'funkce',
 }
 const colors = {
+  ...Object.fromEntries(Object.keys(kit).map(id=>[id,'#267894'])),
   task: groups[eventsGroup], i2c: '#455d87', ...Object.fromEntries(Object.entries(sensors).map(([id,s]) => [id, s.color])),
   led: '#087759',
   button: '#1165ab',
@@ -111,6 +121,7 @@ const modules = {
   tm1637: ['TM1637'],
   asyncio: ['sleep_ms', 'gather', 'create_task'],
   pie_events: ['schedule','every','on_press','on_release','run_events'],
+  pie_kit: kitModules,
   pie_i2c: Object.values(sensors).map(s => s.model),
   math: ['sqrt', 'pi', 'sin', 'cos'],
   sys: ['version', 'platform'],
@@ -188,6 +199,7 @@ function choices(b: B.Block, type: string) {
 }
 const fixedChoices = new Set(['sda','scl','controller', 'address', 'module', 'member'])
 const choiceHint: Record<string, string> = {
+  bar:'vyber sloupec', seven:'vyber displej', shift:'vyber registr', lcd:'vyber LCD',
   task: 'vyber úlohu', i2c: 'vyber sběrnici', wifi_station: 'vyber stanici', pwm: 'vyber PWM',
   led: 'vyber výstup', button: 'vyber vstup', buttonInput: 'vyber vstup', adc: 'vyber ADC', tm: 'vyber displej',
   member: 'vyber název',
@@ -893,10 +905,10 @@ export function codeOf(b: B.Block | null, missing?: Set<string>): string {
 const searchKeywords: Record<string, string> = {
   module: 'knihovna načti balíček modul',
   import: 'knihovna načti balíček modul z from',
-  led: 'LED dioda žárovka světlo Pin.OUT digitální',
-  button: 'tlačítko spínač vypínač dotyk Pin.IN digitální',
-  adc: 'ADC analog potenciometr světlo osvětlení jas fotorezistor mikrofon hlasitost zvuk',
-  pwm: 'PWM RGB míchání barev zvuk tón hudba bzučák reproduktor piezo jas LED světlo stmívání',
+  led: 'Grove relé čerpadlo LR7843 LED dioda žárovka světlo Pin.OUT digitální',
+  button: 'PIR pohyb HW-416A tlačítko spínač vypínač dotyk Pin.IN digitální',
+  adc: 'Grove Light Sound mikrofon ADC analog potenciometr světlo osvětlení jas fotorezistor mikrofon hlasitost zvuk',
+  pwm: 'čerpadlo LR7843 MOSFET PWM RGB míchání barev zvuk tón hudba bzučák reproduktor piezo jas LED světlo stmívání',
   tm: 'TM1637 displej čas čísla teplota',
   i2c: 'sběrnice senzor čidlo teplota vlhkost tlak světlo osvětlení vzdálenost',
   bh1750: 'světlo jas lux čidlo senzor',
@@ -1065,6 +1077,7 @@ export function palette(group: string, query: string, idx: Index,
       a[1] = model.model
       a[3] = hex(model.addresses[0])
     }
+    if (['bar','seven','shift','climate','ranger'].includes(id)) a.splice(1,a.length-1,...d.defaults.slice(1))
     if (id === 'i2c') a.splice(1, 3, '0', '4', '5')
     if (id === 'def') a[1] = ''
     if (id === 'wifi_active') a[1] = 'True'

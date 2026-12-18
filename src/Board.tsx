@@ -1,3 +1,5 @@
+import { KitPart } from './KitPart'
+import { adapters, dip, guides } from './kit'
 import { useState, useEffect, useLayoutEffect, useRef, type PointerEvent } from 'react'
 import { kinds, rows, physical, type Circuit, type Part, type Wire } from './model'
 import { holes, nearestHole, placementAt, point } from './placement'
@@ -8,6 +10,7 @@ import './board-zoom.css'
 const pins = physical.map((_, i) => 'P' + (i + 1))
 const contacts = [...holes, ...pins]
 const pinGuide:Record<string,string> = {
+  ...guides,
   rgb: 'R, G a B každý přes vlastní rezistor na jiný GPIO · společná katoda na GND · jas nastav třemi PWM',
   led: '+ přes rezistor na GPIO (PWM pro stmívání) · − na GND',
   pot: '+ na 3V3 · prostřední vývod na GP26, GP27 nebo GP28 (ADC) · − na GND',
@@ -327,7 +330,7 @@ export function Board({
       <span>
         {p.label || sensors[p.type]?.model || kinds[p.type][0]} <small>{sensors[p.type]
           ? valid ? 'SDA ' + gpio[2] + ' · SCL ' + gpio[3] : 'Zkontroluj zapojení'
-          : pin >= 0 ? 'GP' + pin : p.pins.join('–')}</small>
+          : p.type==='pump' ? 'přes MOSFET' : dip.includes(p.type) ? valid ? 'zapojeno' : 'zkontroluj' : pin >= 0 ? 'GP' + pin : p.pins.join('–')}</small>
       </span>
       {p.type === 'led' && valid && <output className="ledPercent" aria-label="Jas LED" title="Jas LED" aria-live="off">
         {Math.round(level * 100)} %
@@ -350,7 +353,7 @@ export function Board({
           Ω
         </>
       )}
-      {['pot', 'ldr'].includes(p.type) && (
+      {['pot', 'ldr','light','sound'].includes(p.type) && (
         <>
           <input
             aria-label={kinds[p.type][0]}
@@ -361,6 +364,7 @@ export function Board({
           {p.value}%
         </>
       )}
+      {p.type==='pir'&&<button aria-pressed={!!p.value} onClick={()=>tweak(p.id,1-p.value)}>{p.value?'Ukončit pohyb':'Pohyb'}</button>}
       {p.type === 'button' && (
         <button
           onPointerDown={(e) => {
@@ -398,6 +402,15 @@ export function Board({
         {menu?.id === p.id ? 'Odebrat' : '×'}
       </button>
     </div>
+    {(p.type==='ranger'||p.type==='climate')&&<label className="sensorReading">
+      {p.type==='climate'?'Teplota':'Vzdálenost'}
+      <input type="range" min="0" max={p.type==='climate'?50:350} value={p.value} onChange={e=>tweak(p.id,+e.target.value)}/>
+      <output>{p.value} {p.type==='climate'?'°C':'cm'}</output>
+    </label>}
+    {p.type==='climate'&&<label className="sensorReading">Vlhkost
+      <input type="range" value={p.humidity??55} onChange={e=>setSensor(p.id,{humidity:+e.target.value})}/>
+      <output>{p.humidity??55} %</output>
+    </label>}
     {sensors[p.type]?.channels.map((channel, i) => {
       const reading = (!i ? p.value : p.type === 'sht31' ? p.humidity : p.readings?.[channel.method]) ?? channel.initial
       return <label className="sensorReading" key={channel.method}>
@@ -474,7 +487,7 @@ export function Board({
           ? 'Vybraný vodič odebereš tlačítkem × v seznamu.'
           : tool === 'erase'
           ? 'Klikni na součástku k odebrání'
-          : picked.length ? 'Vyber konec vodiče' : 'Propoj dva vývody kliknutím'}{' '}
+          : picked.length ? 'Vyber konec vodiče' : parts.some(p=>p.type==='pump') ? 'Motor napájej mimo pole z vlastního zdroje, nikdy z Pica. Před spuštěním ho ponoř.' : 'Propoj dva vývody kliknutím'}{' '}
         <b>{placing ? '' : picoPinName(hover) || labelledPart ? '' : hover}</b>
         {!!picked.length && <button onClick={() => pick([])}>Zrušit</button>}
       </div>
@@ -585,7 +598,13 @@ export function Board({
                 spec = sensors[p.type]
               let a = (x + u) / 2
               let b = (y + v) / 2
-              if (spec) {
+              if (dip.includes(p.type)) {
+                a = (x + point(p.pins[p.pins.length/2])[0])/2
+                b = (y + point(p.pins[p.pins.length/2])[1])/2
+              } else if (adapters[p.type]) {
+                a = Math.min(431,Math.max(61,(x+point(p.pins[p.pins.length-1])[0])/2))
+                b += y>380 || (y<290 && ['switchDC','supply'].includes(p.type))?-28:28
+              } else if (spec) {
                 a = Math.min(458, Math.max(47, p.pins.reduce((sum,id) => sum + point(id)[0], 0) / 4))
                 b = Math.min(408, Math.max(30, y + 31))
               } else if (p.type === 'rgb') {
@@ -625,7 +644,7 @@ export function Board({
                     popup({
                       id: p.id,
                       x: Math.min(innerWidth - 360, e.clientX),
-                      y: Math.max(0, Math.min(innerHeight - (spec ? 290 : 190), e.clientY)),
+                      y: Math.max(0, Math.min(innerHeight - (guides[p.type] ? 375 : spec ? 290 : 190), e.clientY)),
                     })
                   }}
                 >
@@ -636,13 +655,13 @@ export function Board({
                       stroke={['#cd3b45','#33465f','#137768','#6251aa'][i]} strokeWidth="2.5">
                       <title>{busPins[i]} · {id}</title></line>
                       : <line key={i} x1={px} y1={py}
-                        x2={p.type === 'pot' ? a + Math.min(7, Math.max(-7, px - a)) : a}
+                        x2={adapters[p.type] ? px : p.type === 'pot' ? a + Math.min(7, Math.max(-7, px - a)) : a}
                         y2={b} stroke="#65707e" strokeWidth="3">
                         <title>{componentPinLabel(p.type, i, names[i])} · {id}</title>
                       </line>
                   })}
                   <g transform={'translate(' + a + ' ' + b + ')'}>
-                    {p.type === 'res' ? (
+                    {adapters[p.type] ? <KitPart {...{p,gpio,pin,valid,out}} /> : p.type === 'res' ? (
                       <g transform={'rotate(' + pinAngle + ')'}>
                         <path data-part-body=""
                           d="M-12 -2V2Q-12 5 -9 5H9Q12 5 12 2V-2Q12 -5 9 -5H-9Q-12 -5 -12 -2Z"
@@ -784,6 +803,7 @@ export function Board({
               <b>
                 {kinds[selected.p.type][0]} · {selected.p.pins.join(' → ')}
               </b>
+              {guides[selected.p.type] && <p>{guides[selected.p.type]}</p>}
               {controls(selected)}
               <label>
                 Popisek{' '}

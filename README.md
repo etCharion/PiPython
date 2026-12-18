@@ -61,6 +61,30 @@ Krokování je pomůcka simulátoru. Při jednotlivých krocích přeskočí če
 - U čekání přepneš ms a s. Číslo v poli zůstává stejné. V ukázce **Čas bez čekání** bliká LED pomocí časových značek. Pro sestupnou řadu použij záporný krok. Konec rozsahu se nezapočítává.
 - Ukázka **Wi-Fi s limitem** čeká na spojení nejvýš 10 sekund. V simulaci používá cvičnou síť. Na Pico vyžaduje samostatný soubor `wifi_config.py` s proměnnými `SSID` a `PASSWORD`. Tento soubor si připrav pouze na desce. IDE ho nepřenáší ani nepřidává do exportu. U vkládání vlastních bloků vyber ve Wi-Fi import obou názvů a připojení s těmito proměnnými.
 
+## Od hladiny k binárnímu čítači
+
+V nabídce pod logem otevři ukázku, spusť simulaci a pravým tlačítkem na součástce si prohlédni zapojení. Pouzdra patří přes mezeru E/F. Před zapojením ověř orientaci a pořadí pinů v katalogovém listu konkrétního výrobku. Pro Pico se po potvrzení nabízí [pie_kit.py](public/pie_kit.py). Při samostatném exportu Pythonu zkopíruj knihovnu na desku také.
+
+| Ukázka | Zapojení v modelu | Úkol |
+| --- | --- | --- |
+| LED sloupec · Hladina | A1 až A10 na GP0 až GP9, každý přes vlastní 1 kΩ. Všechny katody na GND. | Porovnej `level(5)` a `bars(5)`. Proč při druhém příkazu svítí jen první a třetí políčko? |
+| 74HC595 · Binární čítač | DS na GP2, SHCP na GP3, STCP na GP4. VCC a /MR na 3V3, /OE a GND na zem. Na desce přidej 100 nF mezi napájecí piny čipu. | Zastav se u 7 a předpověz, které výstupy se změní u 8. Zkus `write_byte(85)` a `write_byte(170)`. |
+| Sedmisegment · Odpočet | Jedna číslice se společnou katodou. Oba společné piny na GND, a–g a dp postupně přes osm rezistorů 1 kΩ na GP0 až GP7. | Porovnej `digit(0)` s `segments(63)`. Přičti 128 k masce. Co se změní? |
+
+U [74HC595](https://www.ti.com/product/SN74HC595B) posune vzestupná hrana CLK bit z DS dovnitř. Hrana LAT zveřejní celý bajt. Barevná políčka H až A jsou virtuální sondy. Samotný čip nemá kontrolky. Pro sledování na stole přidej z každého použitého Q vlastní rezistor 1 kΩ a LED k zemi. Simulátor ukazuje stav výstupů, další obvody z Q nenapájí.
+
+## Školní sada a Pico W / WH
+
+GPIO pracují na 3,3 V. [VBUS na Picu](https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf) má 5 V při napájení z USB. U modulů Grove se řiď popisky na desce, NC ponech volný. Propoj zem signálu s GND. V simulaci nastavuješ vstupy pod schématem.
+
+- **Světlo a zvuk** porovnává vzorky ADC. [Light v1.2](https://wiki.seeedstudio.com/Grove-Light_Sensor/) má 3V3 a SIG na GP26. [Sound v1.6](https://wiki.seeedstudio.com/Grove-Sound_Sensor/) má 5 V. Ve schématu je v modelu modulu zahrnutý dělič. Fyzicky dej 10 kΩ mezi SIG a GP27 a 15 kΩ mezi GP27 a zem. Při 5 V tak dostaneš 3 V. Procenta nastavují relativní signál, bez kalibrace neurčuješ luxy ani decibely.
+- **Pohyb a relé** používá digitální vstup GP2 s PULL_DOWN a výstup GP3. U PIR HW-416A před připojením ověř pořadí pinů a změř maximum OUT do 3,3 V při napájení 5 V. [Relay v1.2](https://wiki.seeedstudio.com/Grove-Relay/) napájej z 3V3 s rezervou na odběr 100 mA. Na kontaktech ve škole používej jen bezpečné malé napětí. Síťové napětí nepřipojuj.
+- **Ultrazvuk** používá [Ranger V2.0](https://wiki.seeedstudio.com/Grove-Ultrasonic_Ranger/) na 3V3. GP2 vyšle impulz a přepne se na vstup pro měření délky odezvy. Nastav v simulaci nulu a vyzkoušej větev bez odezvy.
+- **Klima na LCD** čte každé dvě sekundy teplotu a vlhkost na GP2. Z rubu desky nelze určit osazený senzor. Ukázka předpokládá [DHT11](https://wiki.seeedstudio.com/Grove-TemperatureAndHumidity_Sensor/), pro DHT22 změň číslo 11 na 22. Firmware musí obsahovat modul `dht`. [LCD RGB Backlight V4.0](https://wiki.seeedstudio.com/Grove-LCD_RGB_Backlight/) používá 0x3E pro text a 0x62 pro barvu. Model zahrnuje obousměrný převodník I²C. Fyzicky připoj jeho stranu LV na 3V3 a GP4/GP5, stranu HV na 5 V a SDA/SCL displeje. Zkus při překročení teplotního prahu změnit barvu podsvícení.
+- **Časovaný impulz** sepne [LR7843](https://www.laskakit.cz/en/pwm-mosfet-modul-lr7843--30vdc-161a/) na 1,5 s. GP2 patří na PWM, GND na řídicí zem. [Čerpadlo](https://www.laskakit.cz/en/ponorne-mini-cerpadlo-ultra-tiche-dc-3-6v-120-l-h/) odebírá při 5 V přibližně 1 A. Použij samostatný jištěný zdroj s rezervou pro rozběh. Silové spoje veď mimo nepájivé pole, Pico i USB počítače. Čerpadlo před startem ponoř, elektroniku ponech v suchu. Předem ověř spínání konkrétního modulu při 5 V. Paralelně k motoru dej ochrannou diodu s proudovou rezervou, proužkem k plusu. [1N5819](https://www.vishay.com/en/diodes/schottky/do41-204al/) má jmenovitě 1 A, proto ji ukázka automaticky nepovažuje za postačující. Kondenzátor 470 µF patří paralelně ke zdroji, záporným proužkem na mínus. Ověř napěťový údaj. Blok finally vypne výstup při běžné výjimce, při resetu je nutné zajistit vypnutí i hardwarově.
+
+Model ověřuje zapojení a polaritu. Nepočítá přechodové děje, zatížení ani mechaniku motoru. XFW-USB4 je v nabídce jako pasivní adaptér pro výuku značení vývodů, pouze s externím napájením. Data D− a D+ nech volná. Kamerové moduly Raspberry Pi Camera V2 a V2.1 vyžadují [rozhraní CSI, které Pico nemá](https://forums.raspberrypi.com/viewtopic.php?t=336283).
+
 ## RGB LED a míchání barev
 
 Spusť ukázku **RGB LED · Míchání barev**. Než změníš hodnotu zeleného kanálu z 32768 na 0 v obou částech smyčky, zkus předpovědět výsledné barvy. Porovnej výsledek se simulací. Pak zkus rozsvítit všechny tři kanály stejnou intenzitou.

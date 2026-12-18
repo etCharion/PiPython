@@ -1,3 +1,4 @@
+import { kit } from './kit'
 import * as B from 'blockly/core'
 import { defs, imports, matchLine, inspect } from './python'
 import { codeOf, componentType, kind, state, symbols, expression } from './values'
@@ -6,7 +7,7 @@ import { sections, setupMain, testCode } from './shapes'
 export function sectionFor(id: string) {
   if (id === 'device' || id.startsWith('direct_')) return 1
   return ['import', 'module'].includes(id) ? 0
-      : ['led', 'button', 'adc', 'tm', 'pwm', 'wifi_station', 'i2c', ...Object.keys(sensors)].includes(id) ? 1
+      : [...Object.keys(kit), 'led', 'button', 'adc', 'tm', 'pwm', 'wifi_station', 'i2c', ...Object.keys(sensors)].includes(id) ? 1
       : (['set', 'dict', 'list', 'tuple'].includes(id) || id.startsWith('sense_')) ? 2 : ['def','task'].includes(id) ? 3 : 4
 }
 export type Port = 'next' | 'yes' | 'no' | 'functions'
@@ -339,7 +340,7 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
   }
   for (const b of w.getAllBlocks(false)) {
     if (!visited.has(b.id)) continue
-    if (['button', 'led', 'adc', 'tm', 'pwm'].includes(kind(b))) {
+    if ([...Object.keys(kit), 'button', 'led', 'adc', 'tm', 'pwm'].includes(kind(b))) {
       const name = b.getFieldValue('f0')
       if (name && pins.has(name)) issues.push('Název ' + name + ' patří více součástkám. Zvol odlišná jména.')
       pins.set(name, kind(b))

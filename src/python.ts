@@ -1,3 +1,4 @@
+import { guides, kitModules } from './kit'
 import { sensors, sensorGroup, hex, methods } from './sensors'
 import { parser } from '@lezer/python'
 export function inspect(code: string) {
@@ -113,6 +114,23 @@ for (const [id,label] of [['on_press','stisku'],['on_release','uvolnění']])
     'Reaguje jednou při změně stavu tlačítka. Pro PULL_UP je stisk 0, pro PULL_DOWN 1. Při držení se akce neopakuje.')
 add('runEvents',eventsGroup,'spusť události a úlohy','run_events()',[],
   'Umísti na konec programu za všechny naplánované úlohy a události. Průběžné úlohy ukončíš tlačítkem Stop.')
+add('bar','Komponenty','@ = LED sloupec · GPIO @','@ = LedBar(@)',['sloupec','[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]'],guides.bar)
+add('seven','Komponenty','@ = sedmisegment · GPIO a–g, dp @','@ = SevenSegment(@)',['cislice','[0, 1, 2, 3, 4, 5, 6, 7]'],guides.seven)
+add('shift','Komponenty','@ = 74HC595 data GP @ hodiny GP @ zápis GP @','@ = Shift595(@, @, @)',['registr','2','3','4'],guides.shift)
+add('ranger','Komponenty','@ = Grove ultrazvuk GP @','@ = GroveRange(@)',['sonar','2'],guides.ranger)
+add('climate','Komponenty','@ = Grove teplota GP @ DHT @','@ = GroveDHT(@, @)',['klima','2','11'],guides.climate)
+add('lcd','Komponenty','@ = Grove LCD RGB V4 na @','@ = GroveLCD(@)',['panel','sbernice'],guides.lcd)
+add('level','Displej','@ rozsvítit políček @','@.level(@)',['sloupec','5'],'0 až 10 políček od A1. Vyzkoušej převod naměřené hodnoty na délku.')
+add('bars','Displej','@ vzor deseti bitů @','@.bars(@)',['sloupec','341'],'Bit 0 ovládá A1, bit 9 ovládá A10. Zkus 341 a 682.')
+add('digit','Displej','@ číslice @','@.digit(@)',['cislice','7'],'Zobraz číslici od 0 do 9.')
+add('segments','Displej','@ maska a–g a tečky @','@.segments(@)',['cislice','63'],'Bity 0 až 6 zapínají segmenty a až g, bit 7 tečku. Číslo 63 vytvoří nulu.')
+add('sendByte','Displej','@ zapiš osm bitů @','@.write_byte(@)',['registr','85'],'0 až 255. Nejprve odešli nejvyšší bit, potom přenes všech osm bitů na výstupy. QA má váhu 1.')
+add('lcdLine','Displej','@ řádek @ text @','@.line(@, @)',['panel','1','"Ahoj"'],'Řádek 1 nebo 2, nejvýše 16 znaků bez diakritiky.')
+add('backlight','Displej','@ podsvícení R @ G @ B @','@.backlight(@, @, @)',['panel','30','200','150'],'Každá složka od 0 do 255.')
+add('sampleDHT','Ovládání','@ změř teplotu a vlhkost','@.sample()',['klima'],guides.climate)
+add('celsius','Ovládání','@ = °C z @','@ = @.celsius()',['teplota','klima'],'Nejdřív změř teplotu a vlhkost.')
+add('relative','Ovládání','@ = vlhkost v % z @','@ = @.relative()',['vlhkost','klima'],'Použije poslední měření DHT.')
+add('readCm','Ovládání','@ = vzdálenost v cm z @','@ = @.cm()',['vzdalenost','sonar'],guides.ranger)
 add('i2c', 'Komponenty', '@ = I²C @ SDA GP @ SCL GP @', '@ = I2C(@, sda=Pin(@), scl=Pin(@), freq=100000)',
   ['sbernice', '0', '4', '5'], 'Pojmenuj sběrnici. Pro I²C 0 zkus SDA na GP4 a SCL na GP5. Oba vodiče může sdílet více čidel s různými adresami.')
 add('device', 'Komponenty', '@ = @ na I²C @ adresa @', '@ = @(@, @)',
@@ -136,7 +154,7 @@ add(
   '@ = výstup GP @',
   '@ = Pin(@, Pin.OUT)',
   ['led', '0'],
-  'Digitální výstup pro LED. Zvol název a číslo GPIO.',
+  'Digitální výstup pro LED, SIG relé Grove nebo PWM modulu LR7843. Motor vyžaduje samostatný zdroj a ochrannou diodu.',
 )
 add(
   'button',
@@ -144,7 +162,7 @@ add(
   '@ = vstup GP @ s @',
   '@ = Pin(@, Pin.IN, @)',
   ['tlacitko', '1', 'Pin.PULL_UP'],
-  'Tlačítko s PULL_UP čte při stisku proti GND nulu. PULL_DOWN používá opačnou logiku.',
+  'Tlačítko s PULL_UP čte při stisku proti GND nulu. PULL_DOWN používá opačnou logiku. Pro PIR zvol PULL_DOWN a ověř, že OUT nepřekročí 3,3 V.',
 )
 add(
   'adc',
@@ -152,7 +170,7 @@ add(
   '@ = analogový vstup GP @',
   '@ = ADC(Pin(@))',
   ['svetlo', '26'],
-  'Fotorezistor nebo potenciometr připoj k GP26, GP27 či GP28.',
+  'Fotorezistor, potenciometr nebo Grove Light připoj k GP26, GP27 či GP28. Grove Sound na 5 V potřebuje dělič před ADC.',
 )
 add(
   'pwm',
@@ -372,7 +390,7 @@ export function matchLine(text: string) {
   for (const [id, d] of Object.entries(defs)) {
     if (id === 'device' || id.startsWith('direct_') || id === 'raw' || id === 'call' || id === 'dict' || id === 'wifi_connect') continue
     // Rozdělení podle samotné čárky by poškodilo vnořená volání a text.
-    if (['tm_pair', 'tm_scrollDelay', 'tm_segments', 'rangeStep'].includes(id)) {
+    if (['lcdLine','backlight','shift','climate','tm_pair', 'tm_scrollDelay', 'tm_segments', 'rangeStep'].includes(id)) {
       const match = text.match(d.regex)
       if (!match || match.slice(2).some(x => inspect('v = ' + x).errors.length)) continue
     }
@@ -384,6 +402,7 @@ export function matchLine(text: string) {
 export function imports(code: string) {
   const needs = {
     machine: ['Pin', 'ADC', 'PWM', 'I2C'],
+    pie_kit: kitModules,
     pie_i2c: Object.values(sensors).map(s => s.model),
     pie_events: ['schedule', 'every', 'on_press', 'on_release', 'run_events'],
     time: ['sleep', 'sleep_ms', 'ticks_ms', 'ticks_diff'],

@@ -1,5 +1,11 @@
 # Projektový seznam úkolů
 
+## Displeje a školní moduly • lokálně ověřeno
+
+- Osm nových ukázek pokrývá LED sloupec, 74HC595, sedmisegment, světlo a zvuk, PIR s relé, ultrazvuk, DHT s LCD V4 a čerpadlo s LR7843. Podrobnosti zapojení a náměty pro výuku jsou v README. Kamera CSI se přímo připojit nedá.
+- Windows, Node.js 24, npm ci, 146 testů, sestavení, smoke.mjs a journey.mjs v Chromu prošly. Gesta touchpadu byla simulovaná. Fyzickou desku ani moduly jsem netestoval.
+- Další krok je určit osazený typ DHT a ověřit na Pico W / WH napětí PIR, ochrany, chování LCD přes převodník a časování ultrazvuku. U registru jsou výstupy sondy. Pasivní prvky mají kontrolu zapojení bez elektrického výpočtu. Před spuštěním motoru ověřit proud při rozběhu a dimenzování diody.
+
 ## I²C, rozmístění bloků a RGB LED • lokálně ověřeno
 
 - BH1750, SHT31, BME280, LIS3DH a VL53L0X mají přímé připojení přes výběr SDA a SCL. Čidla sdílejí řadič na stejných pinech. Pro jinou adresu vytvoř nejprve pojmenovanou sběrnici a vyber model v bloku s adresou. Vlastní neznámé ovladače blok nepodporuje. Při načtení samotného Pythonu se zobrazí explicitní sběrnice.

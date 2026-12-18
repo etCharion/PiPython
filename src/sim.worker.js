@@ -1,16 +1,23 @@
 import { controller, sensors } from './sensors'
-const addresses = Object.values(sensors).flatMap(s => s.addresses).sort((a,b) => a-b)
+const addresses = [62,98,...Object.values(sensors).flatMap(s => s.addresses)].sort((a,b) => a-b)
 let speed=1,paused=false,advance=false,inStep=false,values={},ticks=0,last=0,prints=0
 const send=(kind,data)=>postMessage({kind,data})
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 let guided=false,frame,displayed
 let stops=new Set()
 const tests={}
-const levels=new Map()
+const levels=new Map(), registers=new Map()
 function output(pin,type,value) {
  if(type==='duty'||type==='led'){
    const prev=levels.get(pin)
    if(prev?.type===type&&prev.value===value)return
+   if(type==='led'&&value)for(const key of Object.keys(values)){
+     if(!key.startsWith('shift:'))continue
+     const [,data,clock,latch]=key.split(':').map(Number)
+     const bits=registers.get(key)||0
+     if(pin===clock)registers.set(key,((bits<<1)|(levels.get(data)?.value?1:0))&255)
+     if(pin===latch)send('out',{pin:key,type:'bits',value:bits})
+   }
    levels.set(pin,{type,value})
  }
  send('out',{pin,type,value})
@@ -65,7 +72,7 @@ onmessage=async({data:d})=>{
  const {loadMicroPython}=await import(/* @vite-ignore */ d.base+'micropython.mjs')
  const mp=await loadMicroPython({url:d.base+'micropython.wasm',stdout:x=>{if(prints++<100)send('log',x)},stderr:x=>send('log',x)})
  setInterval(()=>prints=0,500)
- for (const name of ['pie_i2c','pie_events']) {
+ for (const name of ['pie_i2c','pie_events','pie_kit']) {
    if (!d.code.includes(name)) continue
    const resp=await fetch(d.base+name+'.py')
    if(!resp.ok)throw Error('Chybí knihovna '+name+'.py.')
@@ -247,6 +254,18 @@ class I2C:
 
     def writeto(self, addr, buf):
         self._value(addr)
+        if addr in (62,98):
+            key = 'lcd:%d:%d' % (self.sda, self.scl)
+            if addr == 98:
+                bridge.output(key, 'rgb'+str(buf[0]), buf[1])
+            elif buf[0] == 128:
+                self.row = 2 if buf[1] == 192 else 1
+                if buf[1] == 1:
+                    bridge.output(key, 'row1', '')
+                    bridge.output(key, 'row2', '')
+            else:
+                bridge.output(key, 'row'+str(self.row), bytes(buf[1:]).decode())
+            return len(buf)
         if addr in ${JSON.stringify(sensors.sht31.addresses)} and bytes(buf) == bytes((36, 0)):
             self.ready[addr] = 6
         elif addr in ${JSON.stringify(sensors.bh1750.addresses)} and bytes(buf) == bytes((32,)):
@@ -265,6 +284,7 @@ class I2C:
         return _packet(round((v + 45) * 65535 / 175)) + _packet(round(self._value(addr, True) * 65535 / 100))
 
 class _Machine:
+    bridge=bridge
     I2C=I2C
     Pin=Pin
     ADC=ADC
