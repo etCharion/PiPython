@@ -1,10 +1,10 @@
 # Projektový seznam úkolů
 
-## Rychlost otáčení v simulaci • lokálně ověřeno
+## Rychlost otáčení v simulaci • nasazeno a ověřeno
 
 Rotor čerpadla mění tempo podle střídy PWM se zachováním úhlu a při nule stojí. Digitální výstup zachovává zapnutí a vypnutí. Animace zobrazuje relativní řízení, skutečné otáčky závisejí na motoru a zatížení.
 
-Na Windows s Node.js 24 prošlo npm ci, 163 testů, sestavení, smoke.mjs včetně změn otáčení a journey.mjs v Chromu. Další krok je ověřit nasazení a obě kontroly na GitHub Pages.
+Na Windows s Node.js 24 prošlo npm ci, 163 testů, sestavení, smoke.mjs včetně změn otáčení a journey.mjs v Chromu. [Běh pro 5cc557d](https://github.com/etCharion/PiPython/actions/runs/50414129446) úspěšně publikoval GitHub Pages. Na [veřejném webu](https://etcharion.github.io/PiPython/) prošly smoke.mjs i journey.mjs. Test čerpadla ověřil zapnutí digitálním výstupem, přechody mezi 25 %, 100 %, 50 % a 0 % PWM i opětovný rozběh. Ověření proběhlo v simulátoru v Chromu na Windows. Další krok je školní zkouška s fyzickým Pico W / WH.
 
 ## Technické schéma • nasazeno a ověřeno
 
