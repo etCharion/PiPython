@@ -1,16 +1,16 @@
 # Projektový seznam úkolů
 
-## Automatické nasazení Firestore • rozpracováno
+## Automatické nasazení Firestore • nasazeno a ověřeno
 
-Cílem je nasadit pravidla z main před vydáním webu, ověřit pravidla v produkci a zkontrolovat zveřejněnou verzi v Chromu.
+[Běh pro 34d5cdf](https://github.com/etCharion/PiPython/actions/runs/50390315637) úspěšně sestavil aplikaci, nasadil a ověřil pravidla výchozí databáze bmackethepie a vydal web. Přístup z main používá krátkodobý token a vlastní roli pro čtyři operace s pravidly. Postup a omezení popisuje [FIREBASE.md](FIREBASE.md).
 
-## b(M)acke the Pi • lokálně ověřeno
+## b(M)acke the Pi • vydáno na GitHub Pages
 
 - Importy vznikají jako bloky a zůstávají po odebrání příkazu. ADC a PWM doplní Pin. Čtení ADC při zapnutém oku vyžaduje aktivní pojmenovaný vstup. Ruční Python může používat celé moduly.
 - Katalog s 30 ilustracemi, filtrem podle importů, samostatnými poli, otočením před vložením a úpravami barev vodičů. Simulace podporuje ovládání na obrázku, stálé, postupné a náhodné hodnoty i společnou pauzu. Projekt uchovává režimy a ruční nastavení.
 - Oba panely mají vlastní přepínací ikonu. Ukázky používají okrové pozadí a čtyři stupně obtížnosti. Vlastní projekty nabízejí sedm barev.
 - Windows, Node.js 24.14.0 a Chrome. Prošly npm ci, 155 testů, produkční sestavení, smoke.mjs a journey.mjs včetně 1024 × 720, režimu Vedle sebe, skrytého zapojení, terminálu a simulovaného gesta touchpadu. cloud.mjs ověřil barvu, obnovení režimu a výchozí hodnoty s místními emulátory Firebase. Sériový port byl náhradní. Fyzické Pico W / WH, Chromebook a skutečný účet nebyly ověřeny.
-- Další krok před vydáním je nasadit pravidla Firestore pro pole color, poté vydat web a ověřit konkrétní SHA a oba průchody na veřejné URL. Vite upozorňuje na velikost hlavního balíčku.
+- Na [veřejném webu](https://etcharion.github.io/PiPython/) prošly smoke.mjs i journey.mjs v Chromu na Windows. Dalším krokem je vyzkoušet ukládání barvy se školním účtem, fyzické Pico a touchpad Chromebooku. Vite upozorňuje na velikost hlavního balíčku.
 
 ## Přihlášení a společná knihovna • vydáno na GitHub Pages
 
