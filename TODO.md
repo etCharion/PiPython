@@ -1,10 +1,10 @@
 # Projektový seznam úkolů
 
-## Lišta zapojení • lokálně ověřeno
+## Lišta zapojení • nasazeno a ověřeno
 
 Ovladače jsou v jedné řadě v pořadí Součástka, Vodič, barvy, mazání a měřítko. V úzkém panelu se paleta otevře z tlačítka s aktuální barvou. Vodič má stejný vzhled jako Součástka a v aktivním režimu jemný krémový podtón. Schéma je vpravo v řádku s nadpisem Součástky.
 
-Na Windows s Node.js 24 prošlo npm ci, 163 testů, sestavení a oba průchody v Chromu. Při 1024 × 720 bylo ověřeno pořadí a zarovnání ovladačů, otevření schématu, změna barvy vodiče, režim Vedle sebe, skryté zapojení, otevřený terminál a simulované gesto touchpadu. Další krok je ověřit nasazení na GitHub Pages.
+Na Windows s Node.js 24 prošlo npm ci, 163 testů, sestavení a oba průchody v Chromu. Při 1024 × 720 bylo ověřeno pořadí a zarovnání ovladačů, otevření schématu, změna barvy vodiče, režim Vedle sebe, skryté zapojení, otevřený terminál a simulované gesto touchpadu. [Běh pro 2f15184](https://github.com/etCharion/PiPython/actions/runs/50416806814) úspěšně publikoval GitHub Pages. Na [veřejném webu](https://etcharion.github.io/PiPython/) prošly smoke.mjs i journey.mjs. Další krok je ověřit ovládání fyzickým touchpadem na školním Chromebooku.
 
 ## Rychlost otáčení v simulaci • nasazeno a ověřeno
 
