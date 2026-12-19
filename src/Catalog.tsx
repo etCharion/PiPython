@@ -44,7 +44,7 @@ export function Catalog({code,choose}:{code:string,choose:(key:string)=>void}) {
   })).filter(item=>(!group||item.category===group)&&(!only||available(item.id))&&normalize(item.name+' '+item.desc).includes(normalize(query)))
   .sort((a,b)=>(sort==='name'?a.name:a.desc).localeCompare(sort==='name'?b.name:b.desc,'cs'))
   return <>
-    <button className="pickPart" onClick={()=>ref.current?.showModal()}>＋ Součástka</button>
+    <button className="boardButton pickPart" onClick={()=>ref.current?.showModal()}>＋ Součástka</button>
     <dialog className="catalog" ref={ref} aria-label="Výběr součástky" onClick={e=>{if(e.target===ref.current)ref.current.close()}}>
       <section>
         <div className="catalogTitle"><strong>Vyber součástku</strong><button aria-label="Zavřít výběr" onClick={()=>ref.current?.close()}>×</button></div>

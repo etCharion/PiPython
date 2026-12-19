@@ -1,4 +1,3 @@
-.diagramToggle{display:flex;align-items:center;gap:4px;color:#08745e}
 dialog.diagram{padding:0;border:0;border-radius:14px;color:#28394a;width:min(1240px,96vw);height:90vh;box-shadow:0 12px 55px #20334742}
 .diagram::backdrop{background:#15223866}
 .diagramPanel{height:100%;display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,29vw,350px);grid-template-rows:auto minmax(0,1fr)}

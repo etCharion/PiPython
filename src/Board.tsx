@@ -5,7 +5,7 @@ import { PartArt } from './PartArt'
 import { adjustable, modes, type Mode } from './simulation'
 import { KitPart } from './KitPart'
 import { adapters, dip, guides } from './kit'
-import { useState, useEffect, useLayoutEffect, useRef, type PointerEvent } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useId, type PointerEvent } from 'react'
 import { kinds, rows, physical, type Circuit, type Part, type Wire } from './model'
 import { holes, pitch, onBoard, localHole, boardIndex, nearestHole, placementAt, point } from './placement'
 import { busPins, hex, sensorAddress, sensors } from './sensors'
@@ -27,6 +27,7 @@ const pinGuide:Record<string,string> = {
 }
 const pinTitles = new Map(pins.map(id => [id, pinTooltip(id)]))
 const zoomLevels = [60, 75, 90, 100, 125, 150, 175, 200, 250]
+const wireColors = ['#2683d5', '#000000', '#ff0000', '#14a66f', '#eb9330', '#f4cc00', '#803bc1', '#ed54ac', '#84909b', '#80bf16', '#884819']
 type Drag = {
   id: number
   type: string
@@ -84,6 +85,7 @@ export function Board({
   useEffect(()=>{if(active)choose('wire');popup(null);show('')},[active])
 
   const [diagram,showDiagram]=useState(false)
+  const wirePaletteId = useId()
   const [help,guide]=useState(''), [selectedId,selectPart]=useState('')
   const [tool, t] = useState('wire'),
     [picked, pick] = useState<string[]>([]),
@@ -505,6 +507,23 @@ export function Board({
     </div>
     )
   }
+  const currentWireColor = selectedWire?.color ?? color
+  const colorButtons = wireColors.map(c => (
+    <button
+      key={c}
+      className="wireSwatch"
+      aria-label={'Barva ' + c}
+      aria-pressed={currentWireColor === c}
+      style={{backgroundColor:c}}
+      onClick={event => {
+        event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
+        if (!selectedWire) return paint(c)
+        const updated = {...selectedWire,color:c}
+        change({...circuit,wires:wires.map(w=>w===selectedWire?updated:w)})
+        highlightWire(updated)
+      }}
+    />
+  ))
   return (
     <div className="board">
       {diagram&&<Diagram circuit={circuit} analysis={analysis} initial={selectedWire?analysis.root(selectedWire.a):undefined}
@@ -517,11 +536,6 @@ export function Board({
           requestAnimationFrame(()=>drawing.current?.querySelector('[data-wire="'+i+'"]')?.scrollIntoView({block:'center',inline:'center'}))
         }}/>}
       <div className="tools">
-        <button className="wireTool diagramToggle" title="Technické schéma zapojení" aria-label="Technické schéma" onClick={()=>showDiagram(true)}>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
-            <path d="M2 5h6m8 0h5v14H3V5M12 5v14"/><rect x="8" y="2" width="8" height="6" fill="white"/><circle cx="12" cy="19" r="2" fill="currentColor"/>
-          </svg>Schéma
-        </button>
         {!active&&<>
         <Catalog code={code} choose={id=>{
           if(id==='board'){
@@ -530,26 +544,19 @@ export function Board({
             requestAnimationFrame(()=>schematic.current?.scrollTo({top:schematic.current.scrollHeight}))
           }else choose(id)
         }}/>
-        <button className="wireTool" aria-pressed={tool==='wire'} onClick={()=>choose('wire')}>╱ Vodič</button>
-        <button title="Odebrat součástku nebo vodič (Del)" aria-pressed={tool==='erase'} className="wireTool" onClick={()=>choose(tool==='erase'?'wire':'erase')}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
-        {['#2683d5', '#000000', '#ff0000', '#14a66f', '#eb9330', '#f4cc00', '#803bc1', '#ed54ac', '#84909b', '#80bf16', '#884819'].map((c) => (
-          <button
-            key={c}
-            aria-label={'Barva ' + c}
-            aria-pressed={(selectedWire?.color??color)===c}
-            onClick={() => {
-              if(!selectedWire)return paint(c)
-              const updated={...selectedWire,color:c}
-              change({...circuit,wires:wires.map(w=>w===selectedWire?updated:w)})
-              highlightWire(updated)
-            }}
-            style={{ background: c, outline: (selectedWire?.color??color) === c ? '2px solid #8795ae' : '' }}
-          />
-        ))}
+        <button className="boardButton wireTool" aria-pressed={tool==='wire'} onClick={()=>choose('wire')}>Vodič</button>
+        <div className="wirePaletteInline" role="group" aria-label="Barvy vodiče">{colorButtons}</div>
+        <button className="boardButton wirePaletteToggle" aria-label="Barvy vodiče" title="Barvy vodiče" popoverTarget={wirePaletteId}>
+          <span className="wireSwatch" style={{backgroundColor:currentWireColor}} aria-hidden="true"/>
+          <span aria-hidden="true">▾</span>
+        </button>
+        <div id={wirePaletteId} className="wirePalettePopover" popover="auto" role="group" aria-label="Barvy vodiče">{colorButtons}</div>
+        <button title="Odebrat součástku nebo vodič (Del)" aria-pressed={tool==='erase'} className="boardButton eraseTool" onClick={()=>choose(tool==='erase'?'wire':'erase')}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
         </>}
 
         <div className="boardZoom" role="group" aria-label="Měřítko zapojení">
           <button
+            className="boardButton"
             type="button"
             aria-label="Oddálit zapojení"
             disabled={zoomIndex === 0}
@@ -558,6 +565,7 @@ export function Board({
             −
           </button>
           <button
+            className="boardButton"
             type="button"
             aria-label={`Měřítko ${zoom} %, obnovit výchozí měřítko`}
             title="Obnovit měřítko"
@@ -566,6 +574,7 @@ export function Board({
             {zoom} %
           </button>
           <button
+            className="boardButton"
             type="button"
             aria-label="Přiblížit zapojení"
             disabled={zoomIndex === zoomLevels.length - 1}
@@ -900,9 +909,15 @@ export function Board({
         </svg>
       </div>
       <div className="components">
-        <h4>
-          Součástky <small>{parts.length}</small>
-        </h4>
+        <div className="componentsHeading">
+          <h4>Součástky <small>{parts.length}</small></h4>
+          <button className="boardButton" title="Technické schéma zapojení" aria-label="Technické schéma" onClick={()=>showDiagram(true)}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2 5h6m8 0h5v14H3V5M12 5v14"/><rect x="8" y="2" width="8" height="6" fill="white"/><circle cx="12" cy="19" r="2" fill="currentColor"/>
+            </svg>
+            Schéma
+          </button>
+        </div>
         {parts.some(p=>adjustable(p.type))&&<div className="simAll">
           <button aria-label={automatic?"Pozastavit změny":"Spustit změny"} disabled={!active} aria-pressed={automatic} onClick={()=>toggleAuto(!automatic)}>{automatic?'Ⅱ Pozastavit změny':'▶ Spustit změny'}</button>
           <select aria-label="Nastavit všem vstupům" value="" onChange={e=>setMode(e.target.value as Mode)}><option value="" disabled>Nastavit všem…</option>{options}</select>

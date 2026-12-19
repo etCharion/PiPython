@@ -1,23 +1,110 @@
 .board .tools {
-  flex-wrap: wrap;
+  container: board-tools / inline-size;
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding-inline: 7px;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
-.board .boardZoom {
+.board .tools > :not([popover]) {
+  flex: none;
+}
+
+.boardButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 28px;
+  min-height: 29px;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+
+.wireTool[aria-pressed=true]:not(:hover) {
+  background: #faf6f0;
+}
+
+.eraseTool[aria-pressed=true] {
+  border-color: #9c93a2;
+}
+
+.boardZoom,
+.componentsHeading {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+}
+
+.boardZoom {
+  gap: 3px;
   margin-left: auto;
 }
 
-.board .tools .boardZoom button {
-  width: auto;
-  height: auto;
-  min-width: 24px;
-  min-height: 24px;
-  padding: 2px 6px;
-  border: 1px solid #cbd3de;
-  border-radius: 6px;
-  white-space: nowrap;
+.boardZoom button:nth-child(2) {
+  min-width: 46px;
+  font-variant-numeric: tabular-nums;
+}
+
+.componentsHeading {
+  gap: 8px;
+  justify-content: space-between;
+  margin: 4px 0 8px;
+}
+
+.componentsHeading h4 {
+  margin: 0;
+}
+
+.wirePaletteInline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wireSwatch {
+  display: block;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+}
+
+.wireSwatch[aria-pressed=true] {
+  outline: 2px solid #8795ae;
+  outline-offset: 1px;
+}
+
+.wirePaletteToggle,
+.wirePalettePopover:popover-open {
+  display: none;
+}
+
+@container board-tools (width < 550px) {
+  .wirePaletteInline {
+    display: none;
+  }
+
+  .wirePaletteToggle {
+    display: inline-flex;
+  }
+
+  .wirePalettePopover:popover-open {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    inset: auto;
+    position-area: bottom center;
+    margin: 4px 0 0;
+    padding: 10px;
+    border: var(--border);
+    border-radius: 7px;
+    background: white;
+    box-shadow: 0 4px 12px #19263b33;
+  }
 }
 
 .board .schematic {
@@ -86,9 +173,8 @@
 .wireColor {border-radius: 100px; height: 4px; width: 18px; flex: none}
 .wireRemove {padding: 2px 8px; font-size: 16px; line-height: 1}
 
-.board .tools {gap:8px}
-.tools .pickPart,.tools .wireTool,.simAll button {padding:5px 8px;border:var(--border);font-size:12px}
-.tools .wireTool[aria-pressed=true],.simAll button[aria-pressed=true]{background:#08745e;color:white}
+.simAll button {padding:5px 8px;border:var(--border);font-size:12px}
+.simAll button[aria-pressed=true]{background:#08745e;color:white}
 .catalog {width:min(810px,94vw);padding:0;border:var(--border);border-radius:16px;color:#243750;box-shadow:0 12px 50px #19263b33}
 .catalog::backdrop{background:#19263b55}
 .catalog section{padding:18px;background:#fffcf8}
@@ -108,7 +194,6 @@
 .simAll{justify-content:space-between}
 .board .partMenu{max-height:85vh;overflow:auto}
 
-.board .tools{gap:7px}
 .tools .removeBoard{font-size:12px;padding:4px 7px}
 .hint .dragPart{min-width:45px;max-width:40%;overflow:hidden;text-overflow:ellipsis}
 .hint [role=status]{max-height:42px;overflow:auto;overflow-wrap:anywhere}
@@ -117,7 +202,6 @@
 .boardGroup>div:not(.boardHeading){margin-left:9px;padding-left:9px;border-left:2px solid #cce4df}
 .board [data-picked=true] [data-part-body]{filter:drop-shadow(0 0 3px #c51357) drop-shadow(0 0 1px #fff)}
 .board .part[data-picked=true]{background:#fce5ea}
-.wireTool svg{display:block}
 .board .partMenu .guideLink{display:block;float:none;color:#08745e;font-weight:650;margin:8px 0}
 dialog.wiringGuide{width:min(440px,94vw);max-height:88vh;overflow:auto;border:0;border-radius:15px;padding:0;color:#25354b;font:14px/1.45 "Segoe UI",sans-serif}
 .wiringGuide>div{padding:20px}

@@ -1,5 +1,11 @@
 # Projektový seznam úkolů
 
+## Lišta zapojení • lokálně ověřeno
+
+Ovladače jsou v jedné řadě v pořadí Součástka, Vodič, barvy, mazání a měřítko. V úzkém panelu se paleta otevře z tlačítka s aktuální barvou. Vodič má stejný vzhled jako Součástka a v aktivním režimu jemný krémový podtón. Schéma je vpravo v řádku s nadpisem Součástky.
+
+Na Windows s Node.js 24 prošlo npm ci, 163 testů, sestavení a oba průchody v Chromu. Při 1024 × 720 bylo ověřeno pořadí a zarovnání ovladačů, otevření schématu, změna barvy vodiče, režim Vedle sebe, skryté zapojení, otevřený terminál a simulované gesto touchpadu. Další krok je ověřit nasazení na GitHub Pages.
+
 ## Rychlost otáčení v simulaci • nasazeno a ověřeno
 
 Rotor čerpadla mění tempo podle střídy PWM se zachováním úhlu a při nule stojí. Digitální výstup zachovává zapnutí a vypnutí. Animace zobrazuje relativní řízení, skutečné otáčky závisejí na motoru a zatížení.

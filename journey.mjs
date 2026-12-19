@@ -45,6 +45,35 @@ try {
   for (const attr of ['stroke-width','stroke-dasharray'])
     assert.equal(await entryArrow.getAttribute(attr), await loopArrow.getAttribute(attr))
   assert.notEqual(await entryArrow.getAttribute('stroke'), await loopArrow.getAttribute('stroke'))
+  const checkBoardTools = compact => p.locator('.board .tools').evaluate((tools, compact) => {
+    const palette = compact ? '.wirePaletteToggle' : '.wirePaletteInline'
+    const items = ['.pickPart', '.wireTool', palette, '.eraseTool', '.boardZoom']
+      .map(selector => tools.querySelector(selector).getBoundingClientRect())
+    const center = item => (item.top + item.bottom) / 2
+    return items.every((item, index) => item.width > 0 &&
+      Math.abs(center(item) - center(items[0])) < 1 &&
+      (index === 0 || item.left >= items[index - 1].right)) && tools.scrollWidth <= tools.clientWidth
+  }, compact)
+  assert.ok(await checkBoardTools(true))
+  const toolStyle = selector => p.locator('.tools ' + selector).evaluate(button => {
+    const style = getComputedStyle(button)
+    return [style.color, style.border, style.borderRadius, style.height]
+  })
+  assert.deepEqual(await toolStyle('.wireTool'), await toolStyle('.pickPart'))
+  assert.notEqual(
+    await p.locator('.wireTool').evaluate(button => getComputedStyle(button).backgroundColor),
+    await p.locator('.pickPart').evaluate(button => getComputedStyle(button).backgroundColor),
+  )
+  const heading = p.locator('.componentsHeading')
+  const diagramButton = heading.getByRole('button',{name:'Technické schéma'})
+  const diagramBox = await diagramButton.boundingBox()
+  assert.ok(diagramBox.x > (await heading.getByRole('heading').boundingBox()).x)
+  const headingBox = await heading.boundingBox()
+  assert.ok(Math.abs(diagramBox.x + diagramBox.width - headingBox.x - headingBox.width) < 1)
+  await p.getByTitle('Zvětšit panel',{exact:true}).click()
+  assert.ok(await checkBoardTools(false))
+  await p.getByTitle('Obnovit panel',{exact:true}).click()
+  assert.ok(await checkBoardTools(true))
   await btn('Technické schéma')
   const diagram=p.getByRole('dialog',{name:'Technické schéma'})
   assert.equal(await diagram.locator('[data-terminal]').count(),4)
@@ -168,7 +197,9 @@ try {
   assert.equal(await colorAt(2),'#2683d5')
   await p.locator('.wireList summary').click()
   await p.locator('.wireSelect').first().click()
+  await btn('Barvy vodiče')
   await btn('Barva #14a66f')
+  assert.equal(await p.locator('.wirePalettePopover').isVisible(),false)
   assert.equal(await colorAt(0),'#14a66f')
   await p.keyboard.press('Delete')
   assert.equal(await p.locator('.wireSelect').count(),2)
