@@ -1,3 +1,4 @@
+import { reconcile } from './reconcile'
 import { tick, type Live } from './simulation'
 import { emptyTrace, errorHelp, recordTrace, pathAt } from './trace'
 import { Graph, Variables } from './Monitor'
@@ -9,6 +10,8 @@ import { Pico } from './device'
 import { defs, checks, traced, imports, inspect } from './python'
 import { Editor, Help } from './Editor'
 import { Board } from './Board'
+import {lesson,restart,type Reset} from './lesson'
+import {Tutorial,Pinned} from './Tutorial'
 import { Blocks } from './Blocks'
 import { TerminalDivider } from './TerminalDivider'
 import { Icon } from './ToolbarIcon'
@@ -27,6 +30,8 @@ function download(name: string, data: any) {
 const bytes = (s: string) => new TextEncoder().encode(s)
 function App() {
   const [p, set] = useState<Project>(() => example(0))
+  const course=useMemo(()=>lesson(p.lesson),[p.lesson])
+  const [step,go]=useState(-1)
   const [maximized, maximize] = useState(false)
   const [onPico, setOnPico] = useState(false)
   const [sending, setSending] = useState(false)
@@ -85,6 +90,7 @@ function App() {
     () => [...(p.layout?.issues || []), ...checks(p.code), ...analysis.errors],
     [analysis, p.layout],
   )
+  const pending=typeof p.layout?.draftBase==='string'
   const lastValid = useRef(p)
   const invalid = useMemo(() => !!inspect(p.code).errors.length, [p.code])
   if (!invalid || p.layout) lastValid.current = p
@@ -248,7 +254,7 @@ function App() {
     if(old.layout!==next.layout || old.code!==next.code){
       select(undefined)
       reload(n=>n+1)
-      if(!next.layout && inspect(next.code).errors.length)modeSet('Python')
+      if(next.layout?.draftBase!==undefined||!next.layout && inspect(next.code).errors.length)modeSet('Python')
     }
     h.current={...old,circuit:next.circuit,code:next.code,layout:next.layout,breakpoints:next.breakpoints}
     cloud.edited()
@@ -290,20 +296,25 @@ function App() {
     set(h.current)
   }
   function text(code: string) {
-    if (
-      p.layout?.spatial &&
-      !confirm(
-        'Ruční úprava Pythonu převede aktivní program na jeden řetězec pod main. Odpojené bloky a šipky se ztratí. Pokračovat?',
-      )
-    ) {
-      reload((x) => x + 1)
-      set((prev) => ({ ...prev }))
-      return
-    }
-    modify({ code, layout: undefined, breakpoints: [] },'python')
-    if (!inspect(code).errors.length) reload((x) => x + 1)
+    const prev=history.current.current
+    const layout=reconcile(prev.layout,prev.code,code)
+    if(layout?.draftBase!==undefined && mode==='Bloky')modeSet('Vedle sebe')
+    modify({code,layout,breakpoints:[]},'python')
+    if(layout?.draftBase===undefined&&!inspect(code).errors.length)reload(x=>x+1)
+  }
+  function revertPython(){
+    const {draftBase,...layout}=p.layout
+    modify({code:draftBase,layout})
+    reload(x=>x+1)
+  }
+  function rebuild(){
+    if(invalid||!confirm('Vytvořit nové rozložení z Pythonu? Odložené bloky, pozice a šipky se ztratí.'))return false
+    modify({code:p.code,layout:undefined})
+    reload(x=>x+1)
+    return true
   }
   function switchMode(m: string) {
+    if(pending&&m==='Bloky'&&!rebuild())return
     if (!p.layout && m === 'Bloky' && inspect(p.code).errors.length) {
       show('Chyby')
       collapse(false)
@@ -314,6 +325,7 @@ function App() {
   function replace(next: Project) {
     if (dirty.current && !confirm('Otevřením se zahodí neuložené změny. Pokračovat?')) return false
     cloud.reset()
+    go(-1)
     stop()
     sessionSet((x) => x + 1)
     dirty.current = false
@@ -322,12 +334,28 @@ function App() {
     lastValid.current = next
     reload((x) => x + 1)
     select(undefined)
-    modeSet(!next.layout && inspect(next.code).errors.length ? 'Python' : 'Bloky')
+    modeSet(next.layout?.draftBase!==undefined||!next.layout && inspect(next.code).errors.length ? 'Python' : 'Bloky')
     modal('')
     write('')
     panel('Zapojení')
     expand(false)
     return true
+  }
+  function restartLesson(action:Reset){
+    if(!course)return
+    stop()
+    write('')
+    modify(restart(course.choice.index,action))
+    if(action!=='circuit'){
+      select(undefined)
+      reload(x=>x+1)
+    }
+    if(action!=='code'){
+      toggleAuto(false)
+      setLive({})
+    }
+    go(action==='restore'?-1:action==='code'?course.hardware.length:0)
+    expand(false)
   }
   function open(name: string, source: string) {
     if (name.endsWith('.py'))
@@ -396,8 +424,10 @@ function App() {
     setReadingFiles(true)
     try { list(await pico.files()) } finally { setReadingFiles(false) }
   }
-  const send = (action: string) =>
-    attempt(async () => {
+  const send = (action: string) => {
+    if(sending)return
+    setSending(true)
+    return attempt(async () => {
       modal('')
       if (!maximized) {
         collapse(false)
@@ -439,7 +469,8 @@ function App() {
         if (!cloud.save()) return
         await pico.upload('main.py', bytes(p.code))
       }
-    })
+    }).finally(()=>setSending(false))
+  }
   const upload = (
     <button className={'tool ' + (onPico ? 'stop' : 'usb')} disabled={sending || readingFiles}
       aria-label={onPico ? 'Zastavit na Pico' : 'Nahrát na Pico'}
@@ -447,8 +478,7 @@ function App() {
       onClick={async () => {
         if (onPico) return stop()
         if (!connected) return modal('Pico W')
-        setSending(true)
-        try { await send('run') } finally { setSending(false) }
+        await send('run')
       }}>
       {onPico ? <Icon name="stop"/> : <><Icon name="play"/><Icon name="pi"/></>}
     </button>
@@ -525,9 +555,13 @@ function App() {
               <Icon name={maximized ? 'restore' : 'expand'}/>
             </button>
           </nav>
-          {p.layout?.spatial && mode !== 'Bloky' && (
+          {(pending||p.layout?.spatial) && mode !== 'Bloky' && (
             <div className="notice">
-              Python ukazuje jen program napojený na main. Úprava textu zruší prostorové rozložení.
+              {pending ? <>
+                {invalid?'Oprav syntaxi. Bloky zatím zůstaly beze změny.':'Změnu se nepodařilo přenést do původního rozložení.'}
+                {' '}<button onClick={revertPython}>Vrátit původní Python</button>
+                {!invalid&&<button onClick={rebuild}>Nové rozložení</button>}
+              </>:'Python ukazuje program napojený na main. Místní úpravy zachovají pozice a šipky.'}
             </div>
           )}
           {(active || failure) && <div className={'traceBar' + (failure ? ' failed' : '')}>
@@ -561,15 +595,15 @@ function App() {
                 pauseSet(false)
               }}>{guided ? '✓ Pomalu' : '▷ Pomalu'}</button>}
           </div>}
-          <div className={'editors' + (invalid && !p.layout ? ' invalid' : '')}>
+          <div className={'editors' + (pending || invalid && !p.layout ? ' invalid' : '')}>
             <Blocks
               visible={mode !== 'Python'}
-              project={lastValid.current}
+              project={pending?{...p,code:p.layout.draftBase}:lastValid.current}
               trace={trace}
               toggleStop={toggleStop}
               session={session} travel={travel}
               change={(code, layout, breakpoints, group) => {
-                if (!invalid || p.layout) modify({ code, layout, breakpoints },group)
+                if (!pending&&(!invalid || p.layout)) modify({ code, layout, breakpoints },group)
               }}
               version={ver}
               select={select}
@@ -581,7 +615,7 @@ function App() {
             />
             {mode !== 'Bloky' && (
               <Editor
-                key={session + (p.layout?.spatial ? 'spatial' + ver : 'text')}
+                key={session}
                 code={p.code}
                 change={text}
                 focus={active || failure ? undefined : focus}
@@ -600,7 +634,7 @@ function App() {
         </section>
         <aside>
           <nav>
-            {['Zapojení', 'Nápověda'].map((s) => btn(s, right, panel))}
+            {['Zapojení', 'Nápověda', ...(course?['Výuka']:[])].map((s) => btn(s, right, panel))}
             <div className="spacer" />
             <button
               title="Skrýt postranní panel"
@@ -615,8 +649,14 @@ function App() {
               <Icon name={wide ? 'restore' : 'expand'}/>
             </button>
           </nav>
-          {right === 'Zapojení' ? (
+          {right==='Výuka'&&course ? <Tutorial lesson={course} step={step} go={go} busy={sending||onPico}
+            board={()=>panel('Zapojení')} restart={restartLesson}/> : right === 'Zapojení' ? <>
+            {course?.hardware[step]&&<Pinned lesson={course} step={step} go={n=>{
+              go(n)
+              if(n===course.hardware.length)panel('Výuka')
+            }}/>}
             <Board
+              model={course?.hardware[step]?.part}
               key={session}
               circuit={circuit}
               code={p.code} automatic={automatic} toggleAuto={toggleAuto}
@@ -655,7 +695,7 @@ function App() {
               out={out}
               active={active}
             />
-          ) : (
+          </> : (
             <Help
               insert={(s) => {
                 const code = (p.code + '\n' + s).trim()

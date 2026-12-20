@@ -456,6 +456,12 @@ export function restore(w: B.WorkspaceSvg, project: any) {
     }
     const text = s.trim(),
       { id, fields } = matchLine(text)
+    if (leading === indent && kind(prev)==='if' && text==='else:' && !prev.getInput('elseBody')) {
+      prev.loadExtraState!({ ...prev.saveExtraState!(), otherwise:true })
+      mapping[i+1]=prev.id
+      bodyInput='elseBody'
+      return
+    }
     if (leading === indent && kind(prev) === 'try' && (text === 'except:' || text === 'finally:')) {
       const key = text.slice(0, -1)
       if (!prev.getInput('finallyBody') && !prev.getInput(key + 'Body')) {

@@ -4,7 +4,7 @@ import { busPins, controller, gpioPins, hex, sensorAddress, sensors } from './se
 export type Part={mode?:"fixed"|"gradual"|"random",rotation?:number,id:string,type:string,pins:string[],value:number,label?:string,humidity?:number,readings?:Record<string,number>,address?:number}
 export type Wire={a:string,b:string,color:string}
 export type Circuit={boards?:number,parts:Part[],wires:Wire[]}
-export type Project={color?:string,name:string,code:string,circuit:Circuit,custom?:Record<string,string>,layout?:any,breakpoints?:number[]}
+export type Project={lesson?:number,color?:string,name:string,code:string,circuit:Circuit,custom?:Record<string,string>,layout?:any,breakpoints?:number[]}
 export const kinds:Record<string,[string,string[],number]>={
  ...adapters,
  rgb:['RGB LED',['R','GND','G','B'],0],
@@ -326,7 +326,7 @@ export function example(index:number):Project{
      }
    }
  }
- return {name:titles[index],circuit:c,code:samples[index]}
+ return {name:titles[index],circuit:c,code:samples[index],lesson:samples[index]?index:undefined}
 }
 export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt','Čas bez čekání','Wi-Fi s limitem','I²C · Počasí ve třídě','I²C · Automatická lampička','Události · Měření a tlačítko','Barometr · Pokles tlaku','Vodováha · Náklon','Parkovací asistent · Vzdálenost','Stmívač · Potenciometr a LED','RGB LED · Míchání barev',
 'LED sloupec · Hladina',
@@ -386,11 +386,17 @@ zvuk = PWM(Pin(15))
 svetlo = ADC(Pin(27))
 uroven = ADC(Pin(26))
 def prepocet(x, dolni, horni):
-    return int(dolni + x * (horni - dolni) / 65535)
+    rozsah = horni - dolni
+    podil = x / 65535
+    posun = podil * rozsah
+    return int(dolni + posun)
 while True:
-    vyska = prepocet(svetlo.read_u16(), 200, 2000)
+    jas = svetlo.read_u16()
+    sila = uroven.read_u16()
+    vyska = prepocet(jas, 200, 2000)
+    hlasitost = prepocet(sila, 0, 32768)
     zvuk.freq(vyska)
-    zvuk.duty_u16(prepocet(uroven.read_u16(), 0, 32768))
+    zvuk.duty_u16(hlasitost)
     print(vyska)
     sleep_ms(100)`,
 `from machine import Pin, PWM
@@ -400,13 +406,24 @@ E4 = 330
 G4 = 392
 C4 = 262
 D4 = 294
-melodie = [(E4,300),(E4,300),(E4,600),(E4,300),(E4,300),(E4,600),(E4,150),(G4,150),(C4,450),(D4,150),(E4,1200)]
+melodie = []
 def ton(frekvence, delka):
     zvuk.freq(frekvence)
     zvuk.duty_u16(32768)
     sleep_ms(delka)
     zvuk.duty_u16(0)
     sleep_ms(25)
+melodie.append((E4, 300))
+melodie.append((E4, 300))
+melodie.append((E4, 600))
+melodie.append((E4, 300))
+melodie.append((E4, 300))
+melodie.append((E4, 600))
+melodie.append((E4, 150))
+melodie.append((G4, 150))
+melodie.append((C4, 450))
+melodie.append((D4, 150))
+melodie.append((E4, 1200))
 for frekvence, delka in melodie:
     ton(frekvence, delka)`,
 `from machine import Pin
@@ -434,7 +451,7 @@ wifi = WLAN()
 wifi.active(True)
 wifi.connect(SSID, PASSWORD)
 zacatek = ticks_ms()
-while not wifi.isconnected():
+while wifi.isconnected() == False:
     doba = ticks_diff(ticks_ms(), zacatek)
     if doba >= 10000:
         wifi.disconnect()
@@ -442,14 +459,16 @@ while not wifi.isconnected():
         break
     sleep_ms(100)
 if wifi.isconnected():
-    print(wifi.ifconfig()[0])`,
+    adresa = wifi.ifconfig()[0]
+    print(adresa)`,
 `from machine import Pin, I2C
 from pie_i2c import SHT31, BH1750
 from time import sleep_ms
 sbernice = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
 klima = SHT31(sbernice, 0x44)
 svetlo = BH1750(sbernice, 0x23)
-print(sbernice.scan())
+adresy = sbernice.scan()
+print(adresy)
 while True:
     teplota = klima.temperature()
     vlhkost = klima.humidity()
@@ -500,7 +519,9 @@ barometr = BME280(sbernice, 0x76)
 led = Pin(0, Pin.OUT)
 while True:
     tlak = barometr.pressure()
-    print(tlak, "hPa", barometr.air_temperature(), "°C", barometr.air_humidity(), "%")
+    teplota = barometr.air_temperature()
+    vlhkost = barometr.air_humidity()
+    print(tlak, "hPa", teplota, "°C", vlhkost, "%")
     led.value(tlak < 1000)
     sleep_ms(300)`,
 `from machine import Pin, I2C
@@ -621,8 +642,10 @@ while True:
     klima.sample()
     teplota = klima.celsius()
     vlhkost = klima.relative()
-    panel.line(1, "Teplota " + str(teplota))
-    panel.line(2, "Vlhkost " + str(vlhkost))`,
+    prvni_radek = "Teplota " + str(teplota)
+    druhy_radek = "Vlhkost " + str(vlhkost)
+    panel.line(1, prvni_radek)
+    panel.line(2, druhy_radek)`,
 `from machine import Pin
 from time import sleep_ms
 motor = Pin(2, Pin.OUT)
@@ -692,7 +715,10 @@ osa_x = ADC(Pin(26))
 osa_y = ADC(Pin(27))
 stisk = Pin(2, Pin.IN, Pin.PULL_UP)
 while True:
-    print(osa_x.read_u16(), osa_y.read_u16(), stisk.value())
+    poloha_x = osa_x.read_u16()
+    poloha_y = osa_y.read_u16()
+    stav_tlacitka = stisk.value()
+    print(poloha_x, poloha_y, stav_tlacitka)
     sleep_ms(250)`,
 `from pie_kit import Strip8
 from time import sleep_ms

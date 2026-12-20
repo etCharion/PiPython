@@ -65,6 +65,7 @@ const targets: Record<string, [number, string]> = {
   off: [0, 'led'],
   toggle: [0, 'led'],
   write: [0, 'led'],
+  appendItem: [0, 'list'],
   read: [1, 'button'],
   analog: [1, 'adc'],
   freq: [0, 'pwm'],
@@ -191,6 +192,10 @@ export function symbols(w: B.Workspace, active?: Set<string>) {
   for (const b of w.getAllBlocks(false)) {
     const id = componentType(b)
     if (active && !active.has(b.id)) continue
+    if(id==='import'&&b.getFieldValue('f0')==='wifi_config'){
+      for(const name of importMembers(b))if(['SSID','PASSWORD'].includes(name))
+        outer.set(name,{id:'set',name,label:'nastavení Wi-Fi',args:[],color:groups['Wi-Fi']})
+    }
     if (!named.includes(id) && !['range', 'rangeStep', 'pairs', 'for'].includes(id)) continue
     const fields = id === 'for' || id === 'pairs' ? iteratorFields(b)
       : id === 'asyncClimate' ? ['f0', 'f1'] : ['f0']
@@ -857,6 +862,8 @@ export function state(id: string, fields: string[]): {
   fields: Record<string, string>
   extraState?: unknown
 } {
+  if (Object.hasOwn(sensors,id) && fields.length===3 && isName(fields[1]) && sensors[id].addresses.some(n=>hex(n)===fields[2]))
+    return state('device',[fields[0],sensors[id].model,fields[1],fields[2]])
   if (id === 'module') return state('raw',[render(defs.module,fields)])
   if (id === 'print') {
     const parsed = parsePrint(render(defs.print, fields))
@@ -1199,8 +1206,8 @@ export function palette(group: string, query: string, idx: Index,
     }[name] || '')))
       push(value({ op: 'builtin', name, args, check, color: groups[groupName] || colors.dict }, args.map(() => '')))
   }
-  for (const id of ['list', 'dict']) {
-    if (include('Kontejnery', id === 'list' ? 'hodnota seznam' : 'hodnota slovník')) {
+  for (const id of ['list', 'dict','tuple']) {
+    if (include('Kontejnery', id === 'list' ? 'hodnota seznam' : id==='tuple'?'hodnota n-tice dvojice':'hodnota slovník')) {
       const args = id === 'list' ? [''] : ['', '']
       push(value({ op: 'collection', name: id, args, color: colors[id] }, args))
     }

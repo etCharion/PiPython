@@ -338,6 +338,7 @@ add(
   ['seznam', '1, 2, 3'],
   'Seznam hodnot nebo dvojic jako (440, 500). První prvek má index 0.',
 )
+add('appendItem','Seznamy','do seznamu @ přidej @','@.append(@)',['seznam','1'],'Přidá jednu hodnotu nebo n-tici na konec existujícího seznamu.')
 add('tuple', 'Seznamy', '@ = dvojice ( @ , @ )', '@ = (@, @)', ['ton', '440', '500'], 'Dvojice hodnot.')
 add('increase', 'Proměnné', 'zvyš @ o @', '@ += @', ['x', '1'], 'Přičte číslo k proměnné.')
 add(
@@ -407,7 +408,17 @@ export function matchLine(text: string) {
       if (!match || match.slice(2).some(x => inspect('v = ' + x).errors.length)) continue
     }
     const m = text.match(d.regex)
-    if (m && render(d, m.slice(1)) === text) return { id, fields: m.slice(1) }
+    if (!m || render(d, m.slice(1)) !== text) continue
+    // A named pin or device must own the outer call. A nested call in print
+    // must never turn the prefix of that print into a component name.
+    if (d.pattern.startsWith('@.')) {
+      if (!/^[a-zA-Z_]\w*$/.test(m[1])) continue
+      const outer=parser.parse(text).topNode.firstChild?.firstChild
+      if(outer?.name!=='CallExpression'||outer.to!==text.length)continue
+    }
+    if (d.pattern.startsWith('@ = ') && !/^[a-zA-Z_]\w*$/.test(m[1])) continue
+    if (d.pattern.startsWith('@ = @.') && !/^[a-zA-Z_]\w*$/.test(m[2])) continue
+    return { id, fields: m.slice(1) }
   }
   return { id: 'raw', fields: [text] }
 }

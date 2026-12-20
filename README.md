@@ -17,6 +17,16 @@ Ikonou čtyř rohů vpravo vedle přepínačů editoru zvětšíš pracovní plo
 
 Disketa po přihlášení ukládá online. Bez účtu stáhne celý projekt. ▶ π spustí program na připojeném Pico bez přepsání main.py. Tečka u π ukazuje stav připojení a otevře správu desky. ▶ s obrazovkou spustí simulaci. Běžící program zastavíš čtvercem na stejném místě.
 
+## Výuka a projektová wiki
+
+Otevři ukázku a vpravo vedle **Nápovědy** vyber **Výuka**. **Začít** tě provede po jednotlivých součástkách, vodičích a úsecích programu. **Sestavit na poli** připne aktuální krok nad zapojení. Šipkami přejdeš k dalšímu dílu nebo vodiči. Klikni na první uvedený otvor, aby se u dílů s různou roztečí použila rozteč vzoru. Odpor nastav v seznamu součástek. Na skutečné desce ověř také díly, které už model zahrnuje, například dělič nebo převodník úrovní.
+
+V části **Kód** uvidíš bloky i odpovídající Python. Tlačítko **Diagram** ukazuje smyčky a větve vzorového programu. Kliknutím na příkaz otevřeš vysvětlení. Návod vychází z původní ukázky i po tvých úpravách.
+
+Přes **Restart výukového projektu** můžeš vymazat kód, zapojení nebo obojí, případně obnovit hotový vzor. Volbu potvrď. Vlastní řešení si předem ulož. Soubor .pipython si pamatuje, ke které ukázce patří. Samotný soubor .py ukládá jen program.
+
+**Nápověda** otevírá projektovou wiki i v prázdném projektu. Vyhledej třeba PWM nebo potenciometr, rozbal vysvětlení a prohlédni si zapojení a importy. Další čtení nabízí [MicroPython pro RP2](https://docs.micropython.org/en/latest/rp2/quickref.html), [vývody Pico W](https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf) a [doporučení k LED páskům](https://learn.adafruit.com/adafruit-neopixel-uberguide/best-practices).
+
 ## Větší zapojení a simulace
 
 Pravým tlačítkem na dílu v katalogu otevři schéma vývodů, potřebné další díly a importy. Po osazení zvol pravým tlačítkem **Jak zapojit součástku**. V seznamu najdeš díly pod polem, na kterém leží.
@@ -42,7 +52,7 @@ V knihovně ukázek otevři projekt a spusť simulaci. V katalogu otevři pravý
 | H-můstek · Změna směru | Porovnej směr před zastavením a po něm. Záporné procento značí opačný směr. |
 | Krokový motor · Čtvrt otáčky | Změň znaménko počtu půlkroků nebo prodlevu mezi nimi. |
 | Tranzistor · Spínač LED | Sleduj, jak výstup na bázi řídí LED v kolektorovém obvodu. |
-| Joystick · Souřadnice | V zapojení klikni na páčku. Posuň osy X a Y a zaškrtni stisk. Sleduj tři hodnoty v terminálu. |
+| Joystick · Souřadnice | Posuň páčku v obou osách a zaškrtni stisk. V terminálu čti zleva polohu X, polohu Y a stav tlačítka. Při stisku se poslední číslo změní z 1 na 0. |
 | WS2812B · Běžící světlo | Uprav barvu a dobu čekání. Pásek má osm LED číslovaných od nuly. |
 | Klávesnice · Znak | Kliknutím vyber jednu klávesu. Dalším kliknutím ji uvolni. |
 | OLED · První kresba | Změň text a polohu bodů. Počátek souřadnic je vlevo nahoře. |
@@ -73,11 +83,19 @@ U podmínek uvidíš poslední výsledek **Ano** nebo **Ne**. U přiřazení je 
 
 Krokování je pomůcka simulátoru. Při jednotlivých krocích přeskočí čekání a při pomalém běhu mění časování. U souběžných úloh se může jako další zvýraznit příkaz jiné úlohy. Změna programu zastaví původní běh. Do souboru .py ani na Pico se sledování nepřidává.
 
+## Ruční úpravy Pythonu
+
+V režimu **Vedle sebe** zkus změnit číslo v příkazu připojeném šipkou. Editor ověří, že upravené bloky vytvoří přesně stejný Python. Při shodě zachová polohy skupin, odkazy i odloženou práci. Do souvislé řady můžeš také přidat nebo z ní odebrat jednoduchý příkaz.
+
+Když je příkaz rozepsaný nebo změna vyžaduje jiné uspořádání, bloky zůstanou dočasně jen pro čtení. Pokračuj v psaní nebo zvol **Vrátit původní Python** pro návrat k poslednímu stavu shodnému s bloky. Soubor .pipython uloží i rozepsaný text a původní rozložení. Volbu **Nové rozložení** potvrď jen tehdy, když můžeš zahodit staré šipky, polohy a odložené bloky.
+
 ## Jak skládat bloky
+
+V ukázce **Jingle Bells** začni prázdným seznamem melodie. V **Kontejnerech** najdeš blok **do seznamu … přidej**. Vlož do něj dvojici hodnot. První určuje frekvenci tónu v Hz, druhá jeho délku v ms. Smyčka potom dvojice postupně přehrává.
 
 Seznamy, slovníky a n-tice mají samostatné vstupy pro jednotlivé prvky. Převod zachová mezery a koncové čárky podporovaných kolekcí. Jednoduchá přiřazení jako `barvy = [1,2, 3]` nebo `vysledek = prevod(20, minimum=5)` mohou mít hodnoty rozložené na více řádcích. Při výběru bloku uvnitř funkce se v nabídce jmen zohlední parametry, místní názvy a deklarace global. U složitějšího ručního kódu si před převodem ulož originál.
 
-- Dole v nabídce bloků otevři **trychtýřem** výběr viditelných komponent. **Oko** automaticky skryje bloky, kterým v programu chybí importy nebo potřebné pojmenované objekty. Počítají se i automatické importy. Dalším kliknutím omezení vypneš. Oba filtry platí i při hledání a nemění program ani zapojení.
+- Dole v nabídce bloků otevři **trychtýřem** výběr viditelných komponent. Při každém otevření projektu je **oko** zapnuté. Automaticky skryje bloky, kterým v programu chybí importy nebo potřebné pojmenované objekty. Počítají se i automatické importy. Dalším kliknutím omezení vypneš. Oba filtry platí i při hledání a nemění program ani zapojení.
 - Příkazy najdeš také pod názvem komponenty. Fotorezistor a potenciometr sdílejí **ADC · analog**, stmívání LED i zvuk bzučáku používají **PWM · pulzní řízení**. Na nákresu Pico poznáš zemní piny GND a AGND podle čtvercového rámečku.
 - V **Další Python** vlož `try` a přes **+ větev** přidej `except` pro zachycení chyby nebo `finally` pro úklid po skončení. Můžeš použít obě větve. Pravým tlačítkem na bloku větev odebereš. Její obsah zůstane vedle programu.
 

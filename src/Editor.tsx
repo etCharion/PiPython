@@ -5,7 +5,12 @@ import { EditorView, basicSetup } from 'codemirror'
 import { python } from '@codemirror/lang-python'
 import { autocompletion } from '@codemirror/autocomplete'
 import { linter } from '@codemirror/lint'
-import { defs, inspect, render } from './python'
+import { defs, groups, inspect, render } from './python'
+import { PartArt } from './PartArt'
+import { registry } from './registry'
+import { purpose } from './partPurpose'
+import { WiringGuide } from './WiringGuide'
+import './wiki.css'
 const markExecution = StateEffect.define<number>()
 const executionLine = StateField.define<DecorationSet>({
   create: () => Decoration.none,
@@ -212,16 +217,71 @@ function ExampleCode({ id, d }) {
     </pre>
   )
 }
+const principles = [
+  ['Jak číst bloky a Python', 'Importy → Komponenty → Proměnné → Funkce → main',
+    'Import zpřístupní příkaz z knihovny. Potom pojmenuj součástky a připrav hodnoty. Definici funkce si program zapamatuje a její tělo provede až při zavolání. V main postupuje po spojených blocích. Volné bloky vynechá. V režimu Vedle sebe klikni na blok a porovnej ho s řádkem Pythonu.'],
+  ['Vstupy bloků a proměnné', 'pocet = 2\npocet = pocet + 1\nprint(pocet)',
+    'Do bílého políčka vlož hodnotu nebo výraz, který ji spočítá. Při přiřazení se nejdřív vyhodnotí pravá strana. Z původní dvojky tak vznikne trojka a uloží se pod stejné jméno. Výpis najdeš v Terminálu.'],
+  ['Podmínka a větve Ano a Ne', 'if teplota > 25:\n    print("Teplo")\nelse:\n    print("Chladněji")',
+    'Předem nastav proměnnou teplota. Je větší než 25? Při 26 se provede první větev, při 25 druhá. Pro zahrnutí hranice použij >=. Odsazení v Pythonu odpovídá blokům uvnitř větve.'],
+  ['Smyčky a krokování', 'for i in range(3):\n    print(i)\nprint("Hotovo")',
+    'Range začíná od nuly a končí před zadanou mezí. Vytisknou se čísla 0, 1, 2 a až potom jednou Hotovo. Použij Krok a sleduj i v panelu Proměnné. Smyčka while místo počtu opakování zkouší podmínku před každým průchodem.'],
+  ['Funkce a návratová hodnota', 'def dvakrat(x):\n    return x * 2\nprint(dvakrat(4))',
+    'Definice pojmenuje postup. Voláním předáš čtyřku do parametru x. Příkaz return vrátí osmičku volajícímu. Proto můžeš volání jako hodnotu zasunout do vstupu bloku pro výpis.'],
+  ['GPIO, zem a napětí', 'GP4 → rezistor 330 Ω → LED → GND',
+    'GP4 je programovatelné připojení Pica. V kódu použij 4, na desce najdi fyzický vývod 6. GND je společný bod pro měření napětí a návrat proudu. Před zapojováním odpoj napájení. Na GPIO Pica nepřiváděj 5 V.'],
+  ['Digitální vstup a výstup', 'from machine import Pin\nt = Pin(2, Pin.IN, Pin.PULL_UP)\nled = Pin(4, Pin.OUT)\nled.value(1 - t.value())',
+    'Tlačítko mezi GP2 a GND při stisku vrátí 0, protože vstup je přitažený k napájení jen přes odpor. Výraz 1 − 0 dá 1 a výstup rozsvítí LED zapojenou přes rezistor proti zemi. Pro průběžnou reakci opakuj poslední řádek ve smyčce.'],
+  ['Analogové měření ADC a střída PWM', 'from machine import ADC, PWM, Pin\nknoflik = ADC(Pin(26))\nsvetlo = PWM(Pin(4), freq=1000)\nsvetlo.duty_u16(knoflik.read_u16())',
+    'ADC převede napětí z potenciometru na číslo od 0 do 65535. PWM používá stejnou stupnici pro podíl času, kdy je výstup zapnutý. Při 32768 svítí LED asi polovinu každé periody. Pro živé řízení opakuj poslední řádek.'],
+  ['Sběrnice I²C a adresy', 'from machine import I2C, Pin\nbus = I2C(0, sda=Pin(4), scl=Pin(5))\nprint(bus.scan())',
+    'SDA přenáší data a SCL udává rytmus. Na stejných dvou vodičích může být více modulů s různými adresami. Scan vypíše adresy zařízení, která odpověděla. Například číslo 60 odpovídá šestnáctkovému zápisu 0x3C.'],
+]
+
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const parts = Object.values(registry).sort((a,b) => a.title.localeCompare(b.title, 'cs'))
+const sections = ['Vše', 'Principy', 'Součástky', 'Bloky a příkazy']
+
 export function Help({ insert }) {
   const [q, set] = useState('')
-  const norm = (x: string) =>
-    x
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
+  const [section, choose] = useState('Vše')
+  const [guide, showGuide] = useState('')
+  const words = norm(q.trim()).split(/\s+/)
+  function matches(category: string, ...content: string[]) {
+    if (section !== 'Vše' && section !== category) return false
+    const text = norm(content.join(' '))
+    return words.every(word => text.includes(word))
+  }
+  const basics = principles.filter(entry => matches('Principy', ...entry))
+  const components = parts.filter(p => matches('Součástky', p.title, p.desc, p.category, purpose[p.id], p.imports, ...p.pins))
+    .sort((a,b)=>Number(norm(b.title).includes(norm(q.trim())))-Number(norm(a.title).includes(norm(q.trim()))))
+  const commands = Object.entries(defs).filter(([id,d]) => !['legacyWifi','module'].includes(id)
+    && matches('Bloky a příkazy', d.title, d.group, d.pattern, d.help, render(d)))
   return (
-    <div className="help">
-      <input placeholder="Hledej příkaz, např. pauza" value={q} onChange={(e) => set(e.target.value)} />
+    <div className="help wiki">
+      <h2>Projektová wiki</h2>
+      <input type="search" aria-label="Hledat ve wiki" placeholder="Hledej třeba LED, pauza, PWM…" value={q} onChange={(e) => set(e.target.value)} />
+      <div className="wikiFilters">
+        {sections.map(label => <button key={label} aria-pressed={section===label} onClick={()=>choose(label)}>{label}</button>)}
+      </div>
+      {!basics.length && !components.length && !commands.length && <p role="status">Nic jsme nenašli. Zkus kratší výraz nebo vyber Vše.</p>}
+      {!!basics.length && <h3>Principy</h3>}
+      {basics.map(([title, code, explanation]) => <details key={title}>
+        <summary>{title}</summary>
+        <pre>{code}</pre>{explanation}
+      </details>)}
+      {!!components.length && <h3>Součástky · {components.length}</h3>}
+      {components.map(p => <details key={p.id}>
+        <summary><span className="wikiPart">
+          {p.id!=='board' && <PartArt type={p.id}/>}
+          <span>{p.title}<small>{p.desc}</small></span>
+        </span></summary>
+        <p>{purpose[p.id]}</p>
+        <button onClick={()=>showGuide(p.id)}>Zapojení a importy</button>
+      </details>)}
+      {guide && <WiringGuide type={guide} close={()=>showGuide('')}/>}
+      {!!commands.length && <>
+      <h3>Bloky a příkazy · {commands.length}</h3>
       <div className="legend">
         {Object.entries(roleNames).map(([k, v]) => (
           <span className={'role-' + k} key={k}>
@@ -229,12 +289,14 @@ export function Help({ insert }) {
           </span>
         ))}
       </div>
-      {Object.entries(defs)
-        .filter(([id, d]) => !['legacyWifi','module'].includes(id) && norm(d.title + d.group + d.pattern + d.help).includes(norm(q)))
-        .map(([id, d]) => (
+      {commands.map(([id, d]) => (
           <article key={id}>
             <small>{d.group}</small>
+            <div className="wikiBlock" style={{background:groups[d.group]}}>
+              {d.title.split('@').map((bit,i)=><span key={i}>{bit}{i<d.defaults.length && <b>{d.defaults[i]}</b>}</span>)}
+            </div>
             <ExampleCode id={id} d={d} />
+            {d.body && <p>Vlož příkazy dovnitř bloku. V Pythonu je odsaď pod tento řádek.</p>}
             {d.help}
             <p />
             <button onClick={() => insert(render(d) + (d.body ? '\n    pass' : ''))}>
@@ -242,6 +304,7 @@ export function Help({ insert }) {
             </button>
           </article>
         ))}
+      </>}
     </div>
   )
 }

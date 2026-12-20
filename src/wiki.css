@@ -1,0 +1,15 @@
+.wiki { overflow-wrap:anywhere; font-size:13px; line-height:1.55 }
+.wiki h2 { font:bold 21px Georgia,serif; color:#790b2d; margin:6px 0 12px }
+.wiki h3 { margin:18px 0 5px; font-size:14px; color:#07604f }
+.wikiFilters { display:flex; flex-wrap:wrap; gap:4px }
+.wikiFilters button { font-size:12px; padding:5px 8px }
+.wikiFilters button[aria-pressed=true] { background:#931139; color:white; border-color:#931139 }
+.wiki > details { border-bottom:var(--border); padding:8px 0 }
+.wiki > details > summary { font-weight:600 }
+.wiki > details > summary::marker { color:#931139 }
+.wiki > details > summary:hover { color:#931139 }
+.wikiPart { display:inline-flex; align-items:center; gap:10px; width:calc(100% - 24px); vertical-align:middle }
+.wikiPart svg { flex:none; width:64px; height:42px }
+.wikiPart small { display:block; font-weight:400; font-size:12px; color:#665d63 }
+.wikiBlock { margin:6px 0; border-radius:5px; padding:6px 9px; color:white; background:#52647a; font-weight:600; line-height:1.9; width:fit-content }
+.wikiBlock b { padding:2px 5px; margin:0 2px; border-radius:4px; background:white; color:#30283a; font-weight:500; box-decoration-break:clone }

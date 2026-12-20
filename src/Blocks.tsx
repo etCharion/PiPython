@@ -37,10 +37,16 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
   const [group, setGroup] = useState(''),
     [query, setQuery] = useState('')
   const [helpInfo, showHelp] = useState<ReturnType<typeof describeBlock> | null>(null)
-  const [filters, setFilters] = useState({ hidden: new Set<string>(), auto: false })
+  const [filters, setFilters] = useState({ hidden: new Set<string>(), auto: true })
   const [choosing, choose] = useState(false)
   const [active, setActive] = useState(new Set<string>())
   const filterRef = useRef(filters)
+  useEffect(()=>{
+    const initial={...filterRef.current,auto:true}
+    filterRef.current=initial
+    setFilters(initial)
+    choose(false)
+  },[session])
   function applyFilters(next: typeof filters) {
     filterRef.current = next
     setFilters(next)
@@ -578,7 +584,7 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
   }
   const showFlow = tracing ? !!path : !!pending || !!detached || issues.length > 0 || ports.some(attached)
   return (
-    <div className={'blockPanel'+(compact ? ' compact' : '')}>
+    <div inert={project.layout?.draftBase!==undefined} className={'blockPanel'+(compact ? ' compact' : '')}>
       {helpInfo && <BlockHelp info={helpInfo} close={()=>showHelp(null)}/>}
       <div className="palette">
         <input

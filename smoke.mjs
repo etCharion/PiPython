@@ -344,7 +344,15 @@ assert d.distance() == 135
         assert.notEqual(await angle(),before)
       }
       if(name.startsWith('OLED'))await page.getByText('Ahoj Pico!',{exact:true}).first().waitFor({timeout:4000})
-      if(name.startsWith('Joystick'))assert.match(await log(),/32768 32768 1/)
+      if(name.startsWith('Joystick')){
+        assert.match(await log(),/32768 32768 1/)
+        const canvas=page.locator('.canvas .pieCanvas')
+        assert.equal(await canvas.getByText('nastav',{exact:true}).count(),0)
+        await canvas.getByText('vypiš',{exact:true}).first().waitFor({state:'attached'})
+        for(const name of ['poloha_x','poloha_y','stav_tlacitka'])
+          assert.equal(await canvas.getByText(name,{exact:true}).count(),2)
+        await page.screenshot({path:'.test-joystick.png'})
+      }
       if(name.startsWith('Klávesnice')){
         await page.locator('.keyMatrix button').first().click()
         await wait(350)

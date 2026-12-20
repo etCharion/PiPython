@@ -46,12 +46,14 @@ export function wireColor(start:string,color:string){
 }
 
 export function Board({
+  model,
   code, automatic, toggleAuto, circuit,
   change,
   analysis,
   out,
   active,
 }: {
+  model?: Part
   code:string
   automatic:boolean
   toggleAuto: (value:boolean)=>void
@@ -124,7 +126,7 @@ export function Board({
   },[boards,zoomIndex])
   const movingPart = parts.find(p => p.id === moving)
   const placing = Object.hasOwn(kinds, tool)
-  const preview = placing && anchor ? placementAt(tool, anchor, circuit, analysis.root, movingPart, reversed, turns) : null
+  const preview = placing && anchor ? placementAt(tool, anchor, circuit, analysis.root, movingPart, reversed, turns, model) : null
   const selectedWire = highlightedWire && wires.includes(highlightedWire) ? highlightedWire : null
   const labelledPart = active || placing ? undefined : analysis.links.find(link => link.p.id === hoveredPart)
 
@@ -215,7 +217,7 @@ export function Board({
       setNotice('Vyber otvor na nepájivém poli.')
       return
     }
-    const result = placementAt(type, target, circuit, analysis.root, part, flip, part?0:turns)
+    const result = placementAt(type, target, circuit, analysis.root, part, flip, part?0:turns, model)
     setAnchor(target)
     if (result.error) {
       setNotice(result.error)

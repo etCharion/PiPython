@@ -1,12 +1,30 @@
 # Projektový seznam úkolů
 
-## Rozšíření výuky • lokálně ověřeno 20. 12. 2026
+## Výuka a projektová wiki • společné vydání
+
+Všech 33 vzorů má Výuku, celkem 132 kroků s Blockly a Pythonem a 332 kroků osazení a propojení. Diagram vychází z původního programu. Volitelný údaj lesson v .pipython odkazuje na index ukázky, proto při úpravách katalogu zachovej indexy. Nápověda obsahuje prohledávatelnou wiki. Viz [návod](README.md#výuka-a-projektová-wiki).
+
+Na Windows s Node.js 24.14.0 prošlo 265 testů, build, smoke.mjs a journey.mjs. Chrome přes Playwright ověřil všechny čtyři varianty restartu, wiki, diagramy a vykreslení všech úseků, včetně kontrol při 1024 × 720, Vedle sebe, terminálu, skrytého panelu a simulovaného touchpadu. Ověřeno i umístění LED D9–D11 podle vzoru tranzistoru. Po nezávislé kontrole doplněny rozdíly mezi modelem a reálnými moduly a ochrana restartu při přenosu. Fyzické Pico, ChromeOS a macOS zůstávají neověřené. Společně s úpravami ukázek, P2.1 a filtrem vydáváme na GitHub Pages. Ověřit běh pro vydaný commit a oba průchody na veřejné URL. Další krok je vyzkoušet sestavení se začátečníky a učitelem.
+
+## Ukázkové projekty • lokálně ověřeno
+
+Převod rozlišuje čtení uvnitř výpisu a zápis na výstup. Joystick samostatně změří obě osy a přečte tlačítko. Theremin, počasí, barometr, Wi-Fi a LCD používají mezivýsledky. Jingle Bells skládá seznam po dvojicích. Paleta podporuje n-tici jako hodnotu, přidání do seznamu a názvy z wifi_config. Jednoduchá větev Jinak je součástí podmínky a čidla na pojmenované sběrnici používají dostupný blok I²C.
+
+[Kontrola ukázek](src/audit.test.ts) prochází celou knihovnu. Hlídá dostupnost bloků se zapnutým filtrem, názvy, běžné vstupy a výstupy, literály v políčkách, shodu Pythonu a obnovu projektu. Windows, Node.js 24 a Google Chrome. Prošlo 230 testů, sestavení, smoke.mjs i journey.mjs. Všech 33 ukázek otevřeno při 1024 × 720. Delší seznamy GPIO mohou vyžadovat posun nebo zvětšení editoru. Srozumitelnost ve třídě zůstává součástí odloženého P1. Součást společného vydání s Výukou.
+
+## P2.1 a výchozí filtr • lokálně ověřeno
+
+[Převod](src/reconcile.ts) upraví kopii uloženého grafu a ověří úplnou shodu vygenerovaného programu s editorem. Při neshodě zůstane text i původní graf v projektu včetně možnosti vrátit úpravy. Rozsáhlé změny struktury vyžadují potvrzení nového rozložení. Automatické skrytí nedostupných bloků se zapne při každém otevření nebo vytvoření projektu.
+
+Na Windows s Node.js 24.14.0 prošlo 188 testů, sestavení, smoke.mjs a journey.mjs v Google Chrome včetně rozlišení 1024 × 720, režimu Vedle sebe, skrytého zapojení, terminálu a simulovaného touchpadu. Ověřena shoda pozic, ID a odkazů po úpravě prodlevy a exportu, syntaktická chyba, návrat, zrušení převodu i oba stavy filtru. Testy pokrývají také odloženou skupinu a větve Ano a Ne. P2.1 a filtr jsou součástí společného vydání s Výukou. Příště rozšířit převod o složitější změny struktury bez přestavby grafu.
+
+## Rozšíření výuky • nasazeno a ověřeno 20. 12. 2026
 
 Knihovna má 33 ukázek. Devět nových dílů najdeš v [přehledu](src/extensions.ts). [Registr](src/registry.ts) sjednocuje katalog a návody. Návod obsahuje výběr ze 40 fyzických vývodů a přepočet rezistoru pro LED. [Příručka](README.md) popisuje ovládání, modely a omezení.
 
 Převod zachová oddělovače v kolekcích a umí rozložit n-tice, pojmenované argumenty a vybraná víceřádková přiřazení. Nabídka jmen rozlišuje parametry a lokální názvy přímo v tělech funkcí včetně global. Pro neznámou syntaxi zůstává textová záloha.
 
-Na Windows s Node.js 24.14.0 prošly npm ci, 182 testů, produkční sestavení, smoke.mjs a journey.mjs v Google Chrome včetně rozlišení 1024 × 720, režimu Vedle sebe, skrytého zapojení, terminálu a simulovaného gesta touchpadu. Ověřeno otevření všech 33 ukázek, změna otáček a směru motoru, pohyb serva i krokového motoru, mapa pinů, výpočet rezistoru, offline provoz a obnova bloků. Vite upozorňuje na velikost balíčku. Nové periferie byly ověřeny v simulaci, fyzické zkoušky P1 jsou odložené. Změny zatím nejsou na Pages. Příště navázat P2.1 a ověřit zachování rozložení při změně Pythonu.
+Na Windows s Node.js 24.14.0 prošly npm ci, 182 testů, produkční sestavení, smoke.mjs a journey.mjs v Google Chrome včetně rozlišení 1024 × 720, režimu Vedle sebe, skrytého zapojení, terminálu a simulovaného gesta touchpadu. Ověřeno otevření všech 33 ukázek, změna otáček a směru motoru, pohyb serva i krokového motoru, mapa pinů, výpočet rezistoru, offline provoz a obnova bloků. Vite upozorňuje na velikost balíčku. Nové periferie byly ověřeny v simulaci, fyzické zkoušky P1 jsou odložené. [Běh pro 6a95d62](https://github.com/etCharion/PiPython/actions/runs/50673592682) úspěšně publikoval GitHub Pages. Na [veřejném webu](https://etcharion.github.io/PiPython/) prošly smoke.mjs i journey.mjs. Následuje P2.1.
 
 ## Aktuální plán po kontrole historie 20. 12. 2026
 
@@ -267,7 +285,7 @@ Další krok po vydání je školní ověření P1. Spustit na Pico W a WH se sa
 
 ## 2. Bloky a výukové prostředí
 
-- [ ] **P2.1 • Zachování prostorového uspořádání.** Dnes se před úpravou Pythonu u rozpojených skupin vyžádá potvrzení nového rozložení. Zachovej odložené bloky, odkazy a pozice při lokální editaci kódu. Testuj návrat do bloků, zrušení převodu a neplatnou syntaxi. Viz src/flow.ts, src/Blocks.tsx a src/main.tsx.
+- [x] **P2.1 • Zachování prostorového uspořádání.** Místní úpravy a ochrana grafu při neúplném kódu jsou ověřené lokálně.
 - [ ] **P2.2 • Další převody.** Ověřit složité víceřádkové výrazy s komentáři, místní názvy při propojení funkcí šipkami a změnu signatury s ruční volbou přiřazení argumentů.
 - [ ] **P2.3 • Lepší navigace.** Ověř kreslení šipek u hustých programů, více větví nad sebou a přetahování na malém displeji. Přidej ovládání spojování klávesnicí. Další podněty ber z P1.3.
 - [ ] **P2.4 • Elektronika.** Mapa a kalkulačka jsou hotové. Zbývá rozšířit vysvětlení diagnostiky a legendu povinného a volitelného zápisu ve všech příkladech.
@@ -304,7 +322,7 @@ Originální pracovní listy zůstávají u učitele ve složce IT. Do veřejné
 | 1.1. Cheatsheet Raspberry Pi | Nápověda, Pin, ADC, PWM a displej TM1637 |
 | 1.3. Raspberry Pi, SOS chalenges | Maják SOS, funkce, časování a čtení vstupu |
 | 1.4. Raspberry Pi, Dice challange | Hrací kostka, cykly a náhodná čísla |
-| 1.4. Raspberry Pi, Theremin Challenge | Světelný theremin, vnořené volání funkce, dva vstupy ADC |
+| 1.4. Raspberry Pi, Theremin Challenge | Světelný theremin, přepočet rozsahu ve funkci, dva vstupy ADC |
 | X. Raspberry Pi, Jingle bells Challenge, upraveno | Jingle Bells, seznam dvojic a parametry funkcí |
 
 [MicroPython RP2](https://docs.micropython.org/en/latest/rp2/quickref.html) · [Firmware Pico W](https://micropython.org/download/RPI_PICO_W/) · [Raw REPL](https://docs.micropython.org/en/latest/reference/repl.html) · [Blockly](https://developers.google.com/blockly) · [Historie vydání](https://github.com/etCharion/PiPython/actions)

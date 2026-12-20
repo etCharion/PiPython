@@ -38,7 +38,7 @@ export function nearestHole(x: number, y: number, count=1) {
 }
 
 export function placementAt(
-  type: string, anchor: string, circuit: Circuit, root = net, moving?: Part, reversed = false, turns=0,
+  type: string, anchor: string, circuit: Circuit, root = net, moving?: Part, reversed = false, turns=0, model?:Part,
 ) {
   const index=boardIndex(anchor)
   const labels = kinds[type][1]
@@ -68,7 +68,9 @@ export function placementAt(
     const col = column + dx
     return col >= 1 && col <= 30 && rows[row + dy] ? onBoard(index,hole(rows[row + dy], col)) : ''
   })
-  const pins = reversed ? positions.reverse() : positions
+  // Některé vzory mají jinak ohnuté vývody. I zde zkontroluj obsazení a zkrat.
+  const match = !moving && !turns && !reversed && model?.type===type && model.pins[0]===anchor
+  const pins = match ? [...model.pins] : reversed ? positions.reverse() : positions
   if (!error && pins.includes('')) error = 'Některé vývody jsou mimo nepájivé pole.'
   if (!error && new Set(pins.map(dip.includes(type) ? net : root)).size !== pins.length)
     error = 'Dva vývody by byly na stejné vodivé řadě nebo napájecí liště.'

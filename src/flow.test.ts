@@ -1,3 +1,4 @@
+import {reconcile} from './reconcile'
 import { freeOffset } from './regions'
 import { describe, it, expect } from 'vitest'
 import * as B from 'blockly/core'
@@ -368,5 +369,62 @@ it('rozliší lokální jména, parametry a global mezi funkcemi',()=>{
   expect(first.has('x')).toBe(true)
   expect(second.has('x')).toBe(false)
   expect(compile(w,main).code).toBe(code)
+  w.dispose()
+})
+
+describe('Místní úpravy Pythonu',()=>{
+  function fixture(){
+    const {w,main,then,block,build}=scene()
+    const first=block('print(1)'),second=block('print(2)'),parked=block('print(999)')
+    first.moveBy(300,110)
+    parked.moveBy(660,200)
+    join(w,main,'next',first)
+    then(first,second)
+    const {mapping,code}=build()
+    const layout={...B.serialization.workspaces.save(w),version:2,lines:mapping,spatial:true}
+    const ids=[first.id,second.id,parked.id]
+    w.dispose()
+    return {layout,code,ids}
+  }
+  it.each(['print(15)\nprint(2)','print(1)\nprint(3)\nprint(2)','print(1)','print(1)\nprint(2)\nprint(3)'])('zachová odkaz, souřadnice a odložený příkaz při %s',next=>{
+    const {layout,code,ids}=fixture()
+    const result=reconcile(layout,code,next)
+    expect(result.draftBase).toBeUndefined()
+    const w=new B.Workspace() as B.WorkspaceSvg
+    const {main}=restore(w,{code:next,layout:JSON.parse(JSON.stringify(result))})
+    expect(compile(w,main).code).toBe(next)
+    expect(result.lines[1]).toBe(ids[0])
+    expect(w.getBlockById(ids[0])?.getRelativeToSurfaceXY().x).toBe(300)
+    expect(w.getBlockById(ids[2])?.getRelativeToSurfaceXY().x).toBe(660)
+    expect(codeOf(w.getBlockById(ids[2]))).toBe('print(999)')
+    w.dispose()
+  })
+  it('uchová graf během syntaktické chyby, po načtení i po zrušení',()=>{
+    const {layout,code,ids}=fixture()
+    const draft=JSON.parse(JSON.stringify(reconcile(layout,code,'print(')))
+    expect(draft.draftBase).toBe(code)
+    expect(reconcile(draft,'print(',code)).toEqual(layout)
+    const fixed=reconcile(draft,'print(','print(42)\nprint(2)')
+    expect(fixed.draftBase).toBeUndefined()
+    expect(fixed.lines[1]).toBe(ids[0])
+    expect(reconcile(layout,code,'while True:\n    print(1)').draftBase).toBe(code)
+  })
+})
+
+it('při úpravě podmínky i obsahu zachová šipky Ano a Ne',()=>{
+  const {w,main,then,block,build}=scene()
+  const condition=block('if x == 0:'),yes=block('print(1)'),no=block('print(2)')
+  then(main,condition)
+  join(w,condition,'yes',yes)
+  join(w,condition,'no',no)
+  const {mapping,code}=build()
+  const layout={...B.serialization.workspaces.save(w),version:2,lines:mapping,spatial:true}
+  const edited=code.replace('x == 0','x == 3').replace('print(2)','print(42)')
+  const result=reconcile(layout,code,edited)
+  expect(result.draftBase).toBeUndefined()
+  expect(result.lines).toEqual(mapping)
+  w.clear()
+  const restored=restore(w,{code:edited,layout:result})
+  expect(compile(w,restored.main).code).toBe(edited)
   w.dispose()
 })
