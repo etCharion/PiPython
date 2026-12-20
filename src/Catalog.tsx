@@ -1,36 +1,16 @@
 import { WiringGuide } from './WiringGuide'
 import { forPalette } from './python'
 import { useState, useRef } from 'react'
-import { kinds } from './model'
-import { sensors } from './sensors'
-import { kit,kitModules } from './kit'
+import {registry} from './registry'
 import { PartArt } from './PartArt'
-import { adjustable } from './simulation'
-
-const descriptions:Record<string,string>={
-  bar:'Ukazatel úrovně',seven:'Číslicový displej',shift:'Rozšíření digitálních výstupů',
-  lcd:'Textový displej',pir:'Pohybový senzor',switchDC:'Spínač motoru',supply:'Napájení motoru',
-  pump:'Vodní čerpadlo',cap:'Vyhlazení napětí',diode:'Usměrňovací dioda',flyback:'Ochrana při vypnutí motoru',
-  usb:'Napájecí adaptér',light:'Světelný senzor',sound:'Zvukový senzor',relay:'Reléový spínač',ranger:'Ultrazvukový dálkoměr',
-  climate:'Teploměr a vlhkoměr',rgb:'Tříbarevná dioda',led:'Světelná dioda',button:'Tlačítkový vstup',res:'Omezení proudu',
-  ldr:'Snímač světla',pot:'Otočný ovladač',buzz:'Zvuková signalizace',tm:'Čtyřmístný displej',board:'Další nepájivé pole',
-  sht31:'Teploměr a vlhkoměr',bme280:'Barometr, teploměr a vlhkoměr',lis3dh:'Senzor náklonu',bh1750:'Měřič osvětlení',vl53l0x:'Laserový dálkoměr'
-}
-const needs:Record<string,string[]> = {
-  board:[],res:[],cap:[],diode:[],flyback:[],supply:[],usb:[],pump:['PWM','Pin'],
-  led:['Pin','PWM'],rgb:['Pin','PWM'],button:['Pin'],pir:['Pin'],relay:['Pin'],switchDC:['Pin','PWM'],
-  pot:['ADC'],ldr:['ADC'],light:['ADC'],sound:['ADC'],buzz:['PWM'],tm:['tm1637.TM1637'],
-  ...Object.fromEntries(Object.keys(kit).map((id,i)=>[id,['pie_kit.'+kitModules[i]]])),
-  ...Object.fromEntries(Object.entries(sensors).map(([id,s])=>[id,['pie_i2c.'+s.model]]))
-}
 export function importedParts(code:string) {
   const modules=new Set<string>()
   for(const [,module,names] of forPalette(code).matchAll(/^from\s+(\w+)\s+import\s+([^#\n]+)/gm))
     for(const n of names.split(',')) modules.add(module+'.'+n.trim().split(/\s/)[0])
-  return (type:string)=>needs[type]?.some(name=>{
+  return (type:string)=>registry[type]?.needs.some(name=>{
     const full=name.includes('.')?name:'machine.'+name
     return modules.has(full)||modules.has(full.split('.')[0]+'.*')
-  })||needs[type]?.length===0
+  })||registry[type]?.needs.length===0
 }
 const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 export function Catalog({code,choose}:{code:string,choose:(key:string)=>void}) {
@@ -38,10 +18,7 @@ export function Catalog({code,choose}:{code:string,choose:(key:string)=>void}) {
   const [query,search]=useState(''),[group,filter]=useState(''),[only,limit]=useState(false),[sort,order]=useState('name')
   const [help,guide]=useState('')
   const available=importedParts(code)
-  const list=['board',...Object.keys(kinds)].map(id=>({
-    id,name:id==='board'?'Breadboard':sensors[id]?.model||kinds[id][0],desc:descriptions[id]||kinds[id][0],
-    category:needs[id]?.length===0?'Pasivní a napájení':adjustable(id)?'Vstupy a čidla':'Výstupy a moduly'
-  })).filter(item=>(!group||item.category===group)&&(!only||available(item.id))&&normalize(item.name+' '+item.desc).includes(normalize(query)))
+  const list=Object.values(registry).filter(item=>(!group||item.category===group)&&(!only||available(item.id))&&normalize(item.name+' '+item.desc).includes(normalize(query)))
   .sort((a,b)=>(sort==='name'?a.name:a.desc).localeCompare(sort==='name'?b.name:b.desc,'cs'))
   return <>
     <button className="boardButton pickPart" onClick={()=>ref.current?.showModal()}>＋ Součástka</button>

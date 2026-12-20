@@ -1,5 +1,5 @@
 import { controller, sensors } from './sensors'
-const addresses = [62,98,...Object.values(sensors).flatMap(s => s.addresses)].sort((a,b) => a-b)
+const addresses = [60,62,98,...Object.values(sensors).flatMap(s => s.addresses)].sort((a,b) => a-b)
 let speed=1,paused=false,advance=false,inStep=false,values={},ticks=0,last=0,prints=0
 const send=(kind,data)=>postMessage({kind,data})
 const wait=ms=>new Promise(r=>setTimeout(r,ms))

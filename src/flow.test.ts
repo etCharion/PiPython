@@ -2,7 +2,7 @@ import { freeOffset } from './regions'
 import { describe, it, expect } from 'vitest'
 import * as B from 'blockly/core'
 import { compile, areaOf, join, restore, setArea } from './flow'
-import { initBlocks, codeOf, state, symbols, palette, kind, importRemovalOptions } from './values'
+import { initBlocks, codeOf, state, symbols, visibleNames, palette, kind, importRemovalOptions } from './values'
 import { setupMain, removalOptions, updateArguments } from './shapes'
 import { matchLine } from './python'
 initBlocks()
@@ -331,4 +331,42 @@ it('zachová volné místo a odsune překryv za celou skupinu', () => {
   expect(freeOffset(box,[],44)).toEqual({x:0,y:0})
   expect(freeOffset(box,[box],44)).toEqual({x:0,y:74})
   expect(freeOffset(box,[box,{...box,top:124,bottom:300}],44)).toEqual({x:136,y:0})
+})
+
+describe('Rozšířené výrazy',()=>{
+  it.each([
+    ['a = funkce(\n    12,\n    jas = 30,\n)', 'pi_value'],
+    ['a = (1,)', 'pi_tuple'],
+    ['a = (1, 2, 3)', 'pi_tuple'],
+    ['a = [1,2,  3,]', 'pi_list'],
+    ['a = {"x":1,  "y" : (2,3)}', 'pi_dict'],
+    ['a = [\n    1,\n    2,\n]\nprint(a)', 'pi_list'],
+    ['a = funkce(1, barva="red", jas=23)', 'pi_value'],
+  ])('obnoví a znovu načte %s',(code,type)=>{
+    const w=new B.Workspace() as B.WorkspaceSvg
+    const {main}=restore(w,{code})
+    expect(w.getBlocksByType(type,false).length).toBeGreaterThan(0)
+    expect(compile(w,main).code).toBe(code)
+    const layout={...B.serialization.workspaces.save(w),version:2}
+    w.clear()
+    expect(compile(w,restore(w,{code,layout}).main).code).toBe(code)
+    w.dispose()
+  })
+})
+
+it('rozliší lokální jména, parametry a global mezi funkcemi',()=>{
+  const w=new B.Workspace() as B.WorkspaceSvg
+  const code='def jedna(x):\n    a = [1]\n    return a\ndef druha(y):\n    global sdilena\n    sdilena = 1\n    a = {}\n    return a'
+  const {main,mapping}=restore(w,{code})
+  const names=symbols(w)
+  expect(names.has('a')).toBe(false)
+  expect(names.has('sdilena')).toBe(true)
+  const first=visibleNames(names,w.getBlockById(mapping[3]))
+  const second=visibleNames(names,w.getBlockById(mapping[8]))
+  expect(first.get('a')?.id).toBe('list')
+  expect(second.get('a')?.id).toBe('dict')
+  expect(first.has('x')).toBe(true)
+  expect(second.has('x')).toBe(false)
+  expect(compile(w,main).code).toBe(code)
+  w.dispose()
 })

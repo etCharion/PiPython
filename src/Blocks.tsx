@@ -7,7 +7,7 @@ import * as cs from 'blockly/msg/cs'
 import { useEffect, useRef, useState } from 'react'
 import { methods, sensors } from './sensors'
 import { defs, imports, matchLine } from './python'
-import { named, state, components, symbols, categories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
+import { named, state, components, symbols, visibleNames, categories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
 import { areaOf, compile, syncImports, join, links, captions, paint, refreshNames, restore, type Port } from './flow'
 import { setSection, removalOptions, restoreSlots, updateArguments } from './shapes'
 B.setLocale(cs as any)
@@ -364,7 +364,7 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
           return
         }
         const { hidden, auto } = filterRef.current
-        const idx = auto ? activeNames : refreshNames(w)
+        const idx = visibleNames(auto ? activeNames : refreshNames(w),current)
         const blocks = palette(g, q, idx, hidden, auto ? available : undefined)
         if (g === 'Importy knihoven') {
           for (const line of compile(w, main).pre.reverse()) {

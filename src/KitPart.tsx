@@ -4,18 +4,22 @@ import { segmentPins, shiftPins } from './kit'
 import { ledIntensity } from './wiring'
 
 const strokes = ['M-5 -12H5','M7 -10V-2','M7 2V10','M5 12H-5','M-7 10V2','M-7 -2V-10','M-5 0H5','M13 11v1']
-export function KitPart({p,gpio,pin,valid,out}:{p:Part,gpio:number[],pin:number,valid:boolean,out:any}){
+export function KitPart({p,gpio,pin,valid,out,reverse}:{reverse:number,p:Part,gpio:number[],pin:number,valid:boolean,out:any}){
   const shift=p.type==='shift', seven=p.type==='seven', lcd=p.type==='lcd', bar=p.type==='bar'
   const width=bar?148:shift?118:seven?50:lcd?116:84
   const screen=valid?out['lcd:'+gpio[2]+':'+gpio[3]]:undefined
   const bits=valid?(shift?out['shift:'+shiftPins.map(i=>gpio[i]).join(':')]?.bits??0:
     (seven?segmentPins:gpio.slice(0,10).map((_,i)=>i)).reduce((acc,i,b)=>acc+(ledIntensity(out[gpio[i]],false)>0?1<<b:0),0)):0
-  const level=valid?ledIntensity(out[pin],false):0
+  const signal=valid?out[pin]:undefined
+  const level=p.type==='servo' ? signal?.hz===50&&signal.duty?Math.max(0,Math.min(180,(signal.duty-3277)/18.2)):90
+    : p.type==='stepper'?signal?.steps??0
+    : ledIntensity(signal,false)-(valid&&reverse>=0?ledIntensity(out[reverse],false):0)
+  const data=valid&&p.type==='oled'?out['oled:'+gpio[2]+':'+gpio[3]]:signal
   if(!bar&&!shift&&!seven&&!lcd){
     const size=['diode','flyback'].includes(p.type)?44:p.type==='cap'?47:72
-    return <g data-part-body="" data-active={level>0}>
+    return <g data-part-body="" data-active={level!==0}>
       <svg x={-size/2} y={-size/3} width={size} height={size*2/3}>
-        <PartArt type={p.type} value={p.value} level={level}/>
+        <PartArt type={p.type} value={p.value} level={level} data={data} axis={p.readings?.y}/>
       </svg>
       {!valid&&<circle cx={size*.34} cy={-size*.21} r="4" fill="#ef922c" stroke="white"/>}
     </g>

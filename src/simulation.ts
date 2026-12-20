@@ -4,7 +4,7 @@ import { sensors } from './sensors'
 export const modes = {fixed:'Stálá hodnota',gradual:'Postupné změny',random:'Zcela náhodné změny'}
 export type Mode = keyof typeof modes
 export function adjustable(type:string) {
-  return !!sensors[type] || ['pot','ldr','light','sound','button','pir','climate','ranger'].includes(type)
+  return !!sensors[type] || ['stick','keypad','pot','ldr','light','sound','button','pir','climate','ranger'].includes(type)
 }
 export type Readings = Pick<Part,'value'|'humidity'|'readings'>
 export type Live = Record<string,Readings>
@@ -27,6 +27,11 @@ export function tick(c:Circuit, live:Live, random=Math.random):Live {
         else if(p.type==='sht31') result.humidity=sample(old.humidity??initial,min,max,step)
         else (result.readings??={})[method]=sample(old.readings?.[method]??initial,min,max,step)
       })
+    } else if(p.type==='stick'){
+      result.value=sample(old.value,0,100)
+      result.readings={y:sample(old.readings?.y??50,0,100),pressed:sample(old.readings?.pressed??0,0,1)}
+    } else if(p.type==='keypad'){
+      result.value=sample(old.value,0,16)
     } else if(p.type==='climate') {
       result.value=sample(old.value,0,50)
       result.humidity=sample(old.humidity??55,0,100)

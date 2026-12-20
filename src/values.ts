@@ -1,8 +1,9 @@
+import {driven} from './extensions'
 import { kit, kitModules } from './kit'
 import * as B from 'blockly/core'
 import { methods, sensors, sensorGroup, hex, controller, gpioPins } from './sensors'
 import { parser } from '@lezer/python'
-import { imports, forPalette, defs, eventsGroup, groups, render } from './python'
+import { inspect, imports, forPalette, defs, eventsGroup, groups, render } from './python'
 
 import { applyContents, tryShape, setupMain, conditionShape, collectionShape, collectionCode, testCode, iteratorFields, iteratorShape, rangeShape } from './shapes'
 
@@ -15,7 +16,7 @@ export const components: Record<string, string> = {
 export const categories = [
   ['Importy knihoven', '#52647a'], ['Připojení komponent', groups.Komponenty],
   ['Kontejnery', groups.Proměnné], ['Moje názvy', groups['Moje názvy']],
-  ['Ovládání komponent', groups.Ovládání], [components.led, '#087759'], [components.pwm, '#8a4c99'], ['Displej', groups.Displej], ...[kit.bar, kit.shift, kit.seven, kit.lcd].map(name=>[name,'#267894']), ['Wi-Fi', groups['Wi-Fi']],
+  ['Ovládání komponent', groups.Ovládání], [components.led, '#087759'], [components.pwm, '#8a4c99'], ['Displej', groups.Displej], ...[kit.bar, kit.shift, kit.seven, kit.lcd,...driven.map(([,d])=>d.title)].map(name=>[name,'#267894']), ['Wi-Fi', groups['Wi-Fi']],
   ['Čtení komponent', '#1165ab'], [components.button, '#1165ab'], [components.adc, '#087c81'],
   [kit.ranger,'#1165ab'], [kit.climate,'#1165ab'], [components.i2c, '#455d87'], ...Object.values(sensors).map(s => [s.model, s.color]), ['Čas', groups.Čas], [eventsGroup, groups[eventsGroup]], ['Smyčky', groups.Smyčky],
   ['Podmínky', groups.Podmínky], ['Matematika', groups.Matematika], ['Další Python', groups.Python],
@@ -30,7 +31,7 @@ function category(id: string) {
 }
 
 export const named = [
-  ...Object.keys(kit), 'celsius','relative','readCm',
+  ...Object.keys(kit), 'keyRead', 'celsius','relative','readCm',
   'task', 'asyncLight', 'asyncClimate',
   'wifi_station', 'i2c', 'device', ...Object.keys(sensors).map(id => 'direct_' + id), ...Object.keys(sensors), ...Object.keys(methods).map(x => 'sense_' + x),
   'led',
@@ -71,6 +72,7 @@ const targets: Record<string, [number, string]> = {
   percent: [0, 'pwm'],
 }
 Object.assign(targets, {
+  turnSteps:[0,'stepper'],pixelRGB:[0,'strip'],keyRead:[1,'keypad'],oled:[1,'i2c'],drawText:[0,'oled'],drawPoint:[0,'oled'],eraseOLED:[0,'oled'],servoAngle:[0,'pwm'],
   level:[0,'bar'], bars:[0,'bar'], digit:[0,'seven'], segments:[0,'seven'], sendByte:[0,'shift'],
   lcd:[1,'i2c'], lcdLine:[0,'lcd'], backlight:[0,'lcd'], sampleDHT:[0,'climate'],
   celsius:[1,'climate'], relative:[1,'climate'], readCm:[1,'ranger'],
@@ -144,7 +146,7 @@ export type SymbolInfo = { pressed?: string; name: string; id: string; args: str
 export type Index = Map<string, SymbolInfo>
 const indices = new WeakMap<B.Workspace, Index>()
 function indexOf(b: B.Block): Index {
-  return indices.get((b.workspace as B.WorkspaceSvg).targetWorkspace || b.workspace) || new Map()
+  return visibleNames(indices.get((b.workspace as B.WorkspaceSvg).targetWorkspace || b.workspace) || new Map(),b)
 }
 export const kind = (b: B.Block) => b.type.slice(3)
 export function componentType(b: B.Block) {
@@ -153,8 +155,39 @@ export function componentType(b: B.Block) {
   if (id === 'device') return Object.keys(sensors).find(key => sensors[key].model === b.getFieldValue('f1')) || 'bh1750'
   return id.replace(/^direct_/, '')
 }
+const localNames=new WeakMap<Index,Map<B.Block,Index>>()
+function enclosing(b:B.Block){
+  for(let parent=b.getSurroundParent();parent;parent=parent.getSurroundParent())
+    if(['def','task'].includes(kind(parent)))return parent
+}
+export function visibleNames(index:Index,b?:B.Block|null):Index{
+  if(!b)return index
+  const scopes=localNames.get(index)
+  const chain:Index[]=[]
+  for(let scope=enclosing(b);scope;scope=enclosing(scope)){
+    const names=scopes?.get(scope)
+    if(names)chain.unshift(names)
+  }
+  if(!chain.length)return index
+  const result=new Map(index)
+  for(const scope of chain)for(const [name,item] of scope)result.set(name,item)
+  return result
+}
 export function symbols(w: B.Workspace, active?: Set<string>) {
-  const idx: Index = new Map()
+  const outer:Index=new Map()
+  const scopes=new Map<B.Block,Index>()
+  localNames.set(outer,scopes)
+  const scopeFor=(owner:B.Block)=>{
+    if(!scopes.has(owner))scopes.set(owner,new Map())
+    return scopes.get(owner)!
+  }
+  const globals=new Map<B.Block,Set<string>>()
+  for(const block of w.getBlocksByType('pi_global',false)){
+    const owner=enclosing(block)
+    if(!owner||active&&!active.has(block.id))continue
+    if(!globals.has(owner))globals.set(owner,new Set())
+    for(const n of String(block.getFieldValue('f0')).split(','))globals.get(owner)!.add(n.trim())
+  }
   for (const b of w.getAllBlocks(false)) {
     const id = componentType(b)
     if (active && !active.has(b.id)) continue
@@ -172,6 +205,10 @@ export function symbols(w: B.Workspace, active?: Set<string>) {
               .map((s) => s.trim().split('=')[0])
               .filter(Boolean)
           : []
+      const owner=enclosing(b)
+      const idx=owner&&!globals.get(owner)?.has(name)?scopeFor(owner):outer
+      for(const param of args)if(isName(param)&&!scopeFor(b).has(param))
+        scopeFor(b).set(param,{id:'set',name:param,args:[],label:'parametr '+name,color:groups.Proměnné})
       if (!idx.has(name) || labels[id])
         idx.set(name, {
           id,
@@ -183,8 +220,8 @@ export function symbols(w: B.Workspace, active?: Set<string>) {
         })
     }
   }
-  if (!active) indices.set(w, idx)
-  return idx
+  if (!active) indices.set(w, outer)
+  return outer
 }
 function matchingNames(idx: Index, type: string) {
   return [...idx.values()].filter(x => x.id === (type === 'buttonInput' ? 'button' : type)).map(x => x.name)
@@ -437,7 +474,7 @@ function oneArgBlock(name: string, arg: string, depth = 0) {
   return value({ op: 'builtin', name, args: [label], check, color: groups[singleArg[name].group] || groups.Python }, [arg], depth)
 }
 const allTypes = ['Number', 'Boolean', 'String', 'List', 'Object']
-type Shape = { op: string; name: string; args: string[]; color?: string; output?: boolean; check?: string }
+type Shape = { gaps?:string[], keywords?:string[], op: string; name: string; args: string[]; color?: string; output?: boolean; check?: string }
 const methodTarget = (name: string) => methods[name]?.type || (name === 'value' ? 'button' : name === 'read_u16' ? 'adc' : 'wifi_station')
 function defineValue(b: B.Block, s: Shape) {
   const { op, name, args, output = true } = s
@@ -647,10 +684,10 @@ export function initBlocks() {
           if (this.getInput('f0')) this.removeInput('f0')
           collectionShape(this, s as Shape)
         }
-        if (s.op === 'collection' && ['list', 'dict'].includes(id)) {
+        if (s.op === 'collection' && ['list', 'dict','tuple'].includes(id)) {
           if (!this.getInput('open')) {
             for (const input of this.inputList.slice(1)) this.removeInput(input.name)
-            this.getInput('field0').appendField(id === 'dict' ? '= slovník' : '= seznam')
+            this.getInput('field0').appendField(id === 'dict' ? '= slovník' : id==='tuple'?'= n-tice':'= seznam')
           }
           collectionShape(this, s as Shape)
         }
@@ -678,12 +715,22 @@ export function expression(src: string, depth = 0): any {
   if (!n || n.from !== 0 || n.to !== src.length) return null
   const text = (x) => src.slice(x.from, x.to)
   if (n.name === 'Boolean') return value({ op: 'boolean', name: src, args: [], check: 'Boolean', color: groups.Podmínky })
-  if (n.name === 'ArrayExpression' || n.name === 'DictionaryExpression') {
-    const name = n.name === 'ArrayExpression' ? 'list' : 'dict'
+  if (n.name === 'ArrayExpression' || n.name === 'DictionaryExpression' || n.name==='TupleExpression'&&src.startsWith('(')) {
+    const name = n.name === 'ArrayExpression' ? 'list' : n.name==='TupleExpression'?'tuple':'dict'
     const args: string[] = []
-    for (let x = n.firstChild?.nextSibling; x?.nextSibling; x = x.nextSibling)
-      if (![',', ':'].includes(x.name)) args.push(text(x))
-    const shape = { op: 'collection', name, args: args.map(() => ''), color: colors[name] }
+    if(inspect(src).errors.length)return null
+    const gaps:string[]=[]
+    let cursor=0
+    for (let x = n.firstChild?.nextSibling; x?.nextSibling; x = x.nextSibling){
+      if ([',', ':'].includes(x.name))continue
+      if(x.type.isError||x.name==='Comment'||x.name==='VariableName'&&x.nextSibling.name==='for')return null
+      gaps.push(src.slice(cursor,x.from))
+      cursor=x.to
+      args.push(text(x))
+    }
+    gaps.push(src.slice(cursor))
+    if(name==='dict'&&args.length%2)return null
+    const shape = { op: 'collection', name, gaps, args: args.map(() => ''), color: colors[name] }
     if (collectionCode(shape, key => args[+key.slice(1)]) === src && !args.some(x => x.startsWith('*')))
       return value(shape, args, depth)
   }
@@ -696,6 +743,36 @@ export function expression(src: string, depth = 0): any {
     const method = name.match(/^(\w+)\.(\w+)$/)
     for (let x = n.lastChild?.firstChild?.nextSibling; x?.nextSibling; x = x.nextSibling)
       if (x.name !== ',') args.push(text(x))
+    if(args.includes('=')||src.includes('\n')||isName(name)&&src!==name+'('+args.join(', ')+')'){
+      if(!isName(name))return null
+      if(inspect(src).errors.length)return null
+      const keywords:string[]=[],values:string[]=[],gaps:string[]=[]
+      let cursor=name.length
+      for(let i=0;i<args.length;i++){
+        const key=args[i+1]==='='?args[i]:''
+        if(key&&!isName(key)||!key&&keywords.some(Boolean))return null
+        const start=src.indexOf(args[i],cursor)
+        const gap=src.slice(cursor,start)
+        if(start<0||!/^[(,\s]*$/.test(gap))return null
+        gaps.push(gap)
+        cursor=start
+        if(key){
+          const prefix=src.slice(start+key.length).match(/^\s*=\s*/)?.[0]
+          if(!prefix)return null
+          gaps[gaps.length-1]+=key+prefix
+          cursor+=key.length+prefix.length
+          i+=2
+        }
+        if(!args[i])return null
+        keywords.push(key)
+        if(!src.startsWith(args[i],cursor))return null
+        cursor+=args[i].length
+        values.push(args[i])
+      }
+      if(!/^[,\s]*\)$/.test(src.slice(cursor)))return null
+      gaps.push(src.slice(cursor))
+      return value({op:'call',name,args:keywords,keywords,gaps,color:colors.def},values,depth)
+    }
     if (method && !args.length && (Object.hasOwn(methods, method[2]) || ['value','read_u16','isconnected'].includes(method[2])))
       return value({
         op: 'method',
@@ -819,10 +896,11 @@ export function state(id: string, fields: string[]): {
     if (args.length > 2) inputs.f3 = argument(step, 'Number')
     return { type: 'pi_range', extraState: { op: 'range', count: args.length }, inputs, fields: { f0: name } }
   }
-  if (id === 'list' || id === 'dict') {
-    const items = expression(id === 'list' ? '[' + fields[1] + ']' : '{' + fields[1] + '}')
+  if (['list','dict','tuple','set'].includes(id)) {
+    const src=id==='set'?fields[1]:render(defs[id],fields).slice(fields[0].length+3)
+    const items = expression(src)
     if (items?.extraState.op === 'collection')
-      return { ...items, type: 'pi_' + id, fields: { f0: fields[0] } }
+      return { ...items, type: 'pi_' + items.extraState.name, fields: { f0: fields[0] } }
   }
   const inputs = {},
     plain = {}
@@ -889,7 +967,9 @@ export function codeOf(b: B.Block | null, missing?: Set<string>): string {
       const v = read('a0') + ' ' + name + ' ' + read('a1')
       return (b.getParent() as any)?.shape?.op === 'binary' ? '(' + v + ')' : v
     }
-    return name + '(' + s.args.map((_, i) => read('a' + i)).join(', ') + ')'
+    if(s.op==='call'&&s.gaps?.length===s.args.length+1)
+      return name+s.args.map((_,i)=>s.gaps![i]+read('a'+i)).join('')+s.gaps.at(-1)
+    return name + '(' + s.args.map((_, i) => (s.keywords?.[i]?s.keywords[i]+'=':'')+read('a' + i)).join(', ') + ')'
   }
   const d = defs[id === 'ms' || id === 'sec' ? b.getFieldValue('unit') : id]
   const result = render(
@@ -1086,11 +1166,11 @@ export function palette(group: string, query: string, idx: Index,
       a[1] = model.model
       a[3] = hex(model.addresses[0])
     }
-    if (['bar','seven','shift','climate','ranger'].includes(id)) a.splice(1,a.length-1,...d.defaults.slice(1))
+    if (['bar','seven','shift','climate','ranger','stepper','strip','keypad'].includes(id)) a.splice(1,a.length-1,...d.defaults.slice(1))
     if (id === 'i2c') a.splice(1, 3, '0', '4', '5')
     if (id === 'def') a[1] = ''
     if (id === 'wifi_active') a[1] = 'True'
-    if (id === 'list' || id === 'dict') {
+    if (['list','dict','tuple'].includes(id)) {
       const args = id === 'list' ? [''] : ['', '']
       push({ ...value({ op: 'collection', name: id, args }, args), type: 'pi_' + id, fields: { f0: '' } })
     } else push(state(id, a))

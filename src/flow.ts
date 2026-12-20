@@ -1,8 +1,9 @@
+import { parser } from '@lezer/python'
 import { route, rounded, type Box } from './routes'
 import { kit } from './kit'
 import * as B from 'blockly/core'
 import { defs, imports, matchLine, inspect } from './python'
-import { codeOf, componentType, kind, state, symbols, expression, importMembers, changeImportMembers } from './values'
+import { codeOf, componentType, kind, state, symbols, visibleNames, expression, importMembers, changeImportMembers } from './values'
 import { controller, hex, methods, sensors } from './sensors'
 import { sections, setupMain, testCode } from './shapes'
 export function sectionFor(id: string) {
@@ -141,8 +142,10 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
     issues: string[] = []
   const target = (b: B.Block, port: Port) => all.find((e) => e.from === b && e.port === port)?.to
   function emit(text: string, level: number, b: B.Block) {
-    lines.push('    '.repeat(level) + text)
-    ids[lines.length] = b.id
+    for(const line of ('    '.repeat(level)+text).split('\n')){
+      lines.push(line)
+      ids[lines.length]=b.id
+    }
   }
   const tasks = new Set<string>()
   const buttons = new Map<string,string>()
@@ -303,6 +306,10 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
     }
     if ((k === 'rangeStep' || (k === 'range' && b.getInput('f3'))) && Number(input(3)) === 0)
       issues.push('Krok rozsahu nesmí být nula.')
+    if(k==='servoAngle'&&(Number(input(1))<0||Number(input(1))>180))issues.push('Úhel modelu serva je od 0 do 180°.')
+    if(k==='turnSteps'&&Number(input(2))<2)issues.push('Mezi půlkroky nech alespoň 2 ms.')
+    if(k==='pixelRGB'&&[1,2,3,4].some(i=>Number(input(i))<0||Number(input(i))>(i===1?7:255)))
+      issues.push('Číslo LED je 0 až 7 a barevné složky jsou 0 až 255.')
     if (k === 'percent' && (Number(input(1)) < 0 || Number(input(1)) > 100))
       issues.push('Střída v procentech musí být od 0 do 100.')
     if (k === 'rand' && Number(input(1)) > Number(input(2)))
@@ -420,7 +427,26 @@ export function restore(w: B.WorkspaceSvg, project: any) {
   const stack: { indent: number; last: B.BlockSvg }[] = []
   const { starts } = inspect(project.code)
   const funcs = new Set([...String(project.code).matchAll(/^\s*def\s+(\w+)/gm)].map((m) => m[1]))
-  project.code.split('\n').forEach((s: string, i: number) => {
+  const source:string[]=project.code.split('\n')
+  // Only fold complete assignments whose separators can be preserved in the block.
+  const multiline=new Map<number,{entry:any,last:number}>()
+  parser.parse(project.code).iterate({enter(node){
+    if(node.name!=='AssignStatement')return
+    const text=project.code.slice(node.from,node.to)
+    if(!text.includes('\n')||inspect(text).errors.length)return
+    const match=text.match(/^(\w+) = ([\s\S]+)$/)
+    if(!match)return
+    const start=project.code.slice(0,node.from).split('\n').length-1
+    const last=start+text.split('\n').length-1
+    if(source.slice(start,last+1).join('\n').trim()!==text)return
+    const entry=state('set',match.slice(1))
+    const nested=(entry.inputs as any)?.f1?.block?.extraState
+    if(['pi_list','pi_dict','pi_tuple'].includes(entry.type)||nested?.op==='call'&&nested.gaps)multiline.set(start,{entry,last})
+  }})
+  let consumed=-1
+  source.forEach((s: string, i: number) => {
+    if(i<=consumed)return
+    const multi=multiline.get(i)
     if (!s.trim()) return
     const leading = s.match(/^\s*/)![0].replace(/\t/g, '    ').length
     while (stack.length && leading < indent) {
@@ -442,7 +468,7 @@ export function restore(w: B.WorkspaceSvg, project: any) {
     const supported =
       (starts.has(i + 1) || /^(else:|elif |except|finally:|#)/.test(text)) &&
       (!defs[id].body || text.endsWith(':'))
-    let entry: any = supported ? state(id, fields) : state('raw', [text])
+    let entry: any = multi?.entry ?? (supported ? state(id, fields) : state('raw', [text]))
     if (id === 'raw' && funcs.has(text.split('(')[0])) {
       const call = expression(text)
       if (call?.extraState.op === 'call') {
@@ -461,7 +487,8 @@ export function restore(w: B.WorkspaceSvg, project: any) {
       prev.nextConnection!.connect(b.previousConnection!)
     }
     bodyInput = 'body'
-    mapping[i + 1] = b.id
+    consumed=multi&&entry===multi.entry?multi.last:i
+    for(let n=i;n<=consumed;n++)mapping[n+1]=b.id
     prev = b
   })
   splitMain(main)
@@ -684,7 +711,7 @@ export function refreshNames(w: B.WorkspaceSvg) {
   const idx = symbols(w)
   for (const b of w.getBlocksByType('pi_value', false)) {
     const shape = (b as any).shape
-    const item = idx.get(b.getFieldValue('name'))
+    const item = visibleNames(idx,b).get(b.getFieldValue('name'))
     if (shape?.op === 'symbol' && item && b.getColour().toLowerCase() !== item.color.toLowerCase())
       b.setColour(item.color)
   }

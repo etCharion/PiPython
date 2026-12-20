@@ -197,7 +197,7 @@ function App() {
       if (kind === 'trace') traceSet(prev => recordTrace(prev,data))
       if (kind === 'out')
         outputs(prev => {
-          const pin = {...prev[data.pin]}
+          const pin = data.type==='erase'?{}:{...prev[data.pin]}
           if (data.type === 'led') delete pin.duty
           if (data.type === 'duty') delete pin.led
           return {...prev,[data.pin]:{...pin,[data.type]:data.value}}

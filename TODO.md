@@ -1,5 +1,19 @@
 # Projektový seznam úkolů
 
+## Rozšíření výuky • lokálně ověřeno 20. 12. 2026
+
+Knihovna má 33 ukázek. Devět nových dílů najdeš v [přehledu](src/extensions.ts). [Registr](src/registry.ts) sjednocuje katalog a návody. Návod obsahuje výběr ze 40 fyzických vývodů a přepočet rezistoru pro LED. [Příručka](README.md) popisuje ovládání, modely a omezení.
+
+Převod zachová oddělovače v kolekcích a umí rozložit n-tice, pojmenované argumenty a vybraná víceřádková přiřazení. Nabídka jmen rozlišuje parametry a lokální názvy přímo v tělech funkcí včetně global. Pro neznámou syntaxi zůstává textová záloha.
+
+Na Windows s Node.js 24.14.0 prošly npm ci, 182 testů, produkční sestavení, smoke.mjs a journey.mjs v Google Chrome včetně rozlišení 1024 × 720, režimu Vedle sebe, skrytého zapojení, terminálu a simulovaného gesta touchpadu. Ověřeno otevření všech 33 ukázek, změna otáček a směru motoru, pohyb serva i krokového motoru, mapa pinů, výpočet rezistoru, offline provoz a obnova bloků. Vite upozorňuje na velikost balíčku. Nové periferie byly ověřeny v simulaci, fyzické zkoušky P1 jsou odložené. Změny zatím nejsou na Pages. Příště navázat P2.1 a ověřit zachování rozložení při změně Pythonu.
+
+## Aktuální plán po kontrole historie 20. 12. 2026
+
+P1 je na přání uživatele odložena. Základní funkčnost fyzického Pica uživatel ověřil. Starší poznámky o dalších zkouškách zůstávají záznamem stavu při vydání.
+
+V plánu z [f78e89d](https://github.com/etCharion/PiPython/commit/f78e89d) byly po RGB LED uvedeny LED sloupec, 74HC595, sedmisegment, servo a řízení motoru. První tři mají v katalogu vlastní díl a ukázky Hladina, Binární čítač a Odpočet. Po čerpadle přibyly samostatný motor a servo v P3.4 a P3.5. Další základní součástky původní zápis nejmenoval.
+
 ## Lišta zapojení • nasazeno a ověřeno
 
 Ovladače jsou v jedné řadě v pořadí Součástka, Vodič, barvy, mazání a měřítko. V úzkém panelu se paleta otevře z tlačítka s aktuální barvou. Vodič má stejný vzhled jako Součástka a v aktivním režimu jemný krémový podtón. Schéma je vpravo v řádku s nadpisem Součástky.
@@ -242,7 +256,10 @@ Další krok po vydání je školní ověření P1. Spustit na Pico W a WH se sa
 | Matematika | Vedle výběru ze seznamu a možností také randint jako hodnota, desetinný rozsah a kontrola prázdného výběru. | Stejná dolní a horní mez, jednoprvkový seznam. |
 | Další Python a Wi-Fi | Výpis s více vstupy a oddělovačem, příklad časového limitu, volitelné oddělení hesla do wifi_config.py. | Výpadek sítě, odpojení, export bez tajných údajů. |
 
-## 1. Ověření ve škole
+## 1. Ověření ve škole • zbývající zkoušky odloženy
+
+- [x] **Základní funkčnost fyzického Pica.** Potvrdil uživatel. Varianta desky, operační systém a rozsah zkoušky nebyly uvedeny.
+- [ ] **Školní účty.** Ověřit přihlášení, obnovu projektu na jiném zařízení a sdílení s druhým účtem.
 
 - [ ] **P1.1 • Skutečné Pico W a WH.** V desktopovém Chrome na školním Chromebooku ověř USB oprávnění, datový kabel a obsazený port. Na záložní desce projdi instalaci UF2, načtení verze, kompilaci a zastavení smyčky. Obnov soubor z Pico, porovnej ho s originálem, ověř nahrazení existujícího main.py a restart. Před přepisem zálohuj práci. Výchozí místa jsou src/device.ts a dialog Pico W v src/main.tsx.
 - [ ] **P1.2 • Periferie.** Ověř v hodině tlačítko s PULL_UP, GP0–GP5 pro kostku, oba analogové vstupy thereminu a zvuk na GP15. Vyzkoušej instalaci TM1637 a opakovaný import po restartu. Porovnej hodnoty a časování s ukázkami v src/model.ts. Nespoléhej na simulaci jako kontrolu elektrické bezpečnosti.
@@ -251,15 +268,19 @@ Další krok po vydání je školní ověření P1. Spustit na Pico W a WH se sa
 ## 2. Bloky a výukové prostředí
 
 - [ ] **P2.1 • Zachování prostorového uspořádání.** Dnes se před úpravou Pythonu u rozpojených skupin vyžádá potvrzení nového rozložení. Zachovej odložené bloky, odkazy a pozice při lokální editaci kódu. Testuj návrat do bloků, zrušení převodu a neplatnou syntaxi. Viz src/flow.ts, src/Blocks.tsx a src/main.tsx.
-- [ ] **P2.2 • Rozšíření parseru.** Rozšiř převod seznamů a slovníků i na nestandardní mezery, doplň editaci n-tic, pojmenované argumenty, víceřádkové výrazy a úplné rozlišení lokálních proměnných. V případě změny počtu parametrů funkce nabídni připojení starých argumentů bez ztráty bloků. Testy doplň do src/flow.test.ts.
+- [ ] **P2.2 • Další převody.** Ověřit složité víceřádkové výrazy s komentáři, místní názvy při propojení funkcí šipkami a změnu signatury s ruční volbou přiřazení argumentů.
 - [ ] **P2.3 • Lepší navigace.** Ověř kreslení šipek u hustých programů, více větví nad sebou a přetahování na malém displeji. Přidej ovládání spojování klávesnicí. Další podněty ber z P1.3.
-- [ ] **P2.4 • Nápověda pro elektroniku.** Interaktivní mapa pinů, výpočet rezistoru, barevné proužky a podrobnější vysvětlení chyb. Při každém příkladu ukaž legendu povinného a volitelného zápisu.
+- [ ] **P2.4 • Elektronika.** Mapa a kalkulačka jsou hotové. Zbývá rozšířit vysvětlení diagnostiky a legendu povinného a volitelného zápisu ve všech příkladech.
 
 ## 3. Simulace a další hardware
 
 - [ ] **P3.1 • Zapojení.** Přetažení po poli je hotové. Rozšiř model přímých spojů a jednoduchých děličů o složitější sítě a vložitelné Pico. Nepředstírej validaci neznámých obvodů. Viz src/model.ts a src/Board.tsx.
-- [ ] **P3.2 • Registr nových součástek.** Sjednoť popis pinů, kompatibilní bloky, kód, nápovědu, verzi knihovny a simulaci. Ověř na jedné nové periferii, např. servu. Vlastní moduly nesmějí samy spouštět cizí skripty při otevření projektu.
+- [x] **P3.2 • Společný registr.** Katalog a návod sdílejí údaje o vývodech, importech, ovladači, zapojení a kategorii. Nové ovladače jsou v pie_kit.py. Při dalším rozšiřování lze doplnit verzování ovladačů. Vlastní moduly nesmějí samy spouštět cizí skripty při otevření projektu.
 - [ ] **P3.3 • Kompatibilita.** Prozkoumej náhradní režim simulace bez JSPI. Udržuj možnost editace a exportu v Safari i bez Web Serial.
+- [x] **P3.4 • Samostatný stejnosměrný motor.** LR7843 a PWM, změna směru přes DRV8833, zachování čerpadla.
+- [x] **P3.5 • Polohové servo.** SG90 s blokem úhlu a simulací polohy ramene.
+
+- [x] **P3.6 • Další díly.** H-můstek, 28BYJ-48 s ULN2003, NPN, joystick, WS2812B, klávesnice 4×4 a OLED SSD1306.
 
 ## 4. Až po stabilizaci školní verze
 

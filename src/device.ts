@@ -1,3 +1,4 @@
+import {kitModules} from './kit'
 const sleep=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms))
 const enc=new TextEncoder()
 export function pack(bytes:Uint8Array){
@@ -125,7 +126,10 @@ export class Pico{
  }
  async dependencies(code:string){
  if(/^\s*(from pie_kit |import pie_kit\b)/m.test(code))
- await this.library('pie_kit.py','from pie_kit import LedBar, SevenSegment, Shift595, GroveRange, GroveDHT, GroveLCD')
+ {
+   const required=kitModules.filter(name=>code.includes(name))
+   await this.library('pie_kit.py','from pie_kit import '+(required.length?required:kitModules).join(', '))
+ }
  if(/^\s*(from pie_i2c |import pie_i2c\b)/m.test(code)){
  const methods=/\.(measure|lux)_async\(/.test(code)?'; SHT31.measure_async; BH1750.lux_async':''
  const extra = ['BME280','LIS3DH','VL53L0X'].filter(name => code.includes(name))

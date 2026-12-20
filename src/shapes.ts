@@ -126,7 +126,7 @@ export function updateArguments(b: B.Block, args: string[]) {
     used.add(i)
     positions[i] = i
   }
-  shrink(b, { ...shape, args }, key => {
+  shrink(b, { ...shape, args, keywords:undefined, gaps:undefined }, key => {
     if (!/^a\d+$/.test(key)) return key
     const pos = positions[Number(key.slice(1))]
     return pos >= 0 ? 'a' + pos : null
@@ -348,12 +348,12 @@ export function collectionShape(b: B.Block, s: {name: string, args: string[]}) {
   const dict = s.name === 'dict'
   const print = s.name === 'print'
   if (!b.getInput('open')) {
-    b.appendDummyInput('open').appendField(print ? 'vypiš' : dict ? '{' : '[')
+    b.appendDummyInput('open').appendField(print ? 'vypiš' : dict ? '{' : s.name==='tuple'?'(':'[')
     b.appendDummyInput('close').appendField(button(b, '+', dict ? 'Přidat dvojici' : 'Přidat prvek', () => {
       const current = (b as any).shape
       mutate(b, { ...current, args: [...current.args, ...(dict ? ['', ''] : [''])] })
     }))
-    if (!print) b.getInput('close')!.appendField(dict ? '}' : ']')
+    if (!print) b.getInput('close')!.appendField(dict ? '}' : s.name==='tuple'?')':']')
   }
   if (print) {
     if (s.args.length > 1) {
@@ -374,7 +374,7 @@ export function collectionShape(b: B.Block, s: {name: string, args: string[]}) {
   })
   ;(b as any).shape = s
 }
-export function collectionCode(s: {name: string, args: string[], explicitSep?: boolean}, read: (k: string) => string) {
+export function collectionCode(s: {name: string, args: string[], explicitSep?: boolean, gaps?:string[]}, read: (k: string) => string) {
   const dict = s.name === 'dict'
   if (s.name === 'print') {
     const args = s.args.map((_, i) => read('a' + i))
@@ -384,6 +384,9 @@ export function collectionCode(s: {name: string, args: string[], explicitSep?: b
     }
     return 'print(' + args.join(', ') + ')'
   }
+  if(s.gaps?.length===s.args.length+1 && s.gaps.every(g=>/^[\s,:{}[\]()]*$/.test(g)))
+    return s.args.map((_,i)=>s.gaps![i]+read('a'+i)).join('')+s.gaps.at(-1)
+  if(s.name==='tuple')return '('+s.args.map((_,i)=>read('a'+i)).join(', ')+(s.args.length===1?',':'')+')'
   return (dict ? '{' : '[') + s.args.map((_, i) =>
     (i === 0 ? '' : dict && i % 2 ? ': ' : ', ') + read('a' + i)).join('') + (dict ? '}' : ']')
 }

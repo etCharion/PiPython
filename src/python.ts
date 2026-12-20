@@ -125,6 +125,17 @@ add('bars','Displej','@ vzor deseti bitů @','@.bars(@)',['sloupec','341'],'Bit 
 add('digit','Displej','@ číslice @','@.digit(@)',['cislice','7'],'Zobraz číslici od 0 do 9.')
 add('segments','Displej','@ maska a–g a tečky @','@.segments(@)',['cislice','63'],'Bity 0 až 6 zapínají segmenty a až g, bit 7 tečku. Číslo 63 vytvoří nulu.')
 add('sendByte','Displej','@ zapiš osm bitů @','@.write_byte(@)',['registr','85'],'0 až 255. Nejprve odešli nejvyšší bit, potom přenes všech osm bitů na výstupy. QA má váhu 1.')
+add('stepper','Komponenty','@ = 28BYJ-48 GPIO @','@ = Stepper(@)',['krok','[2, 3, 4, 5]'],guides.stepper)
+add('turnSteps','Ovládání','@ půlkroky @ prodleva ms @','@.move_steps(@, @)',['krok','512','3'],guides.stepper)
+add('strip','Komponenty','@ = WS2812B GP @','@ = Strip8(@)',['pasek','2'],guides.strip)
+add('pixelRGB','Ovládání','@ LED @ R @ G @ B @','@.paint(@, @, @, @)',['pasek','0','30','0','10'],guides.strip)
+add('keypad','Komponenty','@ = klávesnice GPIO @','@ = Keypad4(@)',['matice','[2, 3, 4, 5, 6, 7, 8, 9]'],guides.keypad)
+add('keyRead','Ovládání','@ = klávesa z @','@ = @.read_key()',['znak','matice'],guides.keypad)
+add('oled','Komponenty','@ = OLED na @','@ = Oled128(@)',['obraz','sbernice'],guides.oled)
+add('drawText','Displej','@ text @ x @ y @','@.draw_text(@, @, @)',['obraz','"Pico"','0','0'],guides.oled)
+add('drawPoint','Displej','@ bod x @ y @','@.dot(@, @)',['obraz','12','12'],guides.oled)
+add('eraseOLED','Displej','@ smaž OLED','@.erase()',['obraz'],guides.oled)
+add('servoAngle','Ovládání','@ úhel serva @ °','@.duty_u16(round(3277 + 18.2 * (@)))',['rameno','90'],guides.servo)
 add('lcdLine','Displej','@ řádek @ text @','@.line(@, @)',['panel','1','"Ahoj"'],'Řádek 1 nebo 2, nejvýše 16 znaků bez diakritiky.')
 add('backlight','Displej','@ podsvícení R @ G @ B @','@.backlight(@, @, @)',['panel','30','200','150'],'Každá složka od 0 do 255.')
 add('sampleDHT','Ovládání','@ změř teplotu a vlhkost','@.sample()',['klima'],guides.climate)
@@ -391,7 +402,7 @@ export function matchLine(text: string) {
   for (const [id, d] of Object.entries(defs)) {
     if (id === 'device' || id.startsWith('direct_') || id === 'raw' || id === 'call' || id === 'dict' || id === 'wifi_connect') continue
     // Rozdělení podle samotné čárky by poškodilo vnořená volání a text.
-    if (['lcdLine','backlight','shift','climate','tm_pair', 'tm_scrollDelay', 'tm_segments', 'rangeStep'].includes(id)) {
+    if (['drawText','drawPoint','turnSteps','pixelRGB','lcdLine','backlight','shift','climate','tm_pair', 'tm_scrollDelay', 'tm_segments', 'rangeStep'].includes(id)) {
       const match = text.match(d.regex)
       if (!match || match.slice(2).some(x => inspect('v = ' + x).errors.length)) continue
     }

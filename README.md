@@ -31,6 +31,26 @@ V seznamu **Součástky** vyber pro každý vstup stálou hodnotu, postupné zm�
 
 Okrové dlaždice v knihovně označují ukázky se štítkem obtížnosti. Název a barvu měníš v nabídce **Upravit otevřený projekt** nebo tužkou na kartě. Štítky popisují téma a obtížnost. Filtr součástek vychází z osazení uložených projektů i ukázek.
 
+## Pohyb, ovládání a displeje
+
+V knihovně ukázek otevři projekt a spusť simulaci. V katalogu otevři pravým tlačítkem na dílu návod. Na osazeném dílu vyber **Jak zapojit součástku**. V návodu rozbal **Mapa vývodů Pico W / WH** a klikni na fyzické číslo. Pro jednu LED na 3,3 V rozbal **Rezistor pro LED a barevné proužky**. Zadej úbytek napětí na LED a proud v mA. Kalkulačka ukazuje výpočet a hodnotu z řady E12 s rezervou pro toleranci ±5 %.
+
+| Ukázka | Co vyzkoušet |
+| --- | --- |
+| DC motor · Rozběh | Sleduj značku na rotoru při změnách střídy PWM. Změň posloupnost hodnot. |
+| Servo · Závora | Ponech 50 Hz a změň seznam úhlů. Sleduj polohu ramene. |
+| H-můstek · Změna směru | Porovnej směr před zastavením a po něm. Záporné procento značí opačný směr. |
+| Krokový motor · Čtvrt otáčky | Změň znaménko počtu půlkroků nebo prodlevu mezi nimi. |
+| Tranzistor · Spínač LED | Sleduj, jak výstup na bázi řídí LED v kolektorovém obvodu. |
+| Joystick · Souřadnice | V zapojení klikni na páčku. Posuň osy X a Y a zaškrtni stisk. Sleduj tři hodnoty v terminálu. |
+| WS2812B · Běžící světlo | Uprav barvu a dobu čekání. Pásek má osm LED číslovaných od nuly. |
+| Klávesnice · Znak | Kliknutím vyber jednu klávesu. Dalším kliknutím ji uvolni. |
+| OLED · První kresba | Změň text a polohu bodů. Počátek souřadnic je vlevo nahoře. |
+
+Pro krokový motor, pásek, maticovou klávesnici a OLED používají ukázky aktuální [pie_kit.py](public/pie_kit.py). Starší soubor na desce před výměnou zálohuj. Pásek využívá modul neopixel a OLED modul framebuf ve firmwaru. Modely předpokládají 5V 28BYJ-48 s ULN2003, kanál A modulu DRV8833, SSD1306 128 × 64 na 0x3C a pásek s převodníkem úrovní. U serva ukázka mapuje 0 až 180° na 1 až 2 ms. Skutečné meze závisejí na servu.
+
+Animace ukazuje povely programu. Simulace nepočítá zatížení, moment, prokluz, skutečné otáčky ani mezní proud. Před fyzickou zkouškou ověř konkrétní modul, zdroj, ochrany a zapojení podle dokumentace. Výkonové spoje motorů veď mimo nepájivé pole a Pico. Viz [DRV8833](https://www.pololu.com/file/0J534/drv8833.pdf#page=9), [NeoPixel](https://learn.adafruit.com/adafruit-neopixel-uberguide/best-practices) a [MicroPython pro RP2](https://docs.micropython.org/en/latest/rp2/quickref.html).
+
 ## Stmívač a zapojení
 
 V nabídce projektů otevři **Stmívač · Potenciometr a LED**. Spusť simulaci a posuň potenciometr od nuly do poloviny. Vedle LED uvidíš přibližně 50 %. Zkus předpovědět, co se stane, když místo měření pošleš na výstup jeho rozdíl od 65535.
@@ -54,6 +74,8 @@ U podmínek uvidíš poslední výsledek **Ano** nebo **Ne**. U přiřazení je 
 Krokování je pomůcka simulátoru. Při jednotlivých krocích přeskočí čekání a při pomalém běhu mění časování. U souběžných úloh se může jako další zvýraznit příkaz jiné úlohy. Změna programu zastaví původní běh. Do souboru .py ani na Pico se sledování nepřidává.
 
 ## Jak skládat bloky
+
+Seznamy, slovníky a n-tice mají samostatné vstupy pro jednotlivé prvky. Převod zachová mezery a koncové čárky podporovaných kolekcí. Jednoduchá přiřazení jako `barvy = [1,2, 3]` nebo `vysledek = prevod(20, minimum=5)` mohou mít hodnoty rozložené na více řádcích. Při výběru bloku uvnitř funkce se v nabídce jmen zohlední parametry, místní názvy a deklarace global. U složitějšího ručního kódu si před převodem ulož originál.
 
 - Dole v nabídce bloků otevři **trychtýřem** výběr viditelných komponent. **Oko** automaticky skryje bloky, kterým v programu chybí importy nebo potřebné pojmenované objekty. Počítají se i automatické importy. Dalším kliknutím omezení vypneš. Oba filtry platí i při hledání a nemění program ani zapojení.
 - Příkazy najdeš také pod názvem komponenty. Fotorezistor a potenciometr sdílejí **ADC · analog**, stmívání LED i zvuk bzučáku používají **PWM · pulzní řízení**. Na nákresu Pico poznáš zemní piny GND a AGND podle čtvercového rámečku.

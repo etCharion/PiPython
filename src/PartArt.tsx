@@ -1,3 +1,4 @@
+import { keys } from './extensions'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 
 const metal = '#afb9c2'
@@ -109,15 +110,16 @@ function Rotor({x, y, speed, children}: {x: number, y: number, speed: number, ch
       animation.pause()
     } else {
       // Changing the playback rate preserves the current angle.
+      if(speed<0 && Number(animation.currentTime)<65000000)animation.currentTime=Number(animation.currentTime)+65000000
       animation.updatePlaybackRate(speed)
       animation.play()
     }
   }, [speed])
 
-  return <g ref={group} data-rotor={speed>0} style={{transformOrigin: `${x}px ${y}px`}}>{children}</g>
+  return <g ref={group} data-rotor={speed!==0} style={{transformOrigin: `${x}px ${y}px`}}>{children}</g>
 }
 
-function Artwork({type, value, level}: {type: string, value: number, level: number}) {
+function Artwork({type, value, level, data, axis=50}: {type: string, value: number, level: number, data?:Record<string,any>,axis?:number}) {
   const on = level > 0
   switch (type) {
     case 'led': case 'rgb': return <Led rgb={type === 'rgb'} on={on}/>
@@ -240,6 +242,54 @@ function Artwork({type, value, level}: {type: string, value: number, level: numb
       <rect x="36" y="32" width="34" height="20" rx="2" fill="#202830"/>
       <Mark x={53} y={46} size={12}>5 V</Mark>
     </>
+    case 'motor': return <>
+      <path d="M5 26H32M5 52H32" stroke={gold} strokeWidth="6"/>
+      <rect x="17" y="12" width="70" height="54" rx="12" fill={metal} stroke={ink} strokeWidth="2"/>
+      <path d="M30 14V64M40 23V55" stroke="#647581" strokeWidth="6" strokeLinecap="round"/>
+      <circle cx="80" cy="39" r="28" fill="#687783" stroke={ink} strokeWidth="2"/>
+      <Rotor x={80} y={39} speed={level}><circle cx="80" cy="39" r="21" fill={paper}/>
+        <path d="M80 39L73 19Q86 16 93 23Z" fill="#c32c57"/><circle cx="80" cy="39" r="8" fill={gold} stroke={ink}/></Rotor>
+    </>
+    case 'servo': case 'stepper': {
+      const servo=type==='servo'
+      return <>
+        <rect x="8" y="29" width="104" height="24" rx="6" fill={servo?'#184697':metal} stroke={ink}/>
+        {[16,104].map(x=><circle key={x} cx={x} cy="41" r="4" fill={ink}/>)}
+        <rect x="23" y="12" width="74" height="58" rx={servo?5:28} fill={servo?'#2569c8':'#96a9b5'} stroke={ink} strokeWidth="2"/>
+        <circle cx="60" cy="40" r="22" fill={servo?'#164285':'#e2e8eb'} stroke={ink}/>
+        <g data-angle={level} style={{transformOrigin:'60px 40px',transform:'rotate('+(servo?level-90:level*360/4096)+'deg)',transition:servo?'transform .35s ease':'transform .03s linear'}}>
+          <path d="M51 40L55 7Q60 1 65 7L69 40Q60 57 51 40" fill={servo?paper:gold} stroke={ink}/>
+          {[11,18,25,40].map(y=><circle key={y} cx="60" cy={y} r={y===40?4:1.8} fill={ink}/>)}
+        </g>
+      </>
+    }
+    case 'bridgeDC': return <Pcb title="DRV8833" color="#56337c">
+      <path d="M26 30H94M26 42H94M26 54H94" stroke={gold} strokeWidth="7" strokeDasharray="8 4"/>
+      <rect x="40" y="23" width="40" height="38" rx="3" fill={ink}/><Mark x={60} y={46} size={13}>H</Mark></Pcb>
+    case 'npn': return <>
+      <path d="M44 38V70M60 38V70M76 38V70" stroke={metal} strokeWidth="5"/>
+      <path d="M30 45V19Q60 -3 90 19V45Z" fill={ink} stroke="#080f18" strokeWidth="2"/>
+      <Mark x={60} y={27} size={11}>NPN</Mark><Mark x={60} y={41}>C  B  E</Mark>
+    </>
+    case 'stick':return <Pcb title="X · Y" color="#354358">
+      <circle cx="60" cy="44" r="24" fill="#101620"/>
+      <g transform={'translate('+(60+(value-50)*.24)+' '+(44+(axis-50)*.22)+')'}>
+        <circle r="19" fill="#526072" stroke={ink} strokeWidth="3"/><circle r="13" fill={ink} stroke="#7b8690"/>
+        <path d="M-7 0H7M0 -7V7" stroke={paper} strokeWidth="2"/></g></Pcb>
+    case 'keypad':return <Pcb title="" color="#253656">{[...keys].map((k,i)=><g key={k} transform={'translate('+(32+i%4*19)+' '+(17+Math.floor(i/4)*15)+')'}>
+      <rect x="-8" y="-6" width="16" height="13" rx="2" fill={value===i+1?'#e79b27':i%4===3?'#a62652':'#32639d'}/><Mark x={0} y={4} size={10}>{k}</Mark></g>)}</Pcb>
+    case 'strip':return <>
+      <rect x="2" y="28" width="116" height="24" rx="3" fill={ink}/>
+      {Array.from({length:8},(_,i)=><g key={i} transform={'translate('+(11+i*14)+' 40)'}>
+        <rect x="-6" y="-6" width="12" height="12" fill={paper} rx="2"/>
+        <circle r="5" fill={data?.['rgb'+i]?'#'+data['rgb'+i].toString(16).padStart(6,'0'):'#85929d'}/></g>)}
+    </>
+    case 'oled':return <Pcb title="" color="#13588c"><rect x="23" y="11" width="74" height="56" fill={ink} rx="3"/>
+      <svg x="24" y="20" width="72" height="36" viewBox="0 0 128 64" fill="#73e8ff">
+      {data?Object.entries(data).map(([k,v])=>{
+        const [kind,x,y]=k.split(':')
+        return kind==='text'?<text key={k} x={x} y={+y+8} fontSize="11" fontFamily="monospace">{v}</text>:kind==='dot'?<rect key={k} x={x} y={y} width="1" height="1"/>:null
+      }):<Mark x={64} y={39} size={18} fill="#73e8ff">128 × 64</Mark>}</svg></Pcb>
     case 'pump': return <>
       <path d="M39 26Q25 16 11 25m28 6q-18-6-28 1" stroke="#9e4650" strokeWidth="3" fill="none"/>
       <rect x="29" y="19" width="54" height="46" rx="12" fill="#73818b" stroke="#374550" strokeWidth="2"/>
@@ -286,8 +336,8 @@ function Artwork({type, value, level}: {type: string, value: number, level: numb
   }
 }
 
-export function PartArt({type, value = 50, level = 0}: {type: string, value?: number, level?: number}) {
+export function PartArt({type, value = 50, level = type==='servo'?90:0,data,axis}: {type: string, value?: number, level?: number,data?:Record<string,any>,axis?:number}) {
   return <svg viewBox="0 0 120 78" width="100%" height="100%" aria-hidden="true" focusable="false">
-    <Artwork type={type} value={value} level={level}/>
+    <Artwork data={data} axis={axis} type={type} value={value} level={level}/>
   </svg>
 }

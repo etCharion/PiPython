@@ -3,6 +3,7 @@ import { WiringGuide } from './WiringGuide'
 import { Catalog } from './Catalog'
 import { PartArt } from './PartArt'
 import { adjustable, modes, type Mode } from './simulation'
+import {keys} from './extensions'
 import { KitPart } from './KitPart'
 import { adapters, dip, guides } from './kit'
 import { useState, useEffect, useLayoutEffect, useRef, useId, type PointerEvent } from 'react'
@@ -398,8 +399,8 @@ export function Board({
     change({...circuit,parts:parts.map(p=>adjustable(p.type)&&(!id||p.id===id)?{...p,mode}:p)})
   }
   const options=Object.entries(modes).map(([v,label])=><option key={v} value={v}>{label}</option>)
-  const controls = ({ p, pin, valid, gpio, names }: typeof analysis.links[number]) => {
-    const level = p.type === 'led' && valid ? ledIntensity(out[pin], names[0] === '3V3') : 0
+  const controls = ({ p, pin, valid, gpio, names, transistor, reverse }: typeof analysis.links[number]) => {
+    const level = p.type === 'led' && valid ? ledIntensity(out[pin], !transistor && names[0] === '3V3') : 0
     return (
     <div className={sensors[p.type] ? 'sensorPanel' : ''} key={p.id}
       onPointerEnter={() => hoverPart(p.id)} onPointerLeave={() => hoverPart('')}>
@@ -410,7 +411,7 @@ export function Board({
       <span>
         {p.label || sensors[p.type]?.model || kinds[p.type][0]} <small>{sensors[p.type]
           ? valid ? 'SDA ' + gpio[2] + ' · SCL ' + gpio[3] : 'Zkontroluj zapojení'
-          : p.type==='pump' ? !valid?'Zkontroluj zapojení':ledIntensity(out[pin],false)?'Čerpá':'Stojí' : dip.includes(p.type) ? valid ? 'zapojeno' : 'zkontroluj' : pin >= 0 ? 'GP' + pin : p.pins.join('–')}</small>
+          : p.type==='motor' ? !valid?'Zkontroluj zapojení':Math.round(100*(ledIntensity(out[pin],false)-ledIntensity(out[reverse],false)))+' %' : p.type==='pump' ? !valid?'Zkontroluj zapojení':ledIntensity(out[pin],false)?'Čerpá':'Stojí' : dip.includes(p.type) ? valid ? 'zapojeno' : 'zkontroluj' : pin >= 0 ? 'GP' + pin : p.pins.join('–')}</small>
       </span>
       {p.type === 'led' && valid && <output className="ledPercent" aria-label="Jas LED" title="Jas LED" aria-live="off">
         {Math.round(level * 100)} %
@@ -485,6 +486,13 @@ export function Board({
       </>}
     </div>
     {adjustable(p.type)&&<label className="simMode">Změny hodnot<select aria-label={'Režim '+(p.label||kinds[p.type][0])+' '+p.id} value={p.mode||'fixed'} onChange={e=>setMode(e.target.value as Mode,p.id)}>{options}</select></label>}
+    {p.type==='stick'&&<>
+      {['X','Y'].map((axis,i)=><label className="sensorReading" key={axis}>Osa {axis}
+        <input type="range" min="0" max="100" value={i?p.readings?.y??50:p.value} onChange={e=>i?setSensor(p.id,{readings:{...p.readings,y:+e.target.value}}):tweak(p.id,+e.target.value)}/>
+      </label>)}
+      <label><input type="checkbox" checked={!!p.readings?.pressed} onChange={e=>setSensor(p.id,{readings:{...p.readings,pressed:Number(e.target.checked)}})}/>Stisk páčky</label>
+    </>}
+    {p.type==='keypad'&&<div className="keyMatrix">{[...keys].map((k,i)=><button key={k} aria-pressed={p.value===i+1} onClick={()=>tweak(p.id,p.value===i+1?0:i+1)}>{k}</button>)}</div>}
     {(p.type==='ranger'||p.type==='climate')&&<label className="sensorReading">
       {p.type==='climate'?'Teplota':'Vzdálenost'}
       <input type="range" min="0" max={p.type==='climate'?50:350} value={p.value} onChange={e=>tweak(p.id,+e.target.value)}/>
@@ -709,7 +717,7 @@ export function Board({
           {/* Keep every contact clickable, including those beneath a wire. */}
           {contacts.map(hitArea)}
           <g pointerEvents="none">
-            {analysis.links.map(({ p, pin, names, valid, gpio }) => {
+            {analysis.links.map(({ p, pin, names, valid, gpio, reverse, transistor }) => {
               const [x, y] = point(p.pins[0]),
                 [u, v] = point(p.pins[1]),
                 spec = sensors[p.type]
@@ -738,7 +746,7 @@ export function Board({
                   b += row === 'E' ? 16 : row === 'F' ? -16 : row === 'I' || row === 'J' ? -12 : 12
                 }
               }
-              const level = p.type === 'led' && valid ? ledIntensity(out[pin], names[0] === '3V3') : 0
+              const level = p.type === 'led' && valid ? ledIntensity(out[pin], !transistor && names[0] === '3V3') : 0
               const pinAngle = Math.atan2(v - y, u - x) * 180 / Math.PI
               return (
                 <g
@@ -795,7 +803,7 @@ export function Board({
                       </line>
                   })}
                   <g transform={'translate(' + a + ' ' + b + ') rotate(' + (['res','led'].includes(p.type)?0:p.rotation||0) + ')'}>
-                    {adapters[p.type] ? <KitPart {...{p,gpio,pin,valid,out}} /> : p.type === 'res' ? (
+                    {adapters[p.type] ? <KitPart reverse={reverse} {...{p,gpio,pin,valid,out}} /> : p.type === 'res' ? (
                       <g transform={'rotate(' + pinAngle + ')'}>
                         <path data-part-body=""
                           d="M-12 -2V2Q-12 5 -9 5H9Q12 5 12 2V-2Q12 -5 9 -5H-9Q-12 -5 -12 -2Z"

@@ -289,7 +289,7 @@ assert d.distance() == 135
     await wait(500)
     console.log('LED', await lit(), await log())
     await click('Zastavit')
-    for (const name of ['LED sloupec · Hladina', '74HC595 · Binární čítač', 'Sedmisegment · Odpočet', 'Grove · Světlo a zvuk', 'PIR · Pohyb a relé', 'Grove · Ultrazvuk', 'Grove · Klima na LCD', 'Čerpadlo · Časovaný impulz', 'RGB LED · Míchání barev', 'Maják SOS', 'Hrací kostka', 'Světelný theremin', 'Jingle Bells', 'Displej TM1637']) {
+    for (const name of ['DC motor · Rozběh','Servo · Závora','H-můstek · Změna směru','Krokový motor · Čtvrt otáčky','Tranzistor · Spínač LED','Joystick · Souřadnice','WS2812B · Běžící světlo','Klávesnice · Znak','OLED · První kresba','LED sloupec · Hladina', '74HC595 · Binární čítač', 'Sedmisegment · Odpočet', 'Grove · Světlo a zvuk', 'PIR · Pohyb a relé', 'Grove · Ultrazvuk', 'Grove · Klima na LCD', 'Čerpadlo · Časovaný impulz', 'RGB LED · Míchání barev', 'Maják SOS', 'Hrací kostka', 'Světelný theremin', 'Jingle Bells', 'Displej TM1637']) {
       await page.locator('.project').click()
       await click(name)
       await click('Simulovat')
@@ -325,6 +325,30 @@ assert d.distance() == 135
         await click('Pohyb')
         await page.locator('[data-part=relay] [data-active=true]').waitFor()
         await page.locator('.boardGroup').getByText('sepnuto',{exact:true}).waitFor()
+      }
+      if(name.startsWith('DC motor')||name.startsWith('H-můstek')){
+        const rate=()=>page.locator('[data-part=motor] [data-rotor]').evaluate(el=>el.getAnimations()[0]?.playbackRate)
+        const first=await rate()
+        assert.ok(first>0)
+        if(name.startsWith('DC motor')){
+          await wait(1000)
+          assert.ok(await rate()>first)
+        }else{
+          await page.waitForFunction(()=>document.querySelector('[data-part=motor] [data-rotor]')?.getAnimations()[0]?.playbackRate<0,null,{timeout:5000})
+        }
+      }
+      if(name.startsWith('Servo')||name.startsWith('Krokový')){
+        const angle=()=>page.locator('[data-angle]').first().getAttribute('data-angle')
+        const before=await angle()
+        await wait(850)
+        assert.notEqual(await angle(),before)
+      }
+      if(name.startsWith('OLED'))await page.getByText('Ahoj Pico!',{exact:true}).first().waitFor({timeout:4000})
+      if(name.startsWith('Joystick'))assert.match(await log(),/32768 32768 1/)
+      if(name.startsWith('Klávesnice')){
+        await page.locator('.keyMatrix button').first().click()
+        await wait(350)
+        assert.match(await log(),/1/)
       }
       if (name.startsWith('Čerpadlo')) {
         const rotorAt = rate => page.waitForFunction(rate => {
