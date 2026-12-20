@@ -1,21 +1,23 @@
 import {useState} from 'react'
-import {analyze,net} from './model'
+import {analyze,net,type Circuit} from './model'
 import {Diagram} from './Diagram'
 import {PartArt} from './PartArt'
 import {purpose} from './partPurpose'
 import {registry} from './registry'
 import {Logic} from './Logic'
 import {LessonBlocks} from './LessonBlocks'
-import {resets,type Reset,type Lesson} from './lesson'
+import {resets,stepStatus,type Reset,type Lesson} from './lesson'
 import './tutorial.css'
 
 type Props={lesson:Lesson,step:number,go:(n:number)=>void,board:()=>void,restart:(action:Reset)=>void,busy:boolean}
 
-export function Pinned({lesson,step,go}:Pick<Props,'lesson'|'step'|'go'>){
+export function Pinned({lesson,step,go,circuit}:Pick<Props,'lesson'|'step'|'go'>&{circuit:Circuit}){
   const item=lesson.hardware[step]
   return <div className="pinned">
     <button aria-label="Předchozí spoj nebo díl" disabled={!step} onClick={()=>go(step-1)}>‹</button>
-    <div><b>{step+1}. {item.title}</b><br/>{item.body}</div>
+    <div><b>{step+1}. {item.title}</b><br/>{item.body}
+      <div role="status">{stepStatus(item,circuit)}</div>
+    </div>
     <button aria-label="Další krok výuky" onClick={()=>go(step+1)}>{step===lesson.hardware.length-1?'Kód ›':'›'}</button>
   </div>
 }
@@ -88,7 +90,8 @@ export function Tutorial({lesson,step,go,board,restart,busy}:Props){
           {item?<><h3>{item.title}</h3>
             {part&&<><div className="lessonArt"><PartArt type={part.type} value={part.value}/></div>
               <p>{purpose[part.type]}</p>
-              <p>Na poli vyber přes + Součástka tento díl a klikni na <b>{part.pins[0]}</b>. Vypni „Jen podle importů“, pokud ho nevidíš. Zkontroluj vývody podle náhledu.</p>
+              <p>Klikni na <b>Sestavit na poli</b>. Přes <b>＋ Součástka</b> vyber {registry[part.type].name} a klikni na označený otvor <b>{part.pins[0]}</b>. Pokud díl chybí, vymaž hledání a vypni „Jen podle importů“.</p>
+              <p>Šipkou › nad polem přejdi k dalšímu kroku. Po osazení dílů klikni u každého vodiče na oba označené otvory. Barva na funkci nemá vliv.</p>
               {part.type==='res'&&<p>V seznamu součástek nastav odpor na {part.value} Ω.</p>}</>}
             {wire&&<><p>Klikni postupně na oba konce vodiče.</p><div className="wireSample" style={{background:wire.color}}/></>}
             <div className="pinList">V modelu · {item.body}</div>
@@ -104,6 +107,12 @@ export function Tutorial({lesson,step,go,board,restart,busy}:Props){
             <p>Stejné číslo spojuje otvory A–E a zvlášť F–J. Přes mezeru mezi E a F proud sám neprojde.</p>
             <button onClick={board}>Sestavit na poli</button> <button onClick={()=>show(true)}>Schéma vzoru</button>
           </>:<><h3>{chapter.title}</h3>
+            {step===offset&&<div className="pinList">
+              <b>Jak začít</b>
+              <p>Vlevo zvol Bloky. Přetahuj příkazy z nabídky pod nadpis uvedený u vzoru. Pusť je, až do sebe zapadnou. Nejprve připoj importy, aby se další bloky objevily v nabídce.</p>
+              Do bílého pole napiš hodnotu nebo přetáhni výraz. Pojmenované objekty hledej v Moje názvy. Zasunutí dovnitř smyčky nebo větve odpovídá odsazení v Pythonu.
+              <p>Pokud píšeš v Pythonu, přidávej postupně ukázky pod sebe. Zachovej mezery na začátku řádků. Neúplný blok může dočasně hlásit chybu.</p>
+            </div>}
             <p>{chapter.body}</p>
             {chapter.code.trimStart().startsWith('finally:')&&<p>Doplň větev finally do stejného bloku try z předchozího kroku.</p>}
             {chapter.code.trimStart().startsWith('else:')&&<p>Doplň větev Jinak do stejné podmínky z předchozího kroku.</p>}

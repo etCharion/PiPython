@@ -146,6 +146,9 @@ const isName = (s: string) =>
 export type SymbolInfo = { pressed?: string; name: string; id: string; args: string[]; color: string; label: string }
 export type Index = Map<string, SymbolInfo>
 const indices = new WeakMap<B.Workspace, Index>()
+export function useExampleNames(workspace:B.Workspace,names:Index){
+  indices.set(workspace,names)
+}
 function indexOf(b: B.Block): Index {
   return visibleNames(indices.get((b.workspace as B.WorkspaceSvg).targetWorkspace || b.workspace) || new Map(),b)
 }

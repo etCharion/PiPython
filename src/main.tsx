@@ -263,7 +263,7 @@ function App() {
   }
   useEffect(()=>{
     function shortcut(e:KeyboardEvent){
-      if(dialog||document.querySelector('dialog[open]')||!(e.ctrlKey||e.metaKey)||e.altKey||
+      if(dialog||document.querySelector('dialog[open]')||document.activeElement?.closest('.wikiDemo')||!(e.ctrlKey||e.metaKey)||e.altKey||
         (e.target as Element)?.closest?.('input,textarea,select,[contenteditable]:not(.cm-content)'))return
       const key=e.key.toLowerCase()
       if(key!=='z'&&key!=='y')return
@@ -651,12 +651,13 @@ function App() {
           </nav>
           {right==='Výuka'&&course ? <Tutorial lesson={course} step={step} go={go} busy={sending||onPico}
             board={()=>panel('Zapojení')} restart={restartLesson}/> : right === 'Zapojení' ? <>
-            {course?.hardware[step]&&<Pinned lesson={course} step={step} go={n=>{
+            {course?.hardware[step]&&<Pinned circuit={circuit} lesson={course} step={step} go={n=>{
               go(n)
               if(n===course.hardware.length)panel('Výuka')
             }}/>}
             <Board
               model={course?.hardware[step]?.part}
+              guideWire={course?.hardware[step]?.wire}
               key={session}
               circuit={circuit}
               code={p.code} automatic={automatic} toggleAuto={toggleAuto}
@@ -697,6 +698,7 @@ function App() {
             />
           </> : (
             <Help
+              source={p.code}
               insert={(s) => {
                 const code = (p.code + '\n' + s).trim()
                 text(imports(code).concat(code).join('\n'))

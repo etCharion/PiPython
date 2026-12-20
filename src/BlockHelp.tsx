@@ -20,6 +20,7 @@ const samples:Record<string,string> = {
   get:'body = {"Eva": 3}\nprint(body.get("Eva", 0))',
   item:'barvy = ["modrá", "bílá"]\nprint(barvy[0])',
   list:'mereni = [10, 20, 30]\nprint(mereni[0])',
+  tuple:'ton = (440, 500)\nmelodie = [ton]\nmelodie.append((660, 250))\nprint(ton[0])',
   dict:'body = {"Eva": 3}\nprint(body["Eva"])',
   choice:'print(choice(["orel", "panna"]))',
   boolean:'if True:\n    print("Platí")',
@@ -56,7 +57,7 @@ export function describeBlock(b:B.Block) {
   const title = d?.title.replaceAll('@','…') || (id==='main' ? 'Program' : methods[name]?.label || b.toString(54))
   const method = id.startsWith('sense_') ? id.slice(6) : name
   const sensor = methods[method]?.type
-  let sample = samples[id] || samples[shape?.op] || samples[name]
+  let sample = (id==='value'?undefined:samples[id]) || samples[shape?.op] || samples[name]
   if (['try','except','finally'].includes(id))
     sample = 'try:\n    print(int("abc"))\nexcept ValueError:\n    print("Zadej číslo")\nfinally:\n    print("Hotovo")'
   if (shape?.op === 'symbol') sample = name+' = 3\nprint('+name+')'

@@ -25,7 +25,11 @@ V části **Kód** uvidíš bloky i odpovídající Python. Tlačítko **Diagram
 
 Přes **Restart výukového projektu** můžeš vymazat kód, zapojení nebo obojí, případně obnovit hotový vzor. Volbu potvrď. Vlastní řešení si předem ulož. Soubor .pipython si pamatuje, ke které ukázce patří. Samotný soubor .py ukládá jen program.
 
-**Nápověda** otevírá projektovou wiki i v prázdném projektu. Vyhledej třeba PWM nebo potenciometr, rozbal vysvětlení a prohlédni si zapojení a importy. Další čtení nabízí [MicroPython pro RP2](https://docs.micropython.org/en/latest/rp2/quickref.html), [vývody Pico W](https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf) a [doporučení k LED páskům](https://learn.adafruit.com/adafruit-neopixel-uberguide/best-practices).
+Po vymazání obou částí zvol **Sestavit na poli**. Malinový kroužek označí otvor pro díl nebo oba konce vodiče. Nad polem najdeš jméno dílu z katalogu, upozornění na jinou hodnotu rezistoru a potvrzení shody s konkrétním krokem. Jiné funkční rozmístění se může od vzoru lišit.
+
+**Nápověda** otevírá projektovou wiki i v prázdném projektu. V **Bloky a příkazy** zvol **Kontejnery** a vyhledej n-tici. Uvidíš zvlášť příkaz s přiřazením a hodnotu do políčka. Přes **Vyzkoušet blok** můžeš měnit hodnoty, rozbalovat nabídky a sledovat odpovídající Python. U n-tice zkus přidat prvek pomocí + a pravým tlačítkem ho odebrat. Změny v ukázce zůstanou oddělené od práce v editoru, dokud nepoužiješ **Vložit do programu**. V **Principech** najdeš porovnání n-tice, seznamu a slovníku. V **Součástkách** otevři třeba potenciometr a prohlédni si zapojení a importy.
+
+Další čtení nabízí [MicroPython pro RP2](https://docs.micropython.org/en/latest/rp2/quickref.html), [vývody Pico W](https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf) a [doporučení k LED páskům](https://learn.adafruit.com/adafruit-neopixel-uberguide/best-practices).
 
 ## Větší zapojení a simulace
 
@@ -210,6 +214,8 @@ Použij aktuální desktopový Chrome nebo Edge s WebAssembly JSPI a Web Serial.
 Node 24, `npm ci`, `npm run dev`. Testy spustí `npm test`, produkční sestavení `npm run build`. Po sestavení lze s nainstalovaným Chrome použít `node smoke.mjs` nebo předat URL nasazeného webu. GitHub Actions publikuje větev main na Pages.
 
 Před změnami přečti [průvodce pro agenty](AGENTS.md) a [živý seznam úkolů](TODO.md). Interakce myší ověří `node journey.mjs`.
+
+Po sestavení spusť také `node lessons.mjs`. Chrome vymaže obě části každé ukázky, z pokynů ve Výuce sestaví zapojení a po úsecích vloží Python. Porovná oba exporty před převodem do bloků i po něm s původním vzorem. Dostupnost bloků v jednotlivých krocích ověřuje `src/lessonPalette.test.ts`.
 
 Katalog bloků je v src/python.ts, model obvodů a projekty v src/model.ts. Přidání nového hardwaru vyžaduje doplnění jeho vývodů, chování v simulátoru, generování kódu a případných knihoven. Správa tříd a samostatné sdílení bloků nejsou součástí aktuální verze.
 

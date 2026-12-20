@@ -1,4 +1,5 @@
-import {example, kinds, net, type Part, type Project} from './model'
+import {example, kinds, net, type Part, type Project, type Wire, type Circuit} from './model'
+import {registry} from './registry'
 import {picoPinName} from './wiring'
 import {choices} from './ProjectChoices'
 import {notes} from './lessonNotes'
@@ -25,6 +26,19 @@ export function endpoint(pin:string) {
   return name?name+' (pin '+pin.slice(1)+')':pin
 }
 
+type HardwareStep={title:string,body:string,part?:Part,wire?:Wire}
+
+export function stepStatus({part,wire}:HardwareStep,c:Circuit){
+  if(part){
+    const placed=c.parts.find(p=>p.type===part.type&&p.pins.join()===part.pins.join())
+    if(!placed)return 'Vyber ＋ Součástka → '+registry[part.type].name+' a klikni na '+part.pins[0]+'.'
+    if(part.type==='res'&&placed.value!==part.value)return 'V seznamu Součástky změň odpor z '+placed.value+' na '+part.value+' Ω.'
+  }
+  if(wire&&!c.wires.some(w=>w.a===wire.a&&w.b===wire.b||w.a===wire.b&&w.b===wire.a))
+    return 'Klikni na oba označené konce. Barvu si vyber sám.'
+  return '✓ Shoda se vzorem'
+}
+
 export function lesson(index?:number){
   const choice=choices.find(c=>c.index===index)
   if(!choice)return
@@ -42,8 +56,8 @@ export function lesson(index?:number){
     title,body,start:starts[i]+1,end:starts[i+1]??lines.length,
     code:lines.slice(starts[i],starts[i+1]).join('\n').trimEnd()
   }))
-  const hardware=parts.map((part):{title:string,body:string,part?:Part}=>{
-    const [name,labels]=kinds[part.type]
+  const hardware=parts.map((part):HardwareStep=>{
+    const {name,pins:labels}=registry[part.type]
     const value=part.type==='res'?' · '+part.value+' Ω':''
     return {title:name+value,part,body:part.pins.map((h,i)=>labels[i]+' → '+h).join(' · ')}
   })
@@ -52,8 +66,9 @@ export function lesson(index?:number){
       [kinds[p.type][0]+' '+kinds[p.type][1][i]+' ('+pin+')']:[]))
     return labels.join(', ')||endpoint(h)
   }
-  for(const {a,b} of wires){
-    hardware.push({title:endpoint(a)+' → '+endpoint(b),body:contact(a)+' ↔ '+contact(b)})
+  for(const wire of wires){
+    const {a,b}=wire
+    hardware.push({wire,title:endpoint(a)+' → '+endpoint(b),body:contact(a)+' ↔ '+contact(b)})
   }
   return {choice,project,hardware,program,lines}
 }

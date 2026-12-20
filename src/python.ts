@@ -255,7 +255,7 @@ add('legacyWifi', 'Wi-Fi', '@ = stanice Wi-Fi', '@ = network.WLAN()', ['wifi'], 
 add('wifi_active', 'Wi-Fi', 'nastav Wi-Fi @ na @', '@.active(@)', ['wifi', 'True'],
   'True zapne rozhraní, False ho vypne. Například wifi.active(True).')
 add('wifi_connect', 'Wi-Fi', 'připoj @ k síti @ s heslem @', '@.connect(@, @)', ['wifi', '"NÁZEV_SÍTĚ"', '"HESLO"'],
-  'Zapni stanici a zadej název sítě i heslo v uvozovkách. Heslo se uloží do projektu i Pythonu. Soubor s heslem nesdílej.')
+  'Zapni stanici a použij SSID a PASSWORD ze samostatného wifi_config.py na desce. Skutečné heslo do projektu nepiš.')
 add('wifi_disconnect', 'Wi-Fi', 'odpoj Wi-Fi @', '@.disconnect()', ['wifi'],
   'Ukončí připojování nebo spojení se sítí. Rozhraní zůstane zapnuté.')
 add('ms', 'Čas', 'čekej @ ms', 'sleep_ms(@)', ['500'], 'Pauza v milisekundách. 1000 ms je jedna sekunda.')
@@ -339,7 +339,7 @@ add(
   'Seznam hodnot nebo dvojic jako (440, 500). První prvek má index 0.',
 )
 add('appendItem','Seznamy','do seznamu @ přidej @','@.append(@)',['seznam','1'],'Přidá jednu hodnotu nebo n-tici na konec existujícího seznamu.')
-add('tuple', 'Seznamy', '@ = dvojice ( @ , @ )', '@ = (@, @)', ['ton', '440', '500'], 'Dvojice hodnot.')
+add('tuple', 'Seznamy', '@ = n-tice ( @ , @ )', '@ = (@, @)', ['ton', '440', '500'], 'N-tice drží hodnoty v pevném pořadí. Dvojice je n-tice se dvěma prvky. První prvek přečteš jako ton[0].')
 add('increase', 'Proměnné', 'zvyš @ o @', '@ += @', ['x', '1'], 'Přičte číslo k proměnné.')
 add(
   'set',

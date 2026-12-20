@@ -39,5 +39,5 @@ export const purpose: Record<string, string> = {
   stick: 'Páčka pohybuje dvěma potenciometry. Z jejich napětí zjistíš polohu v osách X a Y. Zatlačením na páčku sepneš samostatné tlačítko.',
   strip: 'Každá LED má vlastní řadič. První si vezme svou barvu a další údaje předá dál. Jedním datovým vodičem proto řídíš celý pásek.',
   keypad: 'Stisk propojí jeden řádek s jedním sloupcem. Podle této dvojice program pozná konkrétní klávesu. Pro šestnáct kláves stačí osm vodičů.',
-  oled: 'Obrázek tvoří mřížka světelných bodů. Kresli do paměti a hotový obraz přenes na displej. Bod (0, 0) leží vlevo nahoře.',
+  oled: 'Obrázek tvoří mřížka světelných bodů. Bod (0, 0) leží vlevo nahoře. Ovladač po každém zápisu textu či bodu sám překreslí displej.',
 }

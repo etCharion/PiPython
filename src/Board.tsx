@@ -46,7 +46,7 @@ export function wireColor(start:string,color:string){
 }
 
 export function Board({
-  model,
+  model,guideWire,
   code, automatic, toggleAuto, circuit,
   change,
   analysis,
@@ -54,6 +54,7 @@ export function Board({
   active,
 }: {
   model?: Part
+  guideWire?: Circuit['wires'][number]
   code:string
   automatic:boolean
   toggleAuto: (value:boolean)=>void
@@ -126,6 +127,7 @@ export function Board({
   },[boards,zoomIndex])
   const movingPart = parts.find(p => p.id === moving)
   const placing = Object.hasOwn(kinds, tool)
+  const targets=guideWire&&tool==='wire'&&!active?[guideWire.a,guideWire.b]:[]
   const preview = placing && anchor ? placementAt(tool, anchor, circuit, analysis.root, movingPart, reversed, turns, model) : null
   const selectedWire = highlightedWire && wires.includes(highlightedWire) ? highlightedWire : null
   const labelledPart = active || placing ? undefined : analysis.links.find(link => link.p.id === hoveredPart)
@@ -717,7 +719,7 @@ export function Board({
             </g>
           })}
           {/* Keep every contact clickable, including those beneath a wire. */}
-          {contacts.map(hitArea)}
+          {contacts.filter(id=>!targets.includes(id)).map(hitArea)}
           <g pointerEvents="none">
             {analysis.links.map(({ p, pin, names, valid, gpio, reverse, transistor }) => {
               const [x, y] = point(p.pins[0]),
@@ -916,6 +918,14 @@ export function Board({
               return <PinLabel key={i} id={id} index={i} label={componentPinLabel(tool, i)} />
             })}
           </g>}
+          {!active&&tool!=='erase'&&(model?[model.pins[0]]:guideWire&&!placing?[guideWire.a,guideWire.b]:[]).map(id=>{
+            const [x,y]=point(id)
+            return <g key={id} pointerEvents="none">
+              <circle cx={x} cy={y} r={8} stroke="white" strokeWidth="5" fill="none"/>
+              <circle cx={x} cy={y} r={8} stroke={picked.includes(id)?'#087759':'#b41449'} strokeWidth="3" fill="none"/>
+            </g>
+          })}
+          {targets.map(hitArea)}
         </svg>
       </div>
       <div className="components">

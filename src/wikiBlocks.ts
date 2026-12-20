@@ -1,0 +1,87 @@
+import * as B from 'blockly/core'
+import {defs,render} from './python'
+import {categories,palette,state,value,codeOf,type Index} from './values'
+import {methods} from './sensors'
+import {testCode} from './shapes'
+
+const sampleNames:Index=new Map()
+for(const [name,id,args] of [['teplota','set',[]],['dvakrat','def',['x']]] as const)
+  sampleNames.set(name,{name,id,args:[...args],label:id==='def'?'funkce':'proměnná',color:id==='def'?'#7949a5':'#b95836'})
+
+const args:Record<string,string[]>={
+  abs:['-4'],sum:['[1, 2]'],len:['[5, 6]'],min:['[5, 6]'],max:['[5, 6]'],round:['2.7'],
+  int:['"42"'],float:['"3.5"'],str:['42'],get:['barvy','"r"','0'],not:['True'],
+  randint:['1','6'],uniform:['0','1'],ticks_diff:['zacatek'],binary:['2','3'],compare:['2','3'],
+  list:['1','2'],tuple:['440','500'],dict:['"r"','1'],options:['["ano", "ne"]'],sequence:['barvy'],
+  item:['ton','0'],dvakrat:['4']
+}
+const titles:Record<string,string>={
+  set:'Přiřazení do proměnné',tuple:'N-tice',list:'Seznam',dict:'Slovník',
+  for:'Pro každý prvek',range:'Pro číslo v rozsahu',try:'try · except · finally',
+  if:'Pokud · jinak pokud · jinak',ms:'Čekej · ms nebo s',def:'Definuj funkci',
+  item:'Položka podle indexu nebo klíče',compare:'Porovnání a logické spojky',
+  binary:'Počítání se dvěma hodnotami',options:'Náhodně z možností',sequence:'Náhodně ze seznamu',
+  value:'Stav digitálního vstupu',read_u16:'Analogové měření',ticks_ms:'Čas v ms',
+  isconnected:'Je připojena',ifconfig:'IP adresa',symbol:'Hodnota proměnné',
+  call:'Volání vlastní funkce',import:'Import z knihovny',not:'Negace',get:'Klíč a náhradní hodnota',
+}
+const variants:Record<string,string[]>={
+  if:['elif','else'],try:['except','finally'],for:['pairs'],range:['rangeStep'],ms:['sec']
+}
+
+// Take each distinct block from the actual flyout, including expressions without a Python definition.
+export function wikiBlocks(){
+  const entries=new Map<string,WikiEntry>()
+  for(const [group] of categories)for(const item of palette(group,'',sampleNames)){
+    if(!item.type)continue
+    const expr=item.type==='pi_value'
+    const shape=item.extraState
+    const op=expr?shape.op:''
+    const name=expr?shape.name:''
+    const id:string=!expr?item.type.slice(3):op==='binary'?(shape.check==='Boolean'?'compare':'binary'):
+      ['symbol','item','call'].includes(op)?op:op==='choice'?'choice':name
+    const output=expr&&shape.output!==false
+    const wifi=id==='import'&&item.fields.f0==='wifi_config'
+    const key=[item.type,op,name,output,wifi].join('/')
+    const seen=entries.get(key)
+    if(seen){
+      if(seen.group==='Displej'&&group!==seen.group)seen.group=group
+      continue
+    }
+    const d=!expr?defs[id]:undefined
+    const fields=wifi?['wifi_config','SSID, PASSWORD']:id==='wifi_connect'?['wifi','SSID','PASSWORD']:d?.defaults
+    const input=args[name]||args[id]||[]
+    const method=methods[name]
+    const target=method?defs[method.type].defaults[0]:({value:'tlacitko',read_u16:'potenciometr'}[name]||'wifi')
+    const data=d?state(id,fields!):op==='method'?value({...shape,args:[target]}):
+      op==='collection'?value({...shape,args:input.map(()=>'')},input):value(shape,input)
+    const label=wifi?'Import nastavení Wi-Fi':titles[name]||titles[id]||method?.label||
+      (d?d.title.replaceAll('@','…'):shape.args.join(' ')||name)
+    const title=label+(op==='collection'||op==='call'||id==='tuple'||id==='list'||id==='dict'?(output?' · hodnota':' · příkaz'):expr&&op==='method'?' · hodnota':'')
+    const related=variants[id]||[]
+    const search=[name,id,d?.pattern,d?.help,method?.help,d&&render(d,fields),...related,shape?.args?.join(' '),
+      id==='tuple'?'dvojice trojice tuple':'',id==='compare'?'== != > < >= <= and or':'',
+      id==='binary'?'+ - * / // % **':'',id==='ms'?'sleep sekundy':''].join(' ')
+    entries.set(key,{key,id,title,data,group,output,search,related,help:d?.help||method?.help||'',
+      textKey:op==='collection'?id+'Value':wifi?'wifi_config':method?'sense_'+name:id})
+  }
+  return [...entries.values()]
+}
+
+export type WikiEntry={
+  key:string,id:string,title:string,data:B.serialization.blocks.State,group:string,output:boolean,
+  search:string,related:string[],help:string,textKey:string
+}
+
+export function previewCode(b:B.Block){
+  let code=codeOf(b)
+  if(b.outputConnection)return 'print('+code+')'
+  if(b.getInput('body'))code+='\n    pass'
+  const form=(b as any).form
+  for(let i=1;i<form?.terms.length;i++){
+    code+='\nelif '+testCode(b,i,k=>codeOf(b.getInputTargetBlock(k)))+':\n    pass'
+  }
+  for(const branch of ['else','except','finally'])
+    if(b.getInput(branch+'Body'))code+='\n'+branch+':\n    pass'
+  return code
+}

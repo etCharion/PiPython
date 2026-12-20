@@ -1,18 +1,24 @@
 # Projektový seznam úkolů
 
-## Výuka a projektová wiki • společné vydání
+## Sestavení od nuly a wiki • vydání na GitHub Pages
+
+U všech 33 ukázek rozšířeny pokyny na 163 kroků kódu. Nad polem se ukazuje přesný název z katalogu, první otvor nebo konce spoje a kontrola osazení včetně odporu. Wiki čerpá ze skutečné palety, rozlišuje hodnoty a příkazy a dovoluje upravit blok v oddělené ukázce. Rozšířené texty, formátování pojmů a ukázky použití zahrnují i n-tici, seznam a slovník.
+
+Windows, Node.js 24.14.0, Google Chrome přes Playwright. Prošlo 449 testů, build, smoke.mjs, journey.mjs a [lessons.mjs](lessons.mjs). Při 1024 × 720 se po vymazání obou částí ve všech ukázkách podařilo podle zobrazených kroků sestavit zapojení myší a zadat Python po úsecích. Po převodu na bloky odpovídají vývody, hodnoty, spoje a Python vzoru. Barva vodičů a prázdné řádky se neporovnávají. [Kontrola palety](src/lessonPalette.test.ts) ověřuje dostupnost bloků, jmen a importů v pořadí sestavování v Blockly bez myši. Zkontrolováno vykreslení 150 ukázek wiki a přidání i odebrání položky n-tice. Vite upozorňuje na velikost balíčku. Fyzické Pico, Chromebook a srozumitelnost ve třídě čekají na praktické vyzkoušení. Příště nechat začátečníky sestavit např. Jingle Bells bez pomoci učitele.
+
+## Výuka a projektová wiki • nasazeno a ověřeno 20. 12. 2026
 
 Všech 33 vzorů má Výuku, celkem 132 kroků s Blockly a Pythonem a 332 kroků osazení a propojení. Diagram vychází z původního programu. Volitelný údaj lesson v .pipython odkazuje na index ukázky, proto při úpravách katalogu zachovej indexy. Nápověda obsahuje prohledávatelnou wiki. Viz [návod](README.md#výuka-a-projektová-wiki).
 
-Na Windows s Node.js 24.14.0 prošlo 265 testů, build, smoke.mjs a journey.mjs. Chrome přes Playwright ověřil všechny čtyři varianty restartu, wiki, diagramy a vykreslení všech úseků, včetně kontrol při 1024 × 720, Vedle sebe, terminálu, skrytého panelu a simulovaného touchpadu. Ověřeno i umístění LED D9–D11 podle vzoru tranzistoru. Po nezávislé kontrole doplněny rozdíly mezi modelem a reálnými moduly a ochrana restartu při přenosu. Fyzické Pico, ChromeOS a macOS zůstávají neověřené. Společně s úpravami ukázek, P2.1 a filtrem vydáváme na GitHub Pages. Ověřit běh pro vydaný commit a oba průchody na veřejné URL. Další krok je vyzkoušet sestavení se začátečníky a učitelem.
+Na Windows s Node.js 24.14.0 prošlo 265 testů, build, smoke.mjs a journey.mjs. Chrome přes Playwright ověřil všechny čtyři varianty restartu, wiki, diagramy a vykreslení všech úseků, včetně kontrol při 1024 × 720, Vedle sebe, terminálu, skrytého panelu a simulovaného touchpadu. Ověřeno i umístění LED D9–D11 podle vzoru tranzistoru. Po nezávislé kontrole doplněny rozdíly mezi modelem a reálnými moduly a ochrana restartu při přenosu. Fyzické Pico, ChromeOS a macOS zůstávají neověřené. [Běh pro 2eab1b2](https://github.com/etCharion/PiPython/actions/runs/50679711626) úspěšně publikoval Výuku společně s úpravami ukázek, P2.1 a filtrem. Na [veřejném webu](https://etcharion.github.io/PiPython/) prošly smoke.mjs i journey.mjs včetně offline simulace, všech variant restartu, diagramu a wiki. Další krok je vyzkoušet sestavení se začátečníky a učitelem.
 
-## Ukázkové projekty • lokálně ověřeno
+## Ukázkové projekty • nasazeno s Výukou
 
 Převod rozlišuje čtení uvnitř výpisu a zápis na výstup. Joystick samostatně změří obě osy a přečte tlačítko. Theremin, počasí, barometr, Wi-Fi a LCD používají mezivýsledky. Jingle Bells skládá seznam po dvojicích. Paleta podporuje n-tici jako hodnotu, přidání do seznamu a názvy z wifi_config. Jednoduchá větev Jinak je součástí podmínky a čidla na pojmenované sběrnici používají dostupný blok I²C.
 
 [Kontrola ukázek](src/audit.test.ts) prochází celou knihovnu. Hlídá dostupnost bloků se zapnutým filtrem, názvy, běžné vstupy a výstupy, literály v políčkách, shodu Pythonu a obnovu projektu. Windows, Node.js 24 a Google Chrome. Prošlo 230 testů, sestavení, smoke.mjs i journey.mjs. Všech 33 ukázek otevřeno při 1024 × 720. Delší seznamy GPIO mohou vyžadovat posun nebo zvětšení editoru. Srozumitelnost ve třídě zůstává součástí odloženého P1. Součást společného vydání s Výukou.
 
-## P2.1 a výchozí filtr • lokálně ověřeno
+## P2.1 a výchozí filtr • nasazeno s Výukou
 
 [Převod](src/reconcile.ts) upraví kopii uloženého grafu a ověří úplnou shodu vygenerovaného programu s editorem. Při neshodě zůstane text i původní graf v projektu včetně možnosti vrátit úpravy. Rozsáhlé změny struktury vyžadují potvrzení nového rozložení. Automatické skrytí nedostupných bloků se zapne při každém otevření nebo vytvoření projektu.
 
