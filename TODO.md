@@ -1,6 +1,8 @@
 # Projektový seznam úkolů
 
-## Sestavení od nuly a wiki • vydání na GitHub Pages
+## Sestavení od nuly a wiki • nasazeno a ověřeno
+
+[Běh pro c111381](https://github.com/etCharion/PiPython/actions/runs/50692458757) úspěšně publikoval změny. Na [veřejném webu](https://etcharion.github.io/PiPython/) prošly smoke.mjs i journey.mjs včetně restartu a úprav n-tice. Následná úprava řadí práci s kolekcemi až za smyčky. Principy začínají čtením bloků a Pythonu.
 
 U všech 33 ukázek rozšířeny pokyny na 163 kroků kódu. Nad polem se ukazuje přesný název z katalogu, první otvor nebo konce spoje a kontrola osazení včetně odporu. Wiki čerpá ze skutečné palety, rozlišuje hodnoty a příkazy a dovoluje upravit blok v oddělené ukázce. Rozšířené texty, formátování pojmů a ukázky použití zahrnují i n-tici, seznam a slovník.
 

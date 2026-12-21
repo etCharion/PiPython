@@ -221,8 +221,6 @@ function ExampleCode({ id, d }) {
   )
 }
 const principles = [
-  ['N-tice, seznam a slovník', 'ton = (440, 500)\nmelodie = [ton]\nmelodie.append((660, 250))\nprint(melodie[0][1])\nbarvy = {"červená": (255, 0, 0)}\nprint(barvy["červená"])',
-    'Pro jeden tón zvol **n-tici**. Frekvence a délka mají dané pořadí. V **seznamu** můžeš tóny přidávat, měnit i odebírat. Výraz `melodie[0][1]` vybere první tón a v něm druhou hodnotu, tedy 500. Ve **slovníku** vybíráš podle klíče, třeba podle názvu barvy.'],
   ['Jak číst bloky a Python', 'Importy → Komponenty → Proměnné → Funkce → main',
     '**Import** zpřístupní příkaz z knihovny. Potom pojmenuj součástky a připrav hodnoty. Definici funkce si program zapamatuje a její tělo provede až při zavolání. V `main` postupuje po spojených blocích. Volné bloky vynechá. V režimu **Vedle sebe** klikni na blok a porovnej ho s řádkem Pythonu.'],
   ['Vstupy bloků a proměnné', 'pocet = 2\npocet = pocet + 1\nprint(pocet)',
@@ -231,6 +229,8 @@ const principles = [
     'Předem nastav proměnnou `teplota`. Je větší než 25? Při 26 se provede první větev, při 25 druhá. Pro zahrnutí hranice použij `>=`. **Odsazení** v Pythonu odpovídá blokům uvnitř větve.'],
   ['Smyčky a krokování', 'for i in range(3):\n    print(i)\nprint("Hotovo")',
     'S jedním argumentem počítá `range` od nuly a končí před zadanou mezí. Vytisknou se čísla 0, 1, 2 a až potom jednou Hotovo. Použij **Krok** a sleduj panel Proměnné. Smyčka `while` zkouší podmínku před každým průchodem.'],
+  ['N-tice, seznam a slovník', 'ton = (440, 500)\nmelodie = [ton]\nmelodie.append((660, 250))\nprint(melodie[0][1])\nbarvy = {"červená": (255, 0, 0)}\nprint(barvy["červená"])',
+    'Pro jeden tón zvol **n-tici**. Frekvence a délka mají dané pořadí. V **seznamu** můžeš tóny přidávat, měnit i odebírat. Výraz `melodie[0][1]` vybere první tón a v něm druhou hodnotu, tedy 500. Ve **slovníku** vybíráš podle klíče, třeba podle názvu barvy.'],
   ['Funkce a návratová hodnota', 'def dvakrat(x):\n    return x * 2\nprint(dvakrat(4))',
     '**Definice** pojmenuje postup. Voláním předáš čtyřku do parametru x. Příkaz `return` vrátí osmičku volajícímu. Proto můžeš volání jako hodnotu zasunout do vstupu bloku pro výpis.'],
   ['GPIO, zem a napětí', 'GP4 → rezistor 330 Ω → LED → GND',
