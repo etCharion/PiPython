@@ -28,7 +28,7 @@ it.each(choices)('$name · lze sestavit z palety bez řádků Pythonu v políčk
     const result=compile(w,main)
     expect(result.issues).toEqual([])
     expect(result.disconnected).toBe(0)
-    expect(result.code).toBe(code.replaceAll('\n\n','\n'))
+    expect(result.code).toBe(code)
     const names=symbols(w,result.visited)
     const imports=code.split('\n').filter(l=>l.startsWith('from ')).join('\n')
     const offered=new Set(categories.flatMap(([group])=>palette(group,'',names,new Set(),imports))

@@ -350,7 +350,7 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
       (part==='none'?!c.parts.length:!part||c.parts.includes(part))).map(c=>({
       name:c.name,updated:0,created:0,tags:c.tags,
       view:<button className="tile lesson" key={c.index} aria-label={c.name} onClick={()=>onOpen(example(c.index))}>
-        <strong className="exampleTitle">{c.name}</strong><small><span className="difficulty">{c.level}</span> {c.goal}</small>
+        <strong className="exampleTitle">{c.name}</strong><small><span className="difficulty">{c.difficulty}</span> {c.goal}</small>
         <div>{partLabels(c.parts).map(t=><span key={t}>{t}</span>)}</div>
       </button>
     }))

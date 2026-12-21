@@ -31,6 +31,21 @@ function patch(layout:any, before:string[], after:string[]){
   let start=0, end=before.length, stop=after.length
   while(start<end&&before[start]===after[start])start++
   while(end>start&&stop>start&&before[end-1]===after[stop-1]){end--;stop--}
+  if(before.slice(start,end).every(s=>!s.trim()) && after.slice(start,stop).every(s=>!s.trim())) {
+    let first=start, last=end
+    while(first && !before[first-1].trim())first--
+    while(last<before.length && !before[last].trim())last++
+    const tail=last===before.length
+    const block=tail?[...nodes.values()].find(x=>x.block.type==='pi_main')?.block:at(last)?.block
+    if(!block)return false
+    const data=JSON.parse(block.data||'{}')
+    const part=tail?'end':'statement'
+    data.formatting??={}
+    data.formatting[part]??={}
+    data.formatting[part].before=after.slice(first,stop+last-end)
+    block.data=JSON.stringify(data)
+    return true
+  }
   const common=Math.min(end,stop)
   for(let i=start;i<common;i++){
     if(before[i]===after[i])continue
@@ -58,9 +73,15 @@ function patch(layout:any, before:string[], after:string[]){
     slot.block=at(end-1)!.block.next?.block
   }
   if(stop>common){
-    const previous=at(common-1)?.block
-    const next=at(common)
-    const slot=next?.slot ?? (previous && (previous.next??={}))
+    let left=common-1,right=common
+    while(left>=0&&!before[left].trim())left--
+    while(right<before.length&&!before[right].trim())right++
+    const previous=at(left)?.block
+    const next=at(right)
+    const indent=(line:string)=>line.length-line.trimStart().length
+    const append=previous && left>=0 && indent(before[left])===indent(after[common]) &&
+      (right===before.length || indent(before[right])<indent(after[common]))
+    const slot=append ? (previous.next??={}) : next?.slot ?? (previous && (previous.next??={}))
     if(!slot)return false
     for(let i=stop-1;i>=common;i--){
       const added=statement(after[i])

@@ -64,7 +64,7 @@ plans.servo[1]=pwm
 
 
 export const registry=Object.fromEntries(['board',...Object.keys(kinds)].map(id=>{
-  const [title,pins,initial]=id==='board'?['Breadboard',['A1','F1','+ a −'],0]:kinds[id]
+  const [title,pins,initial]=id==='board'?['Nepájivé pole',['A1','F1','+ a −'],0]:kinds[id]
   const [ends,imports,extra]=plans[id]
   const driver=Object.keys(kit).includes(id)?'pie_kit.py':sensors[id]?'pie_i2c.py':id==='tm'?'tm1637.py':undefined
   return [id,{id,title,pins,initial,ends,imports,extra,driver,guide:guides[id],needs:needs[id],

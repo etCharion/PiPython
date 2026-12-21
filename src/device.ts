@@ -14,20 +14,32 @@ export class Pico{
  capturing=false
  busy=false
  running=false
- private endMarkers=0
- constructor(public log:(s:string)=>void,public status:(s:string)=>void,private onRunning?:(running:boolean)=>void){}
+ private stderr:string|null=null
+ private source=''
+ constructor(public log:(s:string)=>void,public status:(s:string)=>void,private onRunning?:(running:boolean)=>void,private onError?:(text:string,source:string)=>void){}
  private setRunning(value:boolean){
  this.running=value
- this.endMarkers=0
+ this.stderr=null
  this.onRunning?.(value)
  }
  private output(text:string){
  // Raw REPL ends stdout and stderr separately, possibly in different USB packets.
- if(this.running){
- this.endMarkers+=text.split('\x04').length-1
- if(this.endMarkers>=2)this.setRunning(false)
+ if(!this.running){this.log(text);return}
+ if(this.stderr===null){
+   const end=text.indexOf('\x04')
+   if(end<0){this.log(text);return}
+   if(end)this.log(text.slice(0,end))
+   this.stderr=''
+   text=text.slice(end+1)
  }
- this.log(text)
+ const end=text.indexOf('\x04')
+ if(end<0){this.stderr=(this.stderr+text).slice(-16000);return}
+ const error=(this.stderr+text.slice(0,end)).trim()
+ this.setRunning(false)
+ if(error){
+   if(this.onError)this.onError(error,this.source)
+   else this.log(error)
+ }
  }
  async connect(){
  if(!navigator.serial)throw Error('USB vyžaduje Chrome nebo Edge na HTTPS. Na Macu použij Chrome.')
@@ -82,6 +94,7 @@ export class Pico{
  await this.send(code);await this.send('\x04')
  await this.until('OK')
  if(run){
+ this.source=code
  this.setRunning(true)
  const text=this.buffer;this.buffer=''
  if(text)this.output(text)

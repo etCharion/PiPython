@@ -1,3 +1,4 @@
+import {wikiText} from './wikiText'
 import * as B from 'blockly/core'
 import {defs,render} from './python'
 import {categories,palette,state,value,codeOf,type Index} from './values'
@@ -9,6 +10,8 @@ for(const [name,id,args] of [['teplota','set',[]],['dvakrat','def',['x']]] as co
   sampleNames.set(name,{name,id,args:[...args],label:id==='def'?'funkce':'proměnná',color:id==='def'?'#7949a5':'#b95836'})
 
 const args:Record<string,string[]>={
+  sqrt:['25'],sorted:['[8, 2, 5]'],minus:['4'],min2:['5','8'],max2:['5','8'],clamp:['jas','0','100'],digits:['3.14','1'],
+  index:['body','7'],pop:['body','0'],last:['body'],upper:['"ahoj"'],split:['"a,b"','","'],words:['"Ahoj Pico"'],formatted:['"Body {body}"'],
   abs:['-4'],sum:['[1, 2]'],len:['[5, 6]'],min:['[5, 6]'],max:['[5, 6]'],round:['2.7'],
   int:['"42"'],float:['"3.5"'],str:['42'],get:['barvy','"r"','0'],not:['True'],
   randint:['1','6'],uniform:['0','1'],ticks_diff:['zacatek'],binary:['2','3'],compare:['2','3'],
@@ -16,6 +19,10 @@ const args:Record<string,string[]>={
   item:['ton','0'],dvakrat:['4']
 }
 const titles:Record<string,string>={
+  led:'Výstup GP (LED, relé)',button:'Vstup GP (tlačítko, PIR)',adc:'Analogový vstup GP',
+  pwm:'PWM na výstupu',on:'Zapni výstup',off:'Vypni výstup',toggle:'Přepni výstup',
+  read:'Přečti digitální vstup',analog:'Přečti analogový vstup',device:'Zařízení na sběrnici I²C',
+  ticks_us:'Čas v mikrosekundách',None:'Chybějící hodnota (None)',and:'A zároveň · nebo',
   set:'Přiřazení do proměnné',tuple:'N-tice',list:'Seznam',dict:'Slovník',
   for:'Pro každý prvek',range:'Pro číslo v rozsahu',try:'try · except · finally',
   if:'Pokud · jinak pokud · jinak',ms:'Čekej · ms nebo s',def:'Definuj funkci',
@@ -29,6 +36,32 @@ const variants:Record<string,string[]>={
   if:['elif','else'],try:['except','finally'],for:['pairs'],range:['rangeStep'],ms:['sec']
 }
 
+export const blockAliases:Record<string,string[]>={
+  led:['led','relé','rozsvítit'],on:['led','zapnout'],off:['led','zhasnout'],toggle:['led','přepnout'],
+  ms:['pauza','čekej','počkat','počkej','delay','zpoždění','prodleva','sleep','sleep_ms'],
+  print:['výpis','vypiš','napiš','terminál'],set:['proměnná','přiřazení','uložit'],def:['funkce'],
+  if:['když','rozhodni','jinak','podmínka'],range:['opakování','opakuj','cyklus','smyčka'],
+  forever:['donekonečna','nekonečná smyčka'],tuple:['dvojice','ntice','n-tice'],list:['pole','seznam'],
+  pwm:['jas','stmívání'],button:['tlačítko','stisk'],randint:['náhoda','kostka'],adc:['potenciometr','měření','změření'],
+}
+export const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()
+export function searchBlocks(entries:WikiEntry[],query:string) {
+  const q=normalize(query)
+  if(!q)return entries
+  const rank=(e:WikiEntry)=>{
+    if(q==='led') {
+      const i=['led','on','off','toggle'].indexOf(e.id)
+      if(i>=0)return i
+    }
+    const title=normalize(e.title)
+    if(normalize(e.id)===q||blockAliases[e.id]?.some(a=>normalize(a)===q))return 4
+    return title.startsWith(q)?5:title.includes(q)?6:7
+  }
+  return entries.filter(e=>{
+    const text=normalize([e.title,e.group,e.search,wikiText(e.textKey)].join(' '))
+    return q.split(/\s+/).every(word=>text.includes(word))
+  }).sort((a,b)=>rank(a)-rank(b))
+}
 // Take each distinct block from the actual flyout, including expressions without a Python definition.
 export function wikiBlocks(){
   const entries=new Map<string,WikiEntry>()
@@ -50,20 +83,21 @@ export function wikiBlocks(){
     }
     const d=!expr?defs[id]:undefined
     const fields=wifi?['wifi_config','SSID, PASSWORD']:id==='wifi_connect'?['wifi','SSID','PASSWORD']:d?.defaults
-    const input=args[name]||args[id]||[]
+    const input=name==='and'?['True','False']:args[name]||args[id]||[]
     const method=methods[name]
     const target=method?defs[method.type].defaults[0]:({value:'tlacitko',read_u16:'potenciometr'}[name]||'wifi')
     const data=d?state(id,fields!):op==='method'?value({...shape,args:[target]}):
       op==='collection'?value({...shape,args:input.map(()=>'')},input):value(shape,input)
     const label=wifi?'Import nastavení Wi-Fi':titles[name]||titles[id]||method?.label||
       (d?d.title.replaceAll('@','…'):shape.args.join(' ')||name)
-    const title=label+(op==='collection'||op==='call'||id==='tuple'||id==='list'||id==='dict'?(output?' · hodnota':' · příkaz'):expr&&op==='method'?' · hodnota':'')
+    const clean=label.replace(/^…\s*(?:=\s*)?/,'').trim()||name||id
+    const title=clean.charAt(0).toUpperCase()+clean.slice(1)+(op==='collection'||op==='call'||id==='tuple'||id==='list'||id==='dict'?(output?' · hodnota':' · příkaz'):expr&&op==='method'?' · hodnota':'')
     const related=variants[id]||[]
-    const search=[name,id,d?.pattern,d?.help,method?.help,d&&render(d,fields),...related,shape?.args?.join(' '),
-      id==='tuple'?'dvojice trojice tuple':'',id==='compare'?'== != > < >= <= and or':'',
+    const search=[name,id,blockAliases[id]?.join(' '),d?.pattern,d?.help,method?.help,d&&render(d,fields),...related,shape?.args?.join(' '),
+      id==='tuple'?'dvojice trojice tuple':'',id==='compare'?'== != > < >= <= and or in not in je v není v':'',
       id==='binary'?'+ - * / // % **':'',id==='ms'?'sleep sekundy':''].join(' ')
     entries.set(key,{key,id,title,data,group,output,search,related,help:d?.help||method?.help||'',
-      textKey:op==='collection'?id+'Value':wifi?'wifi_config':method?'sense_'+name:id})
+      textKey:op==='collection'||op==='call'&&output?id+'Value':name==='and'||name==='options'?name:wifi?'wifi_config':method?'sense_'+name:id})
   }
   return [...entries.values()]
 }

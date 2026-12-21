@@ -1,3 +1,4 @@
+import {openWiki} from './wikiLinks'
 import { BlockHelp, describeBlock } from './BlockHelp'
 import { Icon } from './ToolbarIcon'
 import { drawDebug, remapStops, stoppable } from './debugView'
@@ -6,8 +7,8 @@ import * as B from 'blockly/core'
 import * as cs from 'blockly/msg/cs'
 import { useEffect, useRef, useState } from 'react'
 import { methods, sensors } from './sensors'
-import { defs, imports, matchLine } from './python'
-import { named, state, components, symbols, visibleNames, categories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
+import { defs, eventsGroup, imports, matchLine, render } from './python'
+import { starterImports, named, state, components, symbols, visibleNames, categories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
 import { areaOf, compile, syncImports, join, links, captions, paint, refreshNames, restore, type Port } from './flow'
 import { setSection, removalOptions, restoreSlots, updateArguments } from './shapes'
 B.setLocale(cs as any)
@@ -31,7 +32,7 @@ function reveal(b: B.BlockSvg) {
     if (shiftX || shiftY) w.scroll(w.scrollX-shiftX,w.scrollY-shiftY)
   })
 }
-export function Blocks({ session, travel, project, trace, toggleStop, change, select, line, tracing, path, follow, locate, version, visible }) {
+export function Blocks({ session, travel, project, trace, toggleStop, change, select, line, tracing, failure, path, follow, locate, version, visible }) {
   const host = useRef<HTMLDivElement>(null),
     workspace = useRef<B.WorkspaceSvg | null>(null)
   const [group, setGroup] = useState(''),
@@ -133,19 +134,20 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
       live = true
     let available = ''
     let activeNames: ReturnType<typeof symbols> = new Map()
-    let issueBlocks: string[] = []
+    let issueBlocks: {block:string,text:string}[] = []
     let findIndex = 0
     let needsHelp: B.Block | null = null
     const required = (b: B.Block) => {
       const id = kind(b)
-      const sample = id === 'device' ? codeOf(b) : defs[b.getFieldValue('unit') || id]?.pattern || codeOf(b)
+      const def=defs[b.getFieldValue('unit') || id]
+      const sample = id === 'device' || !def ? codeOf(b) : render(def)
       const deps = imports(available + '\n' + sample)
       const method = (b as any).shape?.op === 'method' && (b as any).shape.name
       const sensor = methods[method || (id.startsWith('sense_') ? id.slice(6) : '')]
-      if (sensor) deps.push(...imports(available + '\n' + (sensors[sensor.type]?.model || 'I2C') + '('))
+      if (sensor) deps.push(...imports(available + '\n' + (sensors[sensor.type]?.model || 'I2C') + '()'))
       if (['on','off','toggle','write','read','analog','freq','duty','percent'].includes(id) || ['read_u16','value'].includes(method)) {
         const member = id === 'analog' || method === 'read_u16' ? 'ADC' : ['freq','duty','percent'].includes(id) ? 'PWM' : 'Pin'
-        deps.push(...imports(available + '\n' + member + '('))
+        deps.push(...imports(available + '\n' + member + '()'))
       }
       if ((id.startsWith('wifi_') && id !== 'wifi_station') || ['isconnected','ifconfig'].includes(method))
         deps.push(...imports(available + '\nWLAN()'))
@@ -189,7 +191,7 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
         // Name fields stay editable and keep the layout v2 serialization.
         for(const target of w.getAllBlocks(false)){
           const id=kind(target)
-          if(!named.includes(id)&&!['range','rangeStep','for','pairs','global','increase'].includes(id))continue
+          if(!named.includes(id)&&!['range','rangeStep','for','pairs','global','increase','decrease'].includes(id))continue
           for(const input of target.inputList)for(const field of input.fieldRow){
             if(!(field instanceof B.FieldTextInput)||!field.name||
               !(field.name==='f0'||/^var\d+$/.test(field.name)||field.name==='f1'&&['pairs','asyncClimate'].includes(id)))continue
@@ -247,8 +249,8 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
       setHint(result.pre.length ? 'Doplněno automaticky · ' + result.pre.join(' · ') : '')
       const stops = remapStops(latest.current.project.breakpoints || [],mapping.current,result.mapping)
       if (save) mapping.current = result.mapping
-      setIssues(result.issues)
-      issueBlocks = [...result.missing]
+      setIssues(result.diagnostics.map(d=>d.text))
+      issueBlocks = result.diagnostics
       for (const b of w.getAllBlocks(false)) b.getSvgRoot().classList.toggle('needsValue',result.missing.has(b.id))
       count(result.disconnected)
       for (const b of w.getAllBlocks(false)) {
@@ -355,14 +357,25 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
         }
       }
     }
+    w.registerButtonCallback('explain-imports',()=>openWiki('p:bloky'))
+    for(const [category,[module,member]] of Object.entries(starterImports)){
+      w.registerButtonCallback('add-'+module+'.'+member,()=>{
+        B.Events.setGroup(true)
+        try {
+          syncImports(w,main,'from '+module+' import '+member)
+          generate()
+          tools.current?.open(category,'')
+        } finally { B.Events.setGroup(false) }
+      })
+    }
     tools.current = {
       find: missing => {
         close()
-        const blocks = missing ? issueBlocks.map(id => w.getBlockById(id)).filter(Boolean)
-          : w.getTopBlocks(true).filter(b=>b.getSvgRoot().classList.contains('outside'))
-        const b = blocks.length ? blocks[findIndex++ % blocks.length] : null
+        const issue = missing && issueBlocks.length ? issueBlocks[findIndex++ % issueBlocks.length] : null
+        const blocks = missing ? [] : w.getTopBlocks(true).filter(b=>b.getSvgRoot().classList.contains('outside'))
+        const b = issue ? w.getBlockById(issue.block) : blocks.length ? blocks[findIndex++ % blocks.length] : null
         if (b) { reveal(b); b.select(); mark(b) }
-        if (missing) report(compile(w,main).issues[0])
+        if (issue) report(issue.text)
       },
       open: (g, q) => {
         if (!g && !q) {
@@ -564,11 +577,16 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
     w.highlightBlock(!tracing && id ? id : null)
     if (!b || !tracing) { lastJump.current = locate; return }
     const root = b.getSvgRoot()
-    root.classList.add('executing')
+    const cls=failure?'failedBlock':'executing'
+    root.classList.add(cls)
+    if(failure)b.setWarningText(failure,'execution')
     if (follow || locate !== lastJump.current) reveal(b)
     lastJump.current = locate
-    return () => root.classList.remove('executing')
-  }, [line,tracing,follow,locate,visible,version])
+    return () => {
+      root.classList.remove(cls)
+      if(failure && !b.isDisposed())b.setWarningText(null,'execution')
+    }
+  }, [line,tracing,failure,follow,locate,visible,version])
   useEffect(()=>{
     const w=workspace.current
     if (w && visible) drawDebug(w,mapping.current,project.code,trace,project.breakpoints || [])
@@ -600,6 +618,7 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
         }).map(([g, color]) => (
           <button
             key={g}
+            title={g===eventsGroup?'Pokročilé · souběžné úlohy a reakce na události':undefined}
             className={(['Moje názvy', ...Object.values(components)].includes(g) ? 'subgroup ' : '') + (group === g ? 'chosen' : '')}
             onClick={() => tools.current?.open(group === g ? '' : g, '')}
           >

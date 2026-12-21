@@ -90,7 +90,7 @@ describe('Úprava vstupů', () => {
     t.getInput('elifBody2')!.connection!.connect(block('print(2)').previousConnection!)
     removalOptions(t)[0].callback()
     expect(first.getParent()).toBeNull()
-    expect(build().code).toBe('if 0:\n    pass\nelif (2) or (1):\n    print(2)\nelse:\n    pass')
+    expect(build().code).toBe('if 0:\n    pass\nelif 2 or 1:\n    print(2)\nelse:\n    pass')
   })
   it.each(['for i in range(5, 0, -1):','for a, b in dvojice:', 'b.duty_u16(round((50) * 65535 / 100))',
     'd.numbers(10, 15)', 'd.scroll("Text", delay=250)', 'd.write([63], 1)', 'sleep(0.1)'])('obnoví %s', line => {
@@ -270,7 +270,7 @@ describe('Skládání programu', () => {
     t.getInput('elifBody1')!.connection!.connect(block('print(1)').previousConnection!)
     then(t, block('print(2)'))
     expect(kind(t.getInputTargetBlock('f0')!)).toBe('value')
-    const expected = 'if (start.value()) or (False):\n    pass\nelif 1:\n    print(1)\nelse:\n    pass\nprint(2)'
+    const expected = 'if start.value() or False:\n    pass\nelif 1:\n    print(1)\nelse:\n    pass\nprint(2)'
     expect(build().code).toBe(expected)
     const saved = B.serialization.workspaces.save(w)
     w.clear()
@@ -427,4 +427,61 @@ it('při úpravě podmínky i obsahu zachová šipky Ano a Ne',()=>{
   const restored=restore(w,{code:edited,layout:result})
   expect(compile(w,restored.main).code).toBe(edited)
   w.dispose()
+})
+describe('Převod výrazů a ručního zápisu',()=>{
+  it.each([
+    'x = 5\nif 0 < x < 10:\n    print(x)',
+    'if a == b == 1:\n    print(x)',
+    'if not hotovo:\n    pass',
+    'if (not (hotovo)):\n    pass',
+    'if a == 1 and b == 2 or a == 3:\n    print(1)',
+    'x = (a + b)[0]',
+    'if x:\n  print(x)\n  print(2)',
+    'if x:\n\tprint(x)',
+    'while x:\n    print(x)\nelse:\n    print(1)',
+    'for i in range(3):\n    print(i)\nelse:\n    print(1)',
+    'for x in xs:\n    print(x)\nelse:\n    print(1)',
+    'x = a + b * 2\n\nprint(x)\n',
+    'x = a - b - c',
+    'x = a ** b ** c',
+    'x = -a ** b',
+    'x = (a < b) < c',
+    'x = 1; y = 2',
+    'x = y = 0',
+    'x=5\nif(x>1):\n    print(x)',
+    'if x > 5:  # komentar\n    print("#")  # druhý',
+    'if x:\n    print(1)\nelif y > 3:\n    print(2)\nelif z:\n    print(3)\nelse:\n    print(4)',
+    'print(\n    1,\n    2\n)',
+    'with open("x") as f:\n    data = [\n        1,\n        2\n    ]\nprint(data)',
+    'with open("x") as f:\n\tdata = [\n\t\t1,\n\t\t2\n\t]\nprint(data)',
+  ])('obnoví přesně i po uložení %s',code=>{
+    const w=new B.Workspace() as B.WorkspaceSvg
+    const {main}=restore(w,{code})
+    expect(compile(w,main).code).toBe(code)
+    if(code.includes('else:'))for(const t of ['pi_elif','pi_else'])expect(w.getBlocksByType(t,false)).toHaveLength(0)
+    if(code.includes('not hotovo'))expect((w.getBlocksByType('pi_if',false)[0].getInputTargetBlock('f0') as any).shape.name).toBe('not')
+    if(code.includes('x=5'))expect(w.getBlocksByType('pi_set',false)).toHaveLength(1)
+    if(code.includes('y = 0')||code.includes(';'))expect(w.getBlocksByType('pi_raw',false)).toHaveLength(1)
+    if(code.includes('# komentar'))expect(w.getBlocksByType('pi_if',false)).toHaveLength(1)
+    const layout={...B.serialization.workspaces.save(w),version:2}
+    w.clear()
+    expect(compile(w,restore(w,{code,layout}).main).code).toBe(code)
+    w.dispose()
+  })
+  it('závorkuje oba vstupy přepočtu',()=>{
+    const {append,w}=scene()
+    expect(codeOf(append(state('map',['v','a + b','100'])))).toBe('v = int((a + b) * (100) / 65535)')
+    expect(matchLine('v = int(x * 100 / 65535)').id).toBe('map')
+    w.dispose()
+  })
+  it.each(['print(x + 1)','\nprint(x)','    print(42)\nprint(x)','print(x)\n'])('synchronizuje %s',suffix=>{
+    const w=new B.Workspace() as B.WorkspaceSvg
+    const prefix='x = a + b * 2\nif x:\n    print(1)\n'
+    const code=prefix+'print(x)'
+    const {mapping}=restore(w,{code})
+    const layout={...B.serialization.workspaces.save(w),version:2,lines:mapping}
+    const result=reconcile(layout,code,prefix+suffix)
+    expect(result.draftBase).toBeUndefined()
+    w.dispose()
+  })
 })

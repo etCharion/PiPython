@@ -30,3 +30,63 @@ it.each(entries)('$title · $key',entry=>{
     }
   }finally{w.dispose()}
 })
+
+import {registry} from './registry'
+import {partBlocks,passiveMistakes} from './wikiParts'
+import {searchBlocks} from './wikiBlocks'
+import {blockTopic,topicNames} from './wikiLinks'
+import {inspect} from './python'
+import {principles,glossary} from './wikiBasics'
+import {purpose} from './partPurpose'
+
+it('odkazuje pouze na existující témata a má odlišné názvy bloků',()=>{
+  const names=topicNames()
+  const ids=entries.map(blockTopic)
+  expect(ids.filter((id,i)=>ids.indexOf(id)!==i)).toEqual([])
+  expect(entries.filter(e=>e.title.startsWith('…'))).toEqual([])
+  for(const text of [...principles,...glossary].map(p=>p.text).concat(Object.values(purpose),entries.map(e=>wikiText(e.textKey)))){
+    for(const [,id] of text.matchAll(/\[\[([^|\]]+)/g))expect(names.has(id),id).toBe(true)
+  }
+})
+it.each(Object.values(registry))('$title · příklad a typická chyba',p=>{
+  const program=partBlocks[p.id]
+  if(!p.needs.length){expect(passiveMistakes[p.id]?.length).toBeGreaterThan(15);return}
+  expect(program?.mistake.length).toBeGreaterThan(15)
+  expect(inspect(program.example).errors,program.example).toEqual([])
+  for(const key of [program.make,...program.use]){
+    expect(defs[key],key).toBeTruthy()
+    expect(topicNames().has('b:'+key),key).toBe(true)
+  }
+})
+it.each([
+  ['pauza','ms'],['počkej','ms'],['zpoždění','ms'],['delay','ms'],['sleep_ms','ms'],
+  ['dvojice','tuple'],['cyklus','range'],['rozsviTit','led'],['změření','adc'],
+  ['proměnná','set'],['napiš','print'],['jas','pwm'],['náhoda','randint'],
+  ['když','if'],['zhasnout','off'],['stisk','button'],['nekonečná smyčka','forever']
+])('hledání %s nabízí %s', (q,id)=>{
+  expect(searchBlocks(entries,q).slice(0,3).map(e=>e.id)).toContain(id)
+})
+it('nabídne základní ovládání LED jako první',()=>{
+  expect(searchBlocks(entries,'led').slice(0,4).map(e=>e.id)).toEqual(['led','on','off','toggle'])
+})
+
+import {describeBlock} from './BlockHelp'
+it('nápověda u každého bloku vede na odpovídající text ve wiki',()=>{
+  const w=new B.Workspace()
+  try{
+    for(const entry of entries){
+      const b=B.serialization.blocks.append(entry.data,w)
+      const info=describeBlock(b)
+      expect(info.topic,entry.key).toBe(blockTopic(entry))
+      expect(info.text,entry.key).toBe(wikiText(entry.textKey))
+    }
+  }finally{w.dispose()}
+})
+it('různá hesla mají odlišné vysvětlení',()=>{
+  const seen=new Map<string,string>()
+  for(const entry of entries){
+    const text=wikiText(entry.textKey)
+    expect(seen.get(text)??entry.textKey,entry.key).toBe(entry.textKey)
+    seen.set(text,entry.textKey)
+  }
+})

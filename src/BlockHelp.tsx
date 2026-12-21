@@ -1,3 +1,5 @@
+import {WikiText, openWiki} from './wikiLinks'
+import {wikiText} from './wikiText'
 import { useEffect, useRef } from 'react'
 import type * as B from 'blockly/core'
 import { defs, render, imports } from './python'
@@ -5,6 +7,20 @@ import { kind, codeOf } from './values'
 import { methods, sensors } from './sensors'
 
 const samples:Record<string,string> = {
+  ledOnboard:'led = Pin("LED", Pin.OUT)\nled.on()',
+  chipADC:'cip = ADC(4)\nprint(cip.read_u16())',
+  decrease:'zbyva = 10\nzbyva -= 1\nprint(zbyva)',
+  unpack:'bod = (3, 5)\nx, y = bod\nprint(x, y)',
+  retEmpty:'def vypis(x):\n    if x == 0:\n        return\n    print(x)\nvypis(2)',
+  deinit:'vystup = PWM(Pin(4))\nvystup.freq(1000)\nvystup.deinit()',
+  index:'body = [7, 9]\nprint(body.index(9))',
+  pop:'body = [7, 9]\nprint(body.pop(0))',
+  last:'body = [7, 9]\nprint(body.pop())',
+  upper:'print("ahoj".upper())',
+  split:'print("a,b".split(","))',
+  words:'print("Ahoj Pico".split())',
+  formatted:'body = 7\nprint(f"Body {body}")',
+  sorted:'print(sorted([8, 2, 5]))',
   main:'print("Ahoj!")',
   if:'teplota = 28\nif teplota > 25:\n    print("Je teplo")\nelse:\n    print("Je chladněji")',
   while:'x = 0\nwhile x < 3:\n    print(x)\n    x += 1',
@@ -13,8 +29,8 @@ const samples:Record<string,string> = {
   pairs:'for jmeno, body in [("Eva", 3), ("Jan", 5)]:\n    print(jmeno, body)',
   led:'led = Pin(4, Pin.OUT)\nled.on()',
   adc:'vstup = ADC(Pin(26))\nprint(vstup.read_u16())',
-  pwm:'led = PWM(Pin(4))\nled.duty_u16(32768)',
-  duty:'led = PWM(Pin(4))\nled.duty_u16(32768)',
+  pwm:'led = PWM(Pin(4))\nled.freq(1000)\nled.duty_u16(32768)',
+  duty:'led = PWM(Pin(4))\nled.freq(1000)\nled.duty_u16(32768)',
   read_u16:'vstup = ADC(Pin(26))\nprint(vstup.read_u16())',
   value:'tlacitko = Pin(1, Pin.IN, Pin.PULL_UP)\nprint(tlacitko.value())',
   get:'body = {"Eva": 3}\nprint(body.get("Eva", 0))',
@@ -58,13 +74,14 @@ export function describeBlock(b:B.Block) {
   const method = id.startsWith('sense_') ? id.slice(6) : name
   const sensor = methods[method]?.type
   let sample = (id==='value'?undefined:samples[id]) || samples[shape?.op] || samples[name]
-  if (['try','except','finally'].includes(id))
+  if (['setItem','delItem','sortList','removeItem','insertItem','popLast','popItem'].includes(id)) sample='body = [5, 2]\n'+render(d)+'\nprint(body)'
+  if (['try','catchAs','except','finally'].includes(id))
     sample = 'try:\n    print(int("abc"))\nexcept ValueError:\n    print("Zadej číslo")\nfinally:\n    print("Hotovo")'
   if (shape?.op === 'symbol') sample = name+' = 3\nprint('+name+')'
   if (shape?.op === 'boolean') sample = 'print('+name+')'
   if (shape?.op === 'iterator' && shape.variables > 1) sample = samples.pairs
   if (['on','off','toggle','write'].includes(id)) sample = render(defs.led)+'\n'+render(d)
-  if (['freq','percent'].includes(id)) sample = render(defs.pwm)+'\n'+render(d)
+  if (['freq','percent'].includes(id)) sample = render(defs.pwm)+(id==='percent'?'\nzvuk.freq(440)':'')+'\n'+render(d)
   if (id.startsWith('tm_')) sample = render(defs.tm)+'\n'+render(d)
   if (['wifi_active','wifi_disconnect','wifi_connect'].includes(id))
     sample = render(defs.wifi_station)+'\n'+(id==='wifi_connect' ? 'wifi.active(True)\n' : '')+render(d)
@@ -87,7 +104,14 @@ export function describeBlock(b:B.Block) {
   if (!sample && d) sample = render(d)+(d.body?'\n    print("Ahoj!")':'')
   if (!sample) sample = 'print('+codeOf(b).replaceAll('___','1')+')'
   const example = imports(sample).concat(sample).join('\n')
-  return {title,help,example,color:b.getColour(),usage:b.outputConnection
+  const key=id!=='value'?(id==='import'&&b.getFieldValue('f0')==='wifi_config'?'wifi_config':id)
+    :shape.op==='binary'?(['and','or'].includes(b.getFieldValue('name'))?'and':shape.check==='Boolean'?'compare':'binary')
+    :shape.op==='choice'&&name==='options'?'options':shape.op==='call'&&b.outputConnection?'callValue'
+    :shape.op==='collection'?name+'Value':['item','symbol','call','choice'].includes(shape.op)?shape.op:name
+  const parent=({elif:'if',else:'if',except:'try',finally:'try',pairs:'for',rangeStep:'range',sec:'ms'} as Record<string,string>)[key]||key
+  const topic=key==='main'||id.startsWith('slot')?'p:bloky':'b:'+parent
+  const text=wikiText(methods[key]?'sense_'+key:key)
+  return {title,help,topic,text,example,color:b.getColour(),usage:b.outputConnection
     ? 'Přetáhni tento blok do bílého políčka, například do výpisu nebo podmínky.'
     : d?.body ? 'Další příkazy vlož dovnitř bloku. V Pythonu poznáš jeho tělo podle odsazení.'
     : 'Příkaz zapoj do programu. Názvy v příkladu přizpůsob svému projektu.'}
@@ -95,14 +119,20 @@ export function describeBlock(b:B.Block) {
 
 export function BlockHelp({info,close}:{info:ReturnType<typeof describeBlock>,close:()=>void}) {
   const dialog=useRef<HTMLDialogElement>(null)
-  useEffect(()=>{dialog.current?.showModal()},[])
+  useEffect(()=>{
+    dialog.current?.showModal()
+    window.addEventListener('pipython:wiki',close)
+    return ()=>window.removeEventListener('pipython:wiki',close)
+  },[close])
   return <dialog ref={dialog} className="blockGuide" aria-label="Nápověda k bloku" onClose={close}
     style={{borderTopColor:info.color}} onClick={e=>{if(e.target===dialog.current)close()}}>
     <article>
       <button onClick={close} aria-label="Zavřít nápovědu">×</button>
       <small>Nápověda k bloku</small>
       <h3 style={{color:info.color}}>{info.title}</h3>
-      <p>{info.help}</p>
+      <WikiText text={info.help}/>
+      {info.text&&<WikiText text={info.text}/>}
+      <button onClick={()=>{close();openWiki(info.topic)}}>Otevřít ve wiki</button>
       <p>{info.usage}</p>
       <strong>Příklad v Pythonu</strong>
       <pre>{info.example}</pre>

@@ -70,7 +70,7 @@ onmessage=async({data:d})=>{
  if(!d.base)return
  try{
  const {loadMicroPython}=await import(/* @vite-ignore */ d.base+'micropython.mjs')
- const mp=await loadMicroPython({url:d.base+'micropython.wasm',stdout:x=>{if(prints++<100)send('log',x)},stderr:x=>send('log',x)})
+ const mp=await loadMicroPython({url:d.base+'micropython.wasm',stdout:x=>{if(prints++<100)send('log',x);else if(prints===101)send('log','Část výpisu byla vynechána. Přidej do smyčky čekání.')},stderr:x=>send('log',x)})
  setInterval(()=>prints=0,500)
  for (const name of ['pie_i2c','pie_events','pie_kit']) {
    if (!d.code.includes(name)) continue
@@ -150,8 +150,8 @@ class Pin:
 class ADC:
     def __init__(self,pin):
         self.id=pin.id if isinstance(pin,Pin) else pin
-        if self.id not in (26,27,28): raise ValueError('ADC: GP26–GP28')
-    def read_u16(self): return bridge.input(self.id,0)
+        if self.id not in (4,26,27,28): raise ValueError('ADC: GP26–GP28')
+    def read_u16(self): return 14021 if self.id==4 else bridge.input(self.id,0)
 class PWM:
     def __init__(self,pin,freq=440,duty_u16=0):
         self.id=pin.id
@@ -216,6 +216,8 @@ class _DemoConfig:
 sys.modules['wifi_config'] = _DemoConfig
 class _Clock:
     sleep_ms=staticmethod(_sleep_ms)
+    sleep_us=staticmethod(lambda us:_sleep_ms(us/1000))
+    ticks_us=staticmethod(lambda:bridge.now()*1000)
     sleep=staticmethod(lambda s:_sleep_ms(s*1000))
     ticks_ms=staticmethod(lambda:bridge.now())
     ticks_diff=staticmethod(lambda a,b:a-b)

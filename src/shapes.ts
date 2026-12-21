@@ -1,3 +1,4 @@
+import { operand } from './precedence'
 import * as B from 'blockly/core'
 
 export const sections = ['Importy knihoven', 'Připojení komponent', 'Počáteční proměnné', 'Funkce', 'Program · main']
@@ -133,6 +134,7 @@ export function updateArguments(b: B.Block, args: string[]) {
   })
   restoreSlots(b)
 }
+const branchLabel={except:'při chybě (except)',finally:'vždy nakonec (finally)'}
 type TryShape = { op: 'try', except: boolean, finally: boolean }
 export function tryShape(b: B.Block, shape: TryShape) {
   ;(b as any).shape = shape
@@ -140,7 +142,7 @@ export function tryShape(b: B.Block, shape: TryShape) {
   for (const key of ['except', 'finally'] as const) {
     const name = key + 'Body'
     if (shape[key] && !b.getInput(name)) {
-      b.appendDummyInput(key).appendField(key)
+      b.appendDummyInput(key).appendField(branchLabel[key])
       b.appendStatementInput(name)
       if (key === 'except' && b.getInput('finally')) {
         b.moveInputBefore(key, 'finally')
@@ -155,7 +157,7 @@ export function tryShape(b: B.Block, shape: TryShape) {
     b.appendDummyInput('branch').appendField(button(b, '+', 'Přidat větev', field => {
       const options: [string, () => void][] = []
       for (const key of ['except', 'finally'] as const)
-        if (!shape[key]) options.push([key, () => mutate(b, { ...shape, [key]: true })])
+        if (!shape[key]) options.push([branchLabel[key], () => mutate(b, { ...shape, [key]: true })])
       menu(b, field, options)
     })).appendField('větev')
 }
@@ -224,6 +226,8 @@ export function removalOptions(b: B.Block) {
       })
     })
   })
+  if (s?.otherwise) add('větev po dokončení', () =>
+    shrink(b, { ...s, otherwise: false }, key => key === 'elseBody' ? null : key))
   if (form?.otherwise) add('větev jinak', () =>
     shrink(b, { ...form, otherwise: false }, key => key === 'elseBody' ? null : key))
   return items
@@ -340,7 +344,8 @@ export function testCode(b: B.Block, i: number, read: (k: string) => string) {
   const count = (b as any).form?.terms[i] || 0
   for (let j = 1; j <= count; j++) {
     const suffix = i + '_' + j
-    result = '(' + result + ') ' + b.getFieldValue('op' + suffix) + ' (' + read('term' + suffix) + ')'
+    const op = b.getFieldValue('op' + suffix)
+    result = operand(result,op) + ' ' + op + ' ' + operand(read('term' + suffix),op,true)
   }
   return result
 }

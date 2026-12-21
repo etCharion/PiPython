@@ -30,3 +30,21 @@
 .wikiDemo>div:last-child {display:flex;flex-wrap:wrap;gap:6px}
 .wikiDemo button:disabled {opacity:.55;cursor:default}
 .pinned [role=status]{font-weight:600;font-size:12px;color:#6b1636;margin-top:3px}
+
+.wiki summary {font-weight:600;cursor:pointer}
+.wiki summary::marker {color:#931139}
+.wiki summary:hover {color:#931139}
+.wiki article {padding:8px 0}
+.wiki h4 {margin-top:12px}
+.wiki details {scroll-margin-top:46px}
+.wiki .wikiBack {position:sticky;top:2px;z-index:2;margin-bottom:8px;background:#fff7e7}
+.wikiRelated {display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0}
+.wiringGuide ol {padding:10px 12px 10px 32px;background:#eff7f5;border-radius:10px}
+.wiringGuide li {margin:5px 0}
+.wiringGuide>div>.wikiLink {display:block;margin-bottom:12px}
+button.wikiLink,.wiki button.wikiLink,.blockGuide button.wikiLink,.wiringGuide button.wikiLink {
+  display:inline;float:none;background:none;border:0;padding:0;white-space:normal;
+  color:#006458;font:inherit;text-decoration:underline;text-underline-offset:2px;text-align:left;
+}
+button.wikiLink:hover {color:#821032}
+.wiki mark {background:#ffe5a2;color:#572232}

@@ -1,3 +1,4 @@
+import {WikiText,WikiLink} from './wikiLinks'
 import {Electronics} from './Electronics'
 import { useEffect, useRef } from 'react'
 import {registry} from './registry'
@@ -6,7 +7,11 @@ import { PartArt } from './PartArt'
 
 export function WiringGuide({type,close}:{type:string,close:()=>void}){
   const ref=useRef<HTMLDialogElement>(null)
-  useEffect(()=>{ref.current?.showModal()},[])
+  useEffect(()=>{
+    ref.current?.showModal()
+    window.addEventListener('pipython:wiki',close)
+    return ()=>window.removeEventListener('pipython:wiki',close)
+  },[close])
   const {title:name,pins,ends,imports,extra,guide,driver}=registry[type]
   return <dialog className="wiringGuide" ref={ref} aria-label={'Zapojení · '+name} onClose={close}
     onClick={e=>{e.stopPropagation();if(e.target===ref.current)close()}}>
@@ -15,11 +20,12 @@ export function WiringGuide({type,close}:{type:string,close:()=>void}){
       {type!=='board'&&<div className="guideArt"><PartArt type={type}/></div>}
       <h3>{name}</h3>
       <b>Co potřebuješ</b>
-      <p>{extra||'Stačí propojovací vodiče.'}</p>
+      <WikiText text={extra||'Stačí propojovací vodiče.'}/>
       <b>Schéma zapojení · příklad</b>
-      <dl>{pins.map((label,i)=><div key={i}><dt>{label}</dt><dd>{ends[i]}</dd></div>)}</dl>
-      {guide&&guide!==extra&&<p>{guide}</p>}
+      <ol>{pins.map((label,i)=><li key={i}><b><WikiText inline text={label}/></b> → <WikiText inline text={ends[i]}/></li>)}</ol>
+      {guide&&guide!==extra&&<WikiText text={guide}/>}
       <Electronics ends={ends}/>
+      <WikiLink id={'c:'+type} label="Otevřít součástku ve wiki"/>
       <b>Importy</b><pre>{imports}</pre>
       {driver&&<small>Na Pico přenes soubor {driver}.</small>}
     </div>

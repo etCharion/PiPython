@@ -54,3 +54,6 @@ describe('Pico USB',()=>{
  expect(p.busy).toBe(false)
  })
 })
+it.each(['print("sleep(1)")','# sleep(1)','def schedule():\n    pass\nschedule()','from time import (sleep)\nsleep(1)','from time import sleep as pauza\npauza(1)','print("network.WLAN()")'])('nepřidá falešný import pro %s',code=>{
+  expect(imports(code)).toEqual([])
+})

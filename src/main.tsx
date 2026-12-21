@@ -1,6 +1,8 @@
 import { reconcile } from './reconcile'
 import { tick, type Live } from './simulation'
-import { emptyTrace, errorHelp, recordTrace, pathAt } from './trace'
+import { emptyTrace, failureInfo, recordTrace, pathAt } from './trace'
+import {openWiki} from './wikiLinks'
+import {warningTopic} from './diagnostics'
 import { Graph, Variables } from './Monitor'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -10,7 +12,7 @@ import { Pico } from './device'
 import { defs, checks, traced, imports, inspect } from './python'
 import { Editor, Help } from './Editor'
 import { Board } from './Board'
-import {lesson,restart,type Reset} from './lesson'
+import {activeTarget,lesson,restart,type Reset} from './lesson'
 import {Tutorial,Pinned} from './Tutorial'
 import { Blocks } from './Blocks'
 import { TerminalDivider } from './TerminalDivider'
@@ -52,12 +54,38 @@ function App() {
   const [guided, guide] = useState(false)
   const [locate, jump] = useState(0)
   const [failure, fail] = useState('')
+  const [detail, setDetail] = useState('')
+  const [picoFailure, setPicoFailure] = useState(false)
+  const warningDialog = useRef<HTMLDialogElement>(null)
+  const currentSource = useRef(p.code)
+  currentSource.current = p.code
   const [out, outputs] = useState<any>({}),
     [usb, list] = useState<string[]>([]),
     [dialog, modal] = useState(''),
     [hidden, hide] = useState(false),
     [wide, expand] = useState(false),
     [collapsed, collapse] = useState(false)
+  const [wikiRequest,requestWiki]=useState<{id:string,from:string}>()
+  useEffect(()=>{
+    function navigate(event:Event){
+      const id=(event as CustomEvent<string>).detail
+      if(typeof id!=='string')return
+      if(/^u:\d+$/.test(id)){
+        const index=Number(id.slice(2))
+        if(!lesson(index)||sending||onPico)return
+        if(p.lesson!==index&&!replace(example(index)))return
+        panel('Výuka')
+        go(-1)
+      }else{
+        requestWiki(previous=>({id,from:right==='Nápověda'?previous?.from||'':right}))
+        panel('Nápověda')
+      }
+      hide(false)
+      maximize(false)
+    }
+    window.addEventListener('pipython:wiki',navigate)
+    return ()=>window.removeEventListener('pipython:wiki',navigate)
+  })
   const file = useRef<HTMLInputElement>(null),
     lib = useRef<HTMLInputElement>(null),
     dirty = useRef(false),
@@ -71,7 +99,7 @@ function App() {
       new Pico(
         (s) =>
           write((prev) => (prev + s.replaceAll('\x04', '') + (s.endsWith('\n') ? '' : '\n')).slice(-16000)),
-        statusSet, setOnPico,
+        statusSet, setOnPico, (message,source)=>reportFailure(message,source,true),
       ),
     [],
   )
@@ -150,7 +178,40 @@ function App() {
       traceSet(emptyTrace)
       fail('')
     }
-    if (pico.running) void attempt(() => pico.stop())
+    if (pico.running) {
+      append('■ Program zastaven')
+      void attempt(() => pico.stop())
+    }
+  }
+  function reportFailure(message:string,source:string,device=false,map:number[]=[]){
+    const info=failureInfo(message,source,device,map)
+    if(message.trim().endsWith('KeyboardInterrupt')){
+      append('■ Program zastaven')
+      return
+    }
+    collapse(false)
+    show('Terminál')
+    append(info.summary)
+    if(source!==currentSource.current){
+      append('Řádek odkazuje na dřívější verzi programu.')
+      return
+    }
+    setDetail(info.original)
+    setPicoFailure(device)
+    fail(info.help)
+    traceSet(prev=>({...prev,line:info.line}))
+    if(info.line) select({line:info.line,code:source.split('\n')[info.line-1]})
+  }
+  function locateWarning(text:string){
+    collapse(false)
+    show('Chyby')
+    const line=Number(text.match(/^Řádek (\d+)/)?.[1])
+    if(line){
+      fail('')
+      traceSet(emptyTrace)
+      select({line,code:p.code.split('\n')[line-1]})
+      jump(n=>n+1)
+    }
   }
   async function attempt(fn: () => Promise<any>) {
     try {
@@ -209,21 +270,8 @@ function App() {
           return {...prev,[data.pin]:{...pin,[data.type]:data.value}}
         })
       if (kind === 'error') {
-        const msg = String(data).replace(
-          /main.py", line (\d+)/g,
-          (_, n) => 'main.py", řádek ' + (map[+n - 1] || n),
-        )
-        const n = Number([...msg.matchAll(/řádek (\d+)/g)].at(-1)?.[1])
-        const help = errorHelp(msg, p.code.split('\n')[n - 1])
-        fail(help || 'Zkontroluj hlášení v terminálu.')
-        collapse(false)
-        append(msg + (help ? '\n' + help : ''))
-        show('Terminál')
         stop(false)
-        if (n) {
-          select({ line: n, code: p.code.split('\n')[n - 1] })
-          traceSet(prev => ({...prev,line:n}))
-        }
+        reportFailure(String(data),p.code,false,map)
       }
       if (kind === 'done') {
         traceSet(prev => recordTrace(prev,{line:0, local:false,...data}))
@@ -449,12 +497,24 @@ function App() {
       }
       if (p.layout?.issues?.length || !p.code.trim())
         throw Error(p.layout?.issues?.join('\n') || 'Připoj příkaz pod main.')
-      await pico.compile(p.code)
+      try { await pico.compile(p.code) } catch(error) {
+        if(!(error instanceof Error) || !/File "main.py"|SyntaxError|IndentationError/.test(error.message))throw error
+        reportFailure(error.message,p.code,true)
+        return
+      }
       if (action === 'compile') {
         append('✓ MicroPython kód úspěšně zkompiloval.')
         return
       }
-      if (warnings.length && !confirm(warnings.join('\n') + '\nPokračovat na fyzickém Pico?')) return
+      if (warnings.length) {
+        const dialog=warningDialog.current!
+        const proceed=await new Promise<boolean>(resolve=>{
+          dialog.returnValue=''
+          dialog.addEventListener('close',()=>resolve(dialog.returnValue==='yes'),{once:true})
+          dialog.showModal()
+        })
+        if(!proceed || p.code!==currentSource.current)return
+      }
       await pico.dependencies(p.code)
       if (action === 'run') {
         stop()
@@ -490,6 +550,14 @@ function App() {
   )
   return (
     <main>
+      <dialog ref={warningDialog} aria-label="Kontrola před nahráním" className="picoWarnings">
+        <h3>Pokračovat na fyzickém Picu?</h3>
+        <ul>{warnings.map((text,i)=><li key={i}>{text} <button onClick={()=>{
+          warningDialog.current?.close()
+          locateWarning(text)
+        }}>Ukaž</button></li>)}</ul>
+        <form method="dialog"><button value="no">Opravit</button> <button value="yes">Přesto pokračovat</button></form>
+      </dialog>
       {!maximized && <header>
         <button className="brand" onClick={() => modal('Projekt')}>
           <img src="./pie.png" alt="" />
@@ -565,9 +633,10 @@ function App() {
             </div>
           )}
           {(active || failure) && <div className={'traceBar' + (failure ? ' failed' : '')}>
-            <strong>{failure ? 'Chyba' : hit ? '● Bod zastavení' : paused ? 'Na řadě' : 'Běží'}</strong>
+            <strong>{failure ? (picoFailure?'Chyba · na Picu':'Chyba') : hit ? '● Bod zastavení' : paused ? 'Na řadě' : 'Běží'}</strong>
             {trace.line > 0 && <button title="Přejít na aktuální příkaz" onClick={()=>jump(n=>n+1)}>Řádek {trace.line} ↗</button>}
             <code title={failure || p.code.split('\n')[trace.line-1]}>{failure || p.code.split('\n')[trace.line-1]?.trim() || 'Spouštím…'}</code>
+            {failure && <button onClick={()=>openWiki('p:chyby')} title="Jak číst chybu">Wiki</button>}
             {failure && <button onClick={() => stop()} aria-label="Zavřít chybu">×</button>}
             {active && <>
               {maximized && <button title="Zastavit simulaci" aria-label="Zastavit" onClick={() => stop()}>
@@ -609,6 +678,7 @@ function App() {
               select={select}
               line={active || failure ? trace.line : focus?.line}
               tracing={active || !!failure}
+              failure={failure}
               path={pathAt(p.code,trace.line)}
               follow={guided || paused || !!failure}
               locate={locate}
@@ -634,7 +704,7 @@ function App() {
         </section>
         <aside>
           <nav>
-            {['Zapojení', 'Nápověda', ...(course?['Výuka']:[])].map((s) => btn(s, right, panel))}
+            {['Zapojení', 'Nápověda', ...(course?['Výuka']:[])].map((s) => btn(s, right, n=>{requestWiki(undefined);panel(n)}))}
             <div className="spacer" />
             <button
               title="Skrýt postranní panel"
@@ -649,15 +719,16 @@ function App() {
               <Icon name={wide ? 'restore' : 'expand'}/>
             </button>
           </nav>
-          {right==='Výuka'&&course ? <Tutorial lesson={course} step={step} go={go} busy={sending||onPico}
+          {right==='Výuka'&&course ? <Tutorial addImports={text} student={p} lesson={course} step={step} go={go} busy={sending||onPico}
             board={()=>panel('Zapojení')} restart={restartLesson}/> : right === 'Zapojení' ? <>
             {course?.hardware[step]&&<Pinned circuit={circuit} lesson={course} step={step} go={n=>{
               go(n)
               if(n===course.hardware.length)panel('Výuka')
             }}/>}
             <Board
-              model={course?.hardware[step]?.part}
-              guideWire={course?.hardware[step]?.wire}
+              model={activeTarget(course?.hardware[step],circuit)?.part}
+              guideTargets={course?.hardware[step]?.targets.flatMap(t=>t.part?[t.part.pins[0]]:t.wire?[t.wire.a,t.wire.b]:[])}
+              guideWire={activeTarget(course?.hardware[step],circuit)?.wire}
               key={session}
               circuit={circuit}
               code={p.code} automatic={automatic} toggleAuto={toggleAuto}
@@ -697,7 +768,7 @@ function App() {
               active={active}
             />
           </> : (
-            <Help
+            <Help request={wikiRequest} back={()=>{panel(wikiRequest?.from||'Nápověda');requestWiki(undefined)}}
               source={p.code}
               insert={(s) => {
                 const code = (p.code + '\n' + s).trim()
@@ -733,13 +804,17 @@ function App() {
                 {tab === 'Terminál'
                   ? log || '› Připraveno. Spusť simulaci nebo připoj Pico přes USB.'
                   : tab === 'Chyby'
-                    ? warnings.join('\n') || 'Bez zjištěných chyb.'
+                    ? warnings.length ? warnings.map((text,i)=><React.Fragment key={i}>
+                        {/^Řádek \d+/.test(text)?<button onClick={()=>locateWarning(text)}>{text}</button>:text}
+                        {' '}<button onClick={()=>openWiki(warningTopic(text))}>Wiki</button>{'\n'}
+                      </React.Fragment>) : 'Bez zjištěných chyb.'
                     : status +
                         ' · ' +
                         (navigator.serial
                           ? 'Web Serial je dostupné.'
                           : 'USB vyžaduje Chrome nebo Edge na HTTPS.') +
                         '\nPokud chybí port, zkontroluj datový USB kabel, zavři Thonny a ověř školní oprávnění.\nPokud Pico vidíš jako disk RPI-RP2, nainstaluj MicroPython pomocí průvodce Připojit Pico.'}
+                {tab==='Terminál' && failure && detail && <details><summary>Původní hlášení Pythonu</summary>{detail}</details>}
               </pre>}
               {tab === 'Terminál' && connected && (
                 <form

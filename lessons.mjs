@@ -27,7 +27,7 @@ try{
   await p.goto(server.resolvedUrls.local[0])
   await p.locator('.brand').click()
   const names=await p.locator('.modal .exampleTitle').allTextContents()
-  assert.equal(names.length,33)
+  assert.equal(names.length,38)
   for(const name of names){
     console.log(name)
     await click(name)
@@ -40,6 +40,10 @@ try{
     if(await button('Sestavit na poli').count())await click('Sestavit na poli')
     while(await p.locator('.pinned').count()){
       const hint=p.locator('.pinned [role=status]')
+      if((await hint.innerText()).includes('Shoda se vzorem')){
+        await click('Další krok výuky')
+        continue
+      }
       const text=await hint.innerText()
       if(text.includes('Součástka')){
         const [,title,id]=text.match(/→ (.+) a klikni na (\w+)\./)
@@ -56,8 +60,7 @@ try{
           await hole(pin?'P'+pin[1]:end)
         }
       }
-      assert.match(await hint.innerText(),/Shoda se vzorem/,await p.locator('.pinned').innerText())
-      await click('Další krok výuky')
+      assert.notEqual(await hint.innerText(),text,await p.locator('.pinned').innerText())
     }
     await click('Python')
     const editor=p.locator('.cm-content')

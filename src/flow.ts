@@ -1,3 +1,4 @@
+import {codeWarnings} from './diagnostics'
 import { parser } from '@lezer/python'
 import { route, rounded, type Box } from './routes'
 import { kit } from './kit'
@@ -9,14 +10,14 @@ import { sections, setupMain, testCode } from './shapes'
 export function sectionFor(id: string) {
   if (id === 'device' || id.startsWith('direct_')) return 1
   return ['import', 'module'].includes(id) ? 0
-      : [...Object.keys(kit), 'led', 'button', 'adc', 'tm', 'pwm', 'wifi_station','legacyWifi', 'i2c', ...Object.keys(sensors)].includes(id) ? 1
+      : [...Object.keys(kit), 'ledOnboard', 'chipADC', 'led', 'button', 'adc', 'tm', 'pwm', 'wifi_station','legacyWifi', 'i2c', ...Object.keys(sensors)].includes(id) ? 1
       : (['set', 'dict', 'list', 'tuple'].includes(id) || id.startsWith('sense_')) ? 2 : ['def','task'].includes(id) ? 3 : 4
 }
 export type Port = 'next' | 'yes' | 'no' | 'functions'
 type Edge = { from: B.BlockSvg; to: B.BlockSvg; port: Port }
 export const captions = { next: 'Pokračovat', yes: 'Ano', no: 'Ne', functions: 'Začátek funkcí' }
 const ports: Port[] = ['next', 'yes', 'no', 'functions']
-type BlockData = Partial<Record<Port, string>> & { area?: number }
+type BlockData = Partial<Record<Port, string>> & { area?: number, indentUnit?:string, formatting?:Record<string, {before?:string[], comment?:string, compact?:'if'|'set'}> }
 function readData(b: B.Block): BlockData {
   try {
     const data = JSON.parse(b.data || '{}')
@@ -26,7 +27,7 @@ function readData(b: B.Block): BlockData {
   }
 }
 export function links(b: B.Block): Partial<Record<Port, string>> {
-  const { area: _, ...targets } = readData(b)
+  const { area: _, formatting: __, indentUnit: ___, ...targets } = readData(b)
   return targets
 }
 function writeData(b: B.Block, data: BlockData) {
@@ -139,10 +140,23 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
     missing = new Set<string>()
   const lines: string[] = [],
     ids: Record<number, string> = {},
-    issues: string[] = []
+    issues: string[] = [],
+    diagnostics:{block:string,text:string}[]=[]
+  function issue(block:string,text:string){
+    issues.push(text)
+    diagnostics.push({block,text})
+  }
   const target = (b: B.Block, port: Port) => all.find((e) => e.from === b && e.port === port)?.to
-  function emit(text: string, level: number, b: B.Block) {
-    for(const line of ('    '.repeat(level)+text).split('\n')){
+  const indents = ['']
+  function emit(text: string, level: number, b: B.Block, part = '') {
+    const format = part && readData(b).formatting?.[part]
+    if(format) {
+      if(Array.isArray(format.before))for(const blank of format.before)if(typeof blank==='string' && !blank.trim())lines.push(blank)
+      if(format.compact==='set')text=text.replace(/^(\w+) = /,'$1=')
+      if(format.compact==='if')text=text.replace(/^if \(/,'if(')
+      if(format.comment && /^[ \t]*#[^\r\n]*$/.test(format.comment))text+=format.comment
+    }
+    for(const line of ((indents[level] ?? indents[level-1]+'    ')+text).split('\n')){
       lines.push(line)
       ids[lines.length]=b.id
     }
@@ -154,9 +168,15 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
   const automatic = new Map<string,string>()
   const reserved = new Set(w.getAllBlocks(false).map(b => b.getFieldValue('f0')))
   function walk(first: B.Block | null, level = 0, inTask = false) {
+    if(level>0) {
+      const unit=first && readData(first).indentUnit
+      indents[level]=indents[level-1]+(unit && /^[ \t]+$/.test(unit)?unit:'    ')
+    }
+    indents.length=level+1
+    let previous = ''
     for (let b: B.Block | null = first; b; b = b.getNextBlock() || target(b, 'next') || null) {
       if (visited.has(b.id)) {
-        issues.push('Opakovaný odkaz. Zkontroluj šipky.')
+        issue(b.id, 'Opakovaný odkaz. Zkontroluj šipky.')
         break
       }
       visited.add(b.id)
@@ -165,37 +185,41 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
         sections.forEach((_, i) => walk(b!.getInputTargetBlock('part' + i) || (i === 3 ? target(b!, 'functions') || null : null)))
         continue
       }
+      if(key==='elif' && !['if','elif'].includes(previous))issue(b.id, 'Blok jinak pokud musí následovat hned po bloku pokud.')
+      if(key==='else' && !['if','elif','for','pairs','range','rangeStep','while','forever','except','catchAs'].includes(previous))issue(b.id, 'Blok jinak patří za podmínku, smyčku nebo větev except.')
+      if((key==='except'||key==='catchAs') && !['try','except','catchAs'].includes(previous))issue(b.id, 'Blok except musí následovat po bloku try.')
+      previous=key
       if (key === 'task') {
         const name = b.getFieldValue('f0')
-        if (tasks.has(name)) issues.push('Úloha ' + name + ' má více definic.')
+        if (tasks.has(name)) issue(b.id, 'Úloha ' + name + ' má více definic.')
         tasks.add(name)
       }
       if (key === 'button') buttons.set(b.getFieldValue('f0'), b.getFieldValue('f2'))
       if (['awaitMs','asyncLight','asyncClimate'].includes(key) && !inTask)
-        issues.push('Čekání s await patří dovnitř bloku úloha.')
+        issue(b.id, 'Čekání s await patří dovnitř bloku úloha.')
       if (['on_press','on_release','every','schedule'].includes(key)) {
         const task = b.getFieldValue(key === 'schedule' ? 'f0' : 'f1')
-        if (!tasks.has(task)) issues.push('Nejdřív definuj úlohu ' + task + '.')
-        if (level || started) issues.push('Události plánuj v hlavním programu před spuštěním úloh.')
+        if (!tasks.has(task)) issue(b.id, 'Nejdřív definuj úlohu ' + task + '.')
+        if (level || started) issue(b.id, 'Události plánuj v hlavním programu před spuštěním úloh.')
         if (key.startsWith('on_')) {
           const pin = b.getFieldValue('f0')
-          if (!buttons.has(pin)) issues.push('Nejdřív vytvoř vstup pro tlačítko ' + pin + '.')
+          if (!buttons.has(pin)) issue(b.id, 'Nejdřív vytvoř vstup pro tlačítko ' + pin + '.')
           else if ((buttons.get(pin) === 'Pin.PULL_UP' ? '0' : '1') !== b.getFieldValue('f2'))
-            issues.push('Zkontroluj hodnotu stisku tlačítka ' + pin + ' podle PULL_UP nebo PULL_DOWN.')
+            issue(b.id, 'Zkontroluj hodnotu stisku tlačítka ' + pin + ' podle PULL_UP nebo PULL_DOWN.')
         }
         scheduled++
       }
       if (key === 'runEvents') {
-        if (!scheduled) issues.push('Před spuštěním přidej událost nebo naplánuj úlohu.')
+        if (!scheduled) issue(b.id, 'Před spuštěním přidej událost nebo naplánuj úlohu.')
         if (started || level || b.getNextBlock() || target(b,'next'))
-          issues.push('Spusť události a úlohy jen jednou na konci hlavního programu.')
+          issue(b.id, 'Spusť události a úlohy jen jednou na konci hlavního programu.')
         started = true
       }
-      if (inTask && ['ms','sec'].includes(key)) issues.push('V úloze použij „v úloze počkej“, aby ostatní mohli pokračovat.')
+      if (inTask && ['ms','sec'].includes(key)) issue(b.id, 'V úloze použij „v úloze počkej“, aby ostatní mohli pokračovat.')
       if (['every','awaitMs'].includes(key)) {
         const delay = Number(codeOf(b.getInputTargetBlock('f0')))
         if (Number.isFinite(delay) && (!Number.isInteger(delay) || delay < (key === 'every' ? 1 : 0)))
-          issues.push('Čas v ms musí být celé číslo, pro opakování alespoň 1.')
+          issue(b.id, 'Čas v ms musí být celé číslo, pro opakování alespoň 1.')
       }
       const statement = codeOf(b, missing)
       if (key === 'i2c') {
@@ -205,7 +229,7 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
       if (key.startsWith('direct_')) {
         const sda = Number(b.getFieldValue('f1')), scl = Number(b.getFieldValue('f2'))
         const channel = controller(sda, scl)
-        if (channel < 0) issues.push('Neplatné piny I²C. Zadej čísla GPIO, například SDA GP4 a SCL GP5.')
+        if (channel < 0) issue(b.id, 'Neplatné piny I²C. Zadej čísla GPIO, například SDA GP4 a SCL GP5.')
         const pair = [sda,scl].join()
         let bus = buses.get(pair)
         if (!bus) {
@@ -218,21 +242,21 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
         }
         const spec = sensors[componentType(b)]
         emit((b.getFieldValue('f0') || '___') + ' = ' + spec.model + '(' + bus + ', ' + hex(spec.addresses[0]) + ')', level, b)
-      } else emit(statement, level, b)
+      } else emit(statement, level, b, 'statement')
       if (defs[key]?.body) {
         const body = b.getInputTargetBlock('body') || target(b, 'yes')
         const start = lines.length
         if (body) walk(body, level + 1, key === 'task' || (inTask && key !== 'def'))
         else emit('pass', level + 1, b)
         if (inTask && key === 'forever' && !lines.slice(start).some(s => /\b(await|break|return)\b/.test(s)))
-          issues.push('V nekonečné smyčce úlohy použij čekání s await.')
+          issue(b.id, 'V nekonečné smyčce úlohy použij čekání s await.')
         if (key === 'try') {
           if (!b.getInput('exceptBody') && !b.getInput('finallyBody') &&
               !/^(?:except|finally)\b/.test(codeOf(b.getNextBlock()).trim()))
-            issues.push('K try přidej větev except nebo finally.')
+            issue(b.id, 'K try přidej větev except nebo finally.')
           for (const name of ['except', 'finally']) {
             if (!b.getInput(name + 'Body')) continue
-            emit(name + ':', level, b)
+            emit(name + ':', level, b, name)
             const branch = b.getInputTargetBlock(name + 'Body')
             if (branch) walk(branch, level + 1, inTask)
             else emit('pass', level + 1, b)
@@ -241,32 +265,34 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
         const terms = (b as any).form?.terms
         for (let i = 1; i < terms?.length; i++) {
           const condition = testCode(b, i, k => codeOf(b!.getInputTargetBlock(k), missing))
-          emit('elif ' + condition + ':', level, b)
+          emit('elif ' + condition + ':', level, b, 'elif'+i)
           const branch = b.getInputTargetBlock('elifBody' + i)
           if (branch) walk(branch, level + 1, inTask)
           else emit('pass', level + 1, b)
         }
         const no = b.getInputTargetBlock('elseBody') || target(b, 'no')
         if (!no && b.getInput('elseBody')) {
-          emit('else:', level, b)
+          emit('else:', level, b, 'else')
           emit('pass', level + 1, b)
         }
         if (no) {
-          emit('else:', level, b)
+          emit('else:', level, b, 'else')
           walk(no, level + 1, inTask)
         }
       }
     }
   }
   walk(main)
-  if (scheduled && !started) issues.push('Na konec přidej blok „spusť události a úlohy“.')
+  const trailing=readData(main).formatting?.end?.before
+  if(Array.isArray(trailing))for(const blank of trailing)if(typeof blank==='string' && !blank.trim())lines.push(blank)
+  if (scheduled && !started) issue(main.id, 'Na konec přidej blok „spusť události a úlohy“.')
   const pre = imports(lines.join('\n'))
   const pins = new Map<string, string>()
   const emptyLists = new Set<string>()
   const i2cNames = new Map<string,string>()
   const controllers = new Set<string>()
   for (const [bus, channel] of automatic) {
-    if (controllers.has(channel)) issues.push('Pro I²C ' + channel + ' použij stejnou dvojici pinů.')
+    if (controllers.has(channel)) issue(main.id, 'Pro I²C ' + channel + ' použij stejnou dvojici pinů.')
     controllers.add(channel)
     i2cNames.set(bus, 'i2c')
   }
@@ -277,24 +303,24 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
     const input = (i: number) => codeOf(b.getInputTargetBlock('f' + i))
     if (k === 'i2c' || sensors[k]) {
       const name = b.getFieldValue('f0')
-      if (name && i2cNames.has(name)) issues.push('Zvol odlišná jména pro sběrnice a senzory.')
+      if (name && i2cNames.has(name)) issue(b.id, 'Zvol odlišná jména pro sběrnice a senzory.')
       if (k === 'i2c') {
         const bus = b.getFieldValue('f1')
         const sda = Number(input(2)), scl = Number(input(3))
         if (Number.isFinite(sda) && Number.isFinite(scl) &&
           (controller(sda,scl) < 0 || controller(sda,scl) !== Number(bus)))
-          issues.push('Nesprávné GPIO pro I²C. Pro 0 zkus SDA GP4 a SCL GP5, pro 1 GP2 a GP3.')
-        if (controllers.has(bus)) issues.push('Pro více čidel sdílej jednu definici I²C ' + bus + '.')
+          issue(b.id, 'Nesprávné GPIO pro I²C. Pro 0 zkus SDA GP4 a SCL GP5, pro 1 GP2 a GP3.')
+        if (controllers.has(bus)) issue(b.id, 'Pro více čidel sdílej jednu definici I²C ' + bus + '.')
         controllers.add(bus)
       } else {
         const direct = kind(b).startsWith('direct_')
         const offset = kind(b) === 'device' ? 1 : 0
         const bus = direct ? buses.get([b.getFieldValue('f1'),b.getFieldValue('f2')].join())! : b.getFieldValue('f' + (1 + offset))
         const addr = direct ? sensors[k].addresses[0] : Number(b.getFieldValue('f' + (2 + offset)))
-        if (i2cNames.get(bus) !== 'i2c') issues.push('Nejdřív vytvoř sběrnici I²C s názvem ' + bus + '.')
-        if (!sensors[k].addresses.includes(addr)) issues.push('Zkontroluj adresu čidla ' + sensors[k].model + '.')
+        if (i2cNames.get(bus) !== 'i2c') issue(b.id, 'Nejdřív vytvoř sběrnici I²C s názvem ' + bus + '.')
+        if (!sensors[k].addresses.includes(addr)) issue(b.id, 'Zkontroluj adresu čidla ' + sensors[k].model + '.')
         const key = bus + ':' + addr
-        if (addresses.has(key)) issues.push('Adresa čidla na sběrnici ' + bus + ' je už použitá.')
+        if (addresses.has(key)) issue(b.id, 'Adresa čidla na sběrnici ' + bus + ' je už použitá.')
         addresses.add(key)
       }
       i2cNames.set(name, k)
@@ -302,43 +328,43 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
     if (k === 'asyncLight' || k === 'asyncClimate') {
       const name = b.getFieldValue(k === 'asyncLight' ? 'f1' : 'f2')
       const type = k === 'asyncLight' ? 'bh1750' : 'sht31'
-      if (i2cNames.get(name) !== type) issues.push('Nejdřív vytvoř ' + sensors[type].model + ' s názvem ' + name + '.')
+      if (i2cNames.get(name) !== type) issue(b.id, 'Nejdřív vytvoř ' + sensors[type].model + ' s názvem ' + name + '.')
     }
     if ((k === 'rangeStep' || (k === 'range' && b.getInput('f3'))) && Number(input(3)) === 0)
-      issues.push('Krok rozsahu nesmí být nula.')
-    if(k==='servoAngle'&&(Number(input(1))<0||Number(input(1))>180))issues.push('Úhel modelu serva je od 0 do 180°.')
-    if(k==='turnSteps'&&Number(input(2))<2)issues.push('Mezi půlkroky nech alespoň 2 ms.')
+      issue(b.id, 'Krok rozsahu nesmí být nula.')
+    if(k==='servoAngle'&&(Number(input(1))<0||Number(input(1))>180))issue(b.id, 'Úhel modelu serva je od 0 do 180°.')
+    if(k==='turnSteps'&&Number(input(2))<2)issue(b.id, 'Mezi půlkroky nech alespoň 2 ms.')
     if(k==='pixelRGB'&&[1,2,3,4].some(i=>Number(input(i))<0||Number(input(i))>(i===1?7:255)))
-      issues.push('Číslo LED je 0 až 7 a barevné složky jsou 0 až 255.')
+      issue(b.id, 'Číslo LED je 0 až 7 a barevné složky jsou 0 až 255.')
     if (k === 'percent' && (Number(input(1)) < 0 || Number(input(1)) > 100))
-      issues.push('Střída v procentech musí být od 0 do 100.')
+      issue(b.id, 'Střída v procentech musí být od 0 do 100.')
     if (k === 'rand' && Number(input(1)) > Number(input(2)))
-      issues.push('Dolní mez náhodného čísla je větší než horní.')
+      issue(b.id, 'Dolní mez náhodného čísla je větší než horní.')
     if (k === 'list' && codeOf(b).endsWith(' = []')) emptyLists.add(b.getFieldValue('f0'))
     else if (['set', 'list'].includes(k)) emptyLists.delete(b.getFieldValue('f0'))
     if (k === 'raw') emptyLists.clear()
     if (k === 'wifi_station') pins.set(b.getFieldValue('f0'), k)
     if (k.startsWith('wifi_') && k !== 'wifi_station' && pins.get(b.getFieldValue('f0')) !== 'wifi_station')
-      issues.push('Nejdřív vytvoř stanici Wi-Fi s názvem ' + b.getFieldValue('f0') + '.')
+      issue(b.id, 'Nejdřív vytvoř stanici Wi-Fi s názvem ' + b.getFieldValue('f0') + '.')
     const validate = (node: B.Block) => {
       const shape = (node as any).shape
       const method = shape?.op === 'method' ? shape.name : kind(node).slice(6)
       const info = methods[method]
       if (info && (shape?.op === 'method' || kind(node).startsWith('sense_'))) {
         const name = node.getFieldValue(shape?.op === 'method' ? 'name' : 'f1')
-        if (i2cNames.get(name) !== info.type) issues.push('Nejdřív vytvoř ' + (sensors[info.type]?.model || 'I²C') + ' s názvem ' + name + '.')
+        if (i2cNames.get(name) !== info.type) issue(b.id, 'Nejdřív vytvoř ' + (sensors[info.type]?.model || 'I²C') + ' s názvem ' + name + '.')
       }
       const arg = (i: number) => codeOf(node.getInputTargetBlock('a' + i))
       if (shape?.op === 'choice' && (['[]', '()', '""', "''"].includes(arg(0)) || emptyLists.has(arg(0))))
-        issues.push('Pro náhodný výběr potřebuješ alespoň jednu možnost.')
+        issue(b.id, 'Pro náhodný výběr potřebuješ alespoň jednu možnost.')
       if (shape?.op === 'builtin' && shape.name === 'randint' && Number(arg(0)) > Number(arg(1)))
-        issues.push('Dolní mez náhodného čísla je větší než horní.')
+        issue(b.id, 'Dolní mez náhodného čísla je větší než horní.')
       if (shape?.op === 'collection' && shape.name === 'dict') {
         const keys = new Set<string>()
         for (let i = 0; i < shape.args.length; i += 2) {
           const key = arg(i)
           if (!/^(?:".*"|'.*'|-?\d+)$/.test(key)) continue
-          if (keys.has(key)) issues.push('Slovník obsahuje stejný klíč dvakrát: ' + key)
+          if (keys.has(key)) issue(b.id, 'Slovník obsahuje stejný klíč dvakrát: ' + key)
           keys.add(key)
         }
       }
@@ -348,32 +374,33 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
   }
   for (const b of w.getAllBlocks(false)) {
     if (!visited.has(b.id)) continue
-    if ([...Object.keys(kit), 'button', 'led', 'adc', 'tm', 'pwm'].includes(kind(b))) {
+    if ([...Object.keys(kit), 'ledOnboard', 'chipADC', 'button', 'led', 'adc', 'tm', 'pwm'].includes(kind(b))) {
       const name = b.getFieldValue('f0')
-      if (name && pins.has(name)) issues.push('Název ' + name + ' patří více součástkám. Zvol odlišná jména.')
+      if (name && pins.has(name)) issue(b.id, 'Název ' + name + ' patří více součástkám. Zvol odlišná jména.')
       pins.set(name, kind(b))
     }
   }
   for (const b of w.getAllBlocks(false)) {
     if (!visited.has(b.id) || !['on', 'off', 'toggle', 'write'].includes(kind(b))) continue
     const name = b.getFieldValue('f0')
-    if (pins.get(name) === 'button') issues.push(name + ' je vstup. Použij ' + name + '.value() pro čtení.')
+    if (pins.get(name) === 'button') issue(b.id, name + ' je vstup. Použij ' + name + '.value() pro čtení.')
   }
   const mapping = Object.fromEntries(Object.entries(ids).map(([k, v]) => [Number(k) + pre.length, v]))
   const code = pre.concat(lines).join('\n')
-  if (missing.size) issues.push('Doplň bílá políčka v aktivních blocích (' + missing.size + ').')
+  for (const id of missing) issue(id, 'Doplň bílá políčka v aktivních blocích (' + missing.size + ').')
   const disconnected = w.getTopBlocks(false).filter((b) => !visited.has(b.id)).length
   const spatial = all.length > 0 || disconnected > 0
-  return { code, mapping, visited, missing, issues: [...new Set(issues)], disconnected, spatial, pre }
+  for(const {line,text} of codeWarnings(code))diagnostics.push({block:mapping[line]||main.id,text})
+  return { code, mapping, visited, missing, diagnostics, issues: [...new Set(issues)], disconnected, spatial, pre }
 }
 
-export function syncImports(w: B.WorkspaceSvg, main: B.BlockSvg) {
+export function syncImports(w: B.WorkspaceSvg, main: B.BlockSvg, requested?: string) {
   const result = compile(w, main)
   const blocks = w.getBlocksByType('pi_import', false).filter(b=>result.visited.has(b.id))
   const pending = new Map<string,string[]>()
-  for (const line of result.pre) {
+  for (const line of requested ? [...result.pre,requested] : result.pre) {
     const m = /^from (\w+) import (.+)$/.exec(line)
-    if (m) pending.set(m[1], m[2].split(', '))
+    if (m) pending.set(m[1], [...(pending.get(m[1]) || []), ...m[2].split(', ')])
   }
   const machine = blocks.filter(b=>b.getFieldValue('f0')==='machine')
   const names = machine.flatMap(importMembers)
@@ -423,6 +450,7 @@ export function restore(w: B.WorkspaceSvg, project: any) {
   }
   let prev = main,
     indent = 0
+  const prefixes=new Map<number,string>([[0,'']])
   let bodyInput = 'body'
   const stack: { indent: number; last: B.BlockSvg }[] = []
   const { starts } = inspect(project.code)
@@ -431,34 +459,69 @@ export function restore(w: B.WorkspaceSvg, project: any) {
   // Only fold complete assignments whose separators can be preserved in the block.
   const multiline=new Map<number,{entry:any,last:number}>()
   parser.parse(project.code).iterate({enter(node){
-    if(node.name!=='AssignStatement')return
+    if(!['AssignStatement','ExpressionStatement'].includes(node.name))return
     const text=project.code.slice(node.from,node.to)
     if(!text.includes('\n')||inspect(text).errors.length)return
     const match=text.match(/^(\w+) = ([\s\S]+)$/)
-    if(!match)return
     const start=project.code.slice(0,node.from).split('\n').length-1
     const last=start+text.split('\n').length-1
     if(source.slice(start,last+1).join('\n').trim()!==text)return
+    multiline.set(start,{entry:state('raw',[text]),last})
+    if(!match || node.node.getChildren('AssignOp').length!==1)return
     const entry=state('set',match.slice(1))
     const nested=(entry.inputs as any)?.f1?.block?.extraState
     if(['pi_list','pi_dict','pi_tuple'].includes(entry.type)||nested?.op==='call'&&nested.gaps)multiline.set(start,{entry,last})
   }})
+  let before:string[]=[]
+  function decorate(block:B.Block, part:string, comment='',compact?:'set'|'if') {
+    if(!comment&&!before.length&&!compact)return
+    const data=readData(block)
+    data.formatting ??= {}
+    data.formatting[part]={before,comment,compact}
+    block.data=JSON.stringify(data)
+    before=[]
+  }
   let consumed=-1
   source.forEach((s: string, i: number) => {
     if(i<=consumed)return
     const multi=multiline.get(i)
-    if (!s.trim()) return
+    if (!s.trim()) { before.push(s); return }
     const leading = s.match(/^\s*/)![0].replace(/\t/g, '    ').length
     while (stack.length && leading < indent) {
       const frame = stack.pop()!
       prev = frame.last
       indent = frame.indent
     }
-    const text = s.trim(),
-      { id, fields } = matchLine(text)
-    if (leading === indent && kind(prev)==='if' && text==='else:' && !prev.getInput('elseBody')) {
+    let text=s.trim(), comment='', compact:'set'|'if'|undefined
+    if(!multi && text.includes('#') && !text.startsWith('#')) {
+      const original=text
+      parser.parse(text).iterate({enter(n){
+        if(n.name==='Comment') {
+          text=original.slice(0,n.from).trimEnd()
+          comment=original.slice(text.length)
+        }
+      }})
+    }
+    if(/^if\(/.test(text)) { text='if '+text.slice(2);compact='if' }
+    if(/^\w+=[^=\s]/.test(text)) { text=text.replace('=', ' = ');compact='set' }
+    const {id,fields}=matchLine(text)
+    if(leading===indent && kind(prev)==='if' && id==='elif' && !prev.getInput('elseBody')) {
+      const form=prev.saveExtraState!()
+      const index=form.terms.length
+      prev.loadExtraState!({...form, terms:[...form.terms,0]})
+      const input=state('if',fields).inputs.f0
+      const socket=prev.getInput('elif'+index)!.connection!
+      socket.setShadowState(input.shadow)
+      if(input.block)socket.connect(B.serialization.blocks.append(input.block,w).outputConnection!)
+      mapping[i+1]=prev.id
+      decorate(prev,'elif'+index,comment)
+      bodyInput='elifBody'+index
+      return
+    }
+    if (leading === indent && ['if','while','forever','for','pairs','range','rangeStep'].includes(kind(prev)) && text==='else:' && !prev.getInput('elseBody')) {
       prev.loadExtraState!({ ...prev.saveExtraState!(), otherwise:true })
       mapping[i+1]=prev.id
+      decorate(prev,'else',comment)
       bodyInput='elseBody'
       return
     }
@@ -467,6 +530,7 @@ export function restore(w: B.WorkspaceSvg, project: any) {
       if (!prev.getInput('finallyBody') && !prev.getInput(key + 'Body')) {
         prev.loadExtraState!({ ...prev.saveExtraState!(), [key]: true })
         mapping[i + 1] = prev.id
+        decorate(prev,key,comment)
         bodyInput = key + 'Body'
         return
       }
@@ -482,10 +546,21 @@ export function restore(w: B.WorkspaceSvg, project: any) {
         entry = call
       }
     }
-    if (leading > indent && !prev.getInput('body'))
-      entry = state('raw', [' '.repeat(leading - indent) + text])
+    const rawChild = leading > indent && !prev.getInput('body')
+    if (rawChild) {
+      // Preserve the entire statement inside a container unknown to Blockly.
+      const prefix=prefixes.get(indent) || ''
+      entry=state('raw',[source.slice(i,(multi?.last??i)+1).join('\n').slice(prefix.length)])
+      comment=''
+      compact=undefined
+    }
     const b = B.serialization.blocks.append(entry, w) as B.BlockSvg
+    decorate(b,'statement',comment,compact)
     if (leading > indent && prev.getInput('body')) {
+      const prefix=s.match(/^\s*/)![0]
+      const unit=prefix.slice(prefixes.get(indent)?.length || 0)
+      prefixes.set(leading,prefix)
+      if(unit && unit!=='    ')b.data=JSON.stringify({...readData(b),indentUnit:unit})
       stack.push({ indent, last: prev })
       indent = leading
       prev.getInput(bodyInput)!.connection!.connect(b.previousConnection!)
@@ -493,10 +568,11 @@ export function restore(w: B.WorkspaceSvg, project: any) {
       prev.nextConnection!.connect(b.previousConnection!)
     }
     bodyInput = 'body'
-    consumed=multi&&entry===multi.entry?multi.last:i
+    consumed=multi&&(rawChild||entry===multi.entry)?multi.last:i
     for(let n=i;n<=consumed;n++)mapping[n+1]=b.id
     prev = b
   })
+  if(project.code)decorate(main,'end')
   splitMain(main)
   return { main, mapping }
 }
@@ -702,7 +778,7 @@ export function paint(
         seen.add(last)
         last = following
       }
-      if (seen.has(last) || !visible(last) || ['ret', 'break', 'continue'].includes(kind(last)))
+      if (seen.has(last) || !visible(last) || ['ret', 'retEmpty', 'break', 'continue'].includes(kind(last)))
         continue
       const end = last.getBoundingRectangleWithoutChildren()
       // Keep the incoming tip above the outgoing line and its + button.

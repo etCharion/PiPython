@@ -46,13 +46,14 @@ export function wireColor(start:string,color:string){
 }
 
 export function Board({
-  model,guideWire,
+  model,guideWire,guideTargets,
   code, automatic, toggleAuto, circuit,
   change,
   analysis,
   out,
   active,
 }: {
+  guideTargets?:string[]
   model?: Part
   guideWire?: Circuit['wires'][number]
   code:string
@@ -648,7 +649,11 @@ export function Board({
           </text>
           <rect x="321" y="47" width="65" height="52" rx="3" fill="#c6d4d7" />
           <path d="M398 55h32v10h-23v10h23v10h-23v10h30" fill="none" stroke="#d7bb75" strokeWidth="3" />
-          <rect x="144" y="59" width="10" height="7" fill={out.LED?.led ? '#b7ff52' : '#bfd9be'} />
+          <g aria-label={out.LED?.led ? 'Vestavěná LED svítí' : 'Vestavěná LED nesvítí'}>
+            {out.LED?.led && <circle cx="149" cy="62" r="13" fill="#b7ff52" opacity=".55" />}
+            <rect x="144" y="59" width="10" height="7" fill={out.LED?.led ? '#b7ff52' : '#bfd9be'} />
+            <text x="149" y="81" fontSize="9" textAnchor="middle" fill="white">LED</text>
+          </g>
           {physical.map((n, i) => {
             const [x, y] = point(pins[i])
             return (
@@ -918,6 +923,10 @@ export function Board({
               return <PinLabel key={i} id={id} index={i} label={componentPinLabel(tool, i)} />
             })}
           </g>}
+          {!active&&tool!=='erase'&&guideTargets&&guideTargets.length>2&&[...new Set(guideTargets)].map(id=>{
+            const [x,y]=point(id)
+            return <circle key={id} pointerEvents="none" cx={x} cy={y} r={7} stroke="#12665a" strokeWidth="2" fill="none"/>
+          })}
           {!active&&tool!=='erase'&&(model?[model.pins[0]]:guideWire&&!placing?[guideWire.a,guideWire.b]:[]).map(id=>{
             const [x,y]=point(id)
             return <g key={id} pointerEvents="none">

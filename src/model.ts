@@ -86,7 +86,7 @@ export function analyze(c:Circuit,code:string){
        if(gpio.slice(2,4).some(i=>![26,27,28].includes(i)))err('Osy patří na GP26 až GP28.')
      }else{
        signals([2,3])
-       if(controller(gpio[2],gpio[3])<0)err('Zkontroluj SDA a SCL.')
+       if(controller(gpio[2],gpio[3])<0)err('Pro I²C 0 připoj SDA na GP4 a SCL na GP5.')
      }
    }
    if(p.type==='keypad')signals([0,1,2,3,4,5,6,7])
@@ -101,9 +101,9 @@ export function analyze(c:Circuit,code:string){
    })
  }else if(passive.includes(p.type)||p.type==='switchDC'){
    const [a,b]=p.pins
-   if(p.type==='switchDC'&&driver(p.pins[4])!==p)err('Zkontroluj PWM, GND a oddělené napájení 5 V.')
-   if(p.type==='supply'&&!supplyOK)err('Zkontroluj samostatný zdroj a zapojení země podle návodu.')
-   if(p.type==='cap'&&!onSupply(a,b))err('Zkontroluj polaritu kondenzátoru na externím zdroji.')
+   if(p.type==='switchDC'&&driver(p.pins[4])!==p)err('Připoj PWM na GPIO, GND na zem a použij oddělené napájení 5 V.')
+   if(p.type==='supply'&&!supplyOK)err('Použij samostatný zdroj a propoj jeho zem s GND desky.')
+   if(p.type==='cap'&&!onSupply(a,b))err('Dodrž polaritu kondenzátoru. Připoj plus na plus a mínus na zem externího zdroje.')
    if(p.type==='usb'&&(!onSupply(a,p.pins[3])||p.pins.slice(1,3).some(h=>c.wires.some(w=>same(w.a,h)||same(w.b,h)))))
      err('Pouze VCC a GND na externí zdroj. Datové vývody nech volné.')
    if(p.type==='diode'&&!onSupply(b,a))err('Model 1N5819 vyžaduje katodu na plus a anodu na mínus zdroje.')
@@ -112,7 +112,7 @@ export function analyze(c:Circuit,code:string){
    if(h){
      pin=Number(find(h.pins[0])?.slice(2)??-1)
      reverse=Number(find(h.pins[1])?.slice(2)??-1)
-     if(!onSupply(h.pins[2],h.pins[3])||pin<0||reverse<0||pin===reverse||!isolated([a,b]))err('Zkontroluj můstek a napájení.')
+     if(!onSupply(h.pins[2],h.pins[3])||pin<0||reverse<0||pin===reverse||!isolated([a,b]))err('Připoj můstek k externímu zdroji, vstupy na dvě různá GPIO a motor jen na výstupy můstku.')
    }else if(p.type==='pump'||p.type==='motor'){
      const sw=driver(b)
      if(!sw||!same(a,source[0]))err('Pohon vyžaduje externí +5 V a OUT− modulu LR7843.')
@@ -130,7 +130,7 @@ export function analyze(c:Circuit,code:string){
    })
    if(p.type==='shift'&&new Set(p.pins.map((h,i)=>labels[i].startsWith('Q')?root(h):i)).size!==16)err('Nespojuj výstupy registru dohromady.')
    if(p.type==='shift'&&new Set(shiftPins.map(i=>gpio[i])).size!==3)err('Použij tři různé GPIO.')
-   if(p.type==='lcd'&&controller(gpio[2],gpio[3])<0)err('Zkontroluj SDA a SCL.')
+   if(p.type==='lcd'&&controller(gpio[2],gpio[3])<0)err('Pro I²C 0 připoj SDA na GP4 a SCL na GP5.')
    if(['light','sound'].includes(p.type)&&![26,27,28].includes(pin))err('Použij GP26, GP27 nebo GP28.')
  }
  if(p.type==='rgb'){
@@ -141,11 +141,11 @@ export function analyze(c:Circuit,code:string){
      const label=kinds.rgb[1][i]
      if(find(p.pins[i])||paths[i].length!==1||gpio[i]<0||!(paths[i][0].p.value>0))
        err(label+' potřebuje vlastní sériový rezistor a GPIO.')
-     else if(code.trim()&&!new RegExp('Pin\\(\\s*'+gpio[i]+'\\b').test(code))err(label+' · GP'+gpio[i]+' v programu nenalezen.')
+     else if(code.trim()&&!new RegExp('Pin\\(\\s*'+gpio[i]+'\\b').test(code))err(label+' · GP'+gpio[i]+' v programu nenalezen. Doplň definici Pin nebo přepoj vodič podle kódu.')
    }
  }
  if(p.type==='led'&&!paths.some((r,i)=>!find(p.pins[i])&&r.length))err('Přidej sériový rezistor.')
- if(['led','buzz'].includes(p.type)&&!(gpio[0]>=0&&names[1]==='GND'||names[0]==='3V3'&&gpio[1]>=0))err('Zkontroluj polaritu a napájení.')
+ if(['led','buzz'].includes(p.type)&&!(gpio[0]>=0&&names[1]==='GND'||names[0]==='3V3'&&gpio[1]>=0))err('Dodrž polaritu. Připoj kladný vývod přes odpovídající obvod k GPIO a záporný na GND.')
  if(p.type==='button'&&!names.some(n=>n==='GND'||n==='3V3'))err('Připoj GND nebo 3V3.')
  if(['pot','ldr'].includes(p.type)&&![26,27,28].includes(pin))err('Použij GP26, GP27 nebo GP28.')
  if(p.type==='pot'&&!(names[0]==='3V3'&&gpio[1]>=0&&names[2]==='GND'))err('Zapoj 3V3, signál a GND.')
@@ -157,7 +157,7 @@ export function analyze(c:Circuit,code:string){
    if(controller(gpio[2],gpio[3])<0)err('Zkontroluj SDA a SCL. Zkus GP4 a GP5 pro I²C 0.')
    if(!sensor.addresses.includes(sensorAddress(p)))err('Neplatná adresa pro '+sensor.model+'.')
  }
- if(!transistor&&!sensor&&p.type!=='res'&&!adapters[p.type]&&p.type!=='rgb'&&pin>=0&&code.trim()&&!new RegExp('Pin\\(\\s*'+pin+'\\b').test(code))err('GP'+pin+' v programu nenalezen.')
+ if(!transistor&&!sensor&&p.type!=='res'&&!adapters[p.type]&&p.type!=='rgb'&&pin>=0&&code.trim()&&!new RegExp('Pin\\(\\s*'+pin+'\\b').test(code))err('GP'+pin+' v programu nenalezen. Doplň definici Pin nebo přepoj vodič podle kódu.')
  return {p,pin,reverse,transistor:!!transistor,names,gpio,divider,valid:errors.length===initialErrors,xBus:sensor?controller(gpio[2],gpio[3]):-1}
  })
  const occupied=new Map<string,typeof links[number]>()
@@ -305,7 +305,7 @@ export function example(index:number):Project{
    wire('A8','J14')
    wire('I14','I6')
  }
- if(index>=26){
+ if(index>=26&&index<=33){
    const type=['servo','bridgeDC','stepper','npn','stick','strip','keypad','oled'][index-26]
    if(commonGround.includes(type)){
      part('supply','E24','E25')
@@ -328,7 +328,7 @@ export function example(index:number):Project{
  }
  return {name:titles[index],circuit:c,code:samples[index],lesson:samples[index]?index:undefined}
 }
-export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt','Čas bez čekání','Wi-Fi s limitem','I²C · Počasí ve třídě','I²C · Automatická lampička','Události · Měření a tlačítko','Barometr · Pokles tlaku','Vodováha · Náklon','Parkovací asistent · Vzdálenost','Stmívač · Potenciometr a LED','RGB LED · Míchání barev',
+export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný theremin','Jingle Bells','Displej TM1637','Prázdný projekt','Čas bez čekání','Wi-Fi s limitem','I²C · Počasí ve třídě','I²C · Automatická lampička','Události · Měření a tlačítko','Barometr · Mez tlaku','Vodováha · Náklon','Parkovací asistent · Vzdálenost','Stmívač · Potenciometr a LED','RGB LED · Míchání barev',
 'LED sloupec · Hladina',
 '74HC595 · Binární čítač',
 'Sedmisegment · Odpočet',
@@ -336,7 +336,8 @@ export const titles=['Blikající LED','Maják SOS','Hrací kostka','Světelný 
 'PIR · Pohyb a relé',
 'Grove · Ultrazvuk',
 'Grove · Klima na LCD',
-'Čerpadlo · Časovaný impulz','DC motor · Rozběh','Servo · Závora','H-můstek · Změna směru','Krokový motor · Čtvrt otáčky','Tranzistor · Spínač LED','Joystick · Souřadnice','WS2812B · Běžící světlo','Klávesnice · Znak','OLED · První kresba']
+'Čerpadlo · Časovaný impulz','DC motor · Rozběh','Servo · Závora','H-můstek · Změna směru','Krokový motor · Čtvrt otáčky','Tranzistor · Spínač LED','Joystick · Souřadnice','WS2812B · Běžící světlo','Klávesnice · Znak','OLED · První kresba',
+'Ahoj, Pico','Proměnná a počítání','Opakuj 10×','Rozhodni se','Blikni LED na desce']
 const samples=[
 `from machine import Pin
 from time import sleep_ms
@@ -374,7 +375,30 @@ start = Pin(6, Pin.IN, Pin.PULL_UP)
 while True:
     if start.value() == 0:
         hod = randint(1, 6)
-${Array.from({length:6},(_,i)=>'        led_'+(i+1)+'.value(hod >= '+(i+1)+')').join('\n')}
+        if hod >= 1:
+            led_1.on()
+        else:
+            led_1.off()
+        if hod >= 2:
+            led_2.on()
+        else:
+            led_2.off()
+        if hod >= 3:
+            led_3.on()
+        else:
+            led_3.off()
+        if hod >= 4:
+            led_4.on()
+        else:
+            led_4.off()
+        if hod >= 5:
+            led_5.on()
+        else:
+            led_5.off()
+        if hod >= 6:
+            led_6.on()
+        else:
+            led_6.off()
         print(hod)
         while start.value() == 0:
             sleep_ms(20)
@@ -748,4 +772,27 @@ obraz.erase()
 obraz.draw_text("Ahoj Pico!", 12, 12)
 for i in range(40):
     obraz.dot(i, 32)
-    sleep_ms(50)`]
+    sleep_ms(50)`,
+`print("Ahoj, Pico!")
+print("Jak se máš?")`,
+`body = 3
+body += 2
+print(body)`,
+`for i in range(10):
+    print(i)
+print("Hotovo")`,
+`body = 5
+if body >= 5:
+    print("Výhra")
+else:
+    print("Zkus to znovu")`,
+`from machine import Pin
+from time import sleep_ms
+
+led = Pin("LED", Pin.OUT)
+
+while True:
+    led.on()
+    sleep_ms(500)
+    led.off()
+    sleep_ms(500)`]

@@ -1,8 +1,21 @@
 # Projektový seznam úkolů
 
+## Audit začátečnického prostředí • lokálně ověřeno, vydání na GitHub Pages
+
+- **K1–K7** Opraveno řetězené porovnání, přepočet ADC, negace, priorita operátorů, obnova větví, komentářů a prázdných řádků. Testy pokrývají i víceřádkový zápis a tabulátory v nerozpoznaném kontejneru. Importy se rozhodují podle syntaxe.
+- **E1–E7** Česká diagnostika rozlišuje výjimky a časté syntaktické chyby, ukazuje řádek a blok, z varování vede odkaz do wiki. Přenos chyb ověřen s náhradním sériovým portem.
+- **E8–E9** Doplněna varování k názvům a smyčkám. Přejmenování zůstává ruční. Před spuštěním na Picu se varování zobrazí ve vlastním dialogu, ostatní potvrzení zůstávají systémová.
+- **N1–N5** Prázdné nabídky nabízejí potřebné importy, přibyla vestavěná LED, seznamy, výrazy, funkce, české popisky a označení příkazů jen pro desku. Střída 0–65535 zůstává vedle procent kvůli návodům. ADC(4) v simulaci používá pevný vzorek a čas v mikrosekundách je přibližný.
+- **W1–W7** Propojené články, historie, 29 principů, 122 pojmů, 41 součástek, hledání podle synonym a rozbalovací příklady z palety. Principy začínají tématem Co je program. N-tice následuje po smyčkách.
+- **V1–V6** Všech 38 projektů má kroky s kontrolou zapojení a porovnáním kódu se vzorem. Celkem 179 úseků programu s očíslovanými pokyny a vysvětlením. LED sloupec má pět skupin místo 41 jednotlivých kroků. Úvodní řada 34–38 zachovává čísla dřívějších ukázek. Kontrola kódu neprokazuje správnost odlišných řešení. Doplnění importů nabízíme jen v prázdném programu.
+- **D1–D2** Diagram seskupuje příkazy, odděluje definice a zobrazuje větve. Schéma zvýrazní vybraný uzel a umožní návrat na krok s vodičem. Velké schéma lze přizpůsobit i pod 50 % pro přehled celku.
+- **Hrací kostka** Šest bloků pokud s větví Jinak zapíná i vypíná LED. Ověřeno šest výsledků v MicroPythonu včetně přechodu z 6 na 1. Nezávislá kontrola vedla k doplnění pokynů pro tlačítko a čekání a k opravě kontroly pořadí importovaných jmen.
+
+Windows, Node.js 24.14.0, Google Chrome přes Playwright. Prošlo 718 testů, produkční sestavení, smoke.mjs, journey.mjs a lessons.mjs. V rozlišení 1024 × 720 se podařilo u všech 38 ukázek po vymazání obou částí zapojit díly myší a vložit Python po úsecích z Výuky. Po převodu na bloky se kód, hodnoty, vývody a vodiče shodovaly se vzorem. Test dostupnosti bloků proběhl samostatně v Blockly. V Chromu prošel návrat z wiki, označení GP0 ve schématu, Vedle sebe, skrytí zapojení, terminál a simulované gesto touchpadu. Vite upozorňuje na velikost balíčku. Další krok je vyzkoušet diagnostiku a nahrávání na fyzickém Pico W nebo WH a čitelnost na školním Chromebooku se studenty. Tyto zkoušky zatím neproběhly.
+
 ## Sestavení od nuly a wiki • nasazeno a ověřeno
 
-[Běh pro c111381](https://github.com/etCharion/PiPython/actions/runs/50692458757) úspěšně publikoval změny. Na [veřejném webu](https://etcharion.github.io/PiPython/) prošly smoke.mjs i journey.mjs včetně restartu a úprav n-tice. Následná úprava řadí práci s kolekcemi až za smyčky. Principy začínají čtením bloků a Pythonu.
+[Běh pro c111381](https://github.com/etCharion/PiPython/actions/runs/50692458757) úspěšně publikoval změny. Na [veřejném webu](https://etcharion.github.io/PiPython/) prošly smoke.mjs i journey.mjs včetně restartu a úprav n-tice. [Běh adfa0a0](https://github.com/etCharion/PiPython/actions/runs/50772755138) nasadil čtení bloků a Pythonu na první místo, kolekce za smyčky. Veřejný web prošel smoke.mjs i journey.mjs.
 
 U všech 33 ukázek rozšířeny pokyny na 163 kroků kódu. Nad polem se ukazuje přesný název z katalogu, první otvor nebo konce spoje a kontrola osazení včetně odporu. Wiki čerpá ze skutečné palety, rozlišuje hodnoty a příkazy a dovoluje upravit blok v oddělené ukázce. Rozšířené texty, formátování pojmů a ukázky použití zahrnují i n-tici, seznam a slovník.
 

@@ -5,6 +5,9 @@ import {wireEndpoint} from './wiring'
 import './diagram.css'
 
 const symbols:Record<string,string>={
+  ldr:'M0 0V6M-5 6H5V28H-5ZM0 28V34M19 3l-10 10m0-5v5h5M19 13l-10 10m0-5v5h5',
+  npn:'M0 0V14L-12 25M-12 20V48M-12 43L0 54V68M0 34H-12M-8 51L0 54L-3 46',
+  pot:'M0 0V12M-5 12H5V56H-5ZM0 56V68M-18 34H-5L-11 28M-5 34L-11 40',
   res:'M0 0V6M-5 6H5V28H-5ZM0 28V34',
   led:'M0 0V9M-7 9H7L0 23ZM-7 23H7M0 23V34M10 12l8-8m-5 0h5v5M12 19l8-8m-5 0h5v5',
   diode:'M0 0V9M-7 9H7L0 23ZM-7 23H7M0 23V34',
@@ -13,14 +16,14 @@ const symbols:Record<string,string>={
   buzz:'M0 0V7M0 27V34M0 7a10 10 0 1 1 0 20a10 10 0 1 1 0-20M13 11q5 6 0 12M17 8q8 9 0 18'
 }
 symbols.flyback=symbols.diode
-type Props={circuit:Circuit,analysis:ReturnType<typeof analyze>,initial?:string,close:(wire?:number)=>void}
+type Props={tutorial?:boolean,circuit:Circuit,analysis:ReturnType<typeof analyze>,initial?:string,close:(wire?:number)=>void}
 
-export function Diagram({circuit,analysis,initial,close}:Props){
+export function Diagram({tutorial,circuit,analysis,initial,close}:Props){
   const dialog=useRef<HTMLDialogElement>(null)
   const sheet=useRef<HTMLDivElement>(null)
   const [picked,pick]=useState(initial||'')
   const [zoom,scale]=useState(1)
-  useEffect(()=>{dialog.current?.showModal()},[])
+  useEffect(()=>{dialog.current?.showModal();if(tutorial)fit()},[])
   const nodes=connections(circuit,analysis.root)
   const selected=nodes.find(n=>n.id===picked)
   const index=new Map(nodes.map((n,i)=>[n.id,i]))
@@ -53,7 +56,7 @@ export function Diagram({circuit,analysis,initial,close}:Props){
         <button onClick={()=>scale(1)}>{Math.round(zoom*100)} %</button>
         <button onClick={()=>scale(Math.min(2,zoom+.25))} disabled={zoom>=2} aria-label="Přiblížit schéma">+</button>
         <button onClick={fit}>Přizpůsobit</button>
-        <button onClick={()=>close()}>Zpět na pole ×</button>
+        <button onClick={()=>close()}>{tutorial?'Zpět do Výuky':'Zpět na pole'} ×</button>
       </div>
       <div className="diagramSheet" ref={sheet}>
         {!nodes.length?<p>Přidej na pole součástku nebo vodič. Schéma se vytvoří podle zapojení.</p>:
@@ -86,7 +89,7 @@ export function Diagram({circuit,analysis,initial,close}:Props){
                 </g>
                 <path d={path} stroke="transparent" strokeWidth="18"/>
                 <circle cx={body} cy={y} r="4" stroke={n.color} strokeWidth="2" fill="white"/>
-                {symbols[p.type]&&<path d={'M'+body+' '+y+'h191'} stroke={n.color} strokeWidth="1.5"/>}
+                {symbols[p.type]&&<path d={'M'+body+' '+y+'h'+(p.type==='pot'&&i===1?173:191)} stroke={n.color} strokeWidth="1.5"/>}
                 {symbols[p.type]&&<rect x={body+9} y={y-10} width="154" height="20" fill="white"/>}
                 <text x={body+12} y={y+5} fontWeight="bold">{kinds[p.type][1][i]}</text>
                 <text x={body+70} y={y+5}>{id}</text>
@@ -103,7 +106,7 @@ export function Diagram({circuit,analysis,initial,close}:Props){
       <div className="netList">
         <strong>{selected?'Uzel '+selected.title:'Elektrické uzly · '+nodes.length}</strong>
         {selected&&<button className="allNets" onClick={()=>pick('')}>Zobrazit vše</button>}
-        <p>Tečka značí spoj. Křížení bez tečky je bez kontaktu. Kliknutím na čáru zvýrazníš celý uzel.</p>
+        <p>Každý sloupec je jeden elektrický uzel. N1, N2 a další čísla rozlišují spoje bez názvu vývodu. Tečka značí spoj. Křížení bez tečky je bez kontaktu. Kliknutím na čáru zvýrazníš celý uzel.</p>
         {!!analysis.errors.length&&<details className="netWarnings"><summary>Ke kontrole ({analysis.errors.length})</summary>
           {analysis.errors.map((error,i)=><p key={i}>{error}</p>)}</details>}
         {(selected?[selected]:nodes).map(n=><div key={n.id} className="nodeInfo" style={{borderLeftColor:n.color}}>
@@ -117,7 +120,7 @@ export function Diagram({circuit,analysis,initial,close}:Props){
           })}
           {n.wires.map(i=>{
             const wire=circuit.wires[i]
-            return <button key={i} className="diagramWire" title="Ukázat vodič na poli" onClick={()=>close(i)}>
+            return <button key={i} className="diagramWire" title={tutorial?'Přejít na krok s vodičem':'Ukázat vodič na poli'} onClick={()=>close(i)}>
               <i style={{background:wire.color}}/>{wireEndpoint(wire.a)} ↔ {wireEndpoint(wire.b)} ↗
             </button>
           })}

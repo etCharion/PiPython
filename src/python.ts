@@ -124,7 +124,7 @@ add('level','Displej','@ rozsvítit políček @','@.level(@)',['sloupec','5'],'0
 add('bars','Displej','@ vzor deseti bitů @','@.bars(@)',['sloupec','341'],'Bit 0 ovládá A1, bit 9 ovládá A10. Zkus 341 a 682.')
 add('digit','Displej','@ číslice @','@.digit(@)',['cislice','7'],'Zobraz číslici od 0 do 9.')
 add('segments','Displej','@ maska a–g a tečky @','@.segments(@)',['cislice','63'],'Bity 0 až 6 zapínají segmenty a až g, bit 7 tečku. Číslo 63 vytvoří nulu.')
-add('sendByte','Displej','@ zapiš osm bitů @','@.write_byte(@)',['registr','85'],'0 až 255. Nejprve odešli nejvyšší bit, potom přenes všech osm bitů na výstupy. QA má váhu 1.')
+add('sendByte','Displej','@ zapiš osm bitů @','@.write_byte(@)',['registr','85'],'Zadej číslo 0 až 255. Blok sám odešle všech osm bitů a nastaví výstupy registru najednou.')
 add('stepper','Komponenty','@ = 28BYJ-48 GPIO @','@ = Stepper(@)',['krok','[2, 3, 4, 5]'],guides.stepper)
 add('turnSteps','Ovládání','@ půlkroky @ prodleva ms @','@.move_steps(@, @)',['krok','512','3'],guides.stepper)
 add('strip','Komponenty','@ = WS2812B GP @','@ = Strip8(@)',['pasek','2'],guides.strip)
@@ -159,13 +159,15 @@ for (const [method, info] of Object.entries(methods)) {
     [method === 'scan' ? 'adresy' : method === 'lux' ? 'luxy' : method === 'temperature' ? 'teplota' : method === 'humidity' ? 'vlhkost' : 'mereni',
      defs[info.type].defaults[0]], info.help)
 }
+add('ledOnboard','Komponenty','@ = vestavěná LED na desce','@ = Pin("LED", Pin.OUT)',['led'],'Zelená LED přímo na Pico W nepotřebuje dráty ani rezistor. Pojmenuj ji a připoj blok zapni, vypni nebo přepni.')
+add('chipADC','Komponenty','@ = teplotní čidlo čipu','@ = ADC(4)',['cip'],'Čti přes read_u16(). Naměřené napětí odpovídá teplotě čipu, ne místnosti. Simulace vrací stálou ukázkovou hodnotu.')
 add(
   'led',
   'Komponenty',
   '@ = výstup GP @',
   '@ = Pin(@, Pin.OUT)',
   ['led', '0'],
-  'Digitální výstup pro LED, SIG relé Grove nebo PWM modulu LR7843. Motor vyžaduje samostatný zdroj a ochrannou diodu.',
+  'Pojmenuj digitální výstup a vyber GPIO. Třeba LED na GP4 pak ovládáš příkazy zapni a vypni.',
 )
 add(
   'button',
@@ -173,7 +175,7 @@ add(
   '@ = vstup GP @ s @',
   '@ = Pin(@, Pin.IN, @)',
   ['tlacitko', '1', 'Pin.PULL_UP'],
-  'Tlačítko s PULL_UP čte při stisku proti GND nulu. PULL_DOWN používá opačnou logiku. Pro PIR zvol PULL_DOWN a ověř, že OUT nepřekročí 3,3 V.',
+  'U tlačítka s PULL_UP přečteš v klidu 1. Stisk spojí vstup s GND a přečteš 0.',
 )
 add(
   'adc',
@@ -181,7 +183,7 @@ add(
   '@ = analogový vstup GP @',
   '@ = ADC(Pin(@))',
   ['svetlo', '26'],
-  'Fotorezistor, potenciometr nebo Grove Light připoj k GP26, GP27 či GP28. Grove Sound na 5 V potřebuje dělič před ADC.',
+  'Pojmenuj analogový vstup pro měření napětí od 0 do 3,3 V. Vyber GP26, GP27 nebo GP28.',
 )
 add(
   'pwm',
@@ -228,7 +230,7 @@ add('freq', 'Ovládání', '@ frekvence @ Hz', '@.freq(@)', ['zvuk', '440'], 'Fr
 add(
   'duty',
   'Ovládání',
-  '@ střída @',
+  '@ střída @ (0–65535)',
   '@.duty_u16(@)',
   ['zvuk', '32768'],
   '0 vypne výstup, 32768 je přibližně poloviční střída a 65535 trvalé zapnutí. Pro stmívání LED sem můžeš vložit měření z ADC.',
@@ -248,7 +250,7 @@ for (const [id, args, help] of [
   ['scroll', '"PICO", delay=250', 'Posouvání textu'],
   ['write', '[63], 0', 'Bitové masky segmentů a pozice'],
 ])
-  add('tm_' + id, 'Displej', '@ ' + id + ' ( @ )', '@.' + id + '(@)', ['displej', args], help)
+  add('tm_' + id, 'Displej', '@ ' + help + ' ( @ )', '@.' + id + '(@)', ['displej', args], help)
 add('wifi_station', 'Wi-Fi', '@ = stanice Wi-Fi', '@ = WLAN()', ['wifi'],
   'Vytvoří stanici Wi-Fi pro Pico W nebo WH. Potom zapni rozhraní. Simulátor používá virtuální stanici.')
 add('legacyWifi', 'Wi-Fi', '@ = stanice Wi-Fi', '@ = network.WLAN()', ['wifi'], defs.wifi_station.help)
@@ -302,7 +304,7 @@ add(
   'Projde seznam. Pokud každá položka obsahuje více hodnot, přidej pomocí + pro každou hodnotu jméno.',
 )
 for (const key of ['break', 'continue'])
-  add(key, 'Smyčky', key, key, [], key === 'break' ? 'Ukončí smyčku.' : 'Přejde na další opakování.')
+  add(key, 'Smyčky', key === 'break' ? 'ukonči smyčku (break)' : 'další opakování (continue)', key, [], key === 'break' ? 'Ukončí smyčku.' : 'Přejde na další opakování.')
 add(
   'def',
   'Funkce',
@@ -325,8 +327,8 @@ add(
 add(
   'map',
   'Matematika',
-  '@ = převeď @ z 0–65535 na 0– @',
-  '@ = int(@ * @ / 65535)',
+  '@ = přepočítej měření ADC @ z 0–65535 na 0 až @',
+  '@ = int((@) * (@) / 65535)',
   ['vysledek', 'x', '100'],
   'Přepočet rozsahu ADC.',
 )
@@ -340,7 +342,26 @@ add(
 )
 add('appendItem','Seznamy','do seznamu @ přidej @','@.append(@)',['seznam','1'],'Přidá jednu hodnotu nebo n-tici na konec existujícího seznamu.')
 add('tuple', 'Seznamy', '@ = n-tice ( @ , @ )', '@ = (@, @)', ['ton', '440', '500'], 'N-tice drží hodnoty v pevném pořadí. Dvojice je n-tice se dvěma prvky. První prvek přečteš jako ton[0].')
-add('increase', 'Proměnné', 'zvyš @ o @', '@ += @', ['x', '1'], 'Přičte číslo k proměnné.')
+add('decrease','Proměnné','sniž @ o @','@ -= @',['zbyva','1'],'Odčítá od současné hodnoty. Před odpočtem nastav počáteční číslo.')
+add('setItem','Seznamy','v @ nastav položku [ @ ] na @','@[@] = @',['body','0','1'],'V seznamu nahraď existující položku od indexu 0. Ve slovníku zadej klíč, který může být i nový.')
+add('delItem','Seznamy','v @ smaž položku [ @ ]','del @[@]',['body','0'],'Smaže klíč slovníku nebo položku seznamu. Následující indexy seznamu se posunou o jedno zpět.')
+add('removeItem','Seznamy','z @ odeber hodnotu @','@.remove(@)',['body','5'],'Odebere první výskyt hodnoty. Pokud chybí, nastane ValueError. Předem ověř členství pomocí in.')
+add('insertItem','Seznamy','do @ na index @ vlož @','@.insert(@, @)',['body','0','5'],'Na index 0 vložíš položku na začátek. Původní položky se posunou, žádná se nepřepíše.')
+add('sortList','Seznamy','seřaď @ vzestupně','@.sort()',['body'],'Změní pořadí přímo v seznamu. Pokud chceš původní pořadí zachovat, použij sorted.')
+add('popLast','Seznamy','z @ odeber poslední položku','@.pop()',['body'],'Zkrátí neprázdný seznam o poslední položku. Pro uložení odebrané hodnoty vyber výraz pop.')
+add('popItem','Seznamy','z @ vyjmi položku na indexu @','@.pop(@)',['body','0'],'Odebere prvek podle indexu. Pro získání odebrané hodnoty použij výraz pop.')
+add('unpack','Proměnné','rozbal do @ a @ hodnoty @','@, @ = @',['x','y','bod'],'Rozděl dvě hodnoty podle pořadí do dvou proměnných. Počet hodnot musí přesně odpovídat.')
+add('retEmpty','Funkce','ukonči funkci (return)','return',[],'Ihned ukončí funkci bez výsledku. Volající dostane None.')
+add('catchAs','Python','zachyť chybu (except) @ jako @','except @ as @:',['ValueError','chyba'],'Připoj za try. Pokud nastane uvedená chyba, můžeš ve větvi vypsat její podrobnosti.')
+add('endOnly','Python','vypiš jen zakončení @','print(end=@)',['"."'],'Vypíše samotné zakončení bez dalších hodnot. Místo výchozího odřádkování tak můžeš připojit například tečku.')
+add('printEnd','Python','vypiš @ a zakonči @','print(@, end=@)',['"Ahoj"','" "'],'Místo odřádkování použij mezeru nebo prázdný text. Další výpis pokračuje na stejném řádku.')
+add('deinit','Ovládání','vypni PWM @','@.deinit()',['vystup'],'Ukončí generování pulzů. Na desce může zastavit i druhý kanál stejného časovače.')
+add('us','Čas','čekej @ µs','sleep_us(@)',['100'],'Tisíc mikrosekund je jedna milisekunda. Simulace tak krátké intervaly pouze přibližuje.')
+defs.unpack.regex = /^(\w+), (\w+) = (.+)$/
+defs.catchAs.regex = /^except (\w+) as (\w+):$/
+defs.setItem.regex = /^(\w+)\[(.+?)\] = (.+)$/
+defs.delItem.regex = /^del (\w+)\[(.+)\]$/
+add('increase', 'Proměnné', 'zvyš @ o @', '@ += @', ['x', '1'], 'Přičte číslo k proměnné. U textu připojí další text na konec.')
 add(
   'set',
   'Proměnné',
@@ -350,7 +371,7 @@ add(
   'Uloží číslo, text nebo výsledek výrazu. Použij +, -, *, /, //, %, int(x), str(x).',
 )
 defs.set.regex = /^([A-Za-z_]\w*) = (.+)$/
-add('print', 'Python', 'vypiš @', 'print(@)', ['"Ahoj!"'], 'Vypíše hodnoty do terminálu. Další hodnotu přidáš tlačítkem +. Od dvou hodnot můžeš zvolit oddělovač.')
+add('print', 'Python', 'vypiš @', 'print(@)', ['"Ahoj!"'], 'Vypíše hodnoty do Terminálu. Další hodnotu přidáš tlačítkem +. Od dvou hodnot můžeš zvolit oddělovač.')
 add(
   'import',
   'Python',
@@ -370,8 +391,8 @@ add(
 defs.dict.regex = /^(\w+) = \{(.*)\}$/
 defs.list.regex = /^(\w+) = \[(.*)\]$/
 add('module', 'Python', 'importuj @', 'import @', ['time'], 'Načte modul, metody voláš pomocí tečky.')
-for (const key of ['try', 'except', 'finally'])
-  add(key, 'Python', key, key + ':', [], 'Ošetření výjimek. K try přidej except nebo finally.')
+for (const key of ['try', 'except', 'finally'] as const)
+  add(key, 'Python', ({try:'zkus (try)',except:'při chybě (except)',finally:'vždy nakonec (finally)'})[key], key + ':', [], 'Ošetření výjimek. K try přidej except nebo finally.')
 add('comment', 'Python', '# @', '# @', ['Poznámka'], 'Komentář se nevykonává.')
 add(
   'call',
@@ -388,6 +409,14 @@ export const render = (d: Def, fields = d.defaults) => {
   return d.pattern.replace(/@/g, () => fields[i++] ?? '')
 }
 export function matchLine(text: string) {
+  if (text.includes('=') || text.includes(';')) {
+    const statement = parser.parse(text).topNode.firstChild
+    if (statement?.name === 'StatementGroup' || statement?.name === 'AssignStatement' &&
+        statement.getChildren('AssignOp').length > 1) return {id:'raw',fields:[text]}
+  }
+  // Old projects used a bare product. Only upgrade unambiguous factors.
+  const legacy = text.match(/^(\w+) = int\((\w+(?:\.\w+\(\))?) \* (\w+) \/ 65535\)$/)
+  if(legacy)return {id:'map',fields:legacy.slice(1)}
   const connect = text.match(/^(\w+)\.connect\(/)
   if (connect) {
     const call = parser.parse(text).topNode.firstChild?.firstChild
@@ -403,7 +432,7 @@ export function matchLine(text: string) {
   for (const [id, d] of Object.entries(defs)) {
     if (id === 'device' || id.startsWith('direct_') || id === 'raw' || id === 'call' || id === 'dict' || id === 'wifi_connect') continue
     // Rozdělení podle samotné čárky by poškodilo vnořená volání a text.
-    if (['drawText','drawPoint','turnSteps','pixelRGB','lcdLine','backlight','shift','climate','tm_pair', 'tm_scrollDelay', 'tm_segments', 'rangeStep'].includes(id)) {
+    if (['insertItem','printEnd','drawText','drawPoint','turnSteps','pixelRGB','lcdLine','backlight','shift','climate','tm_pair', 'tm_scrollDelay', 'tm_segments', 'rangeStep'].includes(id)) {
       const match = text.match(d.regex)
       if (!match || match.slice(2).some(x => inspect('v = ' + x).errors.length)) continue
     }
@@ -435,41 +464,74 @@ export function imports(code: string) {
     pie_kit: kitModules,
     pie_i2c: Object.values(sensors).map(s => s.model),
     pie_events: ['schedule', 'every', 'on_press', 'on_release', 'run_events'],
-    time: ['sleep', 'sleep_ms', 'ticks_ms', 'ticks_diff'],
+    math: ['sqrt'],
+    time: ['sleep', 'sleep_ms', 'sleep_us', 'ticks_us', 'ticks_ms', 'ticks_diff'],
     random: ['randint', 'choice', 'uniform'],
     tm1637: ['TM1637'],
     network: ['WLAN'],
   }
   const explicit = new Set<string>()
-  for(const [,mod,list] of code.matchAll(/^from[ \t]+(\w+)[ \t]+import[ \t]+([^#\n]+)/gm)) {
-    for(const item of list.split(','))explicit.add(mod+'.'+item.trim())
-  }
+  const bound = new Set<string>()
+  const calls = new Set<string>()
+  const modules = new Set<string>()
+  parser.parse(code).iterate({enter(ref) {
+    const n = ref.node
+    const name = n.getChild('VariableName')
+    if(n.name==='FunctionDefinition' && name) bound.add(code.slice(name.from,name.to))
+    if(n.name==='CallExpression' && n.firstChild?.name==='VariableName')
+      calls.add(code.slice(n.firstChild.from,n.firstChild.to))
+    if(n.name==='MemberExpression' && n.firstChild?.name==='VariableName')
+      modules.add(code.slice(n.firstChild.from,n.firstChild.to))
+    if(n.name!=='ImportStatement')return
+    const start=n.getChild('import')
+    if(!start)return
+    const from=n.getChild('from')
+    const module=from?code.slice(from.to,start.from).trim():''
+    for(let item=start.nextSibling;item;item=item.nextSibling) {
+      if(item.name==='*')explicit.add(module+'.*')
+      if(item.name!=='VariableName' || item.nextSibling?.name==='as' || item.prevSibling?.name==='.')continue
+      const symbol=code.slice(item.from,item.to)
+      bound.add(symbol)
+      if(module)explicit.add(module+'.'+symbol)
+    }
+  }})
+  const needed = (name:string) => calls.has(name) && !bound.has(name)
   const missing: string[] = []
   for (const [module, names] of Object.entries(needs)) {
     const required = names.filter(
       (name) =>
-        new RegExp('(?<![.\\w])' + name + '\\(').test(code) &&
+        needed(name) &&
         !explicit.has(module+'.*') && !explicit.has(module+'.'+name),
     )
     if (required.length) missing.push('from ' + module + ' import ' + required.join(', '))
   }
-  if (/\basync_sleep_ms\(/.test(code) && !/^from asyncio import .*\bsleep_ms as async_sleep_ms\b/m.test(code))
+  if (needed('async_sleep_ms'))
     missing.push('from asyncio import sleep_ms as async_sleep_ms')
-  if (/\bnetwork\.WLAN\s*\(/.test(code) && !/^\s*import\s+(?:[^#\n]+,\s*)?network(?=\s*(?:,|#|$))/m.test(code))
+  if (modules.has('network') && !bound.has('network'))
     missing.push('import network')
-  if (/\basyncio\./.test(code) && !/^import asyncio\b/m.test(code)) missing.push('import asyncio')
+  if (modules.has('asyncio') && !bound.has('asyncio')) missing.push('import asyncio')
   return missing
 }
+import {syntaxHints,codeWarnings} from './diagnostics'
 export function checks(code: string) {
+  const pwm=new Map<number,number>()
   const used = new Set<string>(),
     errors: string[] = []
-  for (const m of code.matchAll(/^(\w+)\s*=\s*(?:Pin|ADC|PWM|TM1637)\(.*$/gm)) {
-    for (const pin of m[0].matchAll(/\bPin\((\d+)/g)) {
-      if (used.has(pin[1])) errors.push('GP' + pin[1] + ' má více přiřazení.')
+  for (const m of code.matchAll(/^[ \t]*\w+\s*=\s*\w+\s*\([^#\n]*/gm)) {
+    for (const pin of m[0].matchAll(/\bPin\(\s*(-?\d+)\s*(?=[,)])/g)) {
+      const n=Number(pin[1])
+      if(n<0||n>28||[23,24,25].includes(n))errors.push('GP'+n+' není na vývodech Pico W. '+(n===25?'Pro vestavěnou LED použij Pin("LED").':'Vyber GP0 až GP22 nebo GP26 až GP28.'))
+      if(m[0].includes('PWM(')){
+        const previous=pwm.get(n%16)
+        if(previous!==undefined && previous!==n)errors.push('GP'+previous+' a GP'+n+' sdílejí kanál PWM. Pro nezávislou střídu zvol jiný kanál.')
+        pwm.set(n%16,n)
+      }
+      if (used.has(pin[1])) errors.push('GP' + pin[1] + ' má více přiřazení. Zvol jiný vývod nebo sdílej jednu definici.')
       used.add(pin[1])
       if (m[0].includes('ADC(') && !/^2[678]$/.test(pin[1])) errors.push('ADC vyžaduje GP26–GP28.')
     }
   }
-  for (const s of inspect(code).errors) errors.push('Chyba syntaxe na řádku ' + s)
+  for (const h of syntaxHints(code)) errors.push('Řádek '+h.line+' · '+h.message)
+  for (const w of codeWarnings(code)) errors.push(w.text)
   return [...new Set(errors)]
 }

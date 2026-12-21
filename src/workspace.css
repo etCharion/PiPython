@@ -405,3 +405,9 @@ button.tool {
 .blockAction.deleteAction{color:#ae163e;font-weight:650}
 .blockAction.removeAction{color:#934312}
 .blocklyWidgetDiv .blocklyMenuItem:has(.deleteAction){border-top:1px solid #eccdd4}
+.canvas .failedBlock > .blocklyPath{stroke:#c71926!important;stroke-width:5!important;filter:drop-shadow(0 1px 2px #ad202a99)}
+.picoWarnings{width:min(36rem,90vw);border:1px solid #8297a2;border-radius:12px;padding:1rem}
+.picoWarnings::backdrop{background:#1236}
+.picoWarnings li{margin-bottom:.5rem}
+#terminal-pane summary{cursor:pointer;text-decoration:underline}
+#terminal-pane pre button{text-align:left;white-space:normal}

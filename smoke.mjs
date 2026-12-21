@@ -96,6 +96,32 @@ assert d.distance() == 135
       })
       await page.waitForTimeout(300)
     }
+    await traceCode(`from machine import Pin, ADC, PWM
+from time import sleep_us, ticks_us
+from math import sqrt
+cip = ADC(4)
+pwm = PWM(Pin(4))
+body = [8, 2, 5]
+body[0] = body[0] + 1
+body.insert(0, 3)
+body.remove(3)
+body.sort()
+pozice = body.index(5)
+median = sorted(body)[1]
+posledni = body.pop()
+del body[0]
+if 2 not in body:
+    print(f"Median {median}")
+jas = min(max(150, 0), 100)
+pwm.duty_u16(round(jas * 65535 / 100))
+pwm.deinit()
+start = ticks_us()
+sleep_us(10)
+print("test", end=" ")
+print(cip.read_u16(), round(sqrt(25), 1), jas)`)
+    await click('Simulovat')
+    await page.locator('footer pre').filter({hasText:/Median 5\s+test 14021 5(?:\.0)? 100\s+✓/}).waitFor()
+    console.log('Medián, omezení střídy, ADC čipu a čas v mikrosekundách OK')
     await traceCode('from time import sleep_ms\nx = 2\nsleep_ms(5000)\nx = x + 3\nif x > 3:\n    print(x)\nelse:\n    print(0)')
     await page.setViewportSize({width:1024,height:720})
     await page.locator('[title="Skrýt postranní panel"]').click()
@@ -289,9 +315,38 @@ assert d.distance() == 135
     await wait(500)
     console.log('LED', await lit(), await log())
     await click('Zastavit')
+    await page.locator('.project').click()
+    await click('Blikni LED na desce')
+    await click('Simulovat')
+    await page.locator('[aria-label="Vestavěná LED svítí"]').waitFor({state:'attached'})
+    await page.locator('[aria-label="Vestavěná LED nesvítí"]').waitFor({state:'attached'})
+    await click('Zastavit')
+    console.log('Vestavěná LED na desce OK')
     for (const name of ['DC motor · Rozběh','Servo · Závora','H-můstek · Změna směru','Krokový motor · Čtvrt otáčky','Tranzistor · Spínač LED','Joystick · Souřadnice','WS2812B · Běžící světlo','Klávesnice · Znak','OLED · První kresba','LED sloupec · Hladina', '74HC595 · Binární čítač', 'Sedmisegment · Odpočet', 'Grove · Světlo a zvuk', 'PIR · Pohyb a relé', 'Grove · Ultrazvuk', 'Grove · Klima na LCD', 'Čerpadlo · Časovaný impulz', 'RGB LED · Míchání barev', 'Maják SOS', 'Hrací kostka', 'Světelný theremin', 'Jingle Bells', 'Displej TM1637']) {
       await page.locator('.project').click()
       await click(name)
+      if(name==='Hrací kostka'){
+        const download=page.waitForEvent('download')
+        await click('Uložit')
+        const {code}=JSON.parse(await (await import('node:fs/promises')).readFile(await (await download).path(),'utf8'))
+        const body=code.slice(code.indexOf('        if hod >= 1:'),code.indexOf('        print(hod)'))
+        assert.equal(body.match(/if hod >=/g)?.length,6)
+        await page.evaluate(async body=>{
+          const {loadMicroPython}=await import('./micropython.mjs')
+          const mp=await loadMicroPython({url:new URL('./micropython.wasm',location.href).href})
+          mp.runPython(`
+class Light:
+    def on(self): self.lit = True
+    def off(self): self.lit = False
+lights = [Light() for _ in range(6)]
+led_1, led_2, led_3, led_4, led_5, led_6 = lights
+for hod in (6, 1, 5, 2, 4, 3):
+${body}
+        assert [led.lit for led in lights] == [i < hod for i in range(6)]
+`)
+        },body)
+        console.log('Kostka · všech šest výsledků v MicroPythonu OK')
+      }
       await click('Simulovat')
       await wait(300)
       const btn = page.getByText('Podržet', { exact: true })
@@ -430,7 +485,7 @@ assert d.distance() == 135
         'finally:', '    print("Hotovo")', 'print("Pokračuji")',
       ].join('\n')),
     })
-    await page.locator('.pieCanvas').getByText('finally', {exact:true}).waitFor()
+    await page.locator('.pieCanvas').getByText('vždy nakonec (finally)', {exact:true}).waitFor()
     await click('Simulovat')
     await page.locator('footer pre').filter({hasText:/Zachyceno\s+Hotovo\s+Pokračuji/}).waitFor()
     console.log('Zachycení výjimky a dokončení finally OK')
@@ -511,7 +566,7 @@ assert d.distance() == 135
     await click('Zastavit')
     console.log('I²C, scan, změna adresy a živá čidla OK')
     for (const [title, slider, value, before, after] of [
-      ['Barometr · Pokles tlaku', /^Tlak BME280/, '990', /1013.*hPa/, /990.*hPa/],
+      ['Barometr · Mez tlaku', /^Tlak BME280/, '990', /1013.*hPa/, /990.*hPa/],
       ['Vodováha · Náklon', /^Zrychlení Y LIS3DH/, '-0.5', /1(\.0)? g/, /-0.5.*g/],
       ['Parkovací asistent · Vzdálenost', /^Vzdálenost VL53L0X/, '100', /450.*mm/, /100.*mm/],
     ]) {

@@ -9,7 +9,7 @@ Pro spuštění online verze použij [návod k Firebase krok za krokem](FIREBASE
 1. Zvol **+** pro čistou plochu. Pod logem nebo názvem projektu najdeš ukázky a otevření souboru z PC.
 2. Přetáhni příkaz do příslušné části. Program se vykonává shora dolů přes importy, připojení komponent, počáteční proměnné a definice funkcí až do **Program · main**. Znaménko u nadpisu část sbalí nebo rozbalí. Sbalení nemění běh programu. Kliknutí na blok ukáže jeho Python. Odpojené bloky zůstanou v projektu, ale nevykonají se.
 3. Do bílého pole napiš hodnotu nebo přetáhni výraz. V **Moje názvy** jsou pojmenované objekty. Proměnnou můžeš přetáhnout i na jméno vlevo v přiřazení nebo do prvního pole bloku **zvyš o**. Tlačítko je vstup, pro zjištění jeho stavu použij value(). Výstupní pin lze přepínat pomocí toggle().
-4. V **Kontejnerech** vytvoř definici funkce, pojmenuj ji a přidej parametry oddělené čárkou. Do jejího těla přetáhni **vrať**. Na konci nabídky **Moje názvy** najdeš volání jako příkaz i jako hodnotu do jiného bloku. Zapoj definici do programu před použitím.
+4. V nabídce **Funkce** vytvoř definici funkce, pojmenuj ji a přidej parametry oddělené čárkou. Do jejího těla přetáhni **vrať**. Na konci nabídky **Moje názvy** najdeš volání jako příkaz i jako hodnotu do jiného bloku. Zapoj definici do programu před použitím.
 5. Pro pokračování šipkou klikni na malinové **+** u konce skupiny a vyber první příkaz volné skupiny. Přerušovaná šipka ukazuje návrat z těla smyčky nebo větve. U podmínky lze stejným způsobem zapojit **Ano** a **Ne**. Po větvi následuje společné pokračování. Pro opakování použij smyčku.
 6. V zapojení otevři **＋ Součástka** a vyber dlaždici. Hledej podle označení nebo běžného názvu. Filtr **Jen podle importů** vždy ponechá pasivní součástky. Přetáhni štítek na pole nebo klikni na první otvor. Zelený náhled ukazuje rozteč a popisky všech vývodů. Červený vysvětlí kolizi, přesah nebo spojené vývody. Tlačítko patří mezi E a F. Pravým tlačítkem na poli nebo šipkou ↻ otoč náhled. Tlačítka a pouzdra přes střed pole se obracejí o 180°, ostatní díly po 90°. Esc ruší umístění. Osazenou součástku přesuň tažením za tělo nebo přes ↗ v seznamu. Vodiče zůstávají na původních otvorech. Pravým tlačítkem na těle součástky otevřeš její nastavení. Tlačítko můžeš držet přímo v zapojení. Ikony s postranním pruhem otevírají i zavírají levý a pravý panel.
 
@@ -19,9 +19,13 @@ Disketa po přihlášení ukládá online. Bez účtu stáhne celý projekt. ▶
 
 ## Výuka a projektová wiki
 
-Otevři ukázku a vpravo vedle **Nápovědy** vyber **Výuka**. **Začít** tě provede po jednotlivých součástkách, vodičích a úsecích programu. **Sestavit na poli** připne aktuální krok nad zapojení. Šipkami přejdeš k dalšímu dílu nebo vodiči. Klikni na první uvedený otvor, aby se u dílů s různou roztečí použila rozteč vzoru. Odpor nastav v seznamu součástek. Na skutečné desce ověř také díly, které už model zahrnuje, například dělič nebo převodník úrovní.
+Začni projektem **Ahoj, Pico**. Pokračuj přes **Proměnná a počítání**, **Opakuj 10×** a **Rozhodni se** k projektu **Blikni LED na desce**. Všech pět vyzkoušíš bez přídavných součástek. Karty hodnotí zvlášť náročnost programu a zapojení. Stupeň 1 je nejjednodušší, 4 nejnáročnější.
 
-V části **Kód** uvidíš bloky i odpovídající Python. Tlačítko **Diagram** ukazuje smyčky a větve vzorového programu. Kliknutím na příkaz otevřeš vysvětlení. Návod vychází z původní ukázky i po tvých úpravách.
+Z úvodu Výuky otevřeš vysvětlení nových pojmů. Tlačítko **‹ Zpět** ve wiki tě vrátí do návodu. V **Principech** najdeš postup od prvního programu až po elektroniku a souběžné úlohy. V části **Pojmy** můžeš vyhledat třeba střídu nebo PULL_UP.
+
+Otevři ukázku a vpravo vedle **Nápovědy** vyber **Výuka**. **Začít** tě provede po jednotlivých součástkách, vodičích a úsecích programu. **Sestavit na poli** připne aktuální krok nad zapojení. Ve skupině stejných dílů nebo několika vodičů se zvýraznění posune po každé shodě samo. Šipkou přejdeš k další skupině. Klikni na první uvedený otvor, aby se u dílů s různou roztečí použila rozteč vzoru. Odpor nastav v seznamu součástek. Na skutečné desce ověř také díly, které už model zahrnuje, například dělič nebo převodník úrovní.
+
+V části **Kód** uvidíš bloky i odpovídající Python. U prázdného programu můžeš doplnit importy jedním tlačítkem. Každý krok porovnává tvůj zápis se vzorem. Kontrola toleruje přejmenování proměnných, ale neumí posoudit všechna správná řešení. Výsledek proto vyzkoušej v simulaci. Tlačítko **Diagram** ukazuje smyčky a větve vzorového programu. Kliknutím na příkaz otevřeš vysvětlení. Návod vychází z původní ukázky i po tvých úpravách.
 
 Přes **Restart výukového projektu** můžeš vymazat kód, zapojení nebo obojí, případně obnovit hotový vzor. Volbu potvrď. Vlastní řešení si předem ulož. Soubor .pipython si pamatuje, ke které ukázce patří. Samotný soubor .py ukládá jen program.
 
@@ -78,7 +82,7 @@ V nabídce projektů otevři **Stmívač · Potenciometr a LED**. Spusť simulac
 1. V novém projektu v části **Program · main** klikni na **＋ Počítej do 5**. Zkus předpovědět první číslo, které se vypíše. Tlačítka se zobrazí jen v prázdném hlavním programu.
 2. Vyber **Vedle sebe** a **stopy** (Krok). První kliknutí zastaví simulaci před prvním příkazem. Žlutý obrys označuje blok na řadě, žlutý pruh jeho řádek v Pythonu. V části **Importy knihoven** najdeš i automaticky doplněné bloky.
 3. Každým dalším krokem proveď příkaz. V **Proměnné** sleduj hodnotu `i` a v **Terminálu** ji porovnej s výsledkem `i + 1`. Při změně se vedle nové hodnoty ukáže i předchozí. **Pomalu** postupuje automaticky. V běžné rychlosti se zobrazuje jen výběr kroků. Číslo řádku tě přenese k příkazu.
-4. Spusť ukázku **Barometr · Pokles tlaku**. Otevři **Graf**, vyber `tlak` a pohybuj posuvníkem. Graf ukazuje až 90 posledních vzorků vybrané číselné proměnné v pořadí pozorování. Rozestupy neznamenají sekundy. Rychlé změny mezi vzorky se mohou ztratit. Po přirozeném skončení výsledky zůstanou dostupné. Zastavení nebo nové spuštění je vymaže.
+4. Spusť ukázku **Barometr · Mez tlaku**. Otevři **Graf**, vyber `tlak` a pohybuj posuvníkem. Graf ukazuje až 90 posledních vzorků vybrané číselné proměnné v pořadí pozorování. Rozestupy neznamenají sekundy. Rychlé změny mezi vzorky se mohou ztratit. Po přirozeném skončení výsledky zůstanou dostupné. Zastavení nebo nové spuštění je vymaže.
 5. Upozornění **Mimo main** tě zavede k odložené skupině. **Zkontroluj bloky** ukáže radu a při chybějících hodnotách vyhledá nedoplněný blok. Dalším kliknutím projdeš další místa.
 
 Chceš zjistit, proč se provedla konkrétní větev? Klikni pravým tlačítkem na první příkaz uvnitř větve a vyber **Přidat bod zastavení**. V Pythonu stačí kliknout do okraje vlevo od čísla řádku. Po spuštění se simulace zastaví **před** označeným příkazem pokaždé, když na něj dojde. Tlačítkem **Krok** ho provedeš, pomocí **Pokračovat** spustíš další běh.
@@ -95,7 +99,7 @@ Když je příkaz rozepsaný nebo změna vyžaduje jiné uspořádání, bloky z
 
 ## Jak skládat bloky
 
-V ukázce **Jingle Bells** začni prázdným seznamem melodie. V **Kontejnerech** najdeš blok **do seznamu … přidej**. Vlož do něj dvojici hodnot. První určuje frekvenci tónu v Hz, druhá jeho délku v ms. Smyčka potom dvojice postupně přehrává.
+V ukázce **Jingle Bells** začni prázdným seznamem melodie. V **Kontejnerech** vyber **… = prázdný seznam** a potom připoj blok **do seznamu … přidej**. Vlož do něj dvojici hodnot. První určuje frekvenci tónu v Hz, druhá jeho délku v ms. Smyčka potom dvojice postupně přehrává.
 
 Seznamy, slovníky a n-tice mají samostatné vstupy pro jednotlivé prvky. Převod zachová mezery a koncové čárky podporovaných kolekcí. Jednoduchá přiřazení jako `barvy = [1,2, 3]` nebo `vysledek = prevod(20, minimum=5)` mohou mít hodnoty rozložené na více řádcích. Při výběru bloku uvnitř funkce se v nabídce jmen zohlední parametry, místní názvy a deklarace global. U složitějšího ručního kódu si před převodem ulož originál.
 
@@ -173,7 +177,7 @@ V každé ukázce sleduj terminál a červenou LED. Změň posuvníky za běhu. 
 
 | Ukázka | Co vyzkoušet |
 | --- | --- |
-| Barometr · Pokles tlaku | BME280 (0x76 nebo 0x77). Nastav 1013, 1000 a 990 hPa. LED svítí pod 1000 hPa. Změř i vlhkost a teplotu. Zkus porovnat s předchozí hodnotou, protože samotná mez neříká, jestli tlak klesá. |
+| Barometr · Mez tlaku | BME280 (0x76 nebo 0x77). Nastav 1013, 1000 a 990 hPa. LED svítí pod 1000 hPa. Změř i vlhkost a teplotu. Zkus porovnat s předchozí hodnotou, protože samotná mez neříká, jestli tlak klesá. |
 | Vodováha · Náklon | LIS3DH (0x18 nebo 0x19). Začni s osami 0, 0, 1 g. Změň X nebo Y na 0,2 g, pak změň znaménko. LED vyžaduje obě vodorovné osy v toleranci a Z nad 0,9 g. Simulátor dovoluje nastavovat osy nezávisle, v klidu má být velikost výsledného zrychlení přibližně 1 g. |
 | Parkovací asistent · Vzdálenost | VL53L0X (0x29). Přibliž překážku z 450 na 100 mm. Změň hranici 200 mm a vyzkoušej nulu pro stav mimo dosah. V programu vždy nejdřív zkontroluj platnost měření. |
 
@@ -183,7 +187,7 @@ Podklady pro ovladače jsou [Bosch BME280](https://www.bosch-sensortec.com/media
 
 ### Hrací kostka
 
-Spusť simulaci, stiskni tlačítko v poli nebo **Podržet** v seznamu. Číslo v terminálu odpovídá počtu svítících LED. Pro další hod tlačítko nejprve pusť. Každý ze šesti výstupů má vlastní porovnání, takže lze postup po jednotlivých krocích upravit.
+Spusť simulaci, stiskni tlačítko v poli nebo **Podržet** v seznamu. Číslo v terminálu odpovídá počtu svítících LED. Pro další hod tlačítko nejprve pusť. Každá LED má vlastní podmínku `if` a větev `else`. Například čtvrtá se při hodu 4, 5 nebo 6 rozsvítí, při nižším hodu zhasne.
 
 ## Události a souběžné úlohy
 

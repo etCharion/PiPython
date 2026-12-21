@@ -1,3 +1,12 @@
+import {Fragment} from 'react'
+import {imports} from './python'
+import {sections as areas} from './shapes'
+import {sectionFor} from './flow'
+import {glossary,principles} from './wikiBasics'
+import {Mark,WikiLink,WikiSearch,WikiText,blockTopic} from './wikiLinks'
+import {partBlocks,passiveMistakes} from './wikiParts'
+import {choices} from './ProjectChoices'
+import {normalize as norm,searchBlocks,type WikiEntry} from './wikiBlocks'
 import { StateEffect, StateField } from '@codemirror/state'
 import { gutter, GutterMarker, Decoration, type DecorationSet } from '@codemirror/view'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -5,6 +14,7 @@ import { EditorView, basicSetup } from 'codemirror'
 import { python } from '@codemirror/lang-python'
 import { autocompletion } from '@codemirror/autocomplete'
 import { linter } from '@codemirror/lint'
+import {syntaxHints} from './diagnostics'
 import { defs, inspect, render } from './python'
 import {wikiBlocks} from './wikiBlocks'
 import {wikiText} from './wikiText'
@@ -80,12 +90,9 @@ export function Editor({ code, change, focus, execution, locate, follow, stops, 
           if (u.docChanged && !external.current) latest.current(u.state.doc.toString())
         }),
         linter((v) =>
-          inspect(v.state.doc.toString())
-            .errors.slice(0, 10)
-            .map((i) => {
-              const l = v.state.doc.line(i)
-              return { from: l.from, to: l.to, severity: 'error', message: 'Zkontroluj syntaxi a odsazení.' }
-            }),
+          syntaxHints(v.state.doc.toString()).slice(0,10).map(({from,to,message})=>({
+            from,to,message,severity:message.startsWith('Pro ')?'warning':'error'
+          })),
         ),
         autocompletion({
           override: [
@@ -220,116 +227,186 @@ function ExampleCode({ id, d }) {
     </pre>
   )
 }
-const principles = [
-  ['Jak číst bloky a Python', 'Importy → Komponenty → Proměnné → Funkce → main',
-    '**Import** zpřístupní příkaz z knihovny. Potom pojmenuj součástky a připrav hodnoty. Definici funkce si program zapamatuje a její tělo provede až při zavolání. V `main` postupuje po spojených blocích. Volné bloky vynechá. V režimu **Vedle sebe** klikni na blok a porovnej ho s řádkem Pythonu.'],
-  ['Vstupy bloků a proměnné', 'pocet = 2\npocet = pocet + 1\nprint(pocet)',
-    'Do bílého políčka vlož **hodnotu** nebo **výraz**, který ji spočítá. Při **přiřazení** se nejdřív vyhodnotí pravá strana. Z původní dvojky tak vznikne trojka a uloží se pod stejné jméno. Výpis najdeš v Terminálu.'],
-  ['Podmínka a větve Ano a Ne', 'if teplota > 25:\n    print("Teplo")\nelse:\n    print("Chladněji")',
-    'Předem nastav proměnnou `teplota`. Je větší než 25? Při 26 se provede první větev, při 25 druhá. Pro zahrnutí hranice použij `>=`. **Odsazení** v Pythonu odpovídá blokům uvnitř větve.'],
-  ['Smyčky a krokování', 'for i in range(3):\n    print(i)\nprint("Hotovo")',
-    'S jedním argumentem počítá `range` od nuly a končí před zadanou mezí. Vytisknou se čísla 0, 1, 2 a až potom jednou Hotovo. Použij **Krok** a sleduj panel Proměnné. Smyčka `while` zkouší podmínku před každým průchodem.'],
-  ['N-tice, seznam a slovník', 'ton = (440, 500)\nmelodie = [ton]\nmelodie.append((660, 250))\nprint(melodie[0][1])\nbarvy = {"červená": (255, 0, 0)}\nprint(barvy["červená"])',
-    'Pro jeden tón zvol **n-tici**. Frekvence a délka mají dané pořadí. V **seznamu** můžeš tóny přidávat, měnit i odebírat. Výraz `melodie[0][1]` vybere první tón a v něm druhou hodnotu, tedy 500. Ve **slovníku** vybíráš podle klíče, třeba podle názvu barvy.'],
-  ['Funkce a návratová hodnota', 'def dvakrat(x):\n    return x * 2\nprint(dvakrat(4))',
-    '**Definice** pojmenuje postup. Voláním předáš čtyřku do parametru x. Příkaz `return` vrátí osmičku volajícímu. Proto můžeš volání jako hodnotu zasunout do vstupu bloku pro výpis.'],
-  ['GPIO, zem a napětí', 'GP4 → rezistor 330 Ω → LED → GND',
-    'GP4 je programovatelné připojení Pica. V kódu použij 4, na desce najdi fyzický vývod 6. GND je společný bod pro měření napětí a návrat proudu. Před zapojováním odpoj napájení. Na GPIO Pica nepřiváděj 5 V.'],
-  ['Digitální vstup a výstup', 'from machine import Pin\nt = Pin(2, Pin.IN, Pin.PULL_UP)\nled = Pin(4, Pin.OUT)\nled.value(1 - t.value())',
-    '**Tlačítko** mezi GP2 a GND při stisku vrátí 0, protože vstup je přitažený k napájení jen přes odpor. Výraz `1 - 0` dá 1 a výstup rozsvítí LED zapojenou přes rezistor proti zemi. Pro průběžnou reakci opakuj poslední řádek ve smyčce.'],
-  ['Analogové měření ADC a střída PWM', 'from machine import ADC, PWM, Pin\nknoflik = ADC(Pin(26))\nsvetlo = PWM(Pin(4), freq=1000)\nsvetlo.duty_u16(knoflik.read_u16())',
-    'ADC převede napětí z potenciometru na číslo od 0 do 65535. PWM používá stejnou stupnici pro podíl času, kdy je výstup zapnutý. Při 32768 svítí LED asi polovinu každé periody. Pro živé řízení opakuj poslední řádek.'],
-  ['Sběrnice I²C a adresy', 'from machine import I2C, Pin\nbus = I2C(0, sda=Pin(4), scl=Pin(5))\nprint(bus.scan())',
-    '**SDA** přenáší data a **SCL** udává rytmus. Na stejných dvou vodičích může být více modulů s různými adresami. Metoda `scan()` vrátí seznam adres zařízení, která odpověděla. Výpis 60 odpovídá šestnáctkovému zápisu `0x3C`.'],
-]
+const parts=Object.values(registry).sort((a,b)=>a.title.localeCompare(b.title,'cs'))
+const sections=['Vše','Principy','Pojmy','Součástky','Bloky a příkazy']
+const terms=[...glossary].sort((a,b)=>a.title.localeCompare(b.title,'cs'))
 
-const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-const parts = Object.values(registry).sort((a,b) => a.title.localeCompare(b.title, 'cs'))
-const sections = ['Vše', 'Principy', 'Součástky', 'Bloky a příkazy']
-
-function WikiText({text}:{text:string}){
-  return <p>{text.split(/(`[^`]+`|\*\*[^*]+\*\*|\b(?:LED|PWM|ADC|GPIO|GP\d+|GND|SDA|SCL|VCC|I²C|RGB|USB|PULL_UP|PULL_DOWN)\b|\b\w+\(\))/g)
-    .map((s,i)=>i%2===0?s:s.startsWith('**')?<strong key={i}>{s.slice(2,-2)}</strong>
-      :s.startsWith('`')||s.endsWith('()')?<code key={i}>{s.replaceAll('`','')}</code>
-      :<strong key={i}>{s}</strong>)}</p>
+function Topic({id,title,children}:{id:string,title:React.ReactNode,children:React.ReactNode}){
+  const [shown,toggle]=useState(false)
+  return <details data-topic={id} onToggle={e=>toggle(e.currentTarget.open)}>
+    <summary>{title}</summary>
+    {shown&&children}
+  </details>
 }
-
-export function Help({ insert,source }) {
+function relatedPrinciple(entry:WikiEntry){
+  const group=entry.group
+  if(group==='Kontejnery')return ['set','increase','decrease'].includes(entry.id)?'p:promenna':'p:kolekce'
+  if(group==='Matematika')return 'p:typy'
+  if(group==='Podmínky')return 'p:podminka'
+  if(group==='Smyčky')return 'p:smycky'
+  if(group==='Čas')return 'p:cas'
+  if(group==='Funkce'||group==='Moje názvy')return 'p:funkce'
+  if(group==='Wi-Fi')return 'p:wifi'
+  if(group==='Importy knihoven')return 'p:knihovny'
+  if(entry.id==='try')return 'p:chyby'
+  if(entry.id==='print')return 'p:vypis'
+  return 'p:bloky'
+}
+function Related({ids}:{ids:string[]}){
+  return <div className="wikiRelated">{ids.map(id=><WikiLink key={id} id={id}/>)}</div>
+}
+function ComponentGuide({id,showGuide}:{id:string,showGuide:(id:string)=>void}){
+  const p=registry[id], program=partBlocks[id]
+  const examples=choices.filter(c=>id==='board'?c.parts.length:c.parts.includes(id))
+  return <>
+    <h4>K čemu slouží</h4>
+    <WikiText text={purpose[id]}/>
+    <h4>Zapojení v kostce</h4>
+    <WikiText text={p.pins.map((label,i)=>label+' → '+p.ends[i]).join(' · ')}/>
+    <button onClick={()=>showGuide(id)}>Zapojení a importy</button>
+    <h4>V programu</h4>
+    {program?<><WikiLink id={'b:'+program.make}/><Related ids={program.use.map(b=>'b:'+b)}/><pre>{program.example}</pre></>
+      :<p>V programu se neobjeví. Je součástí fyzického zapojení.</p>}
+    <h4>Typická chyba</h4>
+    <WikiText text={program?.mistake||passiveMistakes[id]}/>
+    <h4>Vyzkoušej ve Výuce</h4>
+    {examples.length?<Related ids={examples.map(c=>'u:'+c.index)}/>:<p>Tento díl zatím nemá vlastní ukázku.</p>}
+  </>
+}
+type Request={id:string,from:string}
+export function Help({insert,source,request,back}:{insert:(s:string)=>void,source:string,request?:Request,back:()=>void}) {
   const entries=useMemo(()=>wikiBlocks(),[])
+  const prerequisites=useMemo(()=>new Map(entries.map(e=>{
+    const d=defs[e.id]
+    const code=d?render(d):(e.id==='choice'?'choice':e.id)+'()'
+    return [e.key,imports(code)]
+  })),[entries])
   const [selected,select]=useState('')
   const [category,filter]=useState('')
-  const [q, set] = useState('')
-  const [section, choose] = useState('Vše')
-  const [guide, showGuide] = useState('')
-  const words = norm(q.trim()).split(/\s+/)
-  function matches(category: string, ...content: string[]) {
-    if (section !== 'Vše' && section !== category) return false
-    const text = norm(content.join(' '))
-    return words.every(word => text.includes(word))
+  const [q,set]=useState('')
+  const [section,choose]=useState('Vše')
+  const [guide,showGuide]=useState('')
+  const host=useRef<HTMLDivElement>(null)
+  const [history,remember]=useState<{section:string,q:string,category:string,id:string,scroll:number}[]>([])
+  const [target,focus]=useState<{id:string,scroll?:number}>()
+  const previous=useRef<Request|undefined>(undefined)
+  useEffect(()=>{
+    if(!request||request===previous.current)return
+    const owner=document.activeElement?.closest<HTMLDetailsElement>('details[data-topic]')
+    const location={section,q,category,id:owner?.dataset.topic||target?.id||'',scroll:host.current?.scrollTop||0}
+    if(previous.current||!request.from)remember(h=>[...h,location])
+    previous.current=request
+    choose('Vše');filter('');set('');showGuide('')
+    const block=request.id.startsWith('b:')&&entries.find(e=>blockTopic(e)===request.id||e.related.includes(request.id.slice(2)))
+    const first=block&&block.textKey.startsWith('sense_')?entries.find(e=>e.textKey===block.textKey):block
+    focus({id:first?blockTopic(first):request.id})
+  },[request])
+  useEffect(()=>{
+    if(!target||!host.current)return
+    const node=[...host.current.querySelectorAll<HTMLDetailsElement>('details[data-topic]')].find(n=>n.dataset.topic===target.id)
+    if(node){
+      node.open=true
+      node.querySelector('summary')?.focus({preventScroll:true})
+      node.scrollIntoView({block:'start'})
+    }
+    if(target.scroll!==undefined)host.current.scrollTop=target.scroll
+  },[target])
+  function goBack(){
+    const h=history.at(-1)
+    if(!h){back();return}
+    remember(history.slice(0,-1));choose(h.section);set(h.q);filter(h.category);focus(h)
   }
-  const basics = principles.filter(entry => matches('Principy', ...entry))
-  const components = parts.filter(p => matches('Součástky', p.title, p.desc, p.category, purpose[p.id], p.imports, ...p.pins))
-    .sort((a,b)=>Number(norm(b.title).includes(norm(q.trim())))-Number(norm(a.title).includes(norm(q.trim()))))
-  const rank=(title:string)=>norm(title).startsWith(norm(q.trim()))?0:norm(title).includes(norm(q.trim()))?1:2
-  const commands = entries.filter(e=>(!category||category===e.group)&&matches('Bloky a příkazy',e.title,e.group,e.search,wikiText(e.textKey)))
+  const query=norm(q)
+  const words=query.split(/\s+/)
+  function matches(name:string,...content:string[]){
+    if(section!=='Vše'&&section!==name)return false
+    const text=norm(content.join(' '))
+    return words.every(word=>text.includes(word))
+  }
+  function rank(title:string){
+    const t=norm(title)
+    return t===query?0:t.startsWith(query)?1:t.includes(query)?2:3
+  }
+  const basics=principles.filter(e=>matches('Principy',e.title,e.text,e.group,e.code,e.question))
+  const glossaryEntries=terms.filter(g=>matches('Pojmy',g.title,...g.aliases,g.text)).sort((a,b)=>rank(a.title)-rank(b.title))
+  const components=parts.filter(p=>matches('Součástky',p.title,p.desc,p.category,purpose[p.id],p.imports,...p.pins))
     .sort((a,b)=>rank(a.title)-rank(b.title))
-  return (
-    <div className="help wiki">
-      <h2>Projektová wiki</h2>
-      <input type="search" aria-label="Hledat ve wiki" placeholder="Hledej třeba LED, pauza, PWM…" value={q} onChange={(e) => set(e.target.value)} />
-      <div className="wikiFilters">
-        {sections.map(label => <button key={label} aria-pressed={section===label} onClick={()=>{choose(label);filter('')}}>{label}</button>)}
-      </div>
-      {section==='Bloky a příkazy'&&<select aria-label="Skupina bloků ve wiki" value={category} onChange={e=>filter(e.target.value)}>
-        <option value="">Všechny skupiny bloků</option>
-        {[...new Set(entries.map(e=>e.group))].map(group=><option key={group}>{group}</option>)}
-      </select>}
-      {!basics.length && !components.length && !commands.length && <p role="status">Nic jsme nenašli. Zkus kratší výraz nebo vyber Vše.</p>}
-      {!!basics.length && <h3>Principy</h3>}
-      {basics.map(([title, code, explanation]) => <details key={title}>
-        <summary>{title}</summary>
-        <WikiText text={explanation}/><pre>{code}</pre>
-      </details>)}
-      {!!components.length && <h3>Součástky · {components.length}</h3>}
-      {components.map(p => <details key={p.id}>
-        <summary><span className="wikiPart">
-          {p.id!=='board' && <PartArt type={p.id}/>}
-          <span>{p.title}<small>{p.desc}</small></span>
-        </span></summary>
-        <WikiText text={purpose[p.id]}/>
-        <button onClick={()=>showGuide(p.id)}>Zapojení a importy</button>
-      </details>)}
-      {guide && <WiringGuide type={guide} close={()=>showGuide('')}/>}
-      {!!commands.length && <>
-      <h3>Bloky a příkazy · {commands.length}</h3>
-      <div className="legend">
-        {Object.entries(roleNames).map(([k, v]) => (
-          <span className={'role-' + k} key={k}>
-            {v}
-          </span>
-        ))}
-      </div>
-      {commands.map(entry => (
-          <article key={entry.key} data-wiki={entry.id}>
-            <small>{entry.group} · {entry.output?'Hodnota do políčka':'Příkaz'}</small>
-            <h4>{entry.title}</h4>
-            {entry.help&&entry.id!=='tuple'&&<WikiText text={entry.help}/>}
-            <WikiText text={wikiText(entry.textKey)}/>
-            {entry.textKey==='tuple'&&<WikiText text="**Při skládání** určíš tlačítkem + počet prvků. **Za běhu** přečteš první hodnotu přes `ton[0]` a druhou přes `ton[1]`. Číslování začíná nulou."/>}
-            {selected!==entry.key&&!entry.output&&defs[entry.id]&&entry.textKey!=='wifi_config'&&entry.id!=='wifi_connect'&&<ExampleCode id={entry.id} d={defs[entry.id]}/>}
-            <button className="tryBlock" aria-expanded={selected===entry.key} onClick={()=>select(selected===entry.key?'':entry.key)}>
-              {selected===entry.key?'Skrýt blok':'Vyzkoušet blok'}
-            </button>
-            {selected===entry.key&&<>
-              <p className="wikiTip">Změny v ukázce jsou oddělené od projektu. {entry.output?'Pro ukázku je hodnota ve výpisu.':''}
-                {['tuple','list','dict','print','range','for','if','try','while','import'].includes(entry.id)&&' Tlačítkem + blok rozšíříš. Pravým kliknutím otevřeš nabídku pro odebrání.'}
-              </p>
-              <WikiPreview entry={entry} source={source} insert={insert}/>
-              {entry.related.map(id=><WikiText key={id} text={wikiText(id)}/>)}
-            </>}
-          </article>
-        ))}
-      </>}
+  const commands=section==='Vše'||section==='Bloky a příkazy'?searchBlocks(entries.filter(e=>!category||category===e.group),q):[]
+  const grouped=new Map<string,WikiEntry[]>()
+  for(const entry of commands){
+    const key=entry.textKey.startsWith('sense_')?entry.textKey:entry.key
+    if(!grouped.has(key))grouped.set(key,[])
+    grouped.get(key)!.push(entry)
+  }
+  const groups=[...grouped.values()]
+  const glossaryList=glossaryEntries.length?<><h3>Pojmy · {glossaryEntries.length}</h3>
+    {glossaryEntries.map(g=><Topic key={g.id} id={'g:'+g.id} title={<Mark text={g.title}/>}>
+      <WikiText text={g.text} skip={'g:'+g.id}/>
+    </Topic>)}</>:null
+  return <WikiSearch.Provider value={q}><div className="help wiki" ref={host}>
+    <h2>Projektová wiki</h2>
+    {(history.length>0||request?.from)&&<button className="wikiBack" onClick={goBack}>‹ Zpět</button>}
+    <input type="search" aria-label="Hledat ve wiki" placeholder="Hledej třeba LED, pauza, PWM…" value={q} onChange={e=>set(e.target.value)}/>
+    <div className="wikiFilters">
+      {sections.map(label=><button key={label} aria-pressed={section===label} onClick={()=>{choose(label);filter('')}}>{label}</button>)}
     </div>
-  )
+    {section==='Bloky a příkazy'&&<select aria-label="Skupina bloků ve wiki" value={category} onChange={e=>filter(e.target.value)}>
+      <option value="">Všechny skupiny bloků</option>
+      {[...new Set(entries.map(e=>e.group))].map(group=><option key={group}>{group}</option>)}
+    </select>}
+    {!basics.length&&!components.length&&!groups.length&&!glossaryList&&<p role="status">Nic jsme nenašli. Zkus kratší výraz nebo vyber Vše.</p>}
+    {query&&glossaryList}
+    {basics.map((e,i)=><Fragment key={e.id}>
+      {basics[i-1]?.group!==e.group&&<h3>Principy · {e.group}</h3>}
+      <Topic id={'p:'+e.id} title={<Mark text={e.title}/>}>
+        {e.code&&<><pre>{e.code}</pre><button onClick={()=>insert(e.code)}>Vložit ukázku</button></>}
+        {e.text.split('\n\n').map((line,i)=><WikiText key={i} text={line}/>)}
+        <p><strong>Zkus si</strong> · <WikiText inline text={e.question}/></p>
+      </Topic>
+    </Fragment>)}
+    {!query&&glossaryList}
+    {!!components.length&&<h3>Součástky · {components.length}</h3>}
+    {components.map(p=><Topic key={p.id} id={'c:'+p.id} title={<span className="wikiPart">
+      {p.id!=='board'&&<PartArt type={p.id}/>}
+      <span><Mark text={p.title}/><small><Mark text={p.desc}/></small></span>
+    </span>}><ComponentGuide id={p.id} showGuide={showGuide}/></Topic>)}
+    {guide&&<WiringGuide type={guide} close={()=>showGuide('')}/>}
+    {!!groups.length&&<>
+      <h3>Bloky a příkazy · {groups.length}</h3>
+      <div className="legend">{Object.entries(roleNames).map(([k,v])=><span className={'role-'+k} key={k}>{v}</span>)}</div>
+      {groups.map((variants,index)=>{
+        const entry=variants[0]
+        const related=Object.entries(partBlocks).filter(([,p])=>variants.some(e=>p.make===e.id||p.use.includes(e.id))).map(([id])=>'c:'+id)
+        const subtitle=defs[entry.id]?.title.replaceAll('@','…')
+        const required=prerequisites.get(entry.key)||[]
+        return <Fragment key={entry.key}>
+          {!query&&groups[index-1]?.[0].group!==entry.group&&<h3>{entry.group}</h3>}
+          <article data-wiki={entry.id}>
+            <Topic id={blockTopic(entry)} title={<Mark text={entry.title.replace(' · hodnota',variants.length>1?'':' · hodnota')}/>}>
+              {subtitle&&<small>{subtitle}</small>}
+              <p><strong>Nabídka</strong> › {entry.group} · {entry.output&&variants.length===1?'Hodnota do políčka':areas[sectionFor(entry.id)]}</p>
+              {!!required.length&&<p>Potřebuješ <code>{required.join(', ')}</code></p>}
+              {entry.help&&entry.id!=='tuple'&&<WikiText text={entry.help}/>}
+              <WikiText text={wikiText(entry.textKey)}/>
+              {variants.map(e=><Fragment key={e.key}>
+                {variants.length>1&&<p>{e.output?'Vlož hodnotu přímo do výpisu nebo výpočtu.':'Ulož výsledek měření do proměnné pro další použití.'}</p>}
+                {selected!==e.key&&!e.output&&defs[e.id]&&e.textKey!=='wifi_config'&&e.id!=='wifi_connect'&&<ExampleCode id={e.id} d={defs[e.id]}/>}
+                <button className="tryBlock" aria-expanded={selected===e.key} onClick={()=>select(selected===e.key?'':e.key)}>
+                  {selected===e.key?'Skrýt blok':variants.length>1?(e.output?'Vyzkoušet hodnotu':'Vyzkoušet příkaz'):'Vyzkoušet blok'}
+                </button>
+                {selected===e.key&&<>
+                  <p className="wikiTip">Změny v ukázce jsou oddělené od projektu. {e.output?'Pro ukázku je hodnota ve výpisu.':''}
+                    {['tuple','list','dict','print','range','for','if','try','while','import'].includes(e.id)&&' Tlačítkem + blok rozšíříš. Pravým kliknutím otevřeš nabídku pro odebrání.'}
+                  </p>
+                  <WikiPreview entry={e} source={source} insert={insert}/>
+                  {e.related.map(id=><WikiText key={id} text={wikiText(id)}/>)}
+                </>}
+              </Fragment>)}
+              <h4>Související</h4><Related ids={related.length?related:[relatedPrinciple(entry)]}/>
+            </Topic>
+          </article>
+        </Fragment>
+      })}
+    </>}
+  </div></WikiSearch.Provider>
 }

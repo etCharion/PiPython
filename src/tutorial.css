@@ -28,7 +28,15 @@ aside>nav button{padding-inline:7px}
 .lessonBlocks{position:relative;overflow:auto;max-height:390px;border:var(--border);border-radius:8px}
 .lessonBlocks>div{pointer-events:none}
 .lessonBlocks>strong{position:absolute;left:8px;font-size:12px;color:#52637c}
-.logic{text-align:center}
+.courseBody ol{padding-left:22px}
+.courseBody li{margin-bottom:6px}
+.courseBody table{width:100%;text-align:center}
+.courseBody tr:nth-child(even){background:#eef6f4}
+.logic{text-align:center;container-type:inline-size}
+.logic [aria-current=step]{outline:2px solid #12665a}
+.logic button code{overflow-wrap:normal;overflow:auto;white-space:pre}
+.logic .fork .fork{grid-template-columns:1fr}
+@container (max-width:320px){.logic .decision>.fork{grid-template-columns:1fr}}
 .logic button{background:#f8f4ed;width:100%;overflow-wrap:anywhere}
 .logic code{display:block;font-weight:400;margin-top:2px}
 .logic .branch{text-align:center;border-left:3px solid #489687;margin:4px 0;padding-left:9px;font-size:12px;color:#165348}

@@ -1,3 +1,4 @@
+import { operand, comparison } from './precedence'
 import {driven} from './extensions'
 import { kit, kitModules } from './kit'
 import * as B from 'blockly/core'
@@ -15,11 +16,11 @@ export const components: Record<string, string> = {
 }
 export const categories = [
   ['Importy knihoven', '#52647a'], ['Připojení komponent', groups.Komponenty],
-  ['Kontejnery', groups.Proměnné], ['Moje názvy', groups['Moje názvy']],
+  ['Kontejnery', groups.Proměnné], ['Funkce', groups.Funkce], ['Moje názvy', groups['Moje názvy']],
   ['Ovládání komponent', groups.Ovládání], [components.led, '#087759'], [components.pwm, '#8a4c99'], ['Displej', groups.Displej], ...[kit.bar, kit.shift, kit.seven, kit.lcd,...driven.map(([,d])=>d.title)].map(name=>[name,'#267894']), ['Wi-Fi', groups['Wi-Fi']],
   ['Čtení komponent', '#1165ab'], [components.button, '#1165ab'], [components.adc, '#087c81'],
-  [kit.ranger,'#1165ab'], [kit.climate,'#1165ab'], [components.i2c, '#455d87'], ...Object.values(sensors).map(s => [s.model, s.color]), ['Čas', groups.Čas], [eventsGroup, groups[eventsGroup]], ['Smyčky', groups.Smyčky],
-  ['Podmínky', groups.Podmínky], ['Matematika', groups.Matematika], ['Další Python', groups.Python],
+  [kit.ranger,'#1165ab'], [kit.climate,'#1165ab'], [components.i2c, '#455d87'], ...Object.values(sensors).map(s => [s.model, s.color]), ['Čas', groups.Čas], ['Smyčky', groups.Smyčky],
+  ['Podmínky', groups.Podmínky], [eventsGroup, groups[eventsGroup]], ['Matematika', groups.Matematika], ['Další Python', groups.Python],
 ]
 function category(id: string) {
   if (['module', 'import'].includes(id)) return 'Importy knihoven'
@@ -27,13 +28,14 @@ function category(id: string) {
   if (id === 'wifi_station') return 'Připojení komponent'
   const g = defs[id].group
   return ({ Komponenty: 'Připojení komponent', Ovládání: 'Ovládání komponent', Python: 'Další Python',
-    Proměnné: 'Kontejnery', Seznamy: 'Kontejnery', Funkce: 'Kontejnery' })[g] || g
+    Proměnné: 'Kontejnery', Seznamy: 'Kontejnery' })[g] || g
 }
 
 export const named = [
   ...Object.keys(kit), 'keyRead', 'celsius','relative','readCm',
   'task', 'asyncLight', 'asyncClimate',
   'wifi_station', 'i2c', 'device', ...Object.keys(sensors).map(id => 'direct_' + id), ...Object.keys(sensors), ...Object.keys(methods).map(x => 'sense_' + x),
+  'ledOnboard', 'chipADC', 'unpack',
   'led',
   'button',
   'adc',
@@ -65,7 +67,8 @@ const targets: Record<string, [number, string]> = {
   off: [0, 'led'],
   toggle: [0, 'led'],
   write: [0, 'led'],
-  appendItem: [0, 'list'],
+  appendItem: [0, 'list'], insertItem:[0,'list'], removeItem:[0,'list'], sortList:[0,'list'], popItem:[0,'list'],
+  popLast:[0,'list'], delItem:[0,'mutable'], setItem:[0,'mutable'], deinit:[0,'pwm'],
   read: [1, 'button'],
   analog: [1, 'adc'],
   freq: [0, 'pwm'],
@@ -117,7 +120,7 @@ const colors = {
 }
 const modules = {
   machine: ['Pin', 'ADC', 'PWM', 'I2C', 'SPI', 'UART', 'Timer'],
-  time: ['sleep', 'sleep_ms', 'ticks_ms', 'ticks_diff'],
+  time: ['sleep', 'sleep_ms', 'sleep_us', 'ticks_us', 'ticks_ms', 'ticks_diff'],
   network: ['WLAN'],
   wifi_config: ['SSID', 'PASSWORD'],
   random: ['randint', 'choice', 'random', 'uniform'],
@@ -154,6 +157,8 @@ function indexOf(b: B.Block): Index {
 }
 export const kind = (b: B.Block) => b.type.slice(3)
 export function componentType(b: B.Block) {
+  if(kind(b)==='ledOnboard')return 'led'
+  if(kind(b)==='chipADC')return 'adc'
   if(kind(b)==='legacyWifi')return 'wifi_station'
   const id = kind(b)
   if (id === 'device') return Object.keys(sensors).find(key => sensors[key].model === b.getFieldValue('f1')) || 'bh1750'
@@ -201,7 +206,7 @@ export function symbols(w: B.Workspace, active?: Set<string>) {
     }
     if (!named.includes(id) && !['range', 'rangeStep', 'pairs', 'for'].includes(id)) continue
     const fields = id === 'for' || id === 'pairs' ? iteratorFields(b)
-      : id === 'asyncClimate' ? ['f0', 'f1'] : ['f0']
+      : ['asyncClimate','unpack'].includes(id) ? ['f0', 'f1'] : ['f0']
     for (const name of fields.map(key => b.getFieldValue(key)).join(',')
       .split(',')
       .map((x) => x.trim())) {
@@ -232,7 +237,7 @@ export function symbols(w: B.Workspace, active?: Set<string>) {
   return outer
 }
 function matchingNames(idx: Index, type: string) {
-  return [...idx.values()].filter(x => x.id === (type === 'buttonInput' ? 'button' : type)).map(x => x.name)
+  return [...idx.values()].filter(x => type==='mutable' ? ['list','dict'].includes(x.id) : x.id === (type === 'buttonInput' ? 'button' : type)).map(x => x.name)
 }
 function choices(b: B.Block, type: string) {
   if (type === 'sda') return gpioPins.filter(pin => pin % 2 === 0).map(String)
@@ -248,7 +253,7 @@ const choiceHint: Record<string, string> = {
   bar:'vyber sloupec', seven:'vyber displej', shift:'vyber registr', lcd:'vyber LCD',
   task: 'vyber úlohu', i2c: 'vyber sběrnici', wifi_station: 'vyber stanici', pwm: 'vyber PWM',
   led: 'vyber výstup', button: 'vyber vstup', buttonInput: 'vyber vstup', adc: 'vyber ADC', tm: 'vyber displej',
-  member: 'vyber název',
+  member: 'vyber název', mutable:'vyber seznam nebo slovník', list:'vyber seznam',
 }
 const singleImport = /^(?:\*|[_\p{ID_Start}][_\p{ID_Continue}]*(?:\s+as\s+[_\p{ID_Start}][_\p{ID_Continue}]*)?)$/u
 function splitImport(source: string) {
@@ -267,7 +272,7 @@ class Choice extends B.FieldDropdown {
         return [
           info && ['button', 'led'].includes(info.id)
             ? name + ' · ' + info.label
-            : name || choiceHint[type] || 'vyber čidlo',
+            : type==='member' && block.getFieldValue('f0')==='machine' && ['SPI','UART','Timer'].includes(name) ? name+' · jen na desce' : name || choiceHint[type] || 'vyber čidlo',
           name,
         ] as [string, string]
       })
@@ -419,6 +424,7 @@ class Suggest extends B.FieldTextInput {
   }
 }
 export function slot(id: string, i: number) {
+  if(id==='catchAs'||id==='unpack'&&i<2||id==='decrease'&&!i)return ''
   if (i === 0 && (named.includes(id)||id==='legacyWifi')) return ''
   if (
     ['import', 'module', 'def', 'comment', 'raw', 'global', 'increase', 'list', 'dict'].includes(id) &&
@@ -455,7 +461,7 @@ export function slot(id: string, i: number) {
       'range',
       'rangeStep',
       'percent',
-      'increase',
+      'decrease', 'us',
     ].includes(id)
   )
     return 'Number'
@@ -466,7 +472,29 @@ function addInput(b: B.Block, name: string, check: string, label = '') {
   if (label.trim()) i.appendField(label.trim())
   if (check !== 'Any') i.setCheck(check === 'Boolean' ? ['Boolean', 'Number'] : check)
 }
+// These expressions have more than one argument or use non-call notation.
+const expressions:Record<string,[string,string[],string,string,string]>={
+  min2:['Matematika',['menší z','a'],'min(@, @)','','Vybere menší ze dvou hodnot.'],
+  max2:['Matematika',['větší z','a'],'max(@, @)','','Vybere větší ze dvou hodnot.'],
+  clamp:['Matematika',['omez','mezi','a'],'min(max(@, @), @)','Number','Dolní mez vlož před horní. Hodnoty uvnitř rozsahu zůstanou stejné.'],
+  digits:['Matematika',['zaokrouhli','desetinných míst'],'round(@, @)','Number','Pro zaokrouhlení na desetiny nastav počet míst na 1.'],
+  index:['Kontejnery',['v seznamu','pozice hodnoty'],'@.index(@)','Number','Vrátí index prvního výskytu hodnoty. Nejprve ověř, že v seznamu je.'],
+  pop:['Kontejnery',['ze seznamu','vyjmi na indexu'],'@.pop(@)','','Odebere položku a vrátí její hodnotu. Pro poslední položku zadej −1.'],
+  last:['Kontejnery',['vyjmi poslední ze seznamu'],'@.pop()','','Vrátí poslední hodnotu a zkrátí seznam. Předem ověř, že není prázdný.'],
+  upper:['Další Python',['velká písmena'],'@.upper()','String','Vrátí kopii textu s velkými písmeny. Převod diakritiky závisí na verzi MicroPythonu.'],
+  split:['Další Python',['rozděl text','podle'],'@.split(@)','List','Rozdělí text na seznam podle oddělovače, třeba čárky.'],
+  words:['Další Python',['rozděl na slova'],'@.split()','List','Rozdělí text podle mezer a dalších bílých znaků.'],
+  formatted:['Další Python',['text s hodnotami'],'f@','String','Vlož text v uvozovkách, jména proměnných dej do složených závorek.'],
+  None:['Podmínky',[],'None','','Chybějící hodnota. Nula je také hodnota, proto je rozdíl mezi 0 a None.'],
+  ticks_us:['Čas',[],'ticks_us()','Number','Časová značka v mikrosekundách. Porovnej dvě značky pomocí ticks_diff.'],
+}
+function expressionBlock(name:string,inputs:string[],depth=0){
+  const [group,args,,check]=expressions[name]
+  return value({op:'builtin', name, args, check, color:groups[group]||groups.Python},inputs,depth)
+}
 const singleArg = {
+  sqrt:{label:'odmocnina',check:'Number',group:'Matematika',help:'Druhá odmocnina nezáporného čísla. Pro délku úhlopříčky odmocni součet čtverců stran.'},
+  sorted:{label:'seřazená kopie',check:'List',group:'Kontejnery',help:'Vrátí nový seřazený seznam. Původní seznam zůstane beze změny.'},
   abs: {label:'abs · absolutní hodnota', check:'Number', group:'Matematika', help:'Vrátí vzdálenost čísla od nuly. Hodí se pro odchylku nebo měření náklonu.'},
   round: {label:'round · zaokrouhli', check:'Number', group:'Matematika', help:'Zaokrouhlí číslo na nejbližší celé číslo.'},
   sum: {label:'sum · součet položek', check:'Number', group:'Matematika', help:'Sečte čísla v seznamu. Pro prázdný seznam vrátí nulu.'},
@@ -519,15 +547,16 @@ function defineValue(b: B.Block, s: Shape) {
   if (op === 'builtin') {
     args.forEach((label, i) => addInput(b, 'a' + i,
       name === 'not' ? 'Boolean' : ['randint', 'uniform', 'abs', 'round'].includes(name) ? 'Number' : 'Any', label))
-    b.setTooltip(singleArg[name]?.help || {
+    b.setTooltip(expressions[name]?.[4] || singleArg[name]?.help || {
       get: 'Přečte klíč ze slovníku. Když chybí, vrátí náhradní hodnotu.',
+      minus: 'Obrátí znaménko. Z čísla 5 udělá −5.',
       not: 'Obrátí pravdu na nepravdu a naopak.',
       randint: 'Vybere celé číslo včetně obou mezí.',
       uniform: 'Vybere desetinné číslo mezi zadanými mezemi.',
       ticks_ms: 'Časovou značku porovnej pomocí ticks_diff.',
       ticks_diff: 'Uplynulý čas v milisekundách od uložené značky.',
     }[name] || name)
-    if (!args.length) b.appendDummyInput().appendField('čas v ms')
+    if (!args.length) b.appendDummyInput().appendField(({ticks_us:'čas v µs',None:'žádná hodnota (None)'})[name]||'čas v ms')
   }
   else if (op === 'collection') collectionShape(b, s)
   else if (op === 'boolean') b.appendDummyInput().appendField(name)
@@ -562,9 +591,9 @@ function defineValue(b: B.Block, s: Shape) {
       : 'Vlož neprázdný seznam nebo jeho název, například barvy. Vybere náhodně jeden prvek.')
   } else if (op === 'binary') {
     const bool = s.check === 'Boolean'
-    const ops = bool ? ['==', '!=', '<', '>', '<=', '>=', 'and', 'or'] : ['+', '-', '*', '/', '//', '%', '**']
+    const ops = bool ? ['==', '!=', '<', '>', '<=', '>=', 'in', 'not in', 'and', 'or'] : ['+', '-', '*', '/', '//', '%', '**']
     addInput(b, 'a0', 'Any')
-    b.appendDummyInput().appendField(new B.FieldDropdown(ops.map((v) => [v, v] as [string, string])), 'name')
+    b.appendDummyInput().appendField(new B.FieldDropdown(ops.map((v) => [({in:'je v (in)','not in':'není v (not in)',and:'a zároveň (and)',or:'nebo (or)'})[v] || v, v] as [string, string])), 'name')
     b.setFieldValue(name, 'name')
     addInput(b, 'a1', 'Any')
   } else if (op === 'item') {
@@ -642,9 +671,12 @@ export function initBlocks() {
             const label = id === 'pairs' ? ['pro', ',', 'v'][i] : txt.trim()
             if (label) input.appendField(label)
             let field: B.Field = new Suggest(def)
-            if ((!i && named.includes(id)) || (id === 'asyncClimate' && i === 1))
+            if ((!i && (named.includes(id)||['range','rangeStep','for','pairs','increase','decrease'].includes(id))) || (['asyncClimate','unpack','pairs'].includes(id) && i === 1))
               field.setValidator((s) => {
                 const x = identifier(String(s))
+                if(this.rendered)this.setWarningText(
+                  /[^\x00-\x7F]/.test(String(s)) ? 'V názvech bloků používej písmena bez diakritiky. Navržený název je '+x+'.' : null,
+                  'identifier'+i)
                 return !x || isName(x) ? x : null
               })
             if ((id === 'on_press' || id === 'on_release') && i === 2)
@@ -688,6 +720,17 @@ export function initBlocks() {
         if (s.terms && ['if', 'while', 'elif'].includes(id)) conditionShape(this, {terms: s.terms, otherwise: s.otherwise})
         if (s.op === 'iterator' && (id === 'for' || id === 'pairs')) iteratorShape(this, s.variables, () => new Suggest(''))
         if (s.op === 'range' && id === 'range') rangeShape(this, s.count)
+        if (['while','forever','for','pairs','range','rangeStep'].includes(id)) {
+          if (s.otherwise && !this.getInput('elseBody')) {
+            this.appendDummyInput('elseTitle').appendField('po dokončení bez break')
+            this.appendStatementInput('elseBody')
+          } else if (!s.otherwise && this.getInput('elseBody')) {
+            this.removeInput('elseTitle')
+            this.removeInput('elseBody')
+          }
+          if (!this.form && (s.otherwise || this.shape?.otherwise))
+            this.shape={...this.shape,otherwise:!!s.otherwise}
+        }
         if (s.op === 'collection' && id === 'print') {
           if (this.getInput('f0')) this.removeInput('f0')
           collectionShape(this, s as Shape)
@@ -695,8 +738,9 @@ export function initBlocks() {
         if (s.op === 'collection' && ['list', 'dict','tuple'].includes(id)) {
           if (!this.getInput('open')) {
             for (const input of this.inputList.slice(1)) this.removeInput(input.name)
-            this.getInput('field0').appendField(id === 'dict' ? '= slovník' : id==='tuple'?'= n-tice':'= seznam')
+            this.getInput('field0').appendField(id === 'dict' ? '= slovník' : id==='tuple'?'= n-tice':'= seznam','collectionLabel')
           }
+          if(id==='list')this.getField('collectionLabel')?.setValue(s.args.length?'= seznam':'= prázdný seznam')
           collectionShape(this, s as Shape)
         }
         applyContents(this, contents)
@@ -722,6 +766,8 @@ export function expression(src: string, depth = 0): any {
   const n = parser.parse(src).topNode.firstChild?.firstChild
   if (!n || n.from !== 0 || n.to !== src.length) return null
   const text = (x) => src.slice(x.from, x.to)
+  if(src==='None')return expressionBlock(src,[],depth)
+  if(n.name==='FormatString' && /^f['"]/.test(src))return expressionBlock('formatted',[src.slice(1)],depth)
   if (n.name === 'Boolean') return value({ op: 'boolean', name: src, args: [], check: 'Boolean', color: groups.Podmínky })
   if (n.name === 'ArrayExpression' || n.name === 'DictionaryExpression' || n.name==='TupleExpression'&&src.startsWith('(')) {
     const name = n.name === 'ArrayExpression' ? 'list' : n.name==='TupleExpression'?'tuple':'dict'
@@ -781,6 +827,23 @@ export function expression(src: string, depth = 0): any {
       gaps.push(src.slice(cursor))
       return value({op:'call',name,args:keywords,keywords,gaps,color:colors.def},values,depth)
     }
+    if(name==='ticks_us'&&!args.length)return expressionBlock(name,[],depth)
+    if((name==='round'||name==='min'||name==='max')&&args.length===2){
+      if(name==='min'&&args[0].startsWith('max(')){
+        const inner=parser.parse(args[0]).topNode.firstChild?.firstChild?.getChild('ArgList')
+        const a=inner?.firstChild?.nextSibling,b=inner?.lastChild?.prevSibling
+        if(a&&b&&a.nextSibling?.nextSibling?.from===b.from){
+          const x=args[0].slice(a.from,a.to), y=args[0].slice(b.from,b.to)
+          if(args[0]==='max('+x+', '+y+')')return expressionBlock('clamp',[x,y,args[1]],depth)
+        }
+      }
+      return expressionBlock(name==='round'?'digits':name+'2',args,depth)
+    }
+    const parts=name.match(/^(.+)\.(index|pop|split|upper)$/)
+    if(parts&&src===name+'('+args.join(', ')+')'){
+      const id=args.length?parts[2]:({split:'words',pop:'last'})[parts[2]]||parts[2]
+      if(expressions[id][1].length===args.length+1)return expressionBlock(id,[parts[1],...args],depth)
+    }
     if (method && !args.length && (Object.hasOwn(methods, method[2]) || ['value','read_u16','isconnected'].includes(method[2])))
       return value({
         op: 'method',
@@ -798,17 +861,34 @@ export function expression(src: string, depth = 0): any {
     if (!isName(name) || args.length > 8 || args.some((a) => a === '=')) return null
     return value({ op: 'call', name, args: args.map(() => ''), color: colors.def }, args, depth)
   }
+  if (n.name === 'ParenthesizedExpression' && depth < 15) {
+    const inner = expression(src.slice(1,-1), depth+1)
+    if (inner) inner.extraState.parens = (inner.extraState.parens || 0) + 1
+    return inner
+  }
+  if (n.name === 'UnaryExpression' && n.firstChild && n.lastChild) {
+    const operator = text(n.firstChild)
+    if (operator === 'not' || operator === '-') {
+      const logical = operator === 'not'
+      return value({op:'builtin', name:logical?'not':'minus', args:[logical?'neplatí':'opačné číslo'],
+        check:logical?'Boolean':'Number', color:groups[logical?'Podmínky':'Matematika']}, [text(n.lastChild)], depth)
+    }
+  }
   if (n.name === 'BinaryExpression') {
     const left = n.firstChild!,
       right = n.lastChild!,
-      name = text(left.nextSibling!)
-    if (!['==', '!=', '<', '>', '<=', '>=', 'and', 'or', '+', '-', '*', '/', '//', '%', '**'].includes(name))
+      name = src.slice(left.to,right.from).trim().replace(/\s+/g,' ')
+    // A chain evaluates its middle operand once. Never split it into two comparisons.
+    if (comparison(name) && left.name === 'BinaryExpression' &&
+        comparison(src.slice(left.firstChild!.to,left.lastChild!.from).trim().replace(/\s+/g,' '))) return null
+    if (!['==', '!=', '<', '>', '<=', '>=', 'in', 'not in', 'and', 'or', '+', '-', '*', '/', '//', '%', '**'].includes(name))
       return null
-    const bool = /^(==|!=|<|>|<=|>=|and|or)$/.test(name)
+    const bool = /^(==|!=|<|>|<=|>=|in|not in|and|or)$/.test(name)
     return value(
       {
         op: 'binary',
         name,
+        gaps:[src.slice(left.to,left.nextSibling!.from),src.slice(right.prevSibling!.to,right.from)],
         args: ['', ''],
         check: bool ? 'Boolean' : 'Number',
         color: groups[bool ? 'Podmínky' : 'Matematika'],
@@ -923,6 +1003,11 @@ export function state(id: string, fields: string[]): {
 }
 export function codeOf(b: B.Block | null, missing?: Set<string>): string {
   if (!b) return ''
+  const count = (b as any).shape?.parens
+  const result = renderBlock(b, missing)
+  return Number.isInteger(count) && count>0 && count<=15 ? '('.repeat(count)+result+')'.repeat(count) : result
+}
+function renderBlock(b: B.Block, missing?: Set<string>): string {
   const id = kind(b)
   if (id === 'main') return 'main'
   if (id.startsWith('slot')) {
@@ -965,17 +1050,26 @@ export function codeOf(b: B.Block | null, missing?: Set<string>): string {
       name = b.getFieldValue('name')
     if (s.op === 'method') return field('name') + '.' + s.name + '()' + (s.name === 'ifconfig' ? '[0]' : '')
     if (s.op === 'builtin') {
+      if(Object.hasOwn(expressions,s.name)){
+        let i=0
+        return expressions[s.name][2].replace(/@/g,()=>{
+          const arg=read('a'+i++)
+          if(i===1&&expressions[s.name][2].startsWith('@.'))return operand(arg,'item')
+          return arg
+        })
+      }
       if (s.name === 'get') return '(' + read('a0') + ').get(' + read('a1') + ', ' + read('a2') + ')'
-      if (s.name === 'not') return '(not (' + read('a0') + '))'
+      if (s.name === 'not') return 'not ' + operand(read('a0'), 'not')
+      if (s.name === 'minus') return '-' + operand(read('a0'), 'unary')
       if (s.name === 'ticks_diff') return 'ticks_diff(ticks_ms(), ' + read('a0') + ')'
       return s.name + '(' + s.args.map((_, i) => read('a' + i)).join(', ') + ')'
     }
     if (s.op === 'choice') return 'choice(' + read('a0') + ')'
     if (s.op === 'symbol') return name
-    if (s.op === 'item') return read('a0') + '[' + read('a1') + ']'
+    if (s.op === 'item') return operand(read('a0'), 'item') + '[' + read('a1') + ']'
     if (s.op === 'binary') {
-      const v = read('a0') + ' ' + name + ' ' + read('a1')
-      return (b.getParent() as any)?.shape?.op === 'binary' ? '(' + v + ')' : v
+      const [a,c] = name===s.name && s.gaps?.length===2 ? s.gaps : [' ',' ']
+      return operand(read('a0'),name) + a + name + c + operand(read('a1'),name,true)
     }
     if(s.op==='call'&&s.gaps?.length===s.args.length+1)
       return name+s.args.map((_,i)=>s.gaps![i]+read('a'+i)).join('')+s.gaps.at(-1)
@@ -988,8 +1082,8 @@ export function codeOf(b: B.Block | null, missing?: Set<string>): string {
       const k = 'f' + i
       if (b.getInput(k)) return read(k)
       const v = b.getFieldValue(k)
-      if ((!i && (named.includes(id) || ['increase', 'global', 'raw'].includes(id))) ||
-          (id === 'asyncClimate' && i === 1) || refs(id).some(([pos]) => pos === i)) return field(k)
+      if ((!i && (named.includes(id) || ['increase', 'decrease', 'global', 'raw'].includes(id))) ||
+          (['asyncClimate','unpack'].includes(id) && i === 1) || id==='catchAs' || refs(id).some(([pos]) => pos === i)) return field(k)
       return v || ''
     }),
   )
@@ -1069,6 +1163,7 @@ const searchKeywords: Record<string, string> = {
   comment: 'poznámka komentář popis',
   raw: 'vlastní kód text volný řádek',
 }
+export const starterImports:Record<string,string[]>={'Připojení komponent':['machine','Pin'], 'Čas':['time','sleep_ms']}
 export function palette(group: string, query: string, idx: Index,
   hidden = new Set<string>(), available?: string) {
   if(available!==undefined)available=forPalette(available)
@@ -1088,8 +1183,9 @@ export function palette(group: string, query: string, idx: Index,
   function push(x: any) {
     if (available !== undefined) {
       const shape = x.extraState
-      const sample = defs[x.type.slice(3)]?.pattern ||
-        (['builtin', 'choice'].includes(shape?.op) ? (shape.op === 'choice' ? 'choice' : shape.name) + '(' : '')
+      const def = defs[x.type.slice(3)]
+      const sample = x.type==='pi_device' ? x.fields.f1+'()' : def ? render(def) :
+        (['builtin', 'choice'].includes(shape?.op) ? (shape.op === 'choice' ? 'choice' : shape.name) + '()' : '')
       if (sample && imports(available + '\n' + sample).length) return
     }
     items.push({ kind: 'block', ...x, gap: 16 })
@@ -1111,7 +1207,8 @@ export function palette(group: string, query: string, idx: Index,
   for (const literal of ['True', 'False'])
     if (include('Podmínky', literal + (literal === 'True' ? ' pravda 1' : ' nepravda 0'))) push(expression(literal))
   for (const [src, g, words] of [
-    ['x == 0', 'Podmínky', 'porovnání rovná nerovná větší menší == != < > spojka a nebo and or'],
+    ['x and y','Podmínky','a zároveň nebo and or'],
+    ['x == 0', 'Podmínky', 'porovnání rovná nerovná větší menší je v není v in not in == != < > spojka a nebo and or'],
     ['x + 1', 'Matematika', 'počítej počet aritmetika součet rozdíl násob dělení mocnina zbytek + - * / // % **'],
     ['seznam[i]', 'Kontejnery', 'položka prvek klíč index čtení slovník'],
   ]) {
@@ -1149,16 +1246,16 @@ export function palette(group: string, query: string, idx: Index,
   for (const [id, d] of Object.entries(defs)) {
     const type = refs(id)[0]?.[1]?.replace('buttonInput', 'button')
     if (sensors[id] || id === 'module'||id==='legacyWifi') continue
-    const model = id.replace(/^direct_/, '')
+    const model = id==='ledOnboard' ? 'led' : id==='chipADC' ? 'adc' : id.replace(/^direct_/, '')
     const component = components[model] ? model : components[type] ? type : undefined
-    if (hidden.has(type) || (available !== undefined && refs(id).some(([, t]) => !matchingNames(idx, t).length))) continue
+    if (hidden.has(type) || hidden.has(model) || (available !== undefined && refs(id).some(([, t]) => !matchingNames(idx, t).length))) continue
     const targetNames = refs(id).flatMap(([, type]) => matchingNames(idx, type))
     const methodKeywords = id.startsWith('sense_') ? searchKeywords[id.slice(6)] || '' : ''
     const words = [d.group, d.title, d.help, d.pattern, searchKeywords[model] || '', methodKeywords, ...targetNames]
     if (id === 'device') words.push(...Object.values(sensors).map(s => s.model), 'externí čidlo senzor')
     if (id === 'try') words.push('except finally výjimka chyba')
     if (id === 'if') words.push('jinak elif else podmínka rozhodnutí')
-    if (id === 'sec' && (available === undefined || !imports(available + '\nsleep_ms(').length)) continue
+    if (id === 'sec' && (available === undefined || !imports(available + '\nsleep_ms()').length)) continue
     if (['pairs', 'rangeStep', 'print', 'call', 'elif', 'else', 'except', 'finally', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) ||
       !include(category(id), words.join(' '), component)) continue
     const a = d.defaults.map((v, i) => (slot(id, i) ? '' : v))
@@ -1167,11 +1264,11 @@ export function palette(group: string, query: string, idx: Index,
     if (id === 'on_press' || id === 'on_release') a[2] = idx.get(a[0])?.pressed ?? '0'
     if (id === 'every' || id === 'awaitMs') a[0] = d.defaults[0]
     if (named.includes(id)) a[0] = ''
-    if (['range', 'for', 'increase', 'global', 'raw', 'comment'].includes(id)) a[0] = ''
-    if (id === 'asyncClimate') a[1] = ''
+    if (['range', 'for', 'increase', 'decrease', 'global', 'raw', 'comment'].includes(id)) a[0] = ''
+    if (id === 'asyncClimate'||id==='unpack') a[1] = ''
     if (id.startsWith('direct_')) a.splice(1, 2, '4', '5')
     if (id === 'device' && available !== undefined) {
-      const model = Object.values(sensors).find(s => !imports(available + '\n' + s.model + '(').length)
+      const model = Object.values(sensors).find(s => !imports(available + '\n' + s.model + '()').length)
       if (!model) continue
       a[1] = model.model
       a[3] = hex(model.addresses[0])
@@ -1185,9 +1282,12 @@ export function palette(group: string, query: string, idx: Index,
       push({ ...value({ op: 'collection', name: id, args }, args), type: 'pi_' + id, fields: { f0: '' } })
     } else push(state(id, a))
   }
+  if(include('Kontejnery','prázdný seznam []'))push(state('list',['','']))
   if (include('Další Python', 'vypiš více ' + searchKeywords.print + ' print')) {
     push(printBlock(['']))
   }
+  for(const [name,[groupName,args,pattern,,help]] of Object.entries(expressions))
+    if(include(groupName,[name,...args,pattern,help].join(' ')))push(expressionBlock(name,args.map(()=>'')))
   for (const [name, info] of Object.entries(singleArg)) {
     const group = 'group' in info ? info.group : 'Další Python'
     const keywords = group === 'Další Python' ? ' převod převést typ ' : ' '
@@ -1196,6 +1296,7 @@ export function palette(group: string, query: string, idx: Index,
   }
   for (const [name, groupName, args, check] of [
     ['get', 'Kontejnery', ['slovník', 'klíč', 'jinak'], ''],
+    ['minus','Matematika',['opačné číslo'],'Number'],
     ['not', 'Podmínky', ['neplatí'], 'Boolean'],
     ['randint', 'Matematika', ['náhodně celé od', 'do'], 'Number'],
     ['uniform', 'Matematika', ['náhodně desetinné od', 'do'], 'Number'],
@@ -1227,14 +1328,22 @@ export function palette(group: string, query: string, idx: Index,
     }
     items.sort((a,b) => rank(a)-rank(b))
   } else {
-    const order = ['pi_led', 'pi_button', 'pi_adc', 'pi_pwm', 'pi_tm', 'pi_wifi_station', ...Object.keys(sensors).map(s => 'pi_direct_' + s), 'pi_i2c', 'pi_device', 'pi_set', 'pi_increase', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if', 'pi_ms', 'pi_range']
+    const order = ['pi_ledOnboard','pi_led', 'pi_button', 'pi_adc', 'pi_pwm', 'pi_tm', 'pi_wifi_station', ...Object.keys(sensors).map(s => 'pi_direct_' + s), 'pi_i2c', 'pi_device', 'pi_set', 'pi_increase', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if', 'pi_ms', 'pi_range']
     const rank = item => order.includes(item.type) ? order.indexOf(item.type) : order.length
     items.sort((a, b) => rank(a) - rank(b))
+  }
+  if(!items.length && !terms.length && available!==undefined){
+    const first = starterImports[group]
+    if(first && imports(available+'\n'+first[1]+'()').length){
+      items.push({kind:'label',text:'Bloky potřebují knihovnu.'},
+        {kind:'button',text:'+ Přidat import '+first.join('.'),callbackKey:'add-'+first.join('.')},
+        {kind:'button',text:'Proč nic nevidím?',callbackKey:'explain-imports'})
+    }
   }
   if (!items.length)
     items.push({
       kind: 'label',
-      text: available !== undefined || hidden.size ? 'Filtry skryly bloky nebo není shoda.' : query
+      text: query && available!==undefined && !palette('',query,idx).some(item=>item.type) ? 'Žádná shoda' : available !== undefined || hidden.size ? 'Zkontroluj importy, názvy a filtry.' : query
         ? 'Žádná shoda'
         : 'Pojmenuj proměnnou, součástku nebo funkci.',
     })
