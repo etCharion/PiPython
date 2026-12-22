@@ -580,7 +580,7 @@ while True:
         print(vzdalenost, "mm")
         led.value(vzdalenost < 200)
     sleep_ms(300)`,
-`from machine import ADC, Pin, PWM
+`from machine import Pin, ADC, PWM
 from time import sleep_ms
 potenciometr = ADC(Pin(26))
 led = PWM(Pin(4))
@@ -627,7 +627,7 @@ while True:
         sleep_ms(500)
     displej.segments(128)
     sleep_ms(500)`,
-`from machine import ADC, Pin
+`from machine import Pin, ADC
 from time import sleep_ms
 svetlo = ADC(Pin(26))
 zvuk = ADC(Pin(27))

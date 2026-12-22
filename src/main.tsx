@@ -1,4 +1,4 @@
-import { reconcile } from './reconcile'
+import { blockIssues, reconcile } from './reconcile'
 import { tick, type Live } from './simulation'
 import { emptyTrace, failureInfo, recordTrace, pathAt } from './trace'
 import {openWiki} from './wikiLinks'
@@ -115,7 +115,7 @@ function App() {
   const circuit=useMemo(()=>!active?p.circuit:{...p.circuit,parts:p.circuit.parts.map(x=>live[x.id]?{...x,...live[x.id]}:x)},[active,p.circuit,live])
   const analysis = useMemo(() => analyze(circuit, p.code), [circuit, p.code])
   const warnings = useMemo(
-    () => [...(p.layout?.issues || []), ...checks(p.code), ...analysis.errors],
+    () => [...blockIssues(p.layout), ...checks(p.code), ...analysis.errors],
     [analysis, p.layout],
   )
   const pending=typeof p.layout?.draftBase==='string'
@@ -183,8 +183,8 @@ function App() {
       void attempt(() => pico.stop())
     }
   }
-  function reportFailure(message:string,source:string,device=false,map:number[]=[]){
-    const info=failureInfo(message,source,device,map)
+  function reportFailure(message:string,source:string,device=false,map:number[]=[],step=0){
+    const info=failureInfo(message,source,device,map,step)
     if(message.trim().endsWith('KeyboardInterrupt')){
       append('■ Program zastaven')
       return
@@ -226,10 +226,11 @@ function App() {
     }
   }
   function simulate(step = false) {
-    if (p.layout?.issues?.length || !p.code.trim()) {
+    const issues = blockIssues(p.layout)
+    if (issues.length || !p.code.trim()) {
       collapse(false)
       show('Terminál')
-      write(p.layout?.issues?.join('\n') || 'Připoj alespoň jeden příkaz pod main nebo použij šipku.')
+      write(issues.join('\n') || 'Připoj alespoň jeden příkaz pod main nebo použij šipku.')
       return
     }
     if (!cloud.save()) return
@@ -271,7 +272,7 @@ function App() {
         })
       if (kind === 'error') {
         stop(false)
-        reportFailure(String(data),p.code,false,map)
+        reportFailure(data.message,p.code,false,map,data.line)
       }
       if (kind === 'done') {
         traceSet(prev => recordTrace(prev,{line:0, local:false,...data}))
@@ -495,8 +496,9 @@ function App() {
         if (!cloud.account) dirty.current = false
         return
       }
-      if (p.layout?.issues?.length || !p.code.trim())
-        throw Error(p.layout?.issues?.join('\n') || 'Připoj příkaz pod main.')
+      const issues = blockIssues(p.layout)
+      if (issues.length || !p.code.trim())
+        throw Error(issues.join('\n') || 'Připoj příkaz pod main.')
       try { await pico.compile(p.code) } catch(error) {
         if(!(error instanceof Error) || !/File "main.py"|SyntaxError|IndentationError/.test(error.message))throw error
         reportFailure(error.message,p.code,true)
@@ -626,7 +628,7 @@ function App() {
           {(pending||p.layout?.spatial) && mode !== 'Bloky' && (
             <div className="notice">
               {pending ? <>
-                {invalid?'Oprav syntaxi. Bloky zatím zůstaly beze změny.':'Změnu se nepodařilo přenést do původního rozložení.'}
+                {invalid?'Dopiš nebo oprav řádek. Bloky se pak samy obnoví.':'Tahle změna se do bloků se šipkami sama nepřenese. Program můžeš spustit i tak.'}
                 {' '}<button onClick={revertPython}>Vrátit původní Python</button>
                 {!invalid&&<button onClick={rebuild}>Nové rozložení</button>}
               </>:'Python ukazuje program napojený na main. Místní úpravy zachovají pozice a šipky.'}

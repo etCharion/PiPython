@@ -124,11 +124,11 @@ describe('Úprava vstupů', () => {
   })
   it('vytvoří všechny bloky z nabídky včetně vícenásobného výpisu', () => {
     const {w,append} = scene()
-    for (const g of ['Matematika','Čas','Kontejnery','Další Python','Podmínky','Displej','Smyčky','Ovládání komponent']) {
+    for (const g of ['Matematika','Čas','Proměnné a seznamy','Výpis a text','Podmínky','Displej','Smyčky','Ovládání komponent']) {
       const blocks = palette(g, '', symbols(w)).map(x => codeOf(append(x)))
-      if (g === 'Další Python') expect(blocks).toContain('print(___)')
+      if (g === 'Výpis a text') expect(blocks).toContain('print(___)')
       if (g === 'Matematika') expect(blocks).toContain('uniform(___, ___)')
-      if (g === 'Kontejnery') expect(blocks).toContain('(___).get(___, ___)')
+      if (g === 'Proměnné a seznamy') expect(blocks).toContain('(___).get(___, ___)')
     }
   })
 })
@@ -470,7 +470,7 @@ describe('Převod výrazů a ručního zápisu',()=>{
   })
   it('závorkuje oba vstupy přepočtu',()=>{
     const {append,w}=scene()
-    expect(codeOf(append(state('map',['v','a + b','100'])))).toBe('v = int((a + b) * (100) / 65535)')
+    expect(codeOf(append(state('map',['v','a + b','100'])))).toBe('v = int((a + b) * 100 / 65535)')
     expect(matchLine('v = int(x * 100 / 65535)').id).toBe('map')
     w.dispose()
   })

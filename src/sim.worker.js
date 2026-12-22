@@ -81,11 +81,11 @@ onmessage=async({data:d})=>{
  const sensor=(sda,scl,address,rh)=>values[sda+':'+scl+':'+address+(rh?':'+(rh===true?'rh':rh):'')]??-999
  mp.registerJsModule('bridge',{controller,sensor,checkpoint,finish:(vars,items)=>send('done',{vars,collections:items?JSON.parse(items):{},tests}),rate:()=>paused?(inStep||advance?20:0):speed,input:(pin,def)=>values[pin]??def,output,test:(line,result)=>{tests[line]=result},now:()=>Math.floor(performance.now())})
  mp.runPython(setup)
- const run = "exec(compile("+JSON.stringify(d.code)+", 'main.py', 'exec'))"
+ const run = "exec(compile("+JSON.stringify(d.code)+", 'main.py', 'exec'), _scope)"
  const finish = "\nif 'pie_events' in sys.modules and sys.modules['pie_events']._pending:\n await sys.modules['pie_events']._main()"
  await mp.runPythonAsync(run+(d.code.includes('pie_events') ? finish : ''))
- mp.runPython('bridge.finish(_pie_vars(globals()),_pie_items(globals()))')
- }catch(e){send('error',String(e))}
+ mp.runPython('bridge.finish(_pie_vars(_scope),_pie_items(_scope))')
+ }catch(e){send('error',{message:String(e),line:frame?.line||0})}
 }
 const setup=`
 import sys, bridge, jsffi, time, random, asyncio
@@ -127,14 +127,24 @@ def _pie_test(line,value):
     bridge.test(line,result)
     return result
 def _step(line, scope):
-    jsffi.run_sync(bridge.checkpoint(0,line,_pie_vars(scope),scope is not globals(),_pie_items(scope)))
+    jsffi.run_sync(bridge.checkpoint(0,line,_pie_vars(scope),scope is not _scope,_pie_items(scope)))
+def _input(*args):
+    raise RuntimeError('Příkaz input tu nemá kam přijmout odpověď. Zapiš hodnotu do proměnné, například jmeno = "Eva", nebo použij tlačítko.')
+# The student's program has its own names. A missing import must fail here too.
+_scope = {'__name__':'__main__', '_step':_step, '_pie_test':_pie_test, 'input':_input}
+def _gpio(pin):
+    if isinstance(pin,str) and pin[:2] == 'GP' and pin[2:].isdigit():
+        return int(pin[2:])
+    return pin
 class Pin:
     OUT=1
     IN=0
     PULL_UP=2
     PULL_DOWN=3
     def __init__(self,id,mode=0,pull=None,value=None):
-        self.id=id
+        self.id=_gpio(id)
+        self.init(mode,pull,value)
+    def init(self,mode=0,pull=None,value=None):
         self.mode=mode
         self.v=int(pull==2)
         if value is not None: self.value(value)
@@ -145,16 +155,20 @@ class Pin:
         bridge.output(self.id,'led',self.v)
     def on(self): self.value(1)
     def off(self): self.value(0)
+    high=on
+    low=off
     def toggle(self): self.value(not self.v)
     __call__=value
 class ADC:
     def __init__(self,pin):
-        self.id=pin.id if isinstance(pin,Pin) else pin
+        self.id=pin.id if isinstance(pin,Pin) else _gpio(pin)
         if self.id not in (4,26,27,28): raise ValueError('ADC: GP26–GP28')
     def read_u16(self): return 14021 if self.id==4 else bridge.input(self.id,0)
 class PWM:
     def __init__(self,pin,freq=440,duty_u16=0):
-        self.id=pin.id
+        self.id=pin.id if isinstance(pin,Pin) else _gpio(pin)
+        self.init(freq,duty_u16)
+    def init(self,freq=440,duty_u16=0):
         self.freq(freq)
         self.duty_u16(duty_u16)
     def freq(self,n=None):
@@ -166,6 +180,9 @@ class PWM:
         self.d=int(n)
         if n<0 or n>65535:raise ValueError('PWM: 0–65535')
         bridge.output(self.id,'duty',self.d)
+    def duty_ns(self,n=None):
+        if n is None:return round(self.d*1000000000/65535/self.f)
+        self.duty_u16(min(65535,round(n*self.f*65535/1000000000)))
     def deinit(self): self.duty_u16(0)
 class TM1637:
     def __init__(self,clk,dio,brightness=7):
@@ -207,7 +224,9 @@ class _WLAN:
     def disconnect(self):
         self._connected = False
 class _Network:
-    WLAN = staticmethod(lambda: _station)
+    STA_IF = 0
+    AP_IF = 1
+    WLAN = staticmethod(lambda mode=0: _station)
 _station = _WLAN()
 sys.modules['network'] = _Network
 class _DemoConfig:

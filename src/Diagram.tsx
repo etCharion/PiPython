@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {analyze,kinds,type Circuit} from './model'
 import {connections,rowLabel} from './connections'
 import {wireEndpoint} from './wiring'
+import {branches} from './branches'
 import './diagram.css'
 
 const symbols:Record<string,string>={
@@ -21,21 +22,30 @@ type Props={tutorial?:boolean,circuit:Circuit,analysis:ReturnType<typeof analyze
 export function Diagram({tutorial,circuit,analysis,initial,close}:Props){
   const dialog=useRef<HTMLDialogElement>(null)
   const sheet=useRef<HTMLDivElement>(null)
-  const [picked,pick]=useState(initial||'')
   const [zoom,scale]=useState(1)
+  const [full,expand]=useState(false)
+  const all=connections(circuit,analysis.root)
+  const same=branches(circuit,all,analysis.root,id=>!!analysis.links.find(l=>l.p.id===id)?.valid)
+  const [picked,pick]=useState(initial&&!same.nets.has(initial)?initial:'')
   useEffect(()=>{dialog.current?.showModal();if(tutorial)fit()},[])
-  const nodes=connections(circuit,analysis.root)
+  useEffect(()=>{if(tutorial)fit()},[full])
+  const compact=!full&&same.parts.size>0
+  const nodes=compact?all.filter(n=>!same.nets.has(n.id)):all
   const selected=nodes.find(n=>n.id===picked)
   const index=new Map(nodes.map((n,i)=>[n.id,i]))
   const x=(i:number)=>36+i*64
   const body=Math.max(205,x(nodes.length)+30)
   const width=body+260
   let height=96
-  const parts=analysis.links.map(({p,valid})=>{
+  const parts=analysis.links.filter(({p})=>!compact||!same.parts.has(p.id)).map(({p,valid})=>{
     const y=height
-    height+=p.pins.length*34+58
-    const rows=p.pins.map((id,i)=>({id,y:y+46+i*34,j:index.get(analysis.root(id))!}))
-    return {p,valid,y,rows}
+    let ends=p.pins.map((id,pin)=>({id,pin,j:index.get(analysis.root(id))!}))
+    // Pins of the collapsed branches and repeated pins on one node say nothing new.
+    if(compact)ends=ends.filter(({j},i)=>j!==undefined&&(ends.length<=6||ends.findIndex(e=>e.j===j)===i))
+    const rows=ends.map((end,i)=>({...end,y:y+46+i*34}))
+    const hidden=p.pins.length-rows.length
+    height+=rows.length*34+58+(hidden?16:0)
+    return {p,valid,y,rows,hidden}
   })
   const bottom=nodes.map(()=>74)
   for(const {rows} of parts)for(const row of rows)bottom[row.j]=row.y
@@ -44,6 +54,7 @@ export function Diagram({tutorial,circuit,analysis,initial,close}:Props){
     scale(Math.min(1,(area.clientWidth-24)/width,(area.clientHeight-24)/height))
   }
   function select(id:string){
+    if(!index.has(id))expand(true)
     pick(id===picked?'':id)
     dialog.current!.querySelector('.netList')!.scrollTop=0
   }
@@ -56,6 +67,7 @@ export function Diagram({tutorial,circuit,analysis,initial,close}:Props){
         <button onClick={()=>scale(1)}>{Math.round(zoom*100)} %</button>
         <button onClick={()=>scale(Math.min(2,zoom+.25))} disabled={zoom>=2} aria-label="Přiblížit schéma">+</button>
         <button onClick={fit}>Přizpůsobit</button>
+        {same.parts.size>0&&<button aria-pressed={full} onClick={()=>expand(!full)}>{full?'Sbalit stejné větve':'Rozbalit stejné větve'}</button>}
         <button onClick={()=>close()}>{tutorial?'Zpět do Výuky':'Zpět na pole'} ×</button>
       </div>
       <div className="diagramSheet" ref={sheet}>
@@ -72,13 +84,14 @@ export function Diagram({tutorial,circuit,analysis,initial,close}:Props){
             <path d={'M'+x(i)+' 62V'+bottom[i]} stroke="transparent" strokeWidth="16"/>
             {!n.ends.length&&<circle cx={x(i)} cy={bottom[i]} r="4" fill="white" stroke={n.color} strokeWidth="2"/>}
           </g>)}
-          {parts.map(({p,y,rows,valid})=><g key={p.id} data-device={p.id}>
-            <rect x={body} y={y} width="242" height={rows.length*34+30} fill="white" rx="7" stroke={valid?'#91a6b0':'#cf5433'} strokeWidth="1.5"/>
+          {parts.map(({p,y,rows,valid,hidden})=><g key={p.id} data-device={p.id}>
+            <rect x={body} y={y} width="242" height={rows.length*34+30+(hidden?16:0)} fill="white" rx="7" stroke={valid?'#91a6b0':'#cf5433'} strokeWidth="1.5"/>
             <text x={body+12} y={y+20} fontWeight="bold" fill={valid?'#28394a':'#ae361c'}>
-              {(p.label||kinds[p.type][0]).slice(0,25)+' · '+p.id}
+              {(p.label||kinds[p.type][0]).slice(0,25)+(compact&&same.count.has(p.id)?' · '+same.count.get(p.id)+'× stejně':' · '+p.id)}
               <title>{(p.label||kinds[p.type][0])+' '+p.id}</title>
             </text>
-            {rows.map(({j,id,y},i)=>{
+            {hidden>0&&<text x={body+12} y={y+rows.length*34+36} fontSize="12" fill="#546679">Stejně zapojeno dalších {hidden} vývodů</text>}
+            {rows.map(({j,id,pin,y},i)=>{
               const n=nodes[j]
               const path='M'+x(j)+' '+y+'H'+body
               return <g key={i} style={{cursor:'pointer'}} onClick={()=>select(n.id)} data-terminal={id}>
@@ -89,9 +102,9 @@ export function Diagram({tutorial,circuit,analysis,initial,close}:Props){
                 </g>
                 <path d={path} stroke="transparent" strokeWidth="18"/>
                 <circle cx={body} cy={y} r="4" stroke={n.color} strokeWidth="2" fill="white"/>
-                {symbols[p.type]&&<path d={'M'+body+' '+y+'h'+(p.type==='pot'&&i===1?173:191)} stroke={n.color} strokeWidth="1.5"/>}
+                {symbols[p.type]&&<path d={'M'+body+' '+y+'h'+(p.type==='pot'&&pin===1?173:191)} stroke={n.color} strokeWidth="1.5"/>}
                 {symbols[p.type]&&<rect x={body+9} y={y-10} width="154" height="20" fill="white"/>}
-                <text x={body+12} y={y+5} fontWeight="bold">{kinds[p.type][1][i]}</text>
+                <text x={body+12} y={y+5} fontWeight="bold">{kinds[p.type][1][pin]}</text>
                 <text x={body+70} y={y+5}>{id}</text>
                 <text x={body+157} y={y+5} textAnchor="end" fill={n.color}>{n.free?'volný':n.title}</text>
               </g>
@@ -104,12 +117,13 @@ export function Diagram({tutorial,circuit,analysis,initial,close}:Props){
         </svg>}
       </div>
       <div className="netList">
-        <strong>{selected?'Uzel '+selected.title:'Elektrické uzly · '+nodes.length}</strong>
+        <strong>{selected?'Uzel '+selected.title:'Elektrické uzly · '+all.length}</strong>
         {selected&&<button className="allNets" onClick={()=>pick('')}>Zobrazit vše</button>}
+        {compact&&<p>Větve, které se liší jen číslem vývodu, jsou sbalené do první z nich.</p>}
         <p>Každý sloupec je jeden elektrický uzel. N1, N2 a další čísla rozlišují spoje bez názvu vývodu. Tečka značí spoj. Křížení bez tečky je bez kontaktu. Kliknutím na čáru zvýrazníš celý uzel.</p>
         {!!analysis.errors.length&&<details className="netWarnings"><summary>Ke kontrole ({analysis.errors.length})</summary>
           {analysis.errors.map((error,i)=><p key={i}>{error}</p>)}</details>}
-        {(selected?[selected]:nodes).map(n=><div key={n.id} className="nodeInfo" style={{borderLeftColor:n.color}}>
+        {(selected?[selected]:all).map(n=><div key={n.id} className="nodeInfo" style={{borderLeftColor:n.color}}>
           <button aria-pressed={selected===n} onClick={()=>select(n.id)} style={{color:n.color}}>
             {n.pins.length?n.pins.map(wireEndpoint).join(', '):n.title+' · '+(n.free?'Volný vývod':'Mimo Pico')}
           </button>

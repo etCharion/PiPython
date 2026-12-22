@@ -3,6 +3,7 @@ import {glossary,principles} from './wikiBasics'
 import {normalize,wikiBlocks,type WikiEntry} from './wikiBlocks'
 import {titles} from './model'
 import {registry} from './registry'
+import {ambiguous,forms} from './wikiForms'
 
 export function openWiki(id:string){
   window.dispatchEvent(new CustomEvent('pipython:wiki',{detail:id}))
@@ -40,9 +41,11 @@ export function WikiLink({id,label}:{id:string,label?:string}){
   return <button type="button" className="wikiLink" onClick={()=>openWiki(id)}><Mark text={text}/></button>
 }
 
-const terms=new Map<string,string>()
+export const terms=new Map<string,string>()
 for(const item of glossary)for(const term of [item.title,...(item.aliases??[])])
-  if(term.trim().length>1)terms.set(term.toLowerCase(),item.id)
+  if(term.trim().length>1&&!ambiguous.includes(term.toLowerCase()))terms.set(term.toLowerCase(),item.id)
+for(const [id,list] of Object.entries(forms))for(const form of list.toLowerCase().split(', '))
+  if(!terms.has(form))terms.set(form,id)
 const words=[...terms.keys()].sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))
 const matcher=new RegExp('(?<![\\p{L}\\d_])('+words.join('|')+')(?![\\p{L}\\d_])','giu')
 export function WikiText({text,inline=false,skip=''}:{text:string,inline?:boolean,skip?:string}){

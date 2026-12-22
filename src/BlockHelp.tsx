@@ -75,7 +75,7 @@ export function describeBlock(b:B.Block) {
   const sensor = methods[method]?.type
   let sample = (id==='value'?undefined:samples[id]) || samples[shape?.op] || samples[name]
   if (['setItem','delItem','sortList','removeItem','insertItem','popLast','popItem'].includes(id)) sample='body = [5, 2]\n'+render(d)+'\nprint(body)'
-  if (['try','catchAs','except','finally'].includes(id))
+  if (['try','catchAs','catchType','except','finally'].includes(id))
     sample = 'try:\n    print(int("abc"))\nexcept ValueError:\n    print("Zadej číslo")\nfinally:\n    print("Hotovo")'
   if (shape?.op === 'symbol') sample = name+' = 3\nprint('+name+')'
   if (shape?.op === 'boolean') sample = 'print('+name+')'

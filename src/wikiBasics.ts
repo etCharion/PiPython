@@ -1,11 +1,42 @@
 // IDs are used in links from lessons, diagnostics and the wiki.
-type Principle={id:string,group:string,title:string,text:string,code:string,question:string}
+type Principle={id:string,group:string,title:string,text:string,code:string,question:string,answer:string}
 type Term={id:string,title:string,text:string,aliases:string[]}
 export const glossary:Term[]=[]
 export const principles:Principle[]=[]
+const answers:Record<string,string>={
+  program:'Nejdřív se vypíše Cíl a pod ním Start. Program jde shora dolů.',
+  bloky:'Zadej 2000. Jedna sekunda má 1000 milisekund.',
+  typy:'Vypíše `222`. Text se třikrát zopakuje, nenásobí se jako číslo.',
+  promenna:'Vypíše slovo body. V uvozovkách je text, jméno proměnné se píše bez nich.',
+  vypis:'Vlož do výpisu dvě proměnné oddělené čárkou, například `print(body_1, body_2)`.',
+  komentare:'Nevypíše se nic. Python celý řádek přeskočí.',
+  odsazeni:'Nic. Oba výpisy teď patří do podmínky, která neplatí.',
+  podminka:'Při pěti bodech se vypíše Zkus znovu. Pět není větší než pět.',
+  smycky:'Třikrát, jednou v každém průchodu.',
+  kolekce:'Napiš `melodie[1][0]`. Druhý tón má index 1 a frekvence je v něm první. Dostaneš 660.',
+  funkce:'Vrátí −4, protože −2 krát 2 je −4.',
+  chyby:'V uvozovkách je obyčejný text. Python ho nehledá mezi proměnnými.',
+  ladeni:'Uvidíš 10. K původní dvojce se přičte 8.',
+  ohm:'Klesne na polovinu, tedy asi na 1,65 mA.',
+  pole:'F2, G2, I2 a J2. Řady A až E jsou za středovou mezerou.',
+  polarita:'Pouzdro má u katody na okraji plošku. Pokud ji nevidíš, ověř směr diodovým testem multimetru.',
+  bezpecnost:'Vstupy Pica snesou nejvýše 3,3 V. Napětí 5 V by je mohlo poškodit.',
+  gpio:'Číslo 0, tedy `Pin(0, Pin.OUT)`.',
+  vstup:'V klidu přečteš 0, protože PULL_DOWN drží vstup u země. Stisk dá 1.',
+  adc:'Směr se obrátí. Otáčením, které dřív hodnotu zvyšovalo, ji teď snižuješ.',
+  pwm:'Asi čtvrtinu, protože 16384 je čtvrtina z 65535.',
+  bity:'Vyjde 0. Bit s vahou 2 není ve vzoru 0101 zapnutý.',
+  hex:'Dostaneš 35, protože 2 krát 16 plus 3 je 35.',
+  i2c:'Hledej číslo 35. Funkce scan vypisuje adresy desítkově a 0x23 je 35.',
+  cas:'Otestuj podmínku `ticks_diff(ticks_ms(), start) >= 500`.',
+  ulohy:'Asi po dvou sekundách od spuštění.',
+  wifi:'Každý, kdo projekt otevře, by heslo viděl. Nech ho v souboru wifi_config.py jen na své desce.',
+  knihovny:'Jméno za slovem import, například `from math import sin`. Stejné jméno pak použij i ve volání.',
+  jednotky:'Odpovídá 120 mm. Jeden centimetr má 10 milimetrů.',
+}
 function section(group:string,id:string,title:string,code:string,result:string,why:string,question:string,terms:string[][]){
   const links=terms.map(([key,name])=>'[[g:'+key+'|'+name+']]')
-  principles.push({group,id,title,code,question,text:'**Co se stane** · '+result+'\n\n**Proč** · '+why+'\n\n**Související** · '+links.join(' · ')})
+  principles.push({group,id,title,code,question,answer:answers[id],text:'**Co se stane** · '+result+'\n\n**Proč** · '+why+'\n\n**Související** · '+links.join(' · ')})
   terms.forEach(([key,name,definition,...aliases])=>glossary.push({id:key,title:name,aliases,text:definition+'  [[p:'+id+'|'+title+']]'}))
 }
 const programming='Programování', hardware='Elektronika', advanced='Pokročilé'

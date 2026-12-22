@@ -1,6 +1,7 @@
 import { guides, kitModules } from './kit'
 import { sensors, sensorGroup, hex, methods } from './sensors'
 import { parser } from '@lezer/python'
+import { operand } from './precedence'
 export function inspect(code: string) {
   const starts = new Set<number>(),
     errors: number[] = []
@@ -13,6 +14,7 @@ export function inspect(code: string) {
         starts.add(line(n.from))
     },
   })
+  errors.push(...indentation(code,tree).filter(e=>e.wrong).map(e=>e.line+1))
   return { starts, errors }
 }
 export function traced(code: string) {
@@ -67,6 +69,7 @@ export const groups: Record<string, string> = {
   Seznamy: '#a34c3b',
   Displej: '#14738e',
   'Wi-Fi': '#155c9b',
+  'Výpis a text': '#565a92',
   Python: '#52647a',
 }
 type Def = {
@@ -328,7 +331,7 @@ add(
   'map',
   'Matematika',
   '@ = přepočítej měření ADC @ z 0–65535 na 0 až @',
-  '@ = int((@) * (@) / 65535)',
+  '@ = int(@ * @ / 65535)',
   ['vysledek', 'x', '100'],
   'Přepočet rozsahu ADC.',
 )
@@ -343,6 +346,7 @@ add(
 add('appendItem','Seznamy','do seznamu @ přidej @','@.append(@)',['seznam','1'],'Přidá jednu hodnotu nebo n-tici na konec existujícího seznamu.')
 add('tuple', 'Seznamy', '@ = n-tice ( @ , @ )', '@ = (@, @)', ['ton', '440', '500'], 'N-tice drží hodnoty v pevném pořadí. Dvojice je n-tice se dvěma prvky. První prvek přečteš jako ton[0].')
 add('decrease','Proměnné','sniž @ o @','@ -= @',['zbyva','1'],'Odčítá od současné hodnoty. Před odpočtem nastav počáteční číslo.')
+add('multiply','Proměnné','vynásob @ číslem @','@ *= @',['x','2'],'Vynásobí současnou hodnotu proměnné a výsledek do ní uloží. Nejdřív nastav počáteční číslo.')
 add('setItem','Seznamy','v @ nastav položku [ @ ] na @','@[@] = @',['body','0','1'],'V seznamu nahraď existující položku od indexu 0. Ve slovníku zadej klíč, který může být i nový.')
 add('delItem','Seznamy','v @ smaž položku [ @ ]','del @[@]',['body','0'],'Smaže klíč slovníku nebo položku seznamu. Následující indexy seznamu se posunou o jedno zpět.')
 add('removeItem','Seznamy','z @ odeber hodnotu @','@.remove(@)',['body','5'],'Odebere první výskyt hodnoty. Pokud chybí, nastane ValueError. Předem ověř členství pomocí in.')
@@ -353,12 +357,14 @@ add('popItem','Seznamy','z @ vyjmi položku na indexu @','@.pop(@)',['body','0']
 add('unpack','Proměnné','rozbal do @ a @ hodnoty @','@, @ = @',['x','y','bod'],'Rozděl dvě hodnoty podle pořadí do dvou proměnných. Počet hodnot musí přesně odpovídat.')
 add('retEmpty','Funkce','ukonči funkci (return)','return',[],'Ihned ukončí funkci bez výsledku. Volající dostane None.')
 add('catchAs','Python','zachyť chybu (except) @ jako @','except @ as @:',['ValueError','chyba'],'Připoj za try. Pokud nastane uvedená chyba, můžeš ve větvi vypsat její podrobnosti.')
-add('endOnly','Python','vypiš jen zakončení @','print(end=@)',['"."'],'Vypíše samotné zakončení bez dalších hodnot. Místo výchozího odřádkování tak můžeš připojit například tečku.')
-add('printEnd','Python','vypiš @ a zakonči @','print(@, end=@)',['"Ahoj"','" "'],'Místo odřádkování použij mezeru nebo prázdný text. Další výpis pokračuje na stejném řádku.')
+add('catchType','Python','zachyť chybu (except) @','except @:',['ValueError'],'Připoj za try. Větev zachytí jen vybraný druh chyby, ostatní zůstanou viditelné.')
+add('endOnly','Výpis a text','vypiš jen zakončení @','print(end=@)',['"."'],'Vypíše samotné zakončení bez dalších hodnot. Místo výchozího odřádkování tak můžeš připojit například tečku.')
+add('printEnd','Výpis a text','vypiš @ a zakonči @','print(@, end=@)',['"Ahoj"','" "'],'Místo odřádkování použij mezeru nebo prázdný text. Další výpis pokračuje na stejném řádku.')
 add('deinit','Ovládání','vypni PWM @','@.deinit()',['vystup'],'Ukončí generování pulzů. Na desce může zastavit i druhý kanál stejného časovače.')
 add('us','Čas','čekej @ µs','sleep_us(@)',['100'],'Tisíc mikrosekund je jedna milisekunda. Simulace tak krátké intervaly pouze přibližuje.')
 defs.unpack.regex = /^(\w+), (\w+) = (.+)$/
 defs.catchAs.regex = /^except (\w+) as (\w+):$/
+defs.catchType.regex = /^except (\w+(?:\.\w+)*|\([\w., ]+\)):$/
 defs.setItem.regex = /^(\w+)\[(.+?)\] = (.+)$/
 defs.delItem.regex = /^del (\w+)\[(.+)\]$/
 add('increase', 'Proměnné', 'zvyš @ o @', '@ += @', ['x', '1'], 'Přičte číslo k proměnné. U textu připojí další text na konec.')
@@ -371,7 +377,8 @@ add(
   'Uloží číslo, text nebo výsledek výrazu. Použij +, -, *, /, //, %, int(x), str(x).',
 )
 defs.set.regex = /^([A-Za-z_]\w*) = (.+)$/
-add('print', 'Python', 'vypiš @', 'print(@)', ['"Ahoj!"'], 'Vypíše hodnoty do Terminálu. Další hodnotu přidáš tlačítkem +. Od dvou hodnot můžeš zvolit oddělovač.')
+add('printEmpty','Výpis a text','vypiš prázdný řádek','print()',[],'V Terminálu vynechá řádek. Oddělí tak od sebe části výpisu.')
+add('print', 'Výpis a text', 'vypiš @', 'print(@)', ['"Ahoj!"'], 'Vypíše hodnoty do Terminálu. Další hodnotu přidáš tlačítkem +. Od dvou hodnot můžeš zvolit oddělovač.')
 add(
   'import',
   'Python',
@@ -393,6 +400,7 @@ defs.list.regex = /^(\w+) = \[(.*)\]$/
 add('module', 'Python', 'importuj @', 'import @', ['time'], 'Načte modul, metody voláš pomocí tečky.')
 for (const key of ['try', 'except', 'finally'] as const)
   add(key, 'Python', ({try:'zkus (try)',except:'při chybě (except)',finally:'vždy nakonec (finally)'})[key], key + ':', [], 'Ošetření výjimek. K try přidej except nebo finally.')
+add('pass','Python','nic nedělej (pass)','pass',[],'Drží místo v prázdné větvi nebo funkci, dokud do ní nedáš skutečný příkaz.')
 add('comment', 'Python', '# @', '# @', ['Poznámka'], 'Komentář se nevykonává.')
 add(
   'call',
@@ -408,15 +416,39 @@ export const render = (d: Def, fields = d.defaults) => {
   let i = 0
   return d.pattern.replace(/@/g, () => fields[i++] ?? '')
 }
+const tokens = /[rbfuRBFU]{0,2}(?:"""[^]*?"""|'''[^]*?'''|"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*')|\d[\w.]*(?:(?<=[eE])[+-]\d+)?|\.\d+|[\p{L}_][\p{L}\p{N}_]*|\*\*=|\/\/=|<<=|>>=|<<|>>|->|[-+*/%&|^=!<>:]=|\*\*|\/\/|\S/gu
+const words = new Set(['if','elif','else','while','for','in','is','and','or','not','return','except','as','import','from','del','global','lambda','await','async','def','class','with','assert','raise','yield','try','finally'])
+const isOperator = (s: string) => /^(?:->|[-+*/%&|^=!<>@~]+|:=)$/.test(s)
+// Students leave out spaces or add extra ones. The blocks know a single spelling,
+// so only the gaps between tokens may change here, never the tokens themselves.
+export function spaced(text: string) {
+  const list = text.match(tokens) || []
+  if (list.join('') !== text.split(/\s+/).join('') && list.join('').replace(/\s/g,'') !== text.replace(/\s/g,'')) return text
+  const stack: string[] = []
+  let result = '', prev = '', unary = false
+  for (const token of list) {
+    const named = token === '=' && stack.at(-1) === '('
+    const afterNamed = prev === '=' && stack.at(-1) === '('
+    const operator = isOperator(token)
+    const start = !prev || /^[([{,:]$/.test(prev) || isOperator(prev) || words.has(prev)
+    let gap = true
+    if (!prev || /^[([{.]$/.test(prev) || /^[)\]},.:]$/.test(token) || named || afterNamed || unary) gap = false
+    else if (/^[([]$/.test(token)) gap = start
+    else if (prev === ':') gap = stack.at(-1) !== '['
+    result += (gap ? ' ' : '') + token
+    unary = operator && start && !named || token === '@' && !prev
+    if (/^[([{]$/.test(token)) stack.push(token)
+    if (/^[)\]}]$/.test(token)) stack.pop()
+    prev = token
+  }
+  return result
+}
 export function matchLine(text: string) {
   if (text.includes('=') || text.includes(';')) {
     const statement = parser.parse(text).topNode.firstChild
     if (statement?.name === 'StatementGroup' || statement?.name === 'AssignStatement' &&
         statement.getChildren('AssignOp').length > 1) return {id:'raw',fields:[text]}
   }
-  // Old projects used a bare product. Only upgrade unambiguous factors.
-  const legacy = text.match(/^(\w+) = int\((\w+(?:\.\w+\(\))?) \* (\w+) \/ 65535\)$/)
-  if(legacy)return {id:'map',fields:legacy.slice(1)}
   const connect = text.match(/^(\w+)\.connect\(/)
   if (connect) {
     const call = parser.parse(text).topNode.firstChild?.firstChild
@@ -445,7 +477,10 @@ export function matchLine(text: string) {
       const outer=parser.parse(text).topNode.firstChild?.firstChild
       if(outer?.name!=='CallExpression'||outer.to!==text.length)continue
     }
-    if (d.pattern.startsWith('@ = ') && !/^[a-zA-Z_]\w*$/.test(m[1])) continue
+    if (/^@ (=|\+=|-=|\*=) /.test(d.pattern) && !/^[a-zA-Z_]\w*$/.test(m[1])) continue
+    // Without this a sum such as a + b * 100 would lose its original order.
+    if (Object.hasOwn(sensors,id) && !/^\w+$/.test(m[2])) continue
+    if (id === 'map' && (operand(m[2],'*') !== m[2] || operand(m[3],'*',true) !== m[3])) continue
     if (d.pattern.startsWith('@ = @.') && !/^[a-zA-Z_]\w*$/.test(m[2])) continue
     return { id, fields: m.slice(1) }
   }
@@ -478,6 +513,8 @@ export function imports(code: string) {
     const n = ref.node
     const name = n.getChild('VariableName')
     if(n.name==='FunctionDefinition' && name) bound.add(code.slice(name.from,name.to))
+    if(n.name==='ParamList')for(let item=n.firstChild;item;item=item.nextSibling)
+      if(item.name==='VariableName'&&item.prevSibling?.name!=='AssignOp')bound.add(code.slice(item.from,item.to))
     if(n.name==='CallExpression' && n.firstChild?.name==='VariableName')
       calls.add(code.slice(n.firstChild.from,n.firstChild.to))
     if(n.name==='MemberExpression' && n.firstChild?.name==='VariableName')
@@ -512,7 +549,7 @@ export function imports(code: string) {
   if (modules.has('asyncio') && !bound.has('asyncio')) missing.push('import asyncio')
   return missing
 }
-import {syntaxHints,codeWarnings} from './diagnostics'
+import {syntaxHints,codeWarnings,indentation} from './diagnostics'
 export function checks(code: string) {
   const pwm=new Map<number,number>()
   const used = new Set<string>(),

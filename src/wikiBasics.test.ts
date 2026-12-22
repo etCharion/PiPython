@@ -24,6 +24,7 @@ it('všechny principy mají platnou ukázku nebo fyzické cvičení, otázku a o
   for(const p of principles){
     expect(links(p.text).length,p.id).toBeGreaterThanOrEqual(2)
     expect(p.question,p.id).toMatch(/\?$/)
+    expect(p.answer?.length,p.id).toBeGreaterThan(8)
     if(p.code)expect(inspect(p.code).errors,p.id).toEqual([])
     else expect(p.group).toBe('Elektronika')
   }

@@ -240,7 +240,8 @@ function Topic({id,title,children}:{id:string,title:React.ReactNode,children:Rea
 }
 function relatedPrinciple(entry:WikiEntry){
   const group=entry.group
-  if(group==='Kontejnery')return ['set','increase','decrease'].includes(entry.id)?'p:promenna':'p:kolekce'
+  if(group==='Výpis a text')return 'p:vypis'
+  if(group==='Proměnné a seznamy')return ['set','increase','decrease','multiply'].includes(entry.id)?'p:promenna':'p:kolekce'
   if(group==='Matematika')return 'p:typy'
   if(group==='Podmínky')return 'p:podminka'
   if(group==='Smyčky')return 'p:smycky'
@@ -248,8 +249,7 @@ function relatedPrinciple(entry:WikiEntry){
   if(group==='Funkce'||group==='Moje názvy')return 'p:funkce'
   if(group==='Wi-Fi')return 'p:wifi'
   if(group==='Importy knihoven')return 'p:knihovny'
-  if(entry.id==='try')return 'p:chyby'
-  if(entry.id==='print')return 'p:vypis'
+  if(['try','catchAs','catchType'].includes(entry.id))return 'p:chyby'
   return 'p:bloky'
 }
 function Related({ids}:{ids:string[]}){
@@ -362,6 +362,7 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
         {e.code&&<><pre>{e.code}</pre><button onClick={()=>insert(e.code)}>Vložit ukázku</button></>}
         {e.text.split('\n\n').map((line,i)=><WikiText key={i} text={line}/>)}
         <p><strong>Zkus si</strong> · <WikiText inline text={e.question}/></p>
+        <details><summary>Ukázat odpověď</summary><WikiText text={e.answer}/></details>
       </Topic>
     </Fragment>)}
     {!query&&glossaryList}

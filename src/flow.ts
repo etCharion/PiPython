@@ -3,7 +3,7 @@ import { parser } from '@lezer/python'
 import { route, rounded, type Box } from './routes'
 import { kit } from './kit'
 import * as B from 'blockly/core'
-import { defs, imports, matchLine, inspect } from './python'
+import { defs, imports, matchLine, inspect, spaced } from './python'
 import { codeOf, componentType, kind, state, symbols, visibleNames, expression, importMembers, changeImportMembers } from './values'
 import { controller, hex, methods, sensors } from './sensors'
 import { sections, setupMain, testCode } from './shapes'
@@ -17,7 +17,7 @@ export type Port = 'next' | 'yes' | 'no' | 'functions'
 type Edge = { from: B.BlockSvg; to: B.BlockSvg; port: Port }
 export const captions = { next: 'Pokračovat', yes: 'Ano', no: 'Ne', functions: 'Začátek funkcí' }
 const ports: Port[] = ['next', 'yes', 'no', 'functions']
-type BlockData = Partial<Record<Port, string>> & { area?: number, indentUnit?:string, formatting?:Record<string, {before?:string[], comment?:string, compact?:'if'|'set'}> }
+type BlockData = Partial<Record<Port, string>> & { area?: number, indentUnit?:string, formatting?:Record<string, {before?:string[], comment?:string, compact?:'if'|'set', original?:[string,string]}> }
 function readData(b: B.Block): BlockData {
   try {
     const data = JSON.parse(b.data || '{}')
@@ -134,6 +134,17 @@ export function join(w: B.WorkspaceSvg, from: B.BlockSvg, port: Port, to: B.Bloc
   writeData(from, data)
   return ''
 }
+// Blank lines and comments between branches belong to the branch below them.
+const quiet=(line:string)=>/^\s*(#[^\r\n]*)?$/.test(line)
+// A hand-written header such as while(x): stays as text but still starts a branch.
+const header=(b:B.Block)=>kind(b)==='raw'
+  ? codeOf(b).match(/^\s*(?:async\s+)?(if|elif|else|while|for|try|except|finally)\b[^]*:\s*(?:#.*)?$/)?.[1] || 'raw'
+  : ({catchAs:'except',catchType:'except',pairs:'for',range:'for',rangeStep:'for',forever:'while'} as Record<string,string>)[kind(b)] || kind(b)
+function following(b:B.Block, target:(b:B.Block)=>B.Block|undefined) {
+  let next=b.getNextBlock() || target(b)
+  for(let i=0;next && kind(next)==='comment' && i<1000;i++)next=next.getNextBlock() || target(next)
+  return next
+}
 export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
   const all = edges(w),
     visited = new Set<string>(),
@@ -151,7 +162,8 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
   function emit(text: string, level: number, b: B.Block, part = '') {
     const format = part && readData(b).formatting?.[part]
     if(format) {
-      if(Array.isArray(format.before))for(const blank of format.before)if(typeof blank==='string' && !blank.trim())lines.push(blank)
+      if(Array.isArray(format.before))for(const blank of format.before)if(typeof blank==='string' && quiet(blank))lines.push(blank)
+      if(format.original?.[0]===text && spaced(String(format.original[1]))===spaced(text))text=format.original[1]
       if(format.compact==='set')text=text.replace(/^(\w+) = /,'$1=')
       if(format.compact==='if')text=text.replace(/^if \(/,'if(')
       if(format.comment && /^[ \t]*#[^\r\n]*$/.test(format.comment))text+=format.comment
@@ -185,10 +197,12 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
         sections.forEach((_, i) => walk(b!.getInputTargetBlock('part' + i) || (i === 3 ? target(b!, 'functions') || null : null)))
         continue
       }
+      const role=header(b)
       if(key==='elif' && !['if','elif'].includes(previous))issue(b.id, 'Blok jinak pokud musí následovat hned po bloku pokud.')
-      if(key==='else' && !['if','elif','for','pairs','range','rangeStep','while','forever','except','catchAs'].includes(previous))issue(b.id, 'Blok jinak patří za podmínku, smyčku nebo větev except.')
-      if((key==='except'||key==='catchAs') && !['try','except','catchAs'].includes(previous))issue(b.id, 'Blok except musí následovat po bloku try.')
-      previous=key
+      if(key==='else' && !['if','elif','for','while','except'].includes(previous))issue(b.id, 'Blok jinak patří za podmínku, smyčku nebo větev except.')
+      if(role==='except' && key!=='raw' && !['try','except'].includes(previous))issue(b.id, 'Blok except musí následovat po bloku try.')
+      // Indented text is the body of the hand-written header above it.
+      if(key!=='comment' && !(key==='raw' && /^\s/.test(b.getFieldValue('f0'))))previous=role
       if (key === 'task') {
         const name = b.getFieldValue('f0')
         if (tasks.has(name)) issue(b.id, 'Úloha ' + name + ' má více definic.')
@@ -251,8 +265,9 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
         if (inTask && key === 'forever' && !lines.slice(start).some(s => /\b(await|break|return)\b/.test(s)))
           issue(b.id, 'V nekonečné smyčce úlohy použij čekání s await.')
         if (key === 'try') {
+          const next=following(b,x=>target(x,'next'))
           if (!b.getInput('exceptBody') && !b.getInput('finallyBody') &&
-              !/^(?:except|finally)\b/.test(codeOf(b.getNextBlock()).trim()))
+              !/^(?:except|finally)\b/.test(codeOf(next || null).trim()))
             issue(b.id, 'K try přidej větev except nebo finally.')
           for (const name of ['except', 'finally']) {
             if (!b.getInput(name + 'Body')) continue
@@ -284,12 +299,14 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
   }
   walk(main)
   const trailing=readData(main).formatting?.end?.before
-  if(Array.isArray(trailing))for(const blank of trailing)if(typeof blank==='string' && !blank.trim())lines.push(blank)
+  if(Array.isArray(trailing))for(const blank of trailing)if(typeof blank==='string' && quiet(blank))lines.push(blank)
   if (scheduled && !started) issue(main.id, 'Na konec přidej blok „spusť události a úlohy“.')
   const pre = imports(lines.join('\n'))
   const pins = new Map<string, string>()
   const emptyLists = new Set<string>()
   const i2cNames = new Map<string,string>()
+  // Objects made by hand-written code have a type the blocks cannot verify.
+  const custom = new Set<string>()
   const controllers = new Set<string>()
   for (const [bus, channel] of automatic) {
     if (controllers.has(channel)) issue(main.id, 'Pro I²C ' + channel + ' použij stejnou dvojici pinů.')
@@ -301,6 +318,10 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
     const b = w.getBlockById(id)!
     const k = componentType(b)
     const input = (i: number) => codeOf(b.getInputTargetBlock('f' + i))
+    if (k === 'set' || k === 'raw') {
+      const made = codeOf(b).match(/^\s*(\w+)\s*=\s*[\w.]+\(/)
+      if (made) custom.add(made[1])
+    }
     if (k === 'i2c' || sensors[k]) {
       const name = b.getFieldValue('f0')
       if (name && i2cNames.has(name)) issue(b.id, 'Zvol odlišná jména pro sběrnice a senzory.')
@@ -317,7 +338,7 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
         const offset = kind(b) === 'device' ? 1 : 0
         const bus = direct ? buses.get([b.getFieldValue('f1'),b.getFieldValue('f2')].join())! : b.getFieldValue('f' + (1 + offset))
         const addr = direct ? sensors[k].addresses[0] : Number(b.getFieldValue('f' + (2 + offset)))
-        if (i2cNames.get(bus) !== 'i2c') issue(b.id, 'Nejdřív vytvoř sběrnici I²C s názvem ' + bus + '.')
+        if (i2cNames.get(bus) !== 'i2c' && !custom.has(bus)) issue(b.id, 'Nejdřív vytvoř sběrnici I²C s názvem ' + bus + '.')
         if (!sensors[k].addresses.includes(addr)) issue(b.id, 'Zkontroluj adresu čidla ' + sensors[k].model + '.')
         const key = bus + ':' + addr
         if (addresses.has(key)) issue(b.id, 'Adresa čidla na sběrnici ' + bus + ' je už použitá.')
@@ -328,7 +349,7 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
     if (k === 'asyncLight' || k === 'asyncClimate') {
       const name = b.getFieldValue(k === 'asyncLight' ? 'f1' : 'f2')
       const type = k === 'asyncLight' ? 'bh1750' : 'sht31'
-      if (i2cNames.get(name) !== type) issue(b.id, 'Nejdřív vytvoř ' + sensors[type].model + ' s názvem ' + name + '.')
+      if (i2cNames.get(name) !== type && !custom.has(name)) issue(b.id, 'Nejdřív vytvoř ' + sensors[type].model + ' s názvem ' + name + '.')
     }
     if ((k === 'rangeStep' || (k === 'range' && b.getInput('f3'))) && Number(input(3)) === 0)
       issue(b.id, 'Krok rozsahu nesmí být nula.')
@@ -344,7 +365,7 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
     else if (['set', 'list'].includes(k)) emptyLists.delete(b.getFieldValue('f0'))
     if (k === 'raw') emptyLists.clear()
     if (k === 'wifi_station') pins.set(b.getFieldValue('f0'), k)
-    if (k.startsWith('wifi_') && k !== 'wifi_station' && pins.get(b.getFieldValue('f0')) !== 'wifi_station')
+    if (k.startsWith('wifi_') && k !== 'wifi_station' && pins.get(b.getFieldValue('f0')) !== 'wifi_station' && !custom.has(b.getFieldValue('f0')))
       issue(b.id, 'Nejdřív vytvoř stanici Wi-Fi s názvem ' + b.getFieldValue('f0') + '.')
     const validate = (node: B.Block) => {
       const shape = (node as any).shape
@@ -352,7 +373,7 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
       const info = methods[method]
       if (info && (shape?.op === 'method' || kind(node).startsWith('sense_'))) {
         const name = node.getFieldValue(shape?.op === 'method' ? 'name' : 'f1')
-        if (i2cNames.get(name) !== info.type) issue(b.id, 'Nejdřív vytvoř ' + (sensors[info.type]?.model || 'I²C') + ' s názvem ' + name + '.')
+        if (i2cNames.get(name) !== info.type && !custom.has(name)) issue(b.id, 'Nejdřív vytvoř ' + (sensors[info.type]?.model || 'I²C') + ' s názvem ' + name + '.')
       }
       const arg = (i: number) => codeOf(node.getInputTargetBlock('a' + i))
       if (shape?.op === 'choice' && (['[]', '()', '""', "''"].includes(arg(0)) || emptyLists.has(arg(0))))
@@ -426,6 +447,36 @@ export function syncImports(w: B.WorkspaceSvg, main: B.BlockSvg, requested?: str
   }
   return compile(w,main)
 }
+// One line of Python as a block. Its spelling is kept beside the block so that
+// an untouched line always returns exactly as the student wrote it.
+export function readLine(source:string) {
+  let text=source.trim(), comment='', compact:'set'|'if'|undefined
+  if(text.includes('#') && !text.startsWith('#')) {
+    const original=text
+    parser.parse(text).iterate({enter(n){
+      if(n.name==='Comment') {
+        text=original.slice(0,n.from).trimEnd()
+        comment=original.slice(text.length)
+      }
+    }})
+  }
+  if(/^if\(/.test(text)) { text='if '+text.slice(2);compact='if' }
+  if(/^\w+=[^=\s]/.test(text)) { text=text.replace('=', ' = ');compact='set' }
+  let match=matchLine(text), original:[string,string]|undefined
+  const tidy=spaced(text)
+  if(tidy!==text) {
+    const found=matchLine(tidy)
+    const plain=(m:typeof match)=>m.id==='raw' || state(m.id,m.fields).type==='pi_raw'
+    const better=found.id!==match.id || ['range','import'].includes(match.id) || plain(match) || match.fields.some(f=>f!==f.trim())
+    // Otherwise the expression blocks keep the original gaps on their own.
+    if(better && !plain(found)) {
+      original=[tidy,text]
+      text=tidy
+      match=found
+    }
+  }
+  return {text,comment,compact,original,...match}
+}
 export function restore(w: B.WorkspaceSvg, project: any) {
   let mapping: Record<number, string> = {}
   if (project.layout?.version === 2) {
@@ -473,11 +524,11 @@ export function restore(w: B.WorkspaceSvg, project: any) {
     if(['pi_list','pi_dict','pi_tuple'].includes(entry.type)||nested?.op==='call'&&nested.gaps)multiline.set(start,{entry,last})
   }})
   let before:string[]=[]
-  function decorate(block:B.Block, part:string, comment='',compact?:'set'|'if') {
-    if(!comment&&!before.length&&!compact)return
+  function decorate(block:B.Block, part:string, comment='',compact?:'set'|'if',original?:[string,string]) {
+    if(!comment&&!before.length&&!compact&&!original)return
     const data=readData(block)
     data.formatting ??= {}
-    data.formatting[part]={before,comment,compact}
+    data.formatting[part]={before,comment,compact,original}
     block.data=JSON.stringify(data)
     before=[]
   }
@@ -486,25 +537,20 @@ export function restore(w: B.WorkspaceSvg, project: any) {
     if(i<=consumed)return
     const multi=multiline.get(i)
     if (!s.trim()) { before.push(s); return }
-    const leading = s.match(/^\s*/)![0].replace(/\t/g, '    ').length
+    const width=(line:string)=>line.match(/^\s*/)![0].replace(/\t/g, '    ').length
+    const leading = width(s)
+    if(/^\s*#/.test(s)) {
+      const next=source.slice(i+1).find(line=>!quiet(line))
+      // Python ignores the indentation of comments, the block nesting must too.
+      if(next && (leading<width(next) || leading===width(next) && /^\s*(elif|else|except|finally)\b/.test(next))) { before.push(s); return }
+    }
     while (stack.length && leading < indent) {
       const frame = stack.pop()!
       prev = frame.last
       indent = frame.indent
     }
-    let text=s.trim(), comment='', compact:'set'|'if'|undefined
-    if(!multi && text.includes('#') && !text.startsWith('#')) {
-      const original=text
-      parser.parse(text).iterate({enter(n){
-        if(n.name==='Comment') {
-          text=original.slice(0,n.from).trimEnd()
-          comment=original.slice(text.length)
-        }
-      }})
-    }
-    if(/^if\(/.test(text)) { text='if '+text.slice(2);compact='if' }
-    if(/^\w+=[^=\s]/.test(text)) { text=text.replace('=', ' = ');compact='set' }
-    const {id,fields}=matchLine(text)
+    let {text,comment,compact,original,id,fields}=multi
+      ? {text:s.trim(),comment:'',compact:undefined,original:undefined,...matchLine(s.trim())} : readLine(s)
     if(leading===indent && kind(prev)==='if' && id==='elif' && !prev.getInput('elseBody')) {
       const form=prev.saveExtraState!()
       const index=form.terms.length
@@ -513,15 +559,21 @@ export function restore(w: B.WorkspaceSvg, project: any) {
       const socket=prev.getInput('elif'+index)!.connection!
       socket.setShadowState(input.shadow)
       if(input.block)socket.connect(B.serialization.blocks.append(input.block,w).outputConnection!)
+      // The same safeguard as for whole statements, the condition must not change.
+      if(codeOf(socket.targetBlock())!==fields[0]){
+        const plain=socket.targetBlock()
+        if(plain&&!plain.isShadow())plain.dispose(false)
+        socket.setShadowState({...input.shadow,fields:{v:fields[0]}})
+      }
       mapping[i+1]=prev.id
-      decorate(prev,'elif'+index,comment)
+      decorate(prev,'elif'+index,comment,undefined,original)
       bodyInput='elifBody'+index
       return
     }
     if (leading === indent && ['if','while','forever','for','pairs','range','rangeStep'].includes(kind(prev)) && text==='else:' && !prev.getInput('elseBody')) {
       prev.loadExtraState!({ ...prev.saveExtraState!(), otherwise:true })
       mapping[i+1]=prev.id
-      decorate(prev,'else',comment)
+      decorate(prev,'else',comment,undefined,original)
       bodyInput='elseBody'
       return
     }
@@ -530,7 +582,7 @@ export function restore(w: B.WorkspaceSvg, project: any) {
       if (!prev.getInput('finallyBody') && !prev.getInput(key + 'Body')) {
         prev.loadExtraState!({ ...prev.saveExtraState!(), [key]: true })
         mapping[i + 1] = prev.id
-        decorate(prev,key,comment)
+        decorate(prev,key,comment,undefined,original)
         bodyInput = key + 'Body'
         return
       }
@@ -553,9 +605,16 @@ export function restore(w: B.WorkspaceSvg, project: any) {
       entry=state('raw',[source.slice(i,(multi?.last??i)+1).join('\n').slice(prefix.length)])
       comment=''
       compact=undefined
+      original=undefined
     }
-    const b = B.serialization.blocks.append(entry, w) as B.BlockSvg
-    decorate(b,'statement',comment,compact)
+    let b = B.serialization.blocks.append(entry, w) as B.BlockSvg
+    // A pattern that cannot show the line exactly must not replace it.
+    if(!multi && !rawChild && entry.type!=='pi_raw' && codeOf(b)!==text) {
+      b.dispose(false)
+      b = B.serialization.blocks.append(state('raw',[original?.[1] ?? text]), w) as B.BlockSvg
+      original=undefined
+    }
+    decorate(b,'statement',comment,compact,original)
     if (leading > indent && prev.getInput('body')) {
       const prefix=s.match(/^\s*/)![0]
       const unit=prefix.slice(prefixes.get(indent)?.length || 0)

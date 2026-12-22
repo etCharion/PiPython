@@ -32,12 +32,27 @@ type Target={title:string,body:string,part?:Part,wire?:Wire}
 
 type HardwareStep={title:string,targets:Target[]}
 
+const same=(a?:Target,b?:Target)=>!!a?.part&&!!b?.part&&a.part.type===b.part.type&&a.part.value===b.part.value
+// A pair such as resistor + LED that repeats is one task done several times.
+function repeated(items:Target[],start:number){
+  const pair=items.slice(start,start+2)
+  if(!pair[1]?.part||same(pair[0],pair[1]))return 0
+  let count=1
+  while(pair.every((item,i)=>same(item,items[start+2*count+i])))count++
+  return count
+}
 function groupTargets(items:Target[],wireCount:number){
   const steps:HardwareStep[]=[]
-  for(const item of items){
+  for(let i=0;i<items.length;i++){
+    const count=repeated(items,i)
+    if(count>1){
+      steps.push({title:count+'× dvojice '+items[i].title+' a '+items[i+1].title,targets:items.slice(i,i+2*count)})
+      i+=2*count-1
+      continue
+    }
+    const item=items[i]
     const last=steps.at(-1),first=last?.targets[0]
-    const similar=item.part&&item.part.type===first?.part?.type&&item.part.value===first.part.value
-    if(last&&(similar||item.wire&&first?.wire&&wireCount>6&&last.targets.length<10)){
+    if(last&&(last.targets.every(t=>same(t,item))||item.wire&&first?.wire&&wireCount>6&&last.targets.length<10)){
       last.targets.push(item)
       last.title=item.part?last.targets.length+'× '+item.title:
         'Vodiče · '+first!.title+' a dalších '+(last.targets.length-1)

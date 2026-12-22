@@ -149,7 +149,7 @@ describe('Výpis a převody', () => {
   })
   it.each(['int', 'str', 'float'])('najde %s v nabídce a načte z Pythonu', name => {
     const {w, fromPython, append} = scene()
-    const item = palette('Další Python', '', symbols(w)).find(x => x.extraState?.name === name)
+    const item = palette('Výpis a text', '', symbols(w)).find(x => x.extraState?.name === name)
     expect(codeOf(append(item))).toBe(name + '(___)')
     const block = fromPython('x = ' + name + '(v)')
     expect(block.getInputTargetBlock('f1')?.saveExtraState?.()).toMatchObject({op:'builtin', name})

@@ -10,7 +10,7 @@ it.each([
   ['text += str(x)','increase'],['led = Pin("LED", Pin.OUT)','ledOnboard'],['cip = ADC(4)','chipADC'],
   ['body.insert(0, 5)','insertItem'],['body.remove(5)','removeItem'],['body.sort()','sortList'],
   ['body.pop()','popLast'],['print(end=".")','endOnly'],['body.pop(0)','popItem'],['del body[0]','delItem'],['x, y = bod','unpack'],['return','retEmpty'],
-  ['except ValueError as e:','catchAs'],['print(x, end="")','printEnd'],['vystup.deinit()','deinit'],['sleep_us(10)','us'],
+  ['except ValueError as e:','catchAs'],['print(x, end="")','printEnd'],['vystup.deinit()','deinit'],['sleep_us(10)','us'],['pass','pass'],['print()','printEmpty'],['x *= 2','multiply'],['except ValueError:','catchType'],
 ])('%s je příkaz %s',(source,id)=>{
   const w=new B.Workspace()
   try{

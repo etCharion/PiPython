@@ -3,9 +3,9 @@ import {sensors} from './sensors'
 
 type PartProgram={make:string,use:string[],example:string,mistake:string}
 export const partBlocks:Record<string,PartProgram>={}
-function register(id:string,make:string,use:string[],mistake:string,args?:string[],action?:string){
-  const bus=['lcd','oled'].includes(make)?render(defs.i2c)+'\n':''
-  const code=bus+render(defs[make],args)+'\n'+(action??render(defs[use[0]]))
+function register(id:string,make:string,use:string[],mistake:string,args?:string[],action?:string,definition=make){
+  const bus=['lcd','oled','device'].includes(make)?render(defs.i2c)+'\n':''
+  const code=bus+render(defs[definition],args)+'\n'+(action??render(defs[use[0]]))
   partBlocks[id]={make,use,mistake,example:imports(code).concat(code).join('\n')}
 }
 register('led','led',['on','off','toggle'],'Zkontroluj polaritu LED i sériový rezistor. Číslo 4 znamená GP4, ne čtvrtý vývod.',['led','4'])
@@ -41,7 +41,9 @@ register('keypad','keypad',['keyRead','print'],'Rozliš čtyři řádky a čtyř
 register('oled','oled',['drawText','drawPoint','eraseOLED'],'Zkontroluj adresu modulu a souřadnice. Levý horní roh má polohu 0, 0.')
 for(const [id,sensor] of Object.entries(sensors)){
   const use=sensor.channels.map(c=>'sense_'+c.method)
-  register(id,'direct_'+id,[...use,'sense_scan'],'Ověř adresu přes scan(). Pokud se liší od výchozí, použij blok pro zařízení na pojmenované sběrnici.',undefined,'print(cidlo.'+sensor.channels[0].method+'())')
+  const name=defs[id].defaults[0]
+  // The bus has a line of its own, so the example also works as blocks.
+  register(id,'device',['i2c',...use,'direct_'+id],'Ověř adresu přes scan(). Pokud se liší od ukázky, vyber ji v bloku zařízení.',undefined,'print('+name+'.'+sensor.channels[0].method+'())',id)
 }
 export const passiveMistakes:Record<string,string>={
   board:'Stejné číslo řady nepropojuje obě strany přes mezeru E/F.',

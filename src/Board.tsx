@@ -952,7 +952,7 @@ export function Board({
           <select aria-label="Nastavit všem vstupům" value="" onChange={e=>setMode(e.target.value as Mode)}><option value="" disabled>Nastavit všem…</option>{options}</select>
         </div>}
         {listedBoards.map(i=><section className="boardGroup" key={i}>
-          <div className="boardHeading">Breadboard · Pole {i+1}
+          <div className="boardHeading">Nepájivé pole {i+1}
             {!active&&boards>1&&i===boards-1&&<button className="removeBoard" title="Odebrat poslední prázdné pole"
               disabled={parts.some(p=>p.pins.some(id=>boardIndex(id)===i))||wires.some(w=>[w.a,w.b].some(id=>boardIndex(id)===i))}
               onClick={()=>{choose('wire');change({...circuit,boards:boards-1})}}>− Pole {boards}</button>}

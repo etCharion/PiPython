@@ -6,6 +6,7 @@ import {Diagram} from './Diagram'
 import {PartArt} from './PartArt'
 import {purpose} from './partPurpose'
 import {registry} from './registry'
+import {partBlocks} from './wikiParts'
 import {Logic} from './Logic'
 import {LessonBlocks} from './LessonBlocks'
 import {resets,remaining,activeTarget,stepStatus,type Reset,type Lesson} from './lesson'
@@ -36,7 +37,7 @@ function Instructions({steps,code,why,tryIt,answer}:Lesson['program'][number]){
       <tbody>{melody.map(([,tone,ms],i)=><tr key={i}><td>{i+1}</td><td>{tone}</td><td>{ms}</td></tr>)}</tbody></table>}
     {why&&<><h4>Proč to funguje</h4><WikiText text={why}/></>}
     {tryIt&&<><h4>Vyzkoušej</h4><WikiText text={tryIt}/></>}
-    {answer&&<details><summary>Ukázat odpověď</summary>{answer}</details>}
+    {answer&&<details><summary>Ukázat odpověď</summary><WikiText text={answer}/></details>}
   </>
 }
 
@@ -102,7 +103,7 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
         <button onClick={()=>go(0)}>Prohlédnu si vzor</button>
         {offset?<><h4>Co budeš potřebovat</h4>
           <div className="materials">{[...new Set(circuit.parts.map(p=>p.type))].map(type=>{
-            const i=hardware.findIndex(h=>h.targets[0].part?.type===type)
+            const i=hardware.findIndex(h=>h.targets.some(t=>t.part?.type===type))
             return <button key={type} onClick={()=>go(i)}>
               <PartArt type={type}/>{circuit.parts.filter(p=>p.type===type).length}× {registry[type].name}
             </button>
@@ -112,7 +113,7 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
           <button onClick={()=>show(true)}>Schéma vzoru</button>
         </>:<p>Nepotřebuješ další součástky ani vodiče. Začni rovnou programem.</p>}
         <h4>Nové pojmy v tomto projektu</h4>
-        {lesson.terms.map(id=><WikiLink key={id} id={'g:'+id}/>)}
+        <div className="terms">{lesson.terms.map(id=><WikiLink key={id} id={'g:'+id}/>)}</div>
         <h4>Program krok za krokem</h4>
         {program.map((ch,i)=><button className="chapter" key={i} onClick={()=>go(offset+i)}>{complete(i)}{i+1}. {ch.title}</button>)}
       </>:logic?<Logic current={previous} lesson={lesson} go={i=>go(offset+i)}/>:step===last?
@@ -130,13 +131,13 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
           {item?<><h3>{group.title}</h3>
             {group.targets.length>1&&<p>Začni červeně označeným cílem. Po každém správném kroku se zvýrazní další.</p>}
             {part&&<><div className="lessonArt"><PartArt type={part.type} value={part.value}/></div>
-              {!hardware.slice(0,step).some(h=>h.targets[0].part?.type===part.type)&&<><WikiText text={purpose[part.type]}/><WikiLink id={'c:'+part.type} label="Jak díl použít v programu"/></>}
+              {!hardware.slice(0,step).some(h=>h.targets.some(t=>t.part?.type===part.type))&&<><WikiText text={purpose[part.type]}/><WikiLink id={'c:'+part.type} label={partBlocks[part.type]?'Jak díl použít v programu':'Více o dílu'}/></>}
               <p>Klikni na <b>Sestavit na poli</b>. Přes <b>＋ Součástka</b> vyber {registry[part.type].name} a klikni na označený otvor <b>{part.pins[0]}</b>. Pokud díl chybí, vymaž hledání a vypni „Jen podle importů“.</p>
               {step===0&&<p>Šipkou › nad polem přejdi k dalšímu kroku. U vodičů klikni na oba označené otvory. Barva na funkci nemá vliv.</p>}
               {part.type==='res'&&<p>V seznamu součástek nastav odpor na {part.value} Ω.</p>}</>}
             {wire&&<><p>Klikni postupně na oba konce vodiče.</p><div className="wireSample" style={{background:wire.color}}/></>}
             <div className="pinList">{group.targets.map((t,i)=><div key={i}>{stepStatus(t,student.circuit).startsWith('✓')?'✓ ':''}{t.wire&&<b>{t.title} · </b>}{t.body}</div>)}</div>
-            {circuit.parts.filter(p=>p===part&&!hardware.slice(0,step).some(h=>h.targets[0].part?.type===p.type)).map(p=>{
+            {circuit.parts.filter(p=>p===part&&!hardware.slice(0,step).some(h=>h.targets.some(t=>t.part?.type===p.type))).map(p=>{
               const {guide,extra,title}=registry[p.type]
               const hint=guide||(!['led','res','rgb','button'].includes(p.type)&&extra)
               return hint&&<p key={p.id}><b>{title} na skutečné desce</b><br/>
@@ -150,6 +151,7 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
             {step===offset&&<div className="pinList">
               <b>Jak začít</b>
               <p>Vlevo zvol Bloky. Přetahuj příkazy z nabídky pod nadpis uvedený u vzoru. Pusť je, až do sebe zapadnou. {code.startsWith('from ')&&'Nejprve připoj importy, aby se další bloky objevily v nabídce.'}</p>
+              <p>Pokud některý blok chybí, vymaž hledání a v nabídce <b>Viditelnost komponent</b> vyber <b>Vše</b>. Zkontroluj také importy a názvy.</p>
               Do bílého pole napiš hodnotu nebo přetáhni výraz. Pojmenované objekty hledej v Moje názvy. Zasunutí dovnitř smyčky nebo větve odpovídá odsazení v Pythonu.
               <p>Pokud píšeš v Pythonu, přidávej postupně ukázky pod sebe. Zachovej mezery na začátku řádků. Neúplný blok může dočasně hlásit chybu.</p>
             </div>}

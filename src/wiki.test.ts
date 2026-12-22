@@ -35,7 +35,9 @@ import {registry} from './registry'
 import {partBlocks,passiveMistakes} from './wikiParts'
 import {searchBlocks} from './wikiBlocks'
 import {blockTopic,topicNames} from './wikiLinks'
-import {inspect} from './python'
+import {checks,inspect} from './python'
+import {compile,restore} from './flow'
+import {forms} from './wikiForms'
 import {principles,glossary} from './wikiBasics'
 import {purpose} from './partPurpose'
 
@@ -65,6 +67,25 @@ it.each([
   ['když','if'],['zhasnout','off'],['stisk','button'],['nekonečná smyčka','forever']
 ])('hledání %s nabízí %s', (q,id)=>{
   expect(searchBlocks(entries,q).slice(0,3).map(e=>e.id)).toContain(id)
+})
+it.each(Object.entries(partBlocks))('ukázka dílu %s projde i jako bloky',(_,{example})=>{
+  const w=new B.Workspace() as B.WorkspaceSvg
+  try{
+    const result=compile(w,restore(w,{code:example}).main)
+    expect(result.code).toBe(example)
+    expect(result.issues).toEqual([])
+    expect(checks(example)).toEqual([])
+  }finally{w.dispose()}
+})
+it('skloňované pojmy vedou na existující heslo a žádný tvar nepatří dvěma pojmům',()=>{
+  const seen=new Map<string,string>()
+  for(const [id,list] of Object.entries(forms)){
+    expect(glossary.some(g=>g.id===id),id).toBe(true)
+    for(const form of list.split(', ')){
+      expect(seen.get(form),form).toBeUndefined()
+      seen.set(form,id)
+    }
+  }
 })
 it('nabídne základní ovládání LED jako první',()=>{
   expect(searchBlocks(entries,'led').slice(0,4).map(e=>e.id)).toEqual(['led','on','off','toggle'])

@@ -1,6 +1,6 @@
 import * as B from 'blockly/core'
-import {compile} from './flow'
-import {defs, inspect, matchLine} from './python'
+import {compile, readLine} from './flow'
+import {defs, inspect} from './python'
 import {state} from './values'
 
 type Saved = B.serialization.blocks.State
@@ -19,10 +19,33 @@ function locations(layout:any){
   return found
 }
 
+type Row = ReturnType<typeof readLine>
+// The spelling of a line lives in the block data next to arrows and areas.
+function remember(block:Saved, part:string, {comment,compact,original}:Row){
+  const data=JSON.parse(block.data||'{}')
+  const old=data.formatting?.[part]
+  if(!old&&!comment&&!compact&&!original)return
+  data.formatting={...data.formatting,[part]:{before:old?.before??[],comment,compact,original}}
+  block.data=JSON.stringify(data)
+}
 function statement(line:string):Saved|undefined{
-  const {id,fields}=matchLine(line.trim())
-  if(!line.trim()||defs[id].body)return
-  return state(id,fields)
+  if(!line.trim())return
+  const row=readLine(line)
+  if(defs[row.id].body)return
+  const block:Saved=state(row.id,row.fields)
+  remember(block,'statement',row)
+  return block
+}
+// Keep the other branches when only one header changes.
+function header(old:any, next:any, elif:number){
+  const terms:number[]=old.extraState?.terms??[0]
+  const inputs={...old.inputs}, fields={...old.fields}
+  for(let i=1;i<=(terms[elif]||0);i++){
+    delete inputs['term'+elif+'_'+i]
+    delete fields['op'+elif+'_'+i]
+  }
+  inputs[elif?'elif'+elif:'f0']=next.inputs.f0
+  return {inputs,fields,extraState:{...old.extraState,terms:terms.map((n,i)=>i===elif?0:n),otherwise:!!old.extraState?.otherwise}}
 }
 
 function patch(layout:any, before:string[], after:string[]){
@@ -51,15 +74,27 @@ function patch(layout:any, before:string[], after:string[]){
     if(before[i]===after[i])continue
     const old=at(i)?.block
     if(!old||!after[i].trim())return false
-    const {id,fields}=matchLine(after[i].trim())
+    const row=readLine(after[i])
+    const {id,fields}=row
     const body=defs[old.type.slice(3)]?.body
-    if(body&&old.type!=='pi_'+id||!body&&defs[id].body)return false
+    if(old.type==='pi_if'&&(id==='if'||id==='elif')){
+      const branches=before.slice(0,i+1).filter((line,n)=>layout.lines[n+1]===old.id&&/^\s*elif\b/.test(line)).length
+      if((id==='elif')!==/^\s*elif\b/.test(before[i]))return false
+      const elif=id==='elif'?branches:0
+      Object.assign(old,header(old,state('if',fields),elif))
+      remember(old,elif?'elif'+elif:'statement',row)
+      continue
+    }
     const replacement=state(id,fields)
+    if(body&&old.type!==replacement.type||!body&&defs[id].body)return false
     if(body){
       for(const [key,input] of Object.entries(old.inputs??{})){
         if(/body/i.test(key))replacement.inputs[key]=input
       }
+      const otherwise=(old.extraState as any)?.otherwise
+      if(otherwise)replacement.extraState={...replacement.extraState as any,otherwise}
     }
+    remember(old,'statement',row)
     // Preserve root coordinates, ID, area, next chain and all arrow targets.
     Object.assign(old,{fields:undefined,inputs:undefined,extraState:undefined},replacement)
   }
@@ -93,6 +128,19 @@ function patch(layout:any, before:string[], after:string[]){
   return true
 }
 
+// Python ignores spaces at the end of a line. They must not lock the blocks.
+const trimmed=(code:string)=>code.replace(/[ \t\r]+$/gm,'')
+// Without parked blocks and arrows the text describes the whole graph.
+function movable(layout:any){
+  if((layout.blocks?.blocks?.length??0)!==1)return false
+  return [...locations(layout).values()].every(({block})=>{
+    const {area,formatting,indentUnit,...arrows}=JSON.parse(block.data||'{}')
+    return !Object.values(arrows).some(Boolean)
+  })
+}
+/** Chyby uložené s bloky platí jen tehdy, když bloky odpovídají Pythonu. */
+export const blockIssues=(layout:any):string[]=>layout?.draftBase===undefined?layout?.issues??[]:[]
+
 export function reconcile(layout:any, previous:string, code:string){
   if(layout?.version!==2)return
   const base=layout.draftBase??previous
@@ -100,20 +148,23 @@ export function reconcile(layout:any, previous:string, code:string){
   if(code===base)return saved
   const pending={...saved,draftBase:base}
   if(inspect(code).errors.length)return pending
+  // A project without its own arrangement can always be read again from Python.
+  let fallback:any=pending
+  try{ if(movable(saved))fallback=undefined }catch{ /* Keep the draft of an unreadable layout. */ }
   const w=new B.Workspace() as B.WorkspaceSvg
   B.Events.disable()
   try{
     const copy=structuredClone(saved)
-    if(!patch(copy,base.split('\n'),code.split('\n')))return pending
+    if(!patch(copy,trimmed(base).split('\n'),trimmed(code).split('\n')))return fallback
     B.serialization.workspaces.load(copy,w)
     const roots=w.getBlocksByType('pi_main',false) as B.BlockSvg[]
-    if(roots.length!==1)return pending
+    if(roots.length!==1)return fallback
     const result=compile(w,roots[0])
-    if(result.code!==code||result.pre.length)return pending
+    if(trimmed(result.code)!==trimmed(code)||result.pre.length)return fallback
     return {...saved,...B.serialization.workspaces.save(w),lines:result.mapping,
       issues:result.issues,spatial:result.spatial}
   }catch{
-    return pending
+    return fallback
   }finally{
     w.dispose()
     B.Events.enable()

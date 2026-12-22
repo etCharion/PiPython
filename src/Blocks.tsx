@@ -8,7 +8,7 @@ import * as cs from 'blockly/msg/cs'
 import { useEffect, useRef, useState } from 'react'
 import { methods, sensors } from './sensors'
 import { defs, eventsGroup, imports, matchLine, render } from './python'
-import { starterImports, named, state, components, symbols, visibleNames, categories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
+import { searchImports, starterImports, named, state, components, symbols, visibleNames, categories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
 import { areaOf, compile, syncImports, join, links, captions, paint, refreshNames, restore, type Port } from './flow'
 import { setSection, removalOptions, restoreSlots, updateArguments } from './shapes'
 B.setLocale(cs as any)
@@ -191,7 +191,7 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
         // Name fields stay editable and keep the layout v2 serialization.
         for(const target of w.getAllBlocks(false)){
           const id=kind(target)
-          if(!named.includes(id)&&!['range','rangeStep','for','pairs','global','increase','decrease'].includes(id))continue
+          if(!named.includes(id)&&!['range','rangeStep','for','pairs','global','increase','decrease','multiply'].includes(id))continue
           for(const input of target.inputList)for(const field of input.fieldRow){
             if(!(field instanceof B.FieldTextInput)||!field.name||
               !(field.name==='f0'||/^var\d+$/.test(field.name)||field.name==='f1'&&['pairs','asyncClimate'].includes(id)))continue
@@ -358,13 +358,16 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
       }
     }
     w.registerButtonCallback('explain-imports',()=>openWiki('p:bloky'))
-    for(const [category,[module,member]] of Object.entries(starterImports)){
+    const asked={query:''}
+    for(const key of searchImports){
+      const [module,member]=key.split('.')
+      const category=Object.keys(starterImports).find(name=>starterImports[name].join('.')===key)||''
       w.registerButtonCallback('add-'+module+'.'+member,()=>{
         B.Events.setGroup(true)
         try {
           syncImports(w,main,'from '+module+' import '+member)
           generate()
-          tools.current?.open(category,'')
+          tools.current?.open(asked.query?'':category,asked.query)
         } finally { B.Events.setGroup(false) }
       })
     }
@@ -378,6 +381,7 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
         if (issue) report(issue.text)
       },
       open: (g, q) => {
+        asked.query=q
         if (!g && !q) {
           close()
           return

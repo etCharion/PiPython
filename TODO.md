@@ -1,6 +1,25 @@
 # Projektový seznam úkolů
 
-## Audit začátečnického prostředí • lokálně ověřeno, vydání na GitHub Pages
+## Opravy druhého a třetího auditu • hotovo a ověřeno lokálně, nenasazeno
+
+Zadání je v AUDIT-2.md a AUDIT-3.md. Třetí audit provedl nezávislý agent po opravách druhého.
+
+- **AUDIT-2, A1 až E5** Převod Pythonu beze změn zápisu, jedna rada u chyby, nabídky Výpis a text a Proměnné a seznamy, odpovědi u otázek, kratší diagram programu, sbalení stejných větví ve schématu.
+- **AUDIT-3, N1 a N19** Podmínky s `not` a `and` nebo `or` si zachovají význam. Nesouhlasné odsazení se hlásí jako chyba a bloky z něj řádky nepřeskládají.
+- **AUDIT-3, N2 až N7, N14 až N16** Terminál i Chyby ukazují stejný řádek a stejnou radu. Přibyly rady k častým překlepům.
+- **AUDIT-3, N8 až N10, N18** Program v simulaci bez importu skončí chybou jako na Picu. Simulace umí `high`, `low`, `init`, `duty_ns` a `PWM(15)`, u dalších příkazů desky řekne, že je nepodporuje. Příkaz `input` není podporovaný a program na to upozorní.
+- **AUDIT-3, N11 až N13, N17** Hledání bloku nabídne chybějící import, wiki neodkazuje víceznačná slova, opravené texty lekcí.
+- **Testy, 22. 12. 2026, Windows 11, Google Chrome** Prošlo 1024 testů Vitest, kontrola typů, sestavení, smoke.mjs, journey.mjs a lessons.mjs se všemi 38 návody. Lessons.mjs nově čeká na kategorii nové součástky nejvýš 2 sekundy, objevuje se asi 50 ms po překreslení a test předtím občas spadl.
+- **Omezení** Fyzické Pico, školní Chromebook a macOS neověřeny. Opravy třetího auditu už další nezávislý audit neprověřoval.
+- **Příští krok** Zkontrolovat změny, vydat verzi a zopakovat smoke.mjs a journey.mjs na veřejné adrese. Potom vyzkoušet hlášení chyb na skutečném Picu.
+
+## Výuka jen z bloků • rozpracováno
+
+Po vymazání obou částí všech 38 ukázek sestavit zapojení i program podle Výuky. Při stavbě vybírat příkazy a hodnoty z palety bez vkládání Pythonu. Opravit překážky a porovnat výsledky se vzory.
+
+## Audit začátečnického prostředí • nasazeno a ověřeno
+
+[Běh pro 88ac1d5](https://github.com/etCharion/PiPython/actions/runs/50892396698) úspěšně publikoval verzi na [GitHub Pages](https://etcharion.github.io/PiPython/). V Google Chromu na Windows prošly na veřejné adrese postupně smoke.mjs a journey.mjs včetně všech šesti výsledků kostky, čtyř variant restartu, wiki a offline režimu.
 
 - **K1–K7** Opraveno řetězené porovnání, přepočet ADC, negace, priorita operátorů, obnova větví, komentářů a prázdných řádků. Testy pokrývají i víceřádkový zápis a tabulátory v nerozpoznaném kontejneru. Importy se rozhodují podle syntaxe.
 - **E1–E7** Česká diagnostika rozlišuje výjimky a časté syntaktické chyby, ukazuje řádek a blok, z varování vede odkaz do wiki. Přenos chyb ověřen s náhradním sériovým portem.

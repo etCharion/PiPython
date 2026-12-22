@@ -1,4 +1,4 @@
-import { operand, comparison } from './precedence'
+import { operand, comparison, logic } from './precedence'
 import {driven} from './extensions'
 import { kit, kitModules } from './kit'
 import * as B from 'blockly/core'
@@ -16,7 +16,7 @@ export const components: Record<string, string> = {
 }
 export const categories = [
   ['Importy knihoven', '#52647a'], ['Připojení komponent', groups.Komponenty],
-  ['Kontejnery', groups.Proměnné], ['Funkce', groups.Funkce], ['Moje názvy', groups['Moje názvy']],
+  ['Výpis a text', groups['Výpis a text']], ['Proměnné a seznamy', groups.Proměnné], ['Funkce', groups.Funkce], ['Moje názvy', groups['Moje názvy']],
   ['Ovládání komponent', groups.Ovládání], [components.led, '#087759'], [components.pwm, '#8a4c99'], ['Displej', groups.Displej], ...[kit.bar, kit.shift, kit.seven, kit.lcd,...driven.map(([,d])=>d.title)].map(name=>[name,'#267894']), ['Wi-Fi', groups['Wi-Fi']],
   ['Čtení komponent', '#1165ab'], [components.button, '#1165ab'], [components.adc, '#087c81'],
   [kit.ranger,'#1165ab'], [kit.climate,'#1165ab'], [components.i2c, '#455d87'], ...Object.values(sensors).map(s => [s.model, s.color]), ['Čas', groups.Čas], ['Smyčky', groups.Smyčky],
@@ -28,7 +28,7 @@ function category(id: string) {
   if (id === 'wifi_station') return 'Připojení komponent'
   const g = defs[id].group
   return ({ Komponenty: 'Připojení komponent', Ovládání: 'Ovládání komponent', Python: 'Další Python',
-    Proměnné: 'Kontejnery', Seznamy: 'Kontejnery' })[g] || g
+    Proměnné: 'Proměnné a seznamy', Seznamy: 'Proměnné a seznamy' })[g] || g
 }
 
 export const named = [
@@ -424,7 +424,7 @@ class Suggest extends B.FieldTextInput {
   }
 }
 export function slot(id: string, i: number) {
-  if(id==='catchAs'||id==='unpack'&&i<2||id==='decrease'&&!i)return ''
+  if(id==='catchAs'||id==='catchType'||id==='unpack'&&i<2||['decrease','multiply'].includes(id)&&!i)return ''
   if (i === 0 && (named.includes(id)||id==='legacyWifi')) return ''
   if (
     ['import', 'module', 'def', 'comment', 'raw', 'global', 'increase', 'list', 'dict'].includes(id) &&
@@ -461,7 +461,7 @@ export function slot(id: string, i: number) {
       'range',
       'rangeStep',
       'percent',
-      'decrease', 'us',
+      'decrease', 'multiply', 'us',
     ].includes(id)
   )
     return 'Number'
@@ -478,13 +478,13 @@ const expressions:Record<string,[string,string[],string,string,string]>={
   max2:['Matematika',['větší z','a'],'max(@, @)','','Vybere větší ze dvou hodnot.'],
   clamp:['Matematika',['omez','mezi','a'],'min(max(@, @), @)','Number','Dolní mez vlož před horní. Hodnoty uvnitř rozsahu zůstanou stejné.'],
   digits:['Matematika',['zaokrouhli','desetinných míst'],'round(@, @)','Number','Pro zaokrouhlení na desetiny nastav počet míst na 1.'],
-  index:['Kontejnery',['v seznamu','pozice hodnoty'],'@.index(@)','Number','Vrátí index prvního výskytu hodnoty. Nejprve ověř, že v seznamu je.'],
-  pop:['Kontejnery',['ze seznamu','vyjmi na indexu'],'@.pop(@)','','Odebere položku a vrátí její hodnotu. Pro poslední položku zadej −1.'],
-  last:['Kontejnery',['vyjmi poslední ze seznamu'],'@.pop()','','Vrátí poslední hodnotu a zkrátí seznam. Předem ověř, že není prázdný.'],
-  upper:['Další Python',['velká písmena'],'@.upper()','String','Vrátí kopii textu s velkými písmeny. Převod diakritiky závisí na verzi MicroPythonu.'],
-  split:['Další Python',['rozděl text','podle'],'@.split(@)','List','Rozdělí text na seznam podle oddělovače, třeba čárky.'],
-  words:['Další Python',['rozděl na slova'],'@.split()','List','Rozdělí text podle mezer a dalších bílých znaků.'],
-  formatted:['Další Python',['text s hodnotami'],'f@','String','Vlož text v uvozovkách, jména proměnných dej do složených závorek.'],
+  index:['Proměnné a seznamy',['v seznamu','pozice hodnoty'],'@.index(@)','Number','Vrátí index prvního výskytu hodnoty. Nejprve ověř, že v seznamu je.'],
+  pop:['Proměnné a seznamy',['ze seznamu','vyjmi na indexu'],'@.pop(@)','','Odebere položku a vrátí její hodnotu. Pro poslední položku zadej −1.'],
+  last:['Proměnné a seznamy',['vyjmi poslední ze seznamu'],'@.pop()','','Vrátí poslední hodnotu a zkrátí seznam. Předem ověř, že není prázdný.'],
+  upper:['Výpis a text',['velká písmena'],'@.upper()','String','Vrátí kopii textu s velkými písmeny. Převod diakritiky závisí na verzi MicroPythonu.'],
+  split:['Výpis a text',['rozděl text','podle'],'@.split(@)','List','Rozdělí text na seznam podle oddělovače, třeba čárky.'],
+  words:['Výpis a text',['rozděl na slova'],'@.split()','List','Rozdělí text podle mezer a dalších bílých znaků.'],
+  formatted:['Výpis a text',['text s hodnotami'],'f@','String','Vlož text v uvozovkách, jména proměnných dej do složených závorek.'],
   None:['Podmínky',[],'None','','Chybějící hodnota. Nula je také hodnota, proto je rozdíl mezi 0 a None.'],
   ticks_us:['Čas',[],'ticks_us()','Number','Časová značka v mikrosekundách. Porovnej dvě značky pomocí ticks_diff.'],
 }
@@ -494,20 +494,20 @@ function expressionBlock(name:string,inputs:string[],depth=0){
 }
 const singleArg = {
   sqrt:{label:'odmocnina',check:'Number',group:'Matematika',help:'Druhá odmocnina nezáporného čísla. Pro délku úhlopříčky odmocni součet čtverců stran.'},
-  sorted:{label:'seřazená kopie',check:'List',group:'Kontejnery',help:'Vrátí nový seřazený seznam. Původní seznam zůstane beze změny.'},
+  sorted:{label:'seřazená kopie',check:'List',group:'Proměnné a seznamy',help:'Vrátí nový seřazený seznam. Původní seznam zůstane beze změny.'},
   abs: {label:'abs · absolutní hodnota', check:'Number', group:'Matematika', help:'Vrátí vzdálenost čísla od nuly. Hodí se pro odchylku nebo měření náklonu.'},
   round: {label:'round · zaokrouhli', check:'Number', group:'Matematika', help:'Zaokrouhlí číslo na nejbližší celé číslo.'},
   sum: {label:'sum · součet položek', check:'Number', group:'Matematika', help:'Sečte čísla v seznamu. Pro prázdný seznam vrátí nulu.'},
   min: {label:'min · nejmenší položka', check:'', group:'Matematika', help:'Najde minimum v neprázdném seznamu srovnatelných hodnot.'},
   max: {label:'max · největší položka', check:'', group:'Matematika', help:'Najde maximum v neprázdném seznamu srovnatelných hodnot.'},
-  len: {label:'len · počet položek', check:'Number', group:'Kontejnery', help:'Vrátí délku seznamu, počet klíčů slovníku nebo délku textu.'},
+  len: {label:'len · počet položek', check:'Number', group:'Proměnné a seznamy', help:'Vrátí délku seznamu, počet klíčů slovníku nebo délku textu.'},
   int: { label: 'int · na celé číslo', check: 'Number', help: 'Převede text s celým číslem nebo číslo na celé číslo. Desetinnou část odřízne.' },
   float: { label: 'float · na desetinné číslo', check: 'Number', help: 'Převede hodnotu na desetinné číslo. V textu použij desetinnou tečku.' },
   str: { label: 'str · na text', check: 'String', help: 'Převede hodnotu na text, který lze spojit s dalším textem.' },
 }
 function oneArgBlock(name: string, arg: string, depth = 0) {
   const { label, check } = singleArg[name]
-  return value({ op: 'builtin', name, args: [label], check, color: groups[singleArg[name].group] || groups.Python }, [arg], depth)
+  return value({ op: 'builtin', name, args: [label], check, color: groups[singleArg[name].group || 'Výpis a text'] || groups.Proměnné }, [arg], depth)
 }
 const allTypes = ['Number', 'Boolean', 'String', 'List', 'Object']
 type Shape = { gaps?:string[], keywords?:string[], op: string; name: string; args: string[]; color?: string; output?: boolean; check?: string }
@@ -671,7 +671,7 @@ export function initBlocks() {
             const label = id === 'pairs' ? ['pro', ',', 'v'][i] : txt.trim()
             if (label) input.appendField(label)
             let field: B.Field = new Suggest(def)
-            if ((!i && (named.includes(id)||['range','rangeStep','for','pairs','increase','decrease'].includes(id))) || (['asyncClimate','unpack','pairs'].includes(id) && i === 1))
+            if ((!i && (named.includes(id)||['range','rangeStep','for','pairs','increase','decrease','multiply'].includes(id))) || (['asyncClimate','unpack','pairs'].includes(id) && i === 1))
               field.setValidator((s) => {
                 const x = identifier(String(s))
                 if(this.rendered)this.setWarningText(
@@ -748,7 +748,8 @@ export function initBlocks() {
     }
   }
 }
-const shadow = (v: string, check = 'Any') => ({ type: 'pi_slot' + check, fields: { v } })
+// Empty sockets are written as ___ in Python. Reading them back must leave them empty.
+const shadow = (v: string, check = 'Any') => ({ type: 'pi_slot' + check, fields: { v: v === '___' ? '' : v } })
 function argument(v: string, check = 'Any', depth = 0): any {
   const nested = depth < 15 && v ? expression(v, depth) : null
   return nested && (!nested.extraState.check || check === 'Any' || nested.extraState.check === check || (check === 'Boolean' && nested.extraState.check === 'Number'))
@@ -763,6 +764,7 @@ export function value(s: Shape, args: string[] = [], depth = 0): any {
   }
 }
 export function expression(src: string, depth = 0): any {
+  if(src==='___')return null
   const n = parser.parse(src).topNode.firstChild?.firstChild
   if (!n || n.from !== 0 || n.to !== src.length) return null
   const text = (x) => src.slice(x.from, x.to)
@@ -865,6 +867,14 @@ export function expression(src: string, depth = 0): any {
     const inner = expression(src.slice(1,-1), depth+1)
     if (inner) inner.extraState.parens = (inner.extraState.parens || 0) + 1
     return inner
+  }
+  const split = n.name === 'BinaryExpression' || n.name === 'UnaryExpression' ? logic(src) : undefined
+  if (split) {
+    const left = src.slice(0,split.from), right = src.slice(split.to)
+    return value({
+      op:'binary', name:split.name, args:['',''], check:'Boolean', color:groups['Podmínky'],
+      gaps:[left.slice(left.trimEnd().length),right.slice(0,right.length-right.trimStart().length)],
+    }, [left.trimEnd(),right.trimStart()], depth)
   }
   if (n.name === 'UnaryExpression' && n.firstChild && n.lastChild) {
     const operator = text(n.firstChild)
@@ -1075,6 +1085,7 @@ function renderBlock(b: B.Block, missing?: Set<string>): string {
       return name+s.args.map((_,i)=>s.gaps![i]+read('a'+i)).join('')+s.gaps.at(-1)
     return name + '(' + s.args.map((_, i) => (s.keywords?.[i]?s.keywords[i]+'=':'')+read('a' + i)).join(', ') + ')'
   }
+  if (id === 'map') return render(defs.map, [field('f0'), operand(read('f1'),'*'), operand(read('f2'),'*',true)])
   const d = defs[id === 'ms' || id === 'sec' ? b.getFieldValue('unit') : id]
   const result = render(
     d,
@@ -1082,8 +1093,8 @@ function renderBlock(b: B.Block, missing?: Set<string>): string {
       const k = 'f' + i
       if (b.getInput(k)) return read(k)
       const v = b.getFieldValue(k)
-      if ((!i && (named.includes(id) || ['increase', 'decrease', 'global', 'raw'].includes(id))) ||
-          (['asyncClimate','unpack'].includes(id) && i === 1) || id==='catchAs' || refs(id).some(([pos]) => pos === i)) return field(k)
+      if ((!i && (named.includes(id) || ['increase', 'decrease', 'multiply', 'global', 'raw'].includes(id))) ||
+          (['asyncClimate','unpack'].includes(id) && i === 1) || id==='catchAs' || id==='catchType' || refs(id).some(([pos]) => pos === i)) return field(k)
       return v || ''
     }),
   )
@@ -1107,9 +1118,9 @@ const searchKeywords: Record<string, string> = {
   bme280: 'barometr počasí teploměr čidlo senzor',
   lis3dh: 'akcelerometr náklon vodováha čidlo senzor',
   vl53l0x: 'dálkoměr překážka čidlo senzor',
-  on: 'rozsviť zapnout LED dioda světlo',
+  on: 'rozsviť zapni zapnout blikni LED dioda světlo',
   off: 'zhasni vypnout LED dioda světlo',
-  toggle: 'změň blikání LED dioda světlo',
+  toggle: 'změň blikni blikání LED dioda světlo',
   write: 'zapiš výstup LED světlo digitální boolean',
   read: 'tlačítko spínač stav vstup digitální',
   analog: 'ADC potenciometr světlo osvětlení jas fotorezistor mikrofon zvuk hlasitost',
@@ -1120,7 +1131,7 @@ const searchKeywords: Record<string, string> = {
   air_temperature: 'teplota teploměr °C',
   pressure: 'tlak barometr počasí',
   distance: 'dálkoměr překážka vzdálenost',
-  freq: 'PWM zvuk tón hudba bzučák reproduktor piezo',
+  freq: 'PWM pípni zvuk tón hudba bzučák reproduktor piezo',
   duty: 'PWM jas světlo LED zvuk hlasitost bzučák reproduktor piezo',
   percent: 'PWM jas světlo LED zvuk hlasitost bzučák procenta',
   asyncLight: 'světlo osvětlení jas lux',
@@ -1157,13 +1168,17 @@ const searchKeywords: Record<string, string> = {
   tuple: 'n-tice dvojice tuple',
   list: 'pole položka kolekce list',
   dict: 'mapa klíč hodnota dvojice kolekce dict',
-  def: 'definice vytvoř funkci parametry',
+  servoAngle: 'servo motor závora natoč',
+  def: 'volej zavolej vlastní příkaz definice vytvoř funkci parametry',
   ret: 'návrat výsledek funkce return',
   print: 'výpis terminál text zpráva hodnoty oddělovač sep',
   comment: 'poznámka komentář popis',
   raw: 'vlastní kód text volný řádek',
 }
 export const starterImports:Record<string,string[]>={'Připojení komponent':['machine','Pin'], 'Čas':['time','sleep_ms']}
+// Imports that a search can offer with one click.
+export const searchImports=['machine.Pin','machine.ADC','machine.PWM','machine.I2C','time.sleep_ms','time.sleep','time.ticks_ms',
+  'time.ticks_diff','time.ticks_us','random.randint','random.choice','random.uniform','math.sqrt']
 export function palette(group: string, query: string, idx: Index,
   hidden = new Set<string>(), available?: string) {
   if(available!==undefined)available=forPalette(available)
@@ -1182,19 +1197,22 @@ export function palette(group: string, query: string, idx: Index,
   }
   function push(x: any) {
     if (available !== undefined) {
-      const shape = x.extraState
-      const def = defs[x.type.slice(3)]
-      const sample = x.type==='pi_device' ? x.fields.f1+'()' : def ? render(def) :
-        (['builtin', 'choice'].includes(shape?.op) ? (shape.op === 'choice' ? 'choice' : shape.name) + '()' : '')
+      const sample = sampleOf(x)
       if (sample && imports(available + '\n' + sample).length) return
     }
     items.push({ kind: 'block', ...x, gap: 16 })
+  }
+  function sampleOf(x:any):string {
+    const shape = x.extraState
+    const def = defs[x.type.slice(3)]
+    return x.type==='pi_device' ? x.fields.f1+'()' : def ? render(def) :
+      (['builtin', 'choice'].includes(shape?.op) ? (shape.op === 'choice' ? 'choice' : shape.name) + '()' : '')
   }
   for (const x of orderedNames(idx)) {
     if (hidden.has(x.id)) continue
     if (x.id === 'def') {
       for (const output of [true, false])
-        if (include('Moje názvy', x.name + ' funkce volání vlastní'))
+        if (include('Moje názvy', x.name + ' funkce volání volej zavolej spusť vlastní'))
           push(
             value(
               { op: 'call', name: x.name, args: x.args, color: x.color, output },
@@ -1207,10 +1225,10 @@ export function palette(group: string, query: string, idx: Index,
   for (const literal of ['True', 'False'])
     if (include('Podmínky', literal + (literal === 'True' ? ' pravda 1' : ' nepravda 0'))) push(expression(literal))
   for (const [src, g, words] of [
-    ['x and y','Podmínky','a zároveň nebo and or'],
-    ['x == 0', 'Podmínky', 'porovnání rovná nerovná větší menší je v není v in not in == != < > spojka a nebo and or'],
-    ['x + 1', 'Matematika', 'počítej počet aritmetika součet rozdíl násob dělení mocnina zbytek + - * / // % **'],
-    ['seznam[i]', 'Kontejnery', 'položka prvek klíč index čtení slovník'],
+    ['x and y','Podmínky','a zároveň nebo and or spoj podmínky'],
+    ['x == 0', 'Podmínky', 'porovnej porovnání rovná se nerovná větší menší je v není v in not in == != < > spojka a nebo and or'],
+    ['x + 1', 'Matematika', 'plus mínus krát děleno sečti odečti vynásob vyděl počítej počet aritmetika součet rozdíl násob dělení mocnina zbytek + - * / // % **'],
+    ['seznam[i]', 'Proměnné a seznamy', 'položka prvek klíč index čtení slovník'],
   ]) {
     if (include(g, words)) push(value(expression(src).extraState, ['', '']))
   }
@@ -1264,7 +1282,7 @@ export function palette(group: string, query: string, idx: Index,
     if (id === 'on_press' || id === 'on_release') a[2] = idx.get(a[0])?.pressed ?? '0'
     if (id === 'every' || id === 'awaitMs') a[0] = d.defaults[0]
     if (named.includes(id)) a[0] = ''
-    if (['range', 'for', 'increase', 'decrease', 'global', 'raw', 'comment'].includes(id)) a[0] = ''
+    if (['range', 'for', 'increase', 'decrease', 'multiply', 'global', 'raw', 'comment'].includes(id)) a[0] = ''
     if (id === 'asyncClimate'||id==='unpack') a[1] = ''
     if (id.startsWith('direct_')) a.splice(1, 2, '4', '5')
     if (id === 'device' && available !== undefined) {
@@ -1282,20 +1300,20 @@ export function palette(group: string, query: string, idx: Index,
       push({ ...value({ op: 'collection', name: id, args }, args), type: 'pi_' + id, fields: { f0: '' } })
     } else push(state(id, a))
   }
-  if(include('Kontejnery','prázdný seznam []'))push(state('list',['','']))
-  if (include('Další Python', 'vypiš více ' + searchKeywords.print + ' print')) {
+  if(include('Proměnné a seznamy','prázdný seznam []'))push(state('list',['','']))
+  if (include('Výpis a text', 'vypiš více ' + searchKeywords.print + ' print')) {
     push(printBlock(['']))
   }
   for(const [name,[groupName,args,pattern,,help]] of Object.entries(expressions))
     if(include(groupName,[name,...args,pattern,help].join(' ')))push(expressionBlock(name,args.map(()=>'')))
   for (const [name, info] of Object.entries(singleArg)) {
-    const group = 'group' in info ? info.group : 'Další Python'
-    const keywords = group === 'Další Python' ? ' převod převést typ ' : ' '
+    const group = 'group' in info ? info.group : 'Výpis a text'
+    const keywords = group === 'Výpis a text' ? ' převod převést typ ' : name === 'len' ? ' délka velikost ' : ' '
     if (include(group, info.label + keywords + info.help))
       push(oneArgBlock(name, ''))
   }
   for (const [name, groupName, args, check] of [
-    ['get', 'Kontejnery', ['slovník', 'klíč', 'jinak'], ''],
+    ['get', 'Proměnné a seznamy', ['slovník', 'klíč', 'jinak'], ''],
     ['minus','Matematika',['opačné číslo'],'Number'],
     ['not', 'Podmínky', ['neplatí'], 'Boolean'],
     ['randint', 'Matematika', ['náhodně celé od', 'do'], 'Number'],
@@ -1311,7 +1329,7 @@ export function palette(group: string, query: string, idx: Index,
       push(value({ op: 'builtin', name, args, check, color: groups[groupName] || colors.dict }, args.map(() => '')))
   }
   for (const id of ['list', 'dict','tuple']) {
-    if (include('Kontejnery', id === 'list' ? 'hodnota seznam' : id==='tuple'?'hodnota n-tice dvojice':'hodnota slovník')) {
+    if (include('Proměnné a seznamy', id === 'list' ? 'hodnota seznam' : id==='tuple'?'hodnota n-tice dvojice':'hodnota slovník')) {
       const args = id === 'list' ? [''] : ['', '']
       push(value({ op: 'collection', name: id, args, color: colors[id] }, args))
     }
@@ -1328,7 +1346,7 @@ export function palette(group: string, query: string, idx: Index,
     }
     items.sort((a,b) => rank(a)-rank(b))
   } else {
-    const order = ['pi_ledOnboard','pi_led', 'pi_button', 'pi_adc', 'pi_pwm', 'pi_tm', 'pi_wifi_station', ...Object.keys(sensors).map(s => 'pi_direct_' + s), 'pi_i2c', 'pi_device', 'pi_set', 'pi_increase', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if', 'pi_ms', 'pi_range']
+    const order = ['pi_ledOnboard','pi_led', 'pi_button', 'pi_adc', 'pi_pwm', 'pi_tm', 'pi_wifi_station', ...Object.keys(sensors).map(s => 'pi_direct_' + s), 'pi_i2c', 'pi_device', 'pi_print', 'pi_printEnd', 'pi_printEmpty', 'pi_endOnly', 'pi_set', 'pi_increase', 'pi_decrease', 'pi_multiply', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if', 'pi_ms', 'pi_range']
     const rank = item => order.includes(item.type) ? order.indexOf(item.type) : order.length
     items.sort((a, b) => rank(a) - rank(b))
   }
@@ -1337,6 +1355,19 @@ export function palette(group: string, query: string, idx: Index,
     if(first && imports(available+'\n'+first[1]+'()').length){
       items.push({kind:'label',text:'Bloky potřebují knihovnu.'},
         {kind:'button',text:'+ Přidat import '+first.join('.'),callbackKey:'add-'+first.join('.')},
+        {kind:'button',text:'Proč nic nevidím?',callbackKey:'explain-imports'})
+    }
+  }
+  if (!items.length && terms.length && available!==undefined && !hidden.size){
+    // The searched block exists, only say what it is waiting for.
+    const waiting=palette('',query,idx).filter(item=>item.type)
+    const lines=[...new Set(waiting.flatMap(item=>imports(available+'\n'+sampleOf(item)).slice(0,1)))]
+    const keys=[...new Set(lines.map(line=>line.replace(/^from (\w+) import (\w+).*/,'$1.$2')))].filter(key=>searchImports.includes(key))
+    const part=waiting.length>0&&waiting.every(item=>refs(item.type.slice(3)).some(([,type])=>!matchingNames(idx,type).length)||item.extraState?.op==='method')
+    if(part||keys.length){
+      const pin=part&&!keys.length&&imports(available+'\nPin()').length?['machine.Pin']:keys
+      items.push({kind:'label',text:part?'Nejdřív pojmenuj součástku v nabídce Připojení komponent.':'Blok potřebuje knihovnu.'},
+        ...pin.slice(0,3).map(key=>({kind:'button',text:'+ Přidat import '+key,callbackKey:'add-'+key})),
         {kind:'button',text:'Proč nic nevidím?',callbackKey:'explain-imports'})
     }
   }

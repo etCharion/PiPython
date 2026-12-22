@@ -25,13 +25,13 @@ Z úvodu Výuky otevřeš vysvětlení nových pojmů. Tlačítko **‹ Zpět** 
 
 Otevři ukázku a vpravo vedle **Nápovědy** vyber **Výuka**. **Začít** tě provede po jednotlivých součástkách, vodičích a úsecích programu. **Sestavit na poli** připne aktuální krok nad zapojení. Ve skupině stejných dílů nebo několika vodičů se zvýraznění posune po každé shodě samo. Šipkou přejdeš k další skupině. Klikni na první uvedený otvor, aby se u dílů s různou roztečí použila rozteč vzoru. Odpor nastav v seznamu součástek. Na skutečné desce ověř také díly, které už model zahrnuje, například dělič nebo převodník úrovní.
 
-V části **Kód** uvidíš bloky i odpovídající Python. U prázdného programu můžeš doplnit importy jedním tlačítkem. Každý krok porovnává tvůj zápis se vzorem. Kontrola toleruje přejmenování proměnných, ale neumí posoudit všechna správná řešení. Výsledek proto vyzkoušej v simulaci. Tlačítko **Diagram** ukazuje smyčky a větve vzorového programu. Kliknutím na příkaz otevřeš vysvětlení. Návod vychází z původní ukázky i po tvých úpravách.
+V části **Kód** uvidíš bloky i odpovídající Python. Rozbal **Kde najdu bloky a kam je připojím?**. U každého příkazu najdeš skupinu v paletě a místo připojení. Odsazené položky ukazují, co vložit do políček. U prázdného programu můžeš doplnit importy jedním tlačítkem. Každý krok porovnává tvůj zápis se vzorem. Kontrola toleruje přejmenování proměnných, ale neumí posoudit všechna správná řešení. Výsledek proto vyzkoušej v simulaci. Tlačítko **Diagram** ukazuje smyčky a větve vzorového programu. Kliknutím na příkaz otevřeš vysvětlení. Návod vychází z původní ukázky i po tvých úpravách.
 
 Přes **Restart výukového projektu** můžeš vymazat kód, zapojení nebo obojí, případně obnovit hotový vzor. Volbu potvrď. Vlastní řešení si předem ulož. Soubor .pipython si pamatuje, ke které ukázce patří. Samotný soubor .py ukládá jen program.
 
 Po vymazání obou částí zvol **Sestavit na poli**. Malinový kroužek označí otvor pro díl nebo oba konce vodiče. Nad polem najdeš jméno dílu z katalogu, upozornění na jinou hodnotu rezistoru a potvrzení shody s konkrétním krokem. Jiné funkční rozmístění se může od vzoru lišit.
 
-**Nápověda** otevírá projektovou wiki i v prázdném projektu. V **Bloky a příkazy** zvol **Kontejnery** a vyhledej n-tici. Uvidíš zvlášť příkaz s přiřazením a hodnotu do políčka. Přes **Vyzkoušet blok** můžeš měnit hodnoty, rozbalovat nabídky a sledovat odpovídající Python. U n-tice zkus přidat prvek pomocí + a pravým tlačítkem ho odebrat. Změny v ukázce zůstanou oddělené od práce v editoru, dokud nepoužiješ **Vložit do programu**. V **Principech** najdeš porovnání n-tice, seznamu a slovníku. V **Součástkách** otevři třeba potenciometr a prohlédni si zapojení a importy.
+**Nápověda** otevírá projektovou wiki i v prázdném projektu. V **Bloky a příkazy** zvol **Proměnné a seznamy** a vyhledej n-tici. Uvidíš zvlášť příkaz s přiřazením a hodnotu do políčka. Přes **Vyzkoušet blok** můžeš měnit hodnoty, rozbalovat nabídky a sledovat odpovídající Python. U n-tice zkus přidat prvek pomocí + a pravým tlačítkem ho odebrat. Změny v ukázce zůstanou oddělené od práce v editoru, dokud nepoužiješ **Vložit do programu**. V **Principech** najdeš porovnání n-tice, seznamu a slovníku. V **Součástkách** otevři třeba potenciometr a prohlédni si zapojení a importy.
 
 Další čtení nabízí [MicroPython pro RP2](https://docs.micropython.org/en/latest/rp2/quickref.html), [vývody Pico W](https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf) a [doporučení k LED páskům](https://learn.adafruit.com/adafruit-neopixel-uberguide/best-practices).
 
@@ -44,6 +44,8 @@ Tlačítko **Schéma** vpravo v řádku s nadpisem **Součástky** zobrazí elek
 V katalogu vyber **Breadboard**. Další pole přibude pod předchozí. Jeho řady i napájecí lišty jsou samostatné. Spoj je vodiči. Vodič začínající na GND je černý, na 3V3 červený. Při opačném směru platí zvolená barva. Klikni na hotový vodič a vyber novou barvu v liště. V úzkém panelu otevře paletu tlačítko s aktuální barvou.
 
 Během simulace táhni po potenciometru doprava či nahoru pro zvýšení hodnoty. Tlačítko podrž, pohybový senzor přepni kliknutím. Kliknutím na složitější čidlo otevři jeho posuvníky.
+
+Simulace vyžaduje stejné importy jako Pico. Příkaz `input` nemá kam přijmout odpověď, hodnotu proto zapiš do proměnné nebo použij tlačítko. Schéma velkého zapojení sbalí stejné větve do jedné, tlačítko **Rozbalit stejné větve** ukáže všechny.
 
 V seznamu **Součástky** vyber pro každý vstup stálou hodnotu, postupné změny nebo zcela náhodné změny. **Nastavit všem** sjednotí režimy. **Spustit změny** je spustí společně. Při pozastavení změn program dál čte poslední hodnoty. Do projektu se uloží režimy a ruční nastavení, náhodné vzorky se neukládají.
 
@@ -99,7 +101,7 @@ Když je příkaz rozepsaný nebo změna vyžaduje jiné uspořádání, bloky z
 
 ## Jak skládat bloky
 
-V ukázce **Jingle Bells** začni prázdným seznamem melodie. V **Kontejnerech** vyber **… = prázdný seznam** a potom připoj blok **do seznamu … přidej**. Vlož do něj dvojici hodnot. První určuje frekvenci tónu v Hz, druhá jeho délku v ms. Smyčka potom dvojice postupně přehrává.
+V ukázce **Jingle Bells** začni prázdným seznamem melodie. V nabídce **Proměnné a seznamy** vyber **… = prázdný seznam** a potom připoj blok **do seznamu … přidej**. Vlož do něj dvojici hodnot. První určuje frekvenci tónu v Hz, druhá jeho délku v ms. Smyčka potom dvojice postupně přehrává.
 
 Seznamy, slovníky a n-tice mají samostatné vstupy pro jednotlivé prvky. Převod zachová mezery a koncové čárky podporovaných kolekcí. Jednoduchá přiřazení jako `barvy = [1,2, 3]` nebo `vysledek = prevod(20, minimum=5)` mohou mít hodnoty rozložené na více řádcích. Při výběru bloku uvnitř funkce se v nabídce jmen zohlední parametry, místní názvy a deklarace global. U složitějšího ručního kódu si před převodem ulož originál.
 
@@ -112,7 +114,7 @@ Seznamy, slovníky a n-tice mají samostatné vstupy pro jednotlivé prvky. Pře
 - U **pro prvek v** přidává **+** další jména. Dvě jména použij, když každá položka obsahuje dvojici, například tón a délku. U číselného rozsahu přidá **+** začátek a potom krok.
 - V **Podmínkách** najdeš `True`, `False` i porovnání. Vstup můžeš číst přímo z **Čtení komponent**. Nula v podmínce znamená nepravdu, jednička pravdu. U tlačítka s PULL_UP znamená stisk nulu.
 - V bloku **pokud** přidá horní bílé **+** další podmínku. Ve výběru změň „a zároveň“ na „nebo“. Spodní **+ větev** nabízí „jinak pokud“ a „jinak“. Stejné horní **+** najdeš u „dokud platí“.
-- **Kontejnery** obsahují proměnné, funkce, seznamy a slovníky. Vlož hodnoty do bílých políček, další položku nebo dvojici přidá **+**. V **Matematice** můžeš také náhodně vybrat položku z neprázdného seznamu nebo vlastních možností.
+- **Proměnné a seznamy** obsahují proměnné, funkce, seznamy a slovníky. Vlož hodnoty do bílých políček, další položku nebo dvojici přidá **+**. V **Matematice** můžeš také náhodně vybrat položku z neprázdného seznamu nebo vlastních možností.
 - Šedá barva v nabídce upozorňuje na chybějící import. Po zapojení příkazu nebo definice součástky se potřebný import doplní v blocích i Pythonu. Po smazání příkazu zůstane. Výběr ADC nebo PWM doplní také Pin. Položky ze stejné knihovny leží v bloku vedle sebe. Přidej je tlačítkem + a jednotlivě odeber pravým tlačítkem. Čtení ADC se při zapnutém oku objeví až po pojmenování analogového vstupu.
 - V zapojení mění **−** a **+** velikost celého nákresu. Kliknutí na procenta obnoví 100 %. Funguje i Ctrl s kolečkem.
 - Ve **Wi-Fi** vytvoř stanici, zapni ji a připoj k síti. Před čtením adresy ověř `isconnected()`. Simulace používá virtuální stanici bez skutečné sítě. **Heslo zadané přímo do programu je čitelné i v exportu. Projekt s heslem nesdílej.**
@@ -121,7 +123,7 @@ Seznamy, slovníky a n-tice mají samostatné vstupy pro jednotlivé prvky. Pře
 
 - Pravým tlačítkem na bloku vyber číslo položky, dvojice, přidané podmínky nebo větve, kterou chceš odebrat. Vnořené bloky se odloží vedle programu. Zpět vrátí i ručně napsané hodnoty.
 - Změníš-li parametry funkce, klikni pravým tlačítkem na její volání a zvol **Aktualizovat parametry**. Shodné názvy mají přednost před pořadím. Doplň nová bílá políčka.
-- **Kontejnery** nabízejí čtení slovníku s náhradní hodnotou pro chybějící klíč. V **Další Python** najdeš také výpis s tlačítkem + a vlastním oddělovačem. Oddělovač se zobrazí od dvou hodnot. V nabídce bílého políčka zvol `" "` a mezi uvozovky napiš text. V **Další Python** najdeš i převod na celé číslo `int`, desetinné číslo `float` a text `str`.
+- **Proměnné a seznamy** nabízejí čtení slovníku s náhradní hodnotou pro chybějící klíč. Ve **Výpis a text** najdeš také výpis s tlačítkem + a vlastním oddělovačem. Oddělovač se zobrazí od dvou hodnot. V nabídce bílého políčka zvol `" "` a mezi uvozovky napiš text. V **Další Python** najdeš i převod na celé číslo `int`, desetinné číslo `float` a text `str`.
 - U čekání přepneš ms a s. Číslo v poli zůstává stejné. V ukázce **Čas bez čekání** bliká LED pomocí časových značek. Pro sestupnou řadu použij záporný krok. Konec rozsahu se nezapočítává.
 - Ukázka **Wi-Fi s limitem** čeká na spojení nejvýš 10 sekund. V simulaci používá cvičnou síť. Na Pico vyžaduje samostatný soubor `wifi_config.py` s proměnnými `SSID` a `PASSWORD`. Tento soubor si připrav pouze na desce. IDE ho nepřenáší ani nepřidává do exportu. U vkládání vlastních bloků vyber ve Wi-Fi import obou názvů a připojení s těmito proměnnými.
 
@@ -219,7 +221,7 @@ Node 24, `npm ci`, `npm run dev`. Testy spustí `npm test`, produkční sestaven
 
 Před změnami přečti [průvodce pro agenty](AGENTS.md) a [živý seznam úkolů](TODO.md). Interakce myší ověří `node journey.mjs`.
 
-Po sestavení spusť také `node lessons.mjs`. Chrome vymaže obě části každé ukázky, z pokynů ve Výuce sestaví zapojení a po úsecích vloží Python. Porovná oba exporty před převodem do bloků i po něm s původním vzorem. Dostupnost bloků v jednotlivých krocích ověřuje `src/lessonPalette.test.ts`.
+Po sestavení spusť také `node lessons.mjs`. Chrome vymaže obě části každé ukázky, z pokynů ve Výuce sestaví zapojení a podle seznamu a obrázků vybere nové bloky z palety. Pro jejich připojení a nastavení polí používá rozhraní Blockly. Zapojení a vygenerovaný program porovná s původním vzorem. Nabídky ověřují také `src/lessonPalette.test.ts` a `src/lessonMenus.test.ts`.
 
 Katalog bloků je v src/python.ts, model obvodů a projekty v src/model.ts. Přidání nového hardwaru vyžaduje doplnění jeho vývodů, chování v simulátoru, generování kódu a případných knihoven. Správa tříd a samostatné sdílení bloků nejsou součástí aktuální verze.
 
