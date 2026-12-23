@@ -65,8 +65,8 @@ define('picarx', parts, '@ = auto PiCar-X', '@ = Picarx()', ['='], ['auto'],
   'Připraví motory, řízení, kameru na otočném držáku, ultrazvuk a čidla čáry. Vytvoř jen jedno auto.', { makes: 'car', words: 'robot vozidlo picarx' })
 define('music', parts, '@ = přehrávač zvuku', '@ = Music()', ['='], ['hudba'],
   'Přehrává zvukové efekty, hudbu a tóny z reproduktoru auta.', { makes: 'music', words: 'reproduktor zvuk hudba' })
-define('tts', parts, '@ = hlas @', '@ = @()', ['=', plain('Piper', 'EdgeTTS', 'Espeak', 'Pico2Wave')], ['hlas', 'Piper'],
-  'Převádí text na řeč. Česky mluví Piper s modelem cs_CZ-jirka-medium a EdgeTTS s hlasem cs-CZ-VlastaNeural. EdgeTTS potřebuje internet. Espeak a Pico2Wave čtou anglicky.', { makes: 'tts', words: 'mluvení řeč text na řeč' })
+define('tts', parts, '@ = hlas @', '@ = @()', ['=', plain('EdgeTTS', 'Piper', 'Espeak', 'Pico2Wave')], ['hlas', 'EdgeTTS'],
+  'Převádí text na řeč. Česky mluví EdgeTTS s hlasem cs-CZ-VlastaNeural, potřebuje internet. Bez internetu mluví česky Piper s modelem cs_CZ-kasandra-medium. Espeak a Pico2Wave čtou anglicky.', { makes: 'tts', words: 'mluvení řeč text na řeč' })
 define('tts_openai', parts, '@ = hlas OpenAI s klíčem @', '@ = OpenAI_TTS(api_key=@)', ['=', plain(...secretKeys)], ['hlas', 'OPENAI_API_KEY'],
   'Přirozený hlas z internetu. Klíč ulož na autě do souboru secret.py, do projektu ho nepiš.', { makes: 'tts', words: 'mluvení řeč online' })
 define('stt', parts, '@ = poslech v jazyce @', '@ = Vosk(language=@)', ['=', [['čeština', '"cs"'], ['angličtina', '"en-us"'], ['němčina', '"de"'], ['španělština', '"es"'], ['polština', '"pl"']]], ['sluch', '"cs"'],
@@ -238,7 +238,11 @@ define('speakerOff', 'Zvuk a hudba', 'vypni reproduktor', 'disable_speaker()', [
 // Speech
 define('say', 'Řeč', '@ řekni @', '@.say(@)', ['#tts', 'Any'], ['hlas', '"Ahoj"'], 'Přečte text nahlas. Program pokračuje po domluvení.', { words: 'mluv promluv vyslov tts' })
 define('lang', 'Řeč', '@ jazyk hlasu @', '@.set_lang(@)', ['#tts', [['angličtina (USA)', '"en-US"'], ['angličtina (GB)', '"en-GB"'], ['němčina', '"de-DE"'], ['španělština', '"es-ES"'], ['francouzština', '"fr-FR"'], ['italština', '"it-IT"']]], ['hlas', '"en-US"'], 'Jen pro Pico2Wave. Česky neumí.', { only: ['Pico2Wave'], words: 'řeč pico2wave' })
-define('voiceModel', 'Řeč', '@ model hlasu @', '@.set_model(@)', ['#tts', 'Any'], ['hlas', '"cs_CZ-jirka-medium"'], 'Pro Piper vyber hlas, například cs_CZ-jirka-medium. Pro OpenAI název modelu.', { only: ['Piper', 'OpenAI_TTS'], words: 'piper hlas čeština' })
+define('voiceModel', 'Řeč', '@ model hlasu @', '@.set_model(@)', ['#tts', 'Any'], ['hlas', '"cs_CZ-kasandra-medium"'], 'Pro Piper vyber hlas, například cs_CZ-kasandra-medium. Pro OpenAI název modelu.', { only: ['Piper', 'OpenAI_TTS'], words: 'piper hlas čeština' })
+define('voicePair', 'Řeč', '@ mluv hlasem @, bez internetu @', '@.set_voice(@, spare=@)', ['#tts',
+  [['Vlasta, čeština', '"cs-CZ-VlastaNeural"'], ['Antonín, čeština', '"cs-CZ-AntoninNeural"'], ['Viktória, slovenština', '"sk-SK-ViktoriaNeural"'], ['Agnieszka, polština', '"pl-PL-AgnieszkaNeural"'], ['Jenny, angličtina', '"en-US-JennyNeural"'], ['Katja, němčina', '"de-DE-KatjaNeural"']],
+  [['Kasandra, čeština', '"cs_CZ-kasandra-medium"'], ['Jirka, čeština', '"cs_CZ-jirka-medium"'], ['Amy, angličtina', '"en_US-amy-low"'], ['mlč', 'None']]], ['hlas', '"cs-CZ-VlastaNeural"', '"cs_CZ-kasandra-medium"'],
+  'První hlas vzniká na serveru firmy Microsoft a potřebuje internet, osobní údaje do vět nepiš. Když se neozve, větu přečte druhý hlas přímo v autě. Ten se jednou stáhne. Náhradu umí jen program spuštěný z této aplikace.', { only: ['EdgeTTS'], words: 'hlas náhrada záloha internet vlasta kasandra' })
 define('voice', 'Řeč', '@ druh hlasu @', '@.set_voice(@)', ['#tts', 'Any'], ['hlas', '"cs-CZ-VlastaNeural"'], 'Pro EdgeTTS například cs-CZ-VlastaNeural nebo cs-CZ-AntoninNeural, pro OpenAI alloy.', { only: ['EdgeTTS', 'OpenAI_TTS'], words: 'edge openai' })
 define('amp', 'Řeč', '@ síla hlasu @', '@.set_amp(@)', ['#tts', 'Number'], ['hlas', '100'], 'Jen pro Espeak, 0 až 200.', { only: ['Espeak'], words: 'hlasitost espeak', limits: { 1: [0, 200] } })
 define('speed', 'Řeč', '@ rychlost hlasu @', '@.set_speed(@)', ['#tts', 'Number'], ['hlas', '150'], 'Jen pro Espeak, 80 až 260.', { only: ['Espeak'], words: 'tempo espeak', limits: { 1: [80, 260] } })

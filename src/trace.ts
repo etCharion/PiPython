@@ -176,6 +176,8 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
     if(/\.(prompt|run)\s*\(/.test(source)){
       const status=message.match(/\b(401|402|429)\b/)?.[1]||(/invalid api key|unauthorized/i.test(message)?'401':'')
       if(status==='401')return 'Služba AI klíč odmítla. Může chybět nebo být neplatný. Nahraj ho znovu v '+secretPlace+'.'
+      // The library of the car does not read the refusal, it only misses the answer.
+      if(/KeyError: ?'choices'/.test(message))return 'Služba AI neposlala odpověď. Nejčastěji je klíč neplatný nebo účtu došel kredit. Klíč nahraješ znovu v '+secretPlace+'.'
       if(status==='402')return 'Účet u služby AI nemá pro dotazy z programu kredit nebo tarif. Řekni o tom učiteli.'
       if(status==='429')return 'Služba AI dostala moc dotazů najednou nebo je vyčerpaný limit. Přidej mezi otázky čekání a zkus to za minutu.'
       if(/ConnectionError|NameResolution|Max retries|ConnectTimeout|ReadTimeout/.test(message))return 'Raspberry Pi se nespojilo se službou AI. Zkontroluj, že je připojené k internetu.'
@@ -204,6 +206,7 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
     const lost=message.match(/ModuleNotFoundError: No module named '([\w.]+)'/)?.[1]
     if(/V autě je EzBlock/.test(message))return message.match(/V autě je EzBlock[^\n]*/)![0]
     if(lost&&/^(picarx|robot_hat)/.test(lost))return 'Na Raspberry Pi chybí knihovna '+lost+'. Pokud je auto připravené přes EzBlock, aktualizuj v něm službu podle okna připojení. Jinak nainstaluj knihovny podle návodu SunFounder.'
+    if(/PermissionError.*\/opt\/picar-x/.test(message))return 'Knihovna auta si nemůže založit složku pro kalibraci. Jednou spusť v terminálu Raspberry Pi: sudo install -d -o $USER /opt/picar-x'
     if(lost==='pie_pi')return 'Služba v Raspberry Pi je starší a knihovnu '+lost+' nepřijala. Stáhni znovu picar_service.py a spusť ji.'
     if(lost)return lost==='secret'?'Na Raspberry Pi chybí soubor pipython/secret.py s klíčem k umělé inteligenci. Nahraj klíč v '+secretPlace+'.':'Na Raspberry Pi chybí knihovna '+lost+'. '+(lost==='gpiozero'?'Nainstaluj ji příkazem sudo apt install python3-gpiozero.':/^(vilib|readchar|sunfounder_controller)/.test(lost)?'Nainstaluj ji podle návodu SunFounder.':'Nainstaluj ji v terminálu.')
   }

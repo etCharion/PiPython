@@ -107,7 +107,7 @@ V ukázce **Jingle Bells** začni prázdným seznamem melodie. V nabídce **Prom
 
 Seznamy, slovníky a n-tice mají samostatné vstupy pro jednotlivé prvky. Převod zachová mezery a koncové čárky podporovaných kolekcí. Jednoduchá přiřazení jako `barvy = [1,2, 3]` nebo `vysledek = prevod(20, minimum=5)` mohou mít hodnoty rozložené na více řádcích. Při výběru bloku uvnitř funkce se v nabídce jmen zohlední parametry, místní názvy a deklarace global. U složitějšího ručního kódu si před převodem ulož originál.
 
-- Dole v nabídce bloků otevři **trychtýřem** výběr viditelných komponent. Při každém otevření projektu je **oko** zapnuté. Automaticky skryje bloky, kterým v programu chybí importy nebo potřebné pojmenované objekty. Počítají se i automatické importy. Dalším kliknutím omezení vypneš. Oba filtry platí i při hledání a nemění program ani zapojení.
+- Dole v nabídce bloků otevři **trychtýřem** výběr viditelných komponent. Při každém otevření projektu je **oko** zapnuté. Automaticky skryje bloky, kterým v programu chybí importy nebo potřebné pojmenované objekty. Schová i kategorie, ve kterých pak nic nezbude, jen **Připojení komponent** zůstává a v prázdném projektu nabídne první knihovnu. Počítají se i automatické importy. Dalším kliknutím omezení vypneš. Oba filtry platí i při hledání a nemění program ani zapojení.
 - Příkazy najdeš také pod názvem komponenty. Fotorezistor a potenciometr sdílejí **ADC · analog**, stmívání LED i zvuk bzučáku používají **PWM · pulzní řízení**. Na nákresu Pico poznáš zemní piny GND a AGND podle čtvercového rámečku.
 - V **Další Python** vlož `try` a přes **+ větev** přidej `except` pro zachycení chyby nebo `finally` pro úklid po skončení. Můžeš použít obě větve. Pravým tlačítkem na bloku větev odebereš. Její obsah zůstane vedle programu.
 
@@ -261,10 +261,10 @@ Tyto díly jsou vyzkoušené jen v simulaci a s náhradními vývody, na skuteč
 
 ### Připojení Raspberry Pi
 
-Spojení přes Wi-Fi je vyzkoušené na autě PiCar-X s EzBlockem 2.0.2. Bluetooth se na něm připojit nepodařilo, nech ho jako zálohu. Standardní instalaci SunFounder na skutečném autě zatím nikdo nevyzkoušel.
+Doporučený systém je Raspberry Pi OS (Debian 12, 64 bitů) s knihovnami SunFounder. Zvládne všechny projekty na jedné kartě a dá se do něj převést i karta připravená přes EzBlock. Spojení přes Wi-Fi i projekty s autem jsou vyzkoušené na skutečném PiCar-X s oběma knihovnami. Bluetooth se připojit nepodařilo, nech ho jako zálohu.
 
 1. Na počítači s Windows stáhni [pomocníka](https://etcharion.github.io/PiPython/priprav-auto.cmd) a spusť ho dvojklikem. Zeptá se na adresu a jméno, heslo zadáš přímo programu ssh. Službu nainstaluje nebo aktualizuje a spustí. Odjinud spusť v terminálu Raspberry Pi `curl -fsSL https://etcharion.github.io/PiPython/priprav-auto.sh | bash`.
-2. Knihovna gpiozero už je v Raspberry Pi OS. Autu stačí příprava přes EzBlock, jinak nainstaluj knihovny podle [návodu SunFounder](https://docs.sunfounder.com/projects/picar-x-v20/en/latest/python/install_all_modules.html).
+2. Knihovna gpiozero už je v Raspberry Pi OS. Knihovny auta nainstaluje pomocník, když na jeho otázku odpovíš a. V terminálu slouží `curl -fsSL https://etcharion.github.io/PiPython/priprav-auto.sh | PIE_KNIHOVNY=1 bash`. Postup vychází z [návodu SunFounder](https://docs.sunfounder.com/projects/picar-x-v20/en/latest/python/install_all_modules.html), navíc sladí verze NumPy, OpenCV a MediaPipe, založí složku pro kalibraci, zesílí mikrofon, stáhne záložní český hlas a vypne službu EzBlocku. Zpátky ji zapne `sudo systemctl enable --now ezblock ezblock-reset`.
 3. Auto podlož, aby se kola nedotýkala stolu. Okno se službou nech otevřené.
 4. V aplikaci klikni vpravo nahoře na ikonu desky s tečkou, opiš adresu a kód z terminálu a povol přístup k místní síti.
 5. Zelené tlačítko spustí program na Raspberry Pi. Výpis, vstup i chyby jsou v Terminálu.
@@ -274,6 +274,8 @@ Druhý kód z terminálu patří ovladači v telefonu. Kdo ho zná, může auto 
 **Zastavení auta** Před programem pro auto služba ověří, že jdou vypnout motory, jinak ho nespustí. Po konci programu, chybě, tlačítku Stop, odpojení nebo 3 sekundách ticha zapíše motorům nulu přímo do desky Robot HAT, bez vytvoření auta a bez pohybu serv. Když program po Stop neskončí do 0,8 sekundy, ukončí ho násilím. Do té doby motory opakovaně nuluje, program je ale může na zlomek sekundy znovu zapnout. Pád nebo zamrznutí služby hlídá samostatný proces. Zápis nuly nepotvrzuje, že kola opravdu stojí, a dokud program i spojení běží, dobu jízdy nic neomezuje.
 
 **Kontrola knihoven** Po připojení okno ukáže, co v Raspberry Pi chybí, kterých projektů se to týká a jak to doplnit. Upozorní i na knihovnu, kterou potřebuje právě otevřený projekt. Popis je v [carParts.ts](src/carParts.ts).
+
+**Knihovny SunFounder** Doplněk `~/pipython/.sunfounder` počká po startu auta, až čidla začnou měřit, jednorázovou poruchu dálkoměru změří znovu a přidá hlasu EdgeTTS náhradu bez internetu. Blok **mluv hlasem** píše `hlas.set_voice("cs-CZ-VlastaNeural", spare="cs_CZ-kasandra-medium")`. Volbu `spare` zná jen program spuštěný z aplikace. Cesty `/home/pi` služba převede do složky přihlášeného uživatele.
 
 **EzBlock** Služba pozná, která knihovna v autě je. Programy z aplikace používají jména standardní knihovny a na EzBlocku je převádí vrstva `~/pipython/.ezblock`, kterou služba sama zapisuje. Kalibrace zůstává v souboru EzBlocku. Vrstva doplňuje i klávesnici (`readchar`) a příjem ovladače (`sunfounder_controller`), které EzBlock nemá. Aplikace SunFounder Controller v telefonu se k ní nepřipojí, ovladač z této aplikace ano. Hlasy Piper a EdgeTTS tam nahrazuje espeak. Poslech řeči, umělá inteligence, hotové pohyby a natáčení videa potřebují knihovny SunFounder. Když jsou v autě obě, použije se SunFounder, přepínač `--ezblock` volbu obrátí.
 

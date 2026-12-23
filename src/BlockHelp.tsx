@@ -12,7 +12,7 @@ import { onCar, platform } from './platform'
 import { carById, carCommands, familyOf, inFamily, type Command } from './picar'
 
 const before:Record<string,string>={
-  car_say:'hlas.set_model("cs_CZ-jirka-medium")',
+  car_say:'hlas.set_voice("cs-CZ-VlastaNeural", spare="cs_CZ-kasandra-medium")',
   car_detected:'Vilib.camera_start(vflip=False, hflip=False)\nVilib.color_detect("red")\nsleep(1)',
   car_askImage:'Vilib.camera_start(vflip=False, hflip=False)\nsleep(1)\nVilib.take_photo("snimek", "/home/pi/Pictures")',
   car_line:'odstiny = auto.get_grayscale_data()',car_cliff:'odstiny = auto.get_grayscale_data()',

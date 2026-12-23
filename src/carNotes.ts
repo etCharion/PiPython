@@ -162,11 +162,11 @@ export const carNotes:Record<number,Chapter[]>={
   ],
   7:[
     {start:'from picarx',title:'Připrav auto, hlas a sluch',steps:[
-      'Vlož importy Picarx z picarx, sleep z time, Vosk z picarx.stt a Piper z picarx.tts.',
-      'V Připojení komponent vytvoř auto a pod něj „hlas“ typu Piper se jménem hlas.',
-      'Přidej z nabídky Řeč „model hlasu“ s textem "cs_CZ-jirka-medium".',
+      'Vlož importy Picarx z picarx, sleep z time, Vosk z picarx.stt a EdgeTTS z picarx.tts.',
+      'V Připojení komponent vytvoř auto a pod něj „hlas“ typu EdgeTTS se jménem hlas.',
+      'Přidej z nabídky Řeč „mluv hlasem“ s volbou Vlasta, čeština a bez internetu Kasandra, čeština.',
       'Pod něj vlož z Připojení komponent „poslech v jazyce“ čeština a pojmenuj ho sluch.',
-    ],why:'Piper mění text na řeč, Vosk naopak řeč na text. Model určuje jazyk i barvu hlasu.'},
+    ],why:'EdgeTTS mění text na řeč, Vosk naopak řeč na text. Vlasta mluví ze serveru firmy Microsoft a potřebuje internet. Když vypadne, větu řekne Kasandra přímo v autě.'},
     {start:'hlas.say("Poslouchám',title:'Vyslechni povel',steps:[
       'Do main vlož z nabídky Řeč „řekni“ s textem "Poslouchám tvé povely".',
       'Pod něj připoj „opakuj stále“ a do něj přiřazení povel.',
@@ -187,12 +187,12 @@ export const carNotes:Record<number,Chapter[]>={
   ],
   8:[
     {start:'from picarx',title:'Připrav AI, hlas a klíč',steps:[
-      'Vlož importy LLM z picarx.llm, Piper z picarx.tts a MISTRAL_API_KEY ze secret.',
+      'Vlož importy LLM z picarx.llm, EdgeTTS z picarx.tts a MISTRAL_API_KEY ze secret.',
       'V Připojení komponent vyber „AI Vibe od Mistralu“ a pojmenuj ji ai. Model nech Mistral Small.',
-      'Pod ni vytvoř „hlas“ typu Piper se jménem hlas.',
+      'Pod ni vytvoř „hlas“ typu EdgeTTS se jménem hlas.',
     ],why:'Vibe je umělá inteligence francouzské firmy Mistral. Třída LLM se s ní spojí podle adresy a klíče. Klíč je tajný a do programu se píše jen jeho jméno. Skutečná hodnota leží v souboru secret.py v autě. Simulace klíč nepotřebuje.'},
-    {start:'hlas.set_model',title:'Nastav hlas a chování',steps:[
-      'Do main vlož z nabídky Řeč „model hlasu“ s textem "cs_CZ-jirka-medium".',
+    {start:'hlas.set_voice',title:'Nastav hlas a chování',steps:[
+      'Do main vlož z nabídky Řeč „mluv hlasem“ s volbou Vlasta, čeština a bez internetu Kasandra, čeština.',
       'Z nabídky Umělá inteligence připoj „pokyny pro AI“ s textem "Jsi malé auto. Odpovídej česky a krátce."',
     ],why:'Pokyny platí pro celý rozhovor. Bez nich by model odpovídal dlouze, což se při čtení nahlas špatně poslouchá.'},
     {start:'while True',title:'Ptej se, dokud chceš',steps:[
@@ -527,9 +527,9 @@ export const carNotes:Record<number,Chapter[]>={
   ],
   23:[
     {start:'from picarx',title:'Připrav všechny pomocníky',steps:[
-      'Vlož importy Picarx z picarx, Piper z picarx.tts a choice z random.',
+      'Vlož importy Picarx z picarx, EdgeTTS z picarx.tts a choice z random.',
       'Přidej readkey z readchar, sleep z time a Vilib z vilib.',
-      'V Připojení komponent vytvoř auto a hlas typu Piper se jménem hlas.',
+      'V Připojení komponent vytvoř auto a hlas typu EdgeTTS se jménem hlas.',
     ],why:'Hra spojuje věci z předchozích projektů, řízení klávesami, kameru, řeč a náhodu.'},
     {start:'nazvy =',title:'Připrav barvy a body',steps:[
       'Do Počátečních proměnných vlož přiřazení nazvy s hodnotou „slovník“.',
@@ -542,8 +542,8 @@ export const carNotes:Record<number,Chapter[]>={
       'Z Rozpoznávání připoj „hledej barvu z proměnné“ s hodnotou barva.',
       'Přidej „řekni“. Vlož do něj součet textu "Najdi " a položky slovníku nazvy s klíčem barva.',
     ],why:'Nový úkol budeš potřebovat na začátku i po každém bodu. Díky funkci ho napíšeš jen jednou.'},
-    {start:'hlas.set_model',title:'Zahaj hru',steps:[
-      'Do main vlož „model hlasu“ s textem "cs_CZ-jirka-medium".',
+    {start:'hlas.set_voice',title:'Zahaj hru',steps:[
+      'Do main vlož „mluv hlasem“ s volbou Vlasta, čeština a bez internetu Kasandra, čeština.',
       'Připoj „spusť kameru“ s volbami ne a ne a „ukaž obraz“ na webu.',
       'Z Moje názvy přidej příkaz zadej.',
     ],why:'Kamera musí běžet dřív, než dostane první barvu k hledání.'},
@@ -562,13 +562,13 @@ export const carNotes:Record<number,Chapter[]>={
   ],
   24:[
     {start:'from picarx',title:'Připrav AI, hlas a kameru',steps:[
-      'Vlož importy LLM z picarx.llm, Piper z picarx.tts a MISTRAL_API_KEY ze secret.',
+      'Vlož importy LLM z picarx.llm, EdgeTTS z picarx.tts a MISTRAL_API_KEY ze secret.',
       'Přidej sleep z time a Vilib z vilib.',
       'V Připojení komponent vytvoř „AI Vibe od Mistralu“ se jménem ai a modelem Mistral Small.',
-      'Pod ni dej „hlas“ typu Piper se jménem hlas.',
+      'Pod ni dej „hlas“ typu EdgeTTS se jménem hlas.',
     ],why:'Ne každý jazykový model umí pracovat s obrázkem. Zvolený model to zvládne.'},
-    {start:'hlas.set_model',title:'Nastav hlas a úkol',steps:[
-      'Do main vlož „model hlasu“ s textem "cs_CZ-jirka-medium".',
+    {start:'hlas.set_voice',title:'Nastav hlas a úkol',steps:[
+      'Do main vlož „mluv hlasem“ s volbou Vlasta, čeština a bez internetu Kasandra, čeština.',
       'Připoj „pokyny pro AI“ s textem "Popiš obrázek jednou krátkou českou větou."',
     ],why:'Čím přesnější pokyn dáš, tím použitelnější odpověď dostaneš. Tady určuješ délku, jazyk i úkol.'},
     {start:'Vilib.camera_start',title:'Vyfoť místnost',steps:[
@@ -630,11 +630,11 @@ export const carNotes:Record<number,Chapter[]>={
   27:[
     {start:'from picarx',title:'Připrav importy',steps:[
       'Vlož import Picarx z picarx, LLM z picarx.llm a ActionFlow z picarx.preset_actions.',
-      'Přidej Piper z picarx.tts a VoiceAssistant z picarx.voice_assistant.',
+      'Přidej EdgeTTS z picarx.tts a VoiceAssistant z picarx.voice_assistant.',
       'Posledním importem vezmi MISTRAL_API_KEY ze secret.',
     ],why:'Asistent skládá hotové části. Každý import přinese jednu z nich, od pohybů po jazykový model.'},
     {start:'auto =',title:'Sestav asistenta',steps:[
-      'V Připojení komponent vytvoř auto, „AI Vibe od Mistralu“ se jménem ai a modelem Mistral Small a hlas typu Piper.',
+      'V Připojení komponent vytvoř auto, „AI Vibe od Mistralu“ se jménem ai a modelem Mistral Small a hlas typu EdgeTTS.',
       'Přidej „pohyby pro“ auto a pojmenuj je pohyby.',
       'Vlož „hlasový asistent“ se jménem asistent, vyber ai a hlas a zkontroluj ostatní políčka podle vzoru.',
     ],why:'Asistent sám poslouchá, ptá se AI a odpověď přečte. Ty mu určíš jméno, probouzecí větu a pokyny.'},
@@ -643,8 +643,8 @@ export const carNotes:Record<number,Chapter[]>={
       'Připoj z Jízdy „přidej pohyb“ a vyber přemýšlej.',
       'Druhou funkci pojmenuj odpovedel, dej jí parametr text a pohyb přikývni.',
     ],why:'Pohyb se jen zařadí do fronty a předvede se na pozadí. Asistent na něj nemusí čekat.'},
-    {start:'hlas.set_model',title:'Propoj funkce s asistentem',steps:[
-      'Do main vlož „model hlasu“ s textem "cs_CZ-jirka-medium".',
+    {start:'hlas.set_voice',title:'Propoj funkce s asistentem',steps:[
+      'Do main vlož „mluv hlasem“ s volbou Vlasta, čeština a bez internetu Kasandra, čeština.',
       'Z nabídky Umělá inteligence přidej „při události“, vyber vyslechnutá věta a vlož slysel z Moje názvy.',
       'Druhou událost nastav na „po odpovědi“ a vlož odpovedel.',
     ],why:'Funkce zadáváš bez závorek. Nespouštíš je, jen říkáš asistentovi, kterou má v dané chvíli zavolat.'},

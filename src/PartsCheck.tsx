@@ -16,7 +16,7 @@ export function PartsCheck({ link, code }: { link: CarLink, code: string }) {
     {needed.length > 0 && <p role="alert">⚠ Otevřenému projektu chybí: {names(needed)}.</p>}
     {missing.length ? <ul>{missing.map(p => <li key={p.id}><b>✗ {p.name}</b> · {p.use}. {p.fix}{p.code && <> <code>{p.code}</code></>}</li>)}</ul> : <p>✓ Nic nechybí.</p>}
     {here.length > 0 && missing.length > 0 && <p>✓ V pořádku: {names(here)}</p>}
-    {link.library === 'ezblock' && missing.length > 0 && <p>Auto používá EzBlock. Knihovny SunFounder jsou větší zásah do Raspberry Pi, nejdřív si zazálohuj kartu.</p>}
+    {link.library === 'ezblock' && missing.length > 0 && <p>Auto je připravené přes EzBlock. Knihovny auta se doinstalují na stejnou kartu, služba EzBlocku se přitom vypne a aplikace EzBlock Studio se k autu nepřipojí.</p>}
     <button type="button" onClick={() => void check()}>Zkontrolovat znovu</button> <span role="status">{state}</span>
   </section>
 }

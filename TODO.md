@@ -1,6 +1,16 @@
 # Projektový seznam úkolů
 
-## Auto s EzBlockem, zastavení motorů a snadná příprava • uloženo v místním commitu, vyzkoušeno na autě s koly ve vzduchu
+## Jeden systém pro PiCar-X s knihovnami SunFounder • nenasazeno, vyzkoušeno na autě s koly ve vzduchu
+
+- **Rozhodnutí** Uživatel chce jednu kartu pro všechny funkce. Auto jsme převedli z EzBlocku na knihovny SunFounder ve stejném systému, služba EzBlocku je vypnutá. Podpora EzBlocku ve službě zůstává.
+- **Instalace** Umí ji [priprav-auto.sh](public/priprav-auto.sh) s `PIE_KNIHOVNY=1` a pomocník pro Windows. Řeší i věci, na kterých návod výrobce selhal: nesouladné verze NumPy, OpenCV a MediaPipe, chybějící `/opt/picar-x` a mikrofon s citlivostí 0 %.
+- **Doplněk knihovny** Po startu vrací deska asi sekundu nesmyslné hodnoty čidel, [picar_service.py](public/picar_service.py) na ně počká. Změř podlahu by jinak vyšla špatně.
+- **Hlas** Výchozí je Vlasta z EdgeTTS a bez internetu Kasandra z Piperu, uživatel oba hlasy vybral poslechem. Přibyl blok mluv hlasem s náhradou.
+- **Zkoušky na autě, 23. 12. 2026, PiCar-X, Raspberry Pi 4, Debian 12 po aktualizaci** Všech 30 projektů s autem se nasucho spustilo, u AI jen po odmítnutí neplatného klíče. Osm funkcí kamery, fotka, video, řeč a náhradní hlas bez internetu fungují. Z aplikace přes Wi-Fi běželo osm projektů, u devátého s AI se správně ukázalo, že chybí klíč.
+- **Omezení** AI se skutečným klíčem ani poslech lidského hlasu nikdo nevyzkoušel. Umělý hlas z vlastního reproduktoru auto poznávalo špatně. Na podlaze auto nejelo. Projekty s pie_pi v autě neběžely.
+- **Příští krok** Nasadit, nahrát klíč Mistralu a projít Povídej si s umělou inteligencí, Poslouchej povely a Zastav před zdí na podlaze.
+
+## Auto s EzBlockem, zastavení motorů a snadná příprava • nasazeno, vyzkoušeno na autě s koly ve vzduchu
 
 - **Výchozí stav** První zkoušky na skutečném PiCar-X s EzBlockem 2.0.2 ukázaly, že programy končí na chybějící knihovně picarx a služba po programu neumí vypnout motory.
 - **EzBlock** Služba [picar_service.py](public/picar_service.py) pozná knihovnu v autě bez spuštění hardwaru. Pro EzBlock zapíše do `~/pipython/.ezblock` moduly se jmény standardní knihovny, generovaný Python se proto nemění. Poslech řeči, umělá inteligence, hotové pohyby a video tam vypíšou srozumitelný důvod, proč nejdou.
@@ -14,7 +24,8 @@
 - **Z aplikace přes Wi-Fi** Chrome na Windows spustil na autě Ahoj, auto, Rozjeď auto, Zastav před zdí, Blikej za jízdy, Řiď auto klávesnicí, Dvě páčky a Jeď a foť, včetně Stop a zavření prohlížeče za jízdy.
 - **Testy, 23. 12. 2026, Windows 11, Google Chrome** Prošlo 2341 testů Vitest, kontrola typů, sestavení, smoke.mjs, journey.mjs, carmode.mjs, carservice.mjs, picar.mjs, pad.mjs a carlessons.mjs. Lessons.mjs --picar sestavil od nuly tři změněné lekce.
 - **Omezení** Služba sama pozná jen zápis nuly, skutečné zastavení musí vidět člověk. Doběh nikdo nezměřil. Wi-Fi jsme za jízdy nevypnuli, zkouška jen přestala posílat zprávy. Na podlaze auto nejelo. Dokud program i spojení běží, dobu jízdy nic neomezuje. Vlastní služba EzBlocku běží v autě dál a může ho řídit také. Standardní instalaci SunFounder nikdo na autě nevyzkoušel. Bluetooth se připojit nepodařilo, příčina není známá.
-- **Příští krok** Nasadit, spustit v autě pomocníka z webu a projít z aplikace Rozjeď auto a Zastav před zdí, nejdřív s koly ve vzduchu. Dál zbývá plynulé natáčení předních kol a fotka z kamery v aplikaci.
+- **Nasazení, 23. 12. 2026** Verze a6e2879 je na webu, smoke.mjs a journey.mjs prošly i proti živé stránce. Skript priprav-auto.sh z webu prošel v autě v dočasné složce.
+- **Příští krok** Spustit pomocníka z webu se zadáním hesla a projít z aplikace Rozjeď auto a Zastav před zdí, nejdřív s koly ve vzduchu. Dál zbývá plynulé natáčení předních kol a fotka z kamery v aplikaci.
 
 ## Vlastní ovladač pro PiCar-X • nasazeno, čeká na ověření na skutečném zařízení
 
@@ -51,7 +62,7 @@
 - **Katalog** Raspberry Pi 4 nabízí všechny součástky jako Pico a navíc převodník **MCP3008**. Přibyl potenciometr, fotorezistor, joystick, Grove Light a Sound, LED sloupec, sedmisegment, 74HC595, TM1637, LCD, OLED, čidla SHT31, BH1750, BME280, LIS3DH a VL53L0X, teploměr DHT, krokový motor, LED pásek, klávesnice a ultrazvukový dálkoměr. Popis zapojení je v [README.md](README.md).
 - **Bloky** Nová skupina Moduly a čidla je v [gpio.ts](src/gpio.ts), simulace v [piKitPython.js](src/piKitPython.js), knihovna pro skutečnou desku v [pie_pi.py](public/pie_pi.py). Aplikace ji posílá do Raspberry Pi spolu s programem. Adresy modulů I²C vypíše blok **najdi adresy I²C**.
 - **Projekty** Nové díly mají 19 projektů se zapojením a lekcí v [piKitProjects.ts](src/piKitProjects.ts), většinou podle projektů pro Pico. Projekty s autem mají štítek **PiCar-X**.
-- **Silové projekty • zatím nenasazeno** Tranzistor jako spínač, Relé řízené pohybem, Čerpadlo na chvíli, Rozjezd motoru a Motor tam a zpět jsou v [piPowerProjects.ts](src/piPowerProjects.ts). Stojí na konci seznamu od pozice 58, aby se neposunuly projekty z webu. Prošlo 2334 testů Vitest, kontrola typů, sestavení, lessons.mjs --picar, carlessons.mjs, carmode.mjs, carinputs.mjs, pad.mjs, pikit.mjs, library.mjs, smoke.mjs a journey.mjs. Nezávislá kontrola potvrdila zapojení a našla 8 nedostatků v textech, všechny jsou opravené.
+- **Silové projekty • nasazeno** Tranzistor jako spínač, Relé řízené pohybem, Čerpadlo na chvíli, Rozjezd motoru a Motor tam a zpět jsou v [piPowerProjects.ts](src/piPowerProjects.ts). Stojí na konci seznamu od pozice 58, aby se neposunuly projekty z webu. Prošlo 2334 testů Vitest, kontrola typů, sestavení, lessons.mjs --picar, carlessons.mjs, carmode.mjs, carinputs.mjs, pad.mjs, pikit.mjs, library.mjs, smoke.mjs a journey.mjs. Nezávislá kontrola potvrdila zapojení a našla 8 nedostatků v textech, všechny jsou opravené. Verze 94b6b5d je na webu od 23. 12. 2026 a smoke.mjs, carlessons.mjs i journey.mjs prošly proti živé stránce. Journey.mjs na vytíženém počítači předtím dvakrát spadl na pevné pauze po psaní, teď na bloky čeká.
 - **Kontrola** Dvě kola nezávislé kontroly součástek našla 23 chyb a nedostatků, třetí kolo u projektů dalších 9. Všechny jsou opravené. Nejzávažnější byla klávesnice 4 × 4, která by na skutečné desce mohla číst špatný znak.
 - **Testy, 23. 12. 2026, Windows 11, Google Chrome** Na konečném stavu prošlo 2262 testů Vitest, kontrola typů, sestavení, pikit.mjs s 26 zapojeními, carlessons.mjs s cílem každého projektu, lessons.mjs pro obě desky, carmode.mjs, carinputs.mjs, library.mjs, smoke.mjs a journey.mjs. Před přidáním projektů prošly i carservice.mjs a picar.mjs s náhradním autem. Lessons.mjs při souběhu nečekal na přidání větve, je opravený. Ve složce jsou i nevydané změny pro AI Vibe a návody.
 - **Omezení** Nic neběželo na skutečném Raspberry Pi ani se skutečnou součástkou. Knihovnu ověřil jen [pikit_driver.py](pikit_driver.py) s náhradními vývody. LED pásek a MCP3008 nejdou použít v jednom programu, oba potřebují GPIO10. Bez projektu zůstává dioda 1N5819 a USB adaptér.

@@ -44,6 +44,7 @@ CONTROLLER = 8765  # port, na kterém v programu čeká knihovna sunfounder_cont
 POSIX = os.name == 'posix'
 EZBLOCK = Path(os.environ.get('PIE_EZBLOCK', '/opt/ezblock'))
 BRIDGE = HOME / '.ezblock'  # sem služba zapíše náhradní moduly picarx a robot_hat
+START = HOME / '.sunfounder'  # a sem doplněk ke skutečné knihovně picarx
 # Motory řídí čip na Robot HAT přes I²C. Nula v registru kanálu vypne motor ve standardní knihovně i v EzBlocku.
 HAT = (0x14, 0x15, 0x16)
 WHEELS = (0x2D, 0x2C)  # P13 levý motor, P12 pravý motor
@@ -165,7 +166,7 @@ class Guard:
 
 def installed(name):
     """Najde modul bez jeho spuštění. Vynechá složku se službou a náhradní moduly, které služba sama zapsala."""
-    spec = importlib.machinery.PathFinder.find_spec(name, [path for path in sys.path[1:] if Path(path) != BRIDGE])
+    spec = importlib.machinery.PathFinder.find_spec(name, [path for path in sys.path[1:] if Path(path) not in (BRIDGE, START)])
     return bool(spec and spec.origin)
 
 
@@ -191,6 +192,13 @@ def parts(kind):
         # Kameru, klávesy a ovladač doplňuje náhradní vrstva.
         found.update(vilib=(EZBLOCK / 'vilib.py').is_file(), readchar=True, sunfounder_controller=True)
     return {**found, 'car': bool(kind), 'i2c': os.path.exists('/dev/i2c-1'), 'video': found['vilib'] and not ezblock}
+
+
+def at_home(code):
+    """Ukázky počítají s uživatelem pi. Pokud v Raspberry Pi není, míří jejich cesty do složky přihlášeného."""
+    if Path('/home/pi').is_dir() or not POSIX:
+        return code
+    return re.sub(r'/home/pi(?=[/"\'])', lambda _: str(HOME.parent), code)
 
 
 def farewell(text):
@@ -234,7 +242,7 @@ class Program:
             if reason:
                 raise Refused(f'Program pro auto jsem nespustil, protože by nešly vypnout motory: {reason}.')
         await self.guard.ready()
-        path = store('main.py', code)
+        path = store('main.py', at_home(code))
         if POSIX:
             import fcntl
             import pty
@@ -268,9 +276,10 @@ class Program:
 
     def environment(self):
         env = {**os.environ, 'PYTHONUNBUFFERED': '1', 'PYTHONIOENCODING': 'utf-8', 'TERM': 'dumb'}
-        if self.library == 'ezblock':
+        env['PYTHONWARNINGS'] = 'ignore::DeprecationWarning'  # hlášky pro autory knihoven by žáka mátly
+        if self.library:
             env['PIE_CONTROLLER'] = str(self.options.controller)
-            env['PYTHONPATH'] = os.pathsep.join(filter(None, [str(BRIDGE), env.get('PYTHONPATH')]))
+            env['PYTHONPATH'] = os.pathsep.join(filter(None, [str(BRIDGE if self.library == 'ezblock' else START), env.get('PYTHONPATH')]))
         return env
 
     @staticmethod
@@ -925,12 +934,12 @@ class _Stand_in(Espeak):
                 self.set_model(options[name])
 
     def set_model(self, model): self._language = str(model)[:2].lower()
-    set_voice = set_model
+    def set_voice(self, voice, spare=None): self.set_model(voice)
     def set_gain(self, value): pass
 
 
 class Piper(_Stand_in):
-    def available_models(self, country=None): return ['cs_CZ-jirka-medium', 'en_US-amy-low']
+    def available_models(self, country=None): return ['cs_CZ-kasandra-medium', 'cs_CZ-jirka-medium', 'en_US-amy-low']
 
 
 class EdgeTTS(_Stand_in):
@@ -1094,10 +1103,6 @@ class Vilib(metaclass=_Names):
 
     @staticmethod
     def take_photo(photo_name, path='.'):
-        # Ukázky počítají s uživatelem pi. V autě může být jiný, fotka proto patří do složky přihlášeného.
-        if path.startswith('/home/pi/') and not os.path.isdir('/home/pi'):
-            path = os.path.expanduser('~') + path[8:]
-            print('Fotku ukládám do ' + path)
         # Vlastní focení EzBlocku spadne i s kamerou, když chybí jeho složka. Stačí uložit poslední obraz.
         for _ in range(100):
             image = _Vilib.img_array[0]
@@ -1224,6 +1229,92 @@ class SunFounderController:
             await asyncio.sleep(0.05)
 '''
 
+# Skutečné auto při startu restartuje čip desky. Čidla pak asi sekundu vracejí nesmysly, i když servy a motory jdou ovládat hned.
+START_CAR = '''"""Doplněk ke knihovně picarx, zapisuje ho picar_service.py. Všechno ostatní dělá skutečná knihovna."""
+import importlib.machinery
+import os
+import sys
+import time
+
+_here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_real = importlib.machinery.PathFinder.find_spec('picarx', [path for path in sys.path if os.path.abspath(path or '.') != _here])
+__path__ = [os.path.dirname(os.path.abspath(__file__)), *_real.submodule_search_locations]  # hlasy v tts.py mají zálohu
+
+from robot_hat import ADC
+from .picarx import Picarx as _Picarx
+
+
+class Picarx(_Picarx):
+    def __init__(self, *args, **options):
+        super().__init__(*args, **options)
+        battery, end = ADC('A4'), time.monotonic() + 2
+        while battery.read() > 4095 and time.monotonic() < end:  # převodník má jen 12 bitů
+            time.sleep(0.02)
+
+    def get_distance(self):
+        """Krátkou poruchu změří znovu. Bez ozvěny vrátí -1."""
+        for _ in range(3):
+            distance = super().get_distance()
+            if distance > 0:
+                return distance
+            time.sleep(0.03)  # čidlo ještě drží signál z minulého měření
+        return -1
+'''
+
+START_VOICE = '''"""Hlasy knihovny picarx se zálohou bez internetu. Soubor zapisuje picar_service.py."""
+import time
+
+from robot_hat.tts import EdgeTTS as _EdgeTTS
+from robot_hat.tts import Espeak, OpenAI_TTS, Pico2Wave
+from robot_hat.tts import Piper as _Piper
+
+
+class Piper(_Piper):
+    def set_model(self, model):
+        if model not in self.available_models():
+            self.update_model_list()  # novější hlasy, třeba Kasandra, jsou jen v seznamu na internetu
+        super().set_model(model)
+
+
+class EdgeTTS(_EdgeTTS):
+    """Větu vytvoří server na internetu. Když neodpoví, přečte ji Piper přímo v autě."""
+    _piper = None
+    _spare = 'cs_CZ-kasandra-medium'
+    _silent = 0
+
+    def set_voice(self, voice, spare='cs_CZ-kasandra-medium'):
+        super().set_voice(voice)
+        self._spare, self._piper = spare, None
+        if spare:
+            try:
+                self._prepare()  # záložní hlas se musí stáhnout, dokud internet je
+            except Exception:
+                print('Záložní hlas ' + spare + ' v autě ještě není a teď ho nejde stáhnout.')
+
+    def say(self, words, *args, **options):
+        if time.monotonic() >= self._silent:
+            try:
+                return super().say(str(words), *args, **options)
+            except Exception as error:
+                if not self._spare:
+                    raise RuntimeError('Hlas EdgeTTS potřebuje internet.') from error
+                try:
+                    self._prepare()
+                except Exception:
+                    raise RuntimeError('Hlas EdgeTTS potřebuje internet a záložní hlas v autě není.') from error
+                print('Hlas z internetu se neozval, větu přečte záložní hlas.')
+                self._silent = time.monotonic() + 60  # každá další věta by zase dlouho čekala
+        self._piper.say(str(words))
+
+    def _prepare(self):
+        if self._piper is None:
+            piper = Piper()
+            if not piper.is_model_downloaded(self._spare):
+                print('Stahuji záložní hlas do auta, stačí to jednou.')
+            piper.set_model(self._spare)
+            self._piper = piper
+'''
+
 BRIDGE_NAMES = {
     'robot_hat/__init__.py': 'Pin, ADC, PWM, Servo, Motor, Motors, Ultrasonic, Grayscale_Module, RGB_LED, Buzzer, ADXL345, Music, fileDB, '
                              'get_battery_voltage, get_ip, mapping, set_volume, enable_speaker, disable_speaker, reset_mcu',
@@ -1236,7 +1327,9 @@ BRIDGE_NAMES = {
 BRIDGE_MISSING = {'stt': 'rozpoznávání řeči', 'llm': 'umělou inteligenci', 'voice_assistant': 'hlasového asistenta', 'preset_actions': 'hotové pohyby'}
 
 
-def write_bridge():
+def write_bridge(kind):
+    if kind == 'sunfounder':
+        return write_modules(START, {'picarx/__init__.py': START_CAR, 'picarx/tts.py': START_VOICE})
     files = {'pie_ezblock.py': BRIDGE_CAR, 'vilib.py': BRIDGE_CAMERA}
     for path, names in BRIDGE_NAMES.items():
         files[path] = f'from pie_ezblock import {names}\n'
@@ -1248,13 +1341,17 @@ def write_bridge():
             (BRIDGE / f'{name}.py').unlink(missing_ok=True)
         else:
             files[f'{name}.py'] = text
+    write_modules(BRIDGE, files)
+
+
+def write_modules(folder, files):
     HOME.mkdir(exist_ok=True)
     for path, text in files.items():
-        target = BRIDGE / path
+        target = folder / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding='utf-8')
     if USER:
-        for item in (HOME, BRIDGE, *BRIDGE.rglob('*')):
+        for item in (HOME, folder, *folder.rglob('*')):
             shutil.chown(item, USER)
 
 
@@ -1263,8 +1360,8 @@ class Service:
         self.options = options
         self.guard = Guard()
         self.library = library(options.ezblock)
-        if self.library == 'ezblock':
-            write_bridge()
+        if self.library:
+            write_bridge(self.library)
         self.code = f'{secrets.randbelow(1_000_000):06d}'
         # Druhý kód otevře jen ovladač, program spustit neumí.
         self.remote_code = self.code
@@ -1469,7 +1566,7 @@ class Service:
             name = 'projekt_' + (re.sub(r'[^\w-]+', '_', str(data['name'])).strip('_')[:60] or 'program')
             code = self.source(data)
             self.libraries(data)
-            path = store(name + '.py', code)
+            path = store(name + '.py', at_home(code))
             await tell({'type': 'saved', 'path': str(path)})
         else:
             raise ValueError('Neznámý příkaz.')

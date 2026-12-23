@@ -1,8 +1,8 @@
 // What the service found on the Raspberry Pi: which libraries the projects need, whom a missing one hurts and what to do about it.
 export type CarPart = { id: string, name: string, use: string, needs: RegExp, fix: string, code?: string }
-const install = 'Nainstaluj knihovny podle návodu SunFounder.'
+const install = 'Spusť pomocníka z tohoto okna a na otázku o knihovnách auta odpověz a.'
 export const carParts: CarPart[] = [
-  { id: 'car', name: 'Knihovna auta', use: 'všechny projekty s autem', needs: /^\s*(?:from|import)\s+(?:picarx|robot_hat)\b/m, fix: 'Připrav auto přes EzBlock, nebo nainstaluj knihovny podle návodu SunFounder.' },
+  { id: 'car', name: 'Knihovna auta', use: 'všechny projekty s autem', needs: /^\s*(?:from|import)\s+(?:picarx|robot_hat)\b/m, fix: install },
   { id: 'i2c', name: 'Sběrnice I²C', use: 'jízda, serva, čidla a moduly I²C', needs: /^\s*(?:from|import)\s+(?:picarx|robot_hat)\b|\b(?:GroveLCD|Oled128|i2c_scan|SHT31|BH1750|BME280|LIS3DH|VL53L0X)\b/m, fix: 'Jednou ji zapni v terminálu Raspberry Pi.', code: 'sudo raspi-config nonint do_i2c 0' },
   { id: 'gpiozero', name: 'gpiozero', use: 'projekty s vývody GPIO', needs: /^\s*(?:from|import)\s+gpiozero\b/m, fix: 'Nainstaluj ji v terminálu Raspberry Pi.', code: 'sudo apt install python3-gpiozero' },
   { id: 'lgpio', name: 'lgpio', use: 'moduly a čidla připojené k vývodům', needs: /^\s*(?:from|import)\s+pie_pi\b/m, fix: 'Nainstaluj ji v terminálu Raspberry Pi.', code: 'sudo apt install python3-lgpio' },
@@ -11,7 +11,7 @@ export const carParts: CarPart[] = [
   { id: 'vilib', name: 'Kamera (vilib)', use: 'projekty s kamerou', needs: /\bVilib\b/, fix: install },
   { id: 'video', name: 'Natáčení videa', use: 'projekt Natoč jízdu', needs: /\brec_video_/, fix: install },
   { id: 'readchar', name: 'Klávesnice (readchar)', use: 'projekty ovládané klávesami', needs: /\bread(?:key|char)\b/, fix: 'Nainstaluj ji v terminálu Raspberry Pi.', code: 'sudo apt install python3-readchar' },
-  { id: 'sunfounder_controller', name: 'Ovladač (sunfounder_controller)', use: 'projekty se záložkou Ovladač', needs: /\bSunFounderController\b/, fix: 'Postup je v návodu Ovladač v telefonu.' },
+  { id: 'sunfounder_controller', name: 'Ovladač (sunfounder_controller)', use: 'projekty se záložkou Ovladač', needs: /\bSunFounderController\b/, fix: install },
   { id: 'stt', name: 'Poslech řeči', use: 'projekty ovládané hlasem', needs: /\bpicarx\.(?:stt|voice_assistant)\b/, fix: install },
   { id: 'llm', name: 'Umělá inteligence', use: 'projekty s umělou inteligencí', needs: /\bpicarx\.(?:llm|voice_assistant)\b/, fix: install },
   { id: 'preset_actions', name: 'Hotové pohyby', use: 'gesta a Hlasový asistent', needs: /\bpicarx\.preset_actions\b/, fix: install },

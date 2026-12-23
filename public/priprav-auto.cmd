@@ -45,6 +45,7 @@ function Priprav {
         return
     }
     $jmeno = Zeptej 'Jméno uživatele v Raspberry Pi, například pi' $minule[1] '^[a-z_][a-z0-9_-]*$' 'Jméno má jen malá písmena bez diakritiky, číslice, pomlčku a podtržítko.'
+    $knihovny = Zeptej 'Nainstalovat i knihovny auta PiCar-X? Stačí jednou, trvá to desítky minut. Napiš a, nebo n' 'n' '^[an]$' 'Napiš jen a, nebo n.'
     New-Item -ItemType Directory -Force (Split-Path $pamet) | Out-Null
     Set-Content $pamet $adresa, $jmeno -Encoding UTF8
 
@@ -52,7 +53,7 @@ function Priprav {
     Write-Host 'Teď zadej heslo k Raspberry Pi. Při psaní se nic neukazuje, to je v pořádku.' -ForegroundColor Cyan
     Write-Host 'Při prvním připojení se ssh zeptá, jestli zařízení věříš. Napiš yes a potvrď.'
     # Kód 97 znamená, že si Raspberry Pi soubor nestáhlo, nejspíš nemá internet.
-    $prikaz = 'f=$(mktemp); { curl -fsSL --connect-timeout 10 {0}/priprav-auto.sh -o $f || wget -qO $f {0}/priprav-auto.sh; } || exit 97; PIE_WEB={0} bash $f'.Replace('{0}', $web)
+    $prikaz = 'f=$(mktemp); { curl -fsSL --connect-timeout 10 {0}/priprav-auto.sh -o $f || wget -qO $f {0}/priprav-auto.sh; } || exit 97; PIE_WEB={0} {1}bash $f'.Replace('{0}', $web).Replace('{1}', $(if ($knihovny -eq 'a') { 'PIE_KNIHOVNY=1 ' } else { '' }))
     ssh -t -o ConnectTimeout=8 "$jmeno@$adresa" $prikaz
     if ($LASTEXITCODE -eq 97) {
         Write-Host ''

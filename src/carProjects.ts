@@ -129,13 +129,13 @@ while True:
     else:
         auto.stop()
     sleep(0.05)`, world: { items: [{ id: 'a', type: 'color', x: 220, y: 65, value: 'red' }] } },
-  { name: 'Poslouchej povely', goal: 'Řekni autu vpřed, vzad nebo konec', level: 2, about: ['Řeč'], terms: 'rozpoznavani metoda text vetev', real: 'Český balíček pro Vosk se při prvním spuštění stáhne z internetu. Mluv z jednoho metru, hluk motorů rozpoznávání zhoršuje.', code: `from picarx import Picarx
+  { name: 'Poslouchej povely', goal: 'Řekni autu vpřed, vzad nebo konec', level: 2, about: ['Řeč'], terms: 'rozpoznavani metoda text vetev', real: 'Český balíček pro Vosk se při prvním spuštění stáhne z internetu. Mluv z jednoho metru, hluk motorů rozpoznávání zhoršuje. Samotné „vzad“ občas přeslechne, spolehlivější je „jeď vzad“.', code: `from picarx import Picarx
 from time import sleep
 from picarx.stt import Vosk
-from picarx.tts import Piper
+from picarx.tts import EdgeTTS
 auto = Picarx()
-hlas = Piper()
-hlas.set_model("cs_CZ-jirka-medium")
+hlas = EdgeTTS()
+hlas.set_voice("cs-CZ-VlastaNeural", spare="cs_CZ-kasandra-medium")
 sluch = Vosk(language="cs")
 hlas.say("Poslouchám tvé povely")
 while True:
@@ -151,11 +151,11 @@ while True:
     auto.stop()
 hlas.say("Končím")` },
   { name: 'Povídej si s umělou inteligencí', goal: 'Pošli otázku AI Vibe od Mistralu a přečti odpověď', level: 2, about: ['Umělá inteligence'], terms: 'jazykovy klicai smycka text', real: 'Klíč MISTRAL_API_KEY patří do souboru secret.py v autě, postup je v návodu [[n:klic|Klíč pro AI Vibe]]. Za dotazy služba účtuje peníze a otázky odesílá na internet, nepiš do nich osobní údaje.', code: `from picarx.llm import LLM
-from picarx.tts import Piper
+from picarx.tts import EdgeTTS
 from secret import MISTRAL_API_KEY
 ai = LLM(base_url="https://api.mistral.ai/v1", api_key=MISTRAL_API_KEY, model="mistral-small-latest")
-hlas = Piper()
-hlas.set_model("cs_CZ-jirka-medium")
+hlas = EdgeTTS()
+hlas.set_voice("cs-CZ-VlastaNeural", spare="cs_CZ-kasandra-medium")
 ai.set_instructions("Jsi malé auto. Odpovídej česky a krátce.")
 while True:
     otazka = input("Zeptej se: ")
@@ -204,7 +204,7 @@ for i in range(4):
     sleep(zatacka)
 auto.stop()
 auto.set_dir_servo_angle(0)`, world: { items: [], start: { x: 120, y: 60, angle: 0 } } },
-  { name: 'Zastav před zdí', goal: 'Jeď, dokud je před autem volno', level: 0, about: ['Čidla'], terms: 'ultrazvuk smycka podminka porovnani', real: 'Poprvé zkoušej s měkkou krabicí. Auto po povelu zastav ještě kousek dojede, proto nech hranici aspoň 30 cm.', code: `from picarx import Picarx
+  { name: 'Zastav před zdí', goal: 'Jeď, dokud je před autem volno', level: 0, about: ['Čidla'], terms: 'ultrazvuk smycka podminka porovnani', real: 'Poprvé zkoušej s měkkou krabicí. Auto po povelu zastav ještě kousek dojede, proto nech hranici aspoň 30 cm. Číslo −1 znamená, že čidlo nic nevidí, a auto pak nevyjede.', code: `from picarx import Picarx
 from time import sleep
 auto = Picarx()
 while auto.get_distance() > 30:
@@ -386,20 +386,20 @@ for povel in text.split():
     print(povel)
     proved(povel)`, world: { items: [{ id: 'a', type: 'qr', x: 125, y: 75, value: 'vpřed vpravo vpřed vlevo' }] } },
   { name: 'Hledej poklad', goal: 'Najdi s autem tři náhodně zadané barvy', level: 3, about: ['Klávesnice', 'Kamera', 'Řeč'], terms: 'slovnik funkce detekce smycka', real: 'Rozmísti po místnosti červenou, zelenou a modrou kartu. Než začnete soutěžit, ověř, že kamera žádnou z barev nevidí v pozadí.', code: `from picarx import Picarx
-from picarx.tts import Piper
+from picarx.tts import EdgeTTS
 from random import choice
 from readchar import readkey
 from time import sleep
 from vilib import Vilib
 auto = Picarx()
-hlas = Piper()
+hlas = EdgeTTS()
 nazvy = {"red": "červenou", "green": "zelenou", "blue": "modrou"}
 body = 0
 def zadej():
     barva = choice(["red", "green", "blue"])
     Vilib.color_detect(barva)
     hlas.say("Najdi " + nazvy[barva])
-hlas.set_model("cs_CZ-jirka-medium")
+hlas.set_voice("cs-CZ-VlastaNeural", spare="cs_CZ-kasandra-medium")
 Vilib.camera_start(vflip=False, hflip=False)
 Vilib.display(local=False, web=True)
 zadej()
@@ -423,13 +423,13 @@ while body < 3:
         zadej()
 hlas.say("Máš všechny poklady")`, world: { items: [{ id: 'a', type: 'color', x: 220, y: 35, value: 'red' }, { id: 'b', type: 'color', x: 260, y: 110, value: 'green' }, { id: 'c', type: 'color', x: 200, y: 170, value: 'blue' }] } },
   { name: 'Popiš, co vidíš', goal: 'Vyfoť místnost a nech ji popsat umělou inteligencí', level: 2, about: ['Kamera', 'Umělá inteligence', 'Řeč'], terms: 'snimek jazykovy klicai promenna', real: 'Fotka se odešle poskytovateli služby na internet. Před spuštěním zkontroluj, že na ní nejsou lidé ani soukromé věci.', code: `from picarx.llm import LLM
-from picarx.tts import Piper
+from picarx.tts import EdgeTTS
 from secret import MISTRAL_API_KEY
 from time import sleep
 from vilib import Vilib
 ai = LLM(base_url="https://api.mistral.ai/v1", api_key=MISTRAL_API_KEY, model="mistral-small-latest")
-hlas = Piper()
-hlas.set_model("cs_CZ-jirka-medium")
+hlas = EdgeTTS()
+hlas.set_voice("cs-CZ-VlastaNeural", spare="cs_CZ-kasandra-medium")
 ai.set_instructions("Popiš obrázek jednou krátkou českou větou.")
 Vilib.camera_start(vflip=False, hflip=False)
 sleep(2)
@@ -475,12 +475,12 @@ Vilib.camera_close()` },
   { name: 'Hlasový asistent', goal: 'Povídej si s autem, které na tebe reaguje pohybem', level: 3, about: ['Řeč', 'Umělá inteligence'], terms: 'jazykovy rozpoznavani funkce klicai', real: 'Otázky odcházejí na internet a služba je účtuje. Nech kolem auta místo, pohyby hýbou koly i kamerou.', code: `from picarx import Picarx
 from picarx.llm import LLM
 from picarx.preset_actions import ActionFlow
-from picarx.tts import Piper
+from picarx.tts import EdgeTTS
 from picarx.voice_assistant import VoiceAssistant
 from secret import MISTRAL_API_KEY
 auto = Picarx()
 ai = LLM(base_url="https://api.mistral.ai/v1", api_key=MISTRAL_API_KEY, model="mistral-small-latest")
-hlas = Piper()
+hlas = EdgeTTS()
 pohyby = ActionFlow(auto)
 asistent = VoiceAssistant(ai, name="Pie", tts=hlas, stt_language="cs", wake_word=["ahoj auto"], welcome="Ahoj, jsem Pie.", instructions="Odpovídej krátce a česky.", with_image=False)
 def slysel(text):
@@ -488,7 +488,7 @@ def slysel(text):
     pohyby.add_action("think")
 def odpovedel(text):
     pohyby.add_action("nod")
-hlas.set_model("cs_CZ-jirka-medium")
+hlas.set_voice("cs-CZ-VlastaNeural", spare="cs_CZ-kasandra-medium")
 asistent.on_heard = slysel
 asistent.after_think = odpovedel
 pohyby.start()

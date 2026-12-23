@@ -42,8 +42,8 @@ export function CarConnect({ link, status, code, run, save }: { link: CarLink, s
     <pre><code>{prepare}</code></pre>
     <ol>
       <li>Vypíše se adresa a kód. Opiš je sem nahoru, prohlížeč se zeptá na přístup k místní síti a ty ho povol.</li>
-      <li>Auto PiCar-X potřebuje knihovny. Stačí připravené přes <b>EzBlock</b>, jinak je nainstaluj podle <a href="https://docs.sunfounder.com/projects/picar-x-v20/en/latest/python/install_all_modules.html" target="_blank" rel="noreferrer">návodu SunFounder</a>. Samotné vývody GPIO nic dalšího nepotřebují.</li>
-      <li>Projekty s umělou inteligencí potřebují klíč a knihovny SunFounder. Klíč nahraješ jednou v Nastavení v části Klíče pro AI.</li>
+      <li>Auto PiCar-X potřebuje knihovny. Pomocník pro Windows se zeptá, jestli je má nainstalovat, stačí to jednou. V terminálu místo <code>bash</code> na konci příkazu napiš <code>PIE_KNIHOVNY=1 bash</code>. Trvá to desítky minut. Samotné vývody GPIO nic dalšího nepotřebují.</li>
+      <li>Projekty s umělou inteligencí potřebují klíč. Klíč nahraješ jednou v Nastavení v části Klíče pro AI.</li>
     </ol>
     <p>Auto před prvním spuštěním podlož. Po výpadku spojení služba program do několika sekund zastaví a vypne motory. Kdo zná kód, může v Raspberry Pi spustit cokoli, službu proto po práci ukonči.</p>
   </div>

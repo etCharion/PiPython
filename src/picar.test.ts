@@ -47,7 +47,7 @@ describe('Příkazy PiCar-X', () => {
       const entry=expression(text)
       expect(entry?.extraState).toMatchObject({op:'car',name:id})
     }else expect(matchLine(text)).toEqual({id,fields:c.defaults})
-    const code=withImports(c.only?sample(c).replace('hlas = Piper()','hlas = '+c.only[0]+(c.only[0]==='OpenAI_TTS'?'(api_key=OPENAI_API_KEY)':'()')):sample(c))
+    const code=withImports(c.only?sample(c).replace('hlas = EdgeTTS()','hlas = '+c.only[0]+(c.only[0]==='OpenAI_TTS'?'(api_key=OPENAI_API_KEY)':'()')):sample(c))
     blocks(code,(w,main)=>{
       const result=compile(w,main)
       expect(result.code).toBe(code)
@@ -75,8 +75,8 @@ describe('Příkazy PiCar-X', () => {
     })
   })
   it('bez součástky nabídne import a radu', () => {
-    const items=palette('Kamera','',new Map(),new Set(),'')
-    expect(items[1]).toMatchObject({callbackKey:'add-vilib.Vilib'})
+    expect(palette('Kamera','',new Map(),new Set(),'').some(x=>x.type)).toBe(false)
+    expect(palette('','spusť kameru',new Map(),new Set(),'').some(x=>x.callbackKey==='add-vilib.Vilib')).toBe(true)
     expect(palette('','zatoč',new Map(),new Set(),'').some(x=>x.callbackKey==='add-picarx.Picarx')).toBe(true)
   })
   it('doplní chybějící importy jako bloky', () => {

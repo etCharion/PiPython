@@ -709,15 +709,15 @@ class Pico2Wave(_Voice):
         self._lang = lang
 class Piper(_Voice):
     def _t_say(self, words, *a, **k):
-        if 'model' not in self._o: raise ValueError('Model not set. Nejdřív vyber hlas blokem model hlasu, například cs_CZ-jirka-medium.')
+        if 'model' not in self._o: raise ValueError('Model not set. Nejdřív vyber hlas blokem model hlasu, například cs_CZ-kasandra-medium.')
         yield from super()._t_say(words)
     def set_model(self, model):
         self._o['model'] = model
         self._lang = model.split('-')[0].replace('_', '-')
     def available_countrys(self): return ['cs_CZ', 'de_DE', 'en_GB', 'en_US']
-    def available_models(self, country=None): return ['cs_CZ-jirka-low', 'cs_CZ-jirka-medium', 'en_US-amy-low', 'en_US-ryan-low']
+    def available_models(self, country=None): return ['cs_CZ-jirka-low', 'cs_CZ-jirka-medium', 'cs_CZ-kasandra-medium', 'en_US-amy-low', 'en_US-ryan-low']
 class EdgeTTS(_Voice):
-    def set_voice(self, voice):
+    def set_voice(self, voice, spare=None):
         self._o['voice'] = voice
         self._lang = '-'.join(voice.split('-')[:2])
     def set_gain(self, v): self._o['gain'] = v
