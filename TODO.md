@@ -1,5 +1,21 @@
 # Projektový seznam úkolů
 
+## Auto s EzBlockem, zastavení motorů a snadná příprava • uloženo v místním commitu, vyzkoušeno na autě s koly ve vzduchu
+
+- **Výchozí stav** První zkoušky na skutečném PiCar-X s EzBlockem 2.0.2 ukázaly, že programy končí na chybějící knihovně picarx a služba po programu neumí vypnout motory.
+- **EzBlock** Služba [picar_service.py](public/picar_service.py) pozná knihovnu v autě bez spuštění hardwaru. Pro EzBlock zapíše do `~/pipython/.ezblock` moduly se jmény standardní knihovny, generovaný Python se proto nemění. Poslech řeči, umělá inteligence, hotové pohyby a video tam vypíšou srozumitelný důvod, proč nejdou.
+- **Motory** Služba zapisuje nulu přímo do Robot HAT přes I²C. Dělá to před programem, po něm a opakovaně během zastavování. Když zápis nejde, program pro auto nespustí. Pád nebo zamrznutí služby řeší samostatný hlídač.
+- **Příprava** Pomocník [priprav-auto.cmd](public/priprav-auto.cmd) pro Windows a skript [priprav-auto.sh](public/priprav-auto.sh) pro terminál službu nainstalují, aktualizují a spustí. Aplikace upozorní na starší službu.
+- **Kontrola knihoven** Okno připojení po spojení vypíše chybějící knihovny, dotčené projekty a postup. Seznam je v [carParts.ts](src/carParts.ts).
+- **Ukázky** Vyhni se překážce, Zastav před zdí a Parkovací senzor se rozjedou až po platném měření a bez něj stojí.
+- **Zkoušky na autě, 23. 12. 2026, PiCar-X, Raspberry Pi 4, Python 3.11.2, EzBlock 2.0.2, bez pohybu** Rozpoznání knihovny, nulový zápis za 1,8 ms, baterie, dálkoměr, čidla čáry, kamera s fotkou a příprava českého hlasu. Prošel i pomocník pro Windows včetně cesty bez internetu v autě, přihlášení šlo klíčem místo hesla.
+- **Zkoušky pohybu, 23. 12. 2026, stejné auto, kola ve vzduchu** Serva řízení i kamery, tón a jízda vpřed a vzad proběhly bez chyby, uživatel potvrdil, že se kola točila a po zastavení žádné netočilo dál. Služba zapsala nulu po běžném konci, po konci bez povelu zastav i po chybě za jízdy. Program, který Stop ignoruje a stále přidává výkon, skončil za 0,97 s po Stop, 3,67 s po odmlčení prohlížeče a 0,03 s po násilném konci služby. Bez pohybu skončil 3 s po zamrznutí služby.
+- **Výukové projekty na stejném autě** Nasucho, tedy bez povelů motorům a servům, prošlo 25 z 30 projektů s autem a ukázky ovladače. Poslouchej povely, Povídej si s umělou inteligencí, Popiš, co vidíš, Natoč jízdu a Hlasový asistent potřebují knihovny SunFounder a program to napíše. Zkouška našla chybějící readchar a sunfounder_controller, ztracené rychlé klávesy, LED obsazenou službou EzBlocku a cestu /home/pi u jiného uživatele, vše je opravené. Projekty s gpiozero běžely v autě s náhradními vývody. Třináct projektů s knihovnou pie_pi v autě neběželo.
+- **Z aplikace přes Wi-Fi** Chrome na Windows spustil na autě Ahoj, auto, Rozjeď auto, Zastav před zdí, Blikej za jízdy, Řiď auto klávesnicí, Dvě páčky a Jeď a foť, včetně Stop a zavření prohlížeče za jízdy.
+- **Testy, 23. 12. 2026, Windows 11, Google Chrome** Prošlo 2341 testů Vitest, kontrola typů, sestavení, smoke.mjs, journey.mjs, carmode.mjs, carservice.mjs, picar.mjs, pad.mjs a carlessons.mjs. Lessons.mjs --picar sestavil od nuly tři změněné lekce.
+- **Omezení** Služba sama pozná jen zápis nuly, skutečné zastavení musí vidět člověk. Doběh nikdo nezměřil. Wi-Fi jsme za jízdy nevypnuli, zkouška jen přestala posílat zprávy. Na podlaze auto nejelo. Dokud program i spojení běží, dobu jízdy nic neomezuje. Vlastní služba EzBlocku běží v autě dál a může ho řídit také. Standardní instalaci SunFounder nikdo na autě nevyzkoušel. Bluetooth se připojit nepodařilo, příčina není známá.
+- **Příští krok** Nasadit, spustit v autě pomocníka z webu a projít z aplikace Rozjeď auto a Zastav před zdí, nejdřív s koly ve vzduchu. Dál zbývá plynulé natáčení předních kol a fotka z kamery v aplikaci.
+
 ## Vlastní ovladač pro PiCar-X • nasazeno, čeká na ověření na skutečném zařízení
 
 - **Výsledek** Student si v záložce Ovladač složí plochu z páček, křížů, plynu, tlačítek, kamery a údajů. Program čte prvky podle stejných jmen v simulaci i na autě.

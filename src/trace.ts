@@ -202,8 +202,10 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
     if(missing&&/^(machine|network|utime|tm1637)$/.test(missing))return 'Knihovna '+missing+' patří Picu. Tady použij bloky z nabídky, vývody ovládá knihovna gpiozero.'
     if(missing&&!pico&&!/^(gpiozero|signal|pie_pi|picarx|robot_hat|vilib|time|random|math)$/.test(missing)&&!nearest(missing,Object.keys(carModules)))return 'Simulace nezná '+missing+'. Na skutečném Raspberry Pi to fungovat může, vyzkoušej program tam.'
     const lost=message.match(/ModuleNotFoundError: No module named '([\w.]+)'/)?.[1]
+    if(/V autě je EzBlock/.test(message))return message.match(/V autě je EzBlock[^\n]*/)![0]
+    if(lost&&/^(picarx|robot_hat)/.test(lost))return 'Na Raspberry Pi chybí knihovna '+lost+'. Pokud je auto připravené přes EzBlock, aktualizuj v něm službu podle okna připojení. Jinak nainstaluj knihovny podle návodu SunFounder.'
     if(lost==='pie_pi')return 'Služba v Raspberry Pi je starší a knihovnu '+lost+' nepřijala. Stáhni znovu picar_service.py a spusť ji.'
-    if(lost)return lost==='secret'?'Na Raspberry Pi chybí soubor pipython/secret.py s klíčem k umělé inteligenci. Nahraj klíč v '+secretPlace+'.':'Na Raspberry Pi chybí knihovna '+lost+'. '+(lost==='gpiozero'?'Nainstaluj ji příkazem sudo apt install python3-gpiozero.':/^(picarx|robot_hat|vilib|readchar|sunfounder_controller)/.test(lost)?'Nainstaluj ji podle návodu SunFounder.':'Nainstaluj ji v terminálu.')
+    if(lost)return lost==='secret'?'Na Raspberry Pi chybí soubor pipython/secret.py s klíčem k umělé inteligenci. Nahraj klíč v '+secretPlace+'.':'Na Raspberry Pi chybí knihovna '+lost+'. '+(lost==='gpiozero'?'Nainstaluj ji příkazem sudo apt install python3-gpiozero.':/^(vilib|readchar|sunfounder_controller)/.test(lost)?'Nainstaluj ji podle návodu SunFounder.':'Nainstaluj ji v terminálu.')
   }
   if(!pico&&!onCar()){
     const missing=/AttributeError/.test(message)&&message.match(/attribute '(\w+)'/)?.[1]

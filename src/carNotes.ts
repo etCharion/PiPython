@@ -32,12 +32,11 @@ export const carNotes:Record<number,Chapter[]>={
       'Vpravo vlož z Čidel auta „vzdálenost překážky v cm“.',
       'Pod přiřazení připoj „vypiš“ a vlož do něj vzdalenost z Moje názvy.',
     ],why:'Auto se pohybuje, takže jedno měření rychle zastará. Uložená hodnota zajistí, že se všechny následující podmínky rozhodují podle stejného čísla.'},
-    {start:'if vzdalenost > 40',title:'Rozhodni se podle vzdálenosti',steps:[
-      'Pod výpis vlož z Podmínek „pokud“ s porovnáním vzdalenost > 40. Tlačítkem + přidej druhé porovnání vzdalenost < 0 a spojku změň na „nebo“.',
-      'Do větve vlož z Jízdy natočení kol na 0 a jízdu vpřed rychlostí 30.',
-      'Přes „+ větev“ přidej „jinak pokud“ s porovnáním vzdalenost > 20.',
-      'Do ní vlož natočení kol na 30 a jízdu vpřed rychlostí 20.',
-    ],why:'Podmínky se zkoušejí shora dolů a provede se jen první splněná. Druhá větev se proto týká vzdáleností od 20 do 40 cm. Záporné číslo znamená, že se ozvěna nevrátila.'},
+    {start:'if vzdalenost <= 0',title:'Rozhodni se podle vzdálenosti',steps:[
+      'Pod výpis vlož z Podmínek „pokud“ s porovnáním vzdalenost <= 0. Do větve dej z Jízdy „zastav“.',
+      'Přes „+ větev“ přidej „jinak pokud“ s porovnáním vzdalenost > 40. Do ní vlož natočení kol na 0 a jízdu vpřed rychlostí 30.',
+      'Přidej další „jinak pokud“ s porovnáním vzdalenost > 20. Do ní vlož natočení kol na 30 a jízdu vpřed rychlostí 20.',
+    ],why:'Provede se jen první splněná podmínka. Záporné číslo znamená, že se ozvěna nevrátila nebo čidlo selhalo. Auto neví, co je před ním, proto raději stojí a měří znovu.'},
     {start:'else:',title:'Zblízka couvni',steps:[
       'Ke stejné podmínce přidej větev „jinak“.',
       'Vlož do ní natočení kol na −30, „jeď vzad rychlostí“ 30 a čekání 0.5 sekundy.',
@@ -295,12 +294,11 @@ export const carNotes:Record<number,Chapter[]>={
       'Vlož importy Picarx z knihovny picarx a sleep z knihovny time.',
       'V Připojení komponent vytvoř auto.',
     ],why:'Auto má vpředu ultrazvukové čidlo, které vypadá jako dvě oči. Připraví se spolu s motory.'},
-    {start:'auto.forward',title:'Jeď, dokud je volno',steps:[
-      'Do main vlož jízdu vpřed rychlostí 30.',
-      'Pod ni připoj ze Smyček „dokud platí“ a do něj porovnání.',
+    {start:'while auto',title:'Jeď, dokud je volno',steps:[
+      'Do main vlož ze Smyček „dokud platí“ a do něj porovnání.',
       'Vlevo dej z Čidel auta „vzdálenost překážky v cm“, znak změň na > a vpravo napiš 30.',
-      'Dovnitř smyčky vlož čekání 0.05 sekundy.',
-    ],why:'Před každým průchodem se vzdálenost změří znovu. Dokud je větší než 30, program jen krátce počká a kola se točí dál.'},
+      'Dovnitř smyčky vlož jízdu vpřed rychlostí 30 a pod ni čekání 0.05 sekundy.',
+    ],why:'Auto se rozjede, až když změří volno. Před každým dalším průchodem se vzdálenost změří znovu.'},
     {start:'auto.stop',title:'Zastav a změř',steps:[
       'Pod smyčku, ne do ní, připoj „zastav“.',
       'Přidej „vypiš“ se třemi políčky.',
@@ -355,19 +353,20 @@ export const carNotes:Record<number,Chapter[]>={
       'Vlož importy Picarx z picarx, Music z picarx.music a sleep z time.',
       'V Připojení komponent vytvoř auto a pod něj „přehrávač zvuku“ se jménem hudba.',
     ],why:'Program spojí dvě součásti. Čidlo měří a reproduktor výsledek převede na zvuk.'},
-    {start:'auto.forward',title:'Pomalu se rozjeď a měř',steps:[
-      'Do main vlož jízdu vpřed rychlostí 1 a pod ni „opakuj stále“.',
+    {start:'while True',title:'Měř stále dokola',steps:[
+      'Do main vlož „opakuj stále“.',
       'Do smyčky dej přiřazení vzdalenost s hodnotou „vzdálenost překážky v cm“.',
       'Připoj „vypiš“ s hodnotou vzdalenost.',
-    ],why:'Rychlost 1 je nejpomalejší jízda. Motor i tak dostane polovinu výkonu, s menším by se auto nemuselo rozjet.'},
+    ],why:'Auto zatím stojí. Rozjede se, až když bude vědět, kolik má před sebou místa.'},
     {start:'if vzdalenost',title:'Poznej konec cesty',steps:[
       'Vlož „pokud“ s porovnáním vzdalenost < 20.',
       'Dovnitř dej ze Smyček „ukonči smyčku (break)“.',
-    ],why:'Podmínka stojí před pípnutím, aby auto zastavilo co nejdřív. Platí i pro záporné číslo, tedy pro nepovedené měření.'},
-    {start:'hudba.play_tone_for(880',title:'Pípej podle vzdálenosti',steps:[
-      'Pod podmínku, stále ve smyčce, vlož „zahraj tón“ s číslem 880 a délkou 0.05.',
-      'Přidej čekání a do políčka vlož z Matematiky dělení. Nahoru dej vzdalenost, dolů 300.',
-    ],why:'Ve vzdálenosti 150 cm vyjde pauza půl sekundy, ve 30 cm jen desetina. Blízká překážka proto pípá rychleji.'},
+    ],why:'Podmínka stojí před jízdou i pípnutím, aby auto zastavilo co nejdřív. Platí i pro záporné číslo, tedy pro nepovedené měření.'},
+    {start:'auto.forward',title:'Jeď a pípej podle vzdálenosti',steps:[
+      'Pod podmínku, stále ve smyčce, vlož jízdu vpřed rychlostí 1.',
+      'Pod ni přidej „zahraj tón“ s číslem 880 a délkou 0.05.',
+      'Přidej čekání a do políčka vlož z Matematiky dělení. Nahoru dej vzdalenost, dolů 600.',
+    ],why:'Rychlost 1 je nejpomalejší jízda, motor i tak dostane polovinu výkonu. Ve vzdálenosti 150 cm vyjde pauza čtvrt sekundy, ve 30 cm jen dvacetina. Blízká překážka proto pípá rychleji.'},
     {start:'auto.stop',title:'Zastav a oznam to',steps:[
       'Pod smyčku připoj „zastav“.',
       'Přidej „zahraj tón“ s číslem 440 a délkou 1.',

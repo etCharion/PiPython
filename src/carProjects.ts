@@ -22,13 +22,15 @@ auto.set_dir_servo_angle(25)
 sleep(1)
 auto.stop()
 auto.set_dir_servo_angle(0)` },
-  { name: 'Vyhni se překážce', goal: 'Měř vzdálenost a před překážkou couvni', level: 1, about: ['Čidla'], terms: 'smycka podminka vetev ultrazvuk', real: 'Ultrazvuk hůř vidí měkké látky, tenké nohy židlí a šikmé stěny. Zkoušej s krabicí postavenou čelem k autu.', code: `from picarx import Picarx
+  { name: 'Vyhni se překážce', goal: 'Měř vzdálenost a před překážkou couvni', level: 1, about: ['Čidla'], terms: 'smycka podminka vetev ultrazvuk', real: 'Ultrazvuk hůř vidí měkké látky, tenké nohy židlí a šikmé stěny. Když se ozvěna nevrátí, třeba ve velké prázdné místnosti, auto raději stojí. Zkoušej s krabicí postavenou čelem k autu.', code: `from picarx import Picarx
 from time import sleep
 auto = Picarx()
 while True:
     vzdalenost = auto.get_distance()
     print(vzdalenost)
-    if vzdalenost > 40 or vzdalenost < 0:
+    if vzdalenost <= 0:
+        auto.stop()
+    elif vzdalenost > 40:
         auto.set_dir_servo_angle(0)
         auto.forward(30)
     elif vzdalenost > 20:
@@ -205,8 +207,8 @@ auto.set_dir_servo_angle(0)`, world: { items: [], start: { x: 120, y: 60, angle:
   { name: 'Zastav před zdí', goal: 'Jeď, dokud je před autem volno', level: 0, about: ['Čidla'], terms: 'ultrazvuk smycka podminka porovnani', real: 'Poprvé zkoušej s měkkou krabicí. Auto po povelu zastav ještě kousek dojede, proto nech hranici aspoň 30 cm.', code: `from picarx import Picarx
 from time import sleep
 auto = Picarx()
-auto.forward(30)
 while auto.get_distance() > 30:
+    auto.forward(30)
     sleep(0.05)
 auto.stop()
 print("Stojím", auto.get_distance(), "cm před zdí")`, world: { items: [{ id: 'a', type: 'wall', x: 235, y: 100, w: 14, h: 60 }] } },
@@ -242,14 +244,14 @@ from picarx.music import Music
 from time import sleep
 auto = Picarx()
 hudba = Music()
-auto.forward(1)
 while True:
     vzdalenost = auto.get_distance()
     print(vzdalenost)
     if vzdalenost < 20:
         break
+    auto.forward(1)
     hudba.play_tone_for(880, 0.05)
-    sleep(vzdalenost / 300)
+    sleep(vzdalenost / 600)
 auto.stop()
 hudba.play_tone_for(440, 1)`, world: { items: [{ id: 'a', type: 'wall', x: 235, y: 100, w: 14, h: 60 }] } },
   { name: 'Změř podlahu', goal: 'Najdi hranici mezi podlahou a čárou', level: 1, about: ['Čidla'], terms: 'odstin hranice index kalibrace', real: 'Polož auto před černou pásku a program spusť. Výsledek si zapiš, použiješ ho v projektu Sleduj čáru. Při jiném světle nebo podlaze měř znovu.', code: `from picarx import Picarx

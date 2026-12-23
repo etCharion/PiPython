@@ -1,8 +1,11 @@
+import { readFound, type Found } from './carParts'
 // Connection to picar_service.py on the car. Wi-Fi and Bluetooth carry the same messages.
 type Channel = { send: (text: string) => void, close: () => void }
-export type Events = { status: (text: string) => void, running: (on: boolean) => void, out: (text: string) => void, exit: (status: number, stopped: boolean) => void
+export type Events = { status: (text: string) => void, running: (on: boolean) => void, out: (text: string) => void, exit: (status: number, stopped: boolean, wheels?: boolean) => void
   // The controller: values that the program shows, phones that joined, and what a phone learns from the car.
   shown?: (values: Record<string, unknown>) => void, remotes?: (count: number) => void, rested?: () => void, pad?: (pad: unknown) => void, moved?: (values: Record<string, unknown>) => void }
+// The version of picar_service.py that this application expects.
+export const carService = 2
 export const serialPort = '00001101-0000-1000-8000-00805f9b34fb'
 // Only addresses of a local network, so that a typing mistake sends no program elsewhere.
 export function carAddress(text: string) {
@@ -36,6 +39,12 @@ export class CarLink {
   // The second code opens only the controller. An older service on the car does not have it.
   remoteCode = ''
   port = 8767
+  // An older service sends neither. It does not know EzBlock and may fail to stop the car.
+  version = 0
+  library = ''
+  // Which libraries the Raspberry Pi has. An older service does not say.
+  found: Found | null = null
+  private checking: { done: () => void, fail: (e: Error) => void } | null = null
   // The code was refused, another try with it makes no sense.
   refused = false
   private channel: Channel | null = null
@@ -111,6 +120,9 @@ export class CarLink {
       this.simulated = !!d.simulated
       this.address = d.address || ''
       this.remoteCode = typeof d.remote === 'string' ? d.remote : ''
+      this.version = +d.version || 1
+      this.library = typeof d.library === 'string' ? d.library : ''
+      this.found = readFound(d.parts)
       this.phone = d.role === 'remote'
       if (d.port) this.port = d.port
       this.events.status('Připojeno')
@@ -127,13 +139,14 @@ export class CarLink {
     else if (this.job && ['started', 'out', 'exit', 'error'].includes(d.type)) this.work(d)
     else if (d.type === 'started') { this.running = true; this.events.running(true) }
     else if (d.type === 'out') this.events.out(d.text)
-    else if (d.type === 'exit') { this.running = false; this.events.running(false); this.events.exit(d.status, d.stopped) }
+    else if (d.type === 'exit') { this.running = false; this.events.running(false); this.events.exit(d.status, d.stopped, d.wheels ?? undefined) }
     else if (d.type === 'running') this.turn(!!d.on)
     else if (d.type === 'shown') this.events.shown?.(d.values || {})
     else if (d.type === 'remotes') this.events.remotes?.(+d.count || 0)
     else if (d.type === 'rested') this.events.rested?.()
     else if (d.type === 'moved') this.events.moved?.(d.values || {})
     else if (d.type === 'pad') this.events.pad?.(d.pad)
+    else if (d.type === 'parts') { this.found = readFound(d.parts); this.checking?.done(); this.checking = null }
     else if (d.type === 'saved') this.events.out('✓ Uloženo do ' + d.path + '\n')
     else if (d.type === 'error') this.events.out('⚠ ' + d.text + '\n')
   }
@@ -157,12 +170,20 @@ export class CarLink {
       setTimeout(() => { if (this.job === job) { fail(Error('Raspberry Pi neodpovědělo včas. Zkus to znovu.')); this.stop() } }, 15000)
     })
   }
+  // Looks at the libraries again, for example after an installation.
+  check() {
+    return new Promise<void>((done, fail) => {
+      this.send({ type: 'parts' })
+      const mine = this.checking = { done, fail }
+      setTimeout(() => { if (this.checking === mine) { this.checking = null; fail(Error('Raspberry Pi neodpovědělo včas. Zkus to znovu.')) } }, 8000)
+    })
+  }
   private lost(reason: string) {
     const settle = this.settle, was = this.ready
     this.settle = null
     this.close()
     if (settle) settle.fail(Error(reason))
-    else if (was) this.events.out('⚠ Spojení s Raspberry Pi vypadlo. Služba na něm program sama zastaví.\n')
+    else if (was) this.events.out('⚠ Spojení s Raspberry Pi vypadlo. Služba na něm má program do několika sekund zastavit, odsud to ale ověřit nejde. K autu přistupuj, jako by se mohlo rozjet.\n')
   }
   close() {
     const channel = this.channel
@@ -172,6 +193,8 @@ export class CarLink {
     if (this.settle) { this.settle.fail(Error('Připojování bylo zrušeno.')); this.settle = null }
     this.ready = false
     this.job?.fail(Error('Spojení s Raspberry Pi vypadlo.'))
+    this.checking?.fail(Error('Spojení s Raspberry Pi vypadlo.'))
+    this.checking = null
     this.job = null
     if (this.running) { this.running = false; this.events.running(false) }
     this.events.status('Odpojeno')

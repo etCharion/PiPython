@@ -44,6 +44,11 @@
 .carConnect label{display:block;margin:10px 0;font-weight:600}
 .carConnect input{display:block;width:100%;margin-top:4px}
 .carConnect code{overflow-wrap:anywhere}
+.carConnect pre{white-space:pre-wrap;user-select:all}
+.carParts{margin:14px 0;padding:10px 14px;border:1px solid #e4d9cd;border-radius:9px}
+.carParts h4{margin:0 0 8px}
+.carParts ul{margin:0 0 10px;padding-left:18px}
+.carParts li{margin:6px 0}
 .carConnect [role=alert]{color:#a11b29}
 /* S otázkou se terminál zvětší, aby předchozí odpověď zůstala vidět. */
 #terminal-pane:has(.carAsk){min-height:210px}

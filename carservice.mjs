@@ -77,6 +77,12 @@ try {
   await page.getByLabel('Kód z terminálu').fill(code)
   await page.locator('.carConnect .primary').click()
   await page.getByText('Připojeno · zkušební režim bez součástek').waitFor()
+  // Kontrola knihoven. Náhradní auto má jen ovladač, který si test vytvořil ve složce s programy.
+  const libraries = page.getByLabel('Knihovny v Raspberry Pi')
+  await libraries.getByText('✗ Knihovna auta').waitFor()
+  await libraries.getByRole('button', { name: 'Zkontrolovat znovu' }).click()
+  await libraries.getByText('✓ Zkontrolováno').waitFor()
+  if (process.env.SHOTS) { await libraries.scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.SHOTS + '/knihovny.png' }) }
   await page.locator('.modal > button').click()
 
   await open('# picarx\njmeno = input("Jméno? ")\nprint("Ahoj " + jmeno + " žluťoučký")')
@@ -96,7 +102,7 @@ try {
   await start()
   await says('jede')
   await page.getByLabel('Zastavit na Raspberry Pi').click()
-  await says('■ Program na Raspberry Pi zastaven')
+  await says('■ Program na Raspberry Pi zastaven, motory dostaly povel k vypnutí')
   await page.getByLabel('Spustit na Raspberry Pi', { exact: true }).waitFor()
 
   // Druhý prohlížeč má přijít o službu, dokud je první připojený.

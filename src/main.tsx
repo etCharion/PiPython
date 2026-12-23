@@ -171,9 +171,9 @@ function App() {
         append('⚠ '+keyWarning)
       }
     },
-    exit:(code,stopped)=>{
+    exit:(code,stopped,wheels)=>{
       const {tail,code:source}=sent.current, start=tail.lastIndexOf('Traceback (most recent call last):')
-      if(stopped)append('■ Program na Raspberry Pi zastaven')
+      if(stopped)append('■ Program na Raspberry Pi zastaven'+(wheels?', motory dostaly povel k vypnutí':''))
       else if(!code)append('✓ Program na Raspberry Pi skončil.')
       else if(start>=0||/SyntaxError|IndentationError/.test(tail))reportFailure(tail.slice(Math.max(0,start)),source,true)
       else append('✖ Program na Raspberry Pi skončil s kódem '+code+'.')

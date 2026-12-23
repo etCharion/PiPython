@@ -261,17 +261,23 @@ Tyto díly jsou vyzkoušené jen v simulaci a s náhradními vývody, na skuteč
 
 ### Připojení Raspberry Pi
 
-Spojení je připravené, ale na skutečném Raspberry Pi ani autě ho zatím nikdo nevyzkoušel.
+Spojení přes Wi-Fi je vyzkoušené na autě PiCar-X s EzBlockem 2.0.2. Bluetooth se na něm připojit nepodařilo, nech ho jako zálohu. Standardní instalaci SunFounder na skutečném autě zatím nikdo nevyzkoušel.
 
-1. Knihovna gpiozero už je v Raspberry Pi OS. Pro auto nainstaluj knihovny podle [návodu SunFounder](https://docs.sunfounder.com/projects/picar-x-v20/en/latest/python/install_all_modules.html).
-2. Jednou spusť `sudo apt install python3-websockets python3-dbus python3-gi`, potom `wget https://etcharion.github.io/PiPython/picar_service.py`.
-3. Auto podlož, aby se kola nedotýkala stolu, a spusť `python3 picar_service.py`. Pro Bluetooth přidej `--bluetooth` a počítač předem spáruj.
+1. Na počítači s Windows stáhni [pomocníka](https://etcharion.github.io/PiPython/priprav-auto.cmd) a spusť ho dvojklikem. Zeptá se na adresu a jméno, heslo zadáš přímo programu ssh. Službu nainstaluje nebo aktualizuje a spustí. Odjinud spusť v terminálu Raspberry Pi `curl -fsSL https://etcharion.github.io/PiPython/priprav-auto.sh | bash`.
+2. Knihovna gpiozero už je v Raspberry Pi OS. Autu stačí příprava přes EzBlock, jinak nainstaluj knihovny podle [návodu SunFounder](https://docs.sunfounder.com/projects/picar-x-v20/en/latest/python/install_all_modules.html).
+3. Auto podlož, aby se kola nedotýkala stolu. Okno se službou nech otevřené.
 4. V aplikaci klikni vpravo nahoře na ikonu desky s tečkou, opiš adresu a kód z terminálu a povol přístup k místní síti.
 5. Zelené tlačítko spustí program na Raspberry Pi. Výpis, vstup i chyby jsou v Terminálu.
 
 Druhý kód z terminálu patří ovladači v telefonu. Kdo ho zná, může auto řídit a zastavit, jiný program ale nespustí. Když se ovladač odmlčí déle než 1,2 sekundy, služba pošle programu klidové hodnoty. Knihovna SunFounder v běžícím programu poslouchá na portu 8765 bez kódu, ve stejné síti se k ní může připojit i někdo jiný.
 
-Program se po odpojení nebo po 5 sekundách ticha sám zastaví. Kdo zná kód, může v Raspberry Pi spustit libovolný program a spojení není šifrované. Službu používej jen v důvěryhodné síti a po práci ji ukonči pomocí Ctrl+C. Klíče k umělé inteligenci patří do souboru `pipython/secret.py` v autě, do projektu ani repozitáře je nedávej. Se `sudo` používá služba stále složku přihlášeného uživatele.
+**Zastavení auta** Před programem pro auto služba ověří, že jdou vypnout motory, jinak ho nespustí. Po konci programu, chybě, tlačítku Stop, odpojení nebo 3 sekundách ticha zapíše motorům nulu přímo do desky Robot HAT, bez vytvoření auta a bez pohybu serv. Když program po Stop neskončí do 0,8 sekundy, ukončí ho násilím. Do té doby motory opakovaně nuluje, program je ale může na zlomek sekundy znovu zapnout. Pád nebo zamrznutí služby hlídá samostatný proces. Zápis nuly nepotvrzuje, že kola opravdu stojí, a dokud program i spojení běží, dobu jízdy nic neomezuje.
+
+**Kontrola knihoven** Po připojení okno ukáže, co v Raspberry Pi chybí, kterých projektů se to týká a jak to doplnit. Upozorní i na knihovnu, kterou potřebuje právě otevřený projekt. Popis je v [carParts.ts](src/carParts.ts).
+
+**EzBlock** Služba pozná, která knihovna v autě je. Programy z aplikace používají jména standardní knihovny a na EzBlocku je převádí vrstva `~/pipython/.ezblock`, kterou služba sama zapisuje. Kalibrace zůstává v souboru EzBlocku. Vrstva doplňuje i klávesnici (`readchar`) a příjem ovladače (`sunfounder_controller`), které EzBlock nemá. Aplikace SunFounder Controller v telefonu se k ní nepřipojí, ovladač z této aplikace ano. Hlasy Piper a EdgeTTS tam nahrazuje espeak. Poslech řeči, umělá inteligence, hotové pohyby a natáčení videa potřebují knihovny SunFounder. Když jsou v autě obě, použije se SunFounder, přepínač `--ezblock` volbu obrátí.
+
+Program se po odpojení sám zastaví. Kdo zná kód, může v Raspberry Pi spustit libovolný program a spojení není šifrované. Službu používej jen v důvěryhodné síti a po práci ji ukonči pomocí Ctrl+C. Klíče k umělé inteligenci patří do souboru `pipython/secret.py` v autě, do projektu ani repozitáře je nedávej. Se `sudo` používá služba stále složku přihlášeného uživatele.
 
 ### AI Vibe od Mistralu
 
