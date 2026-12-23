@@ -2,9 +2,11 @@ import { operand, comparison, logic } from './precedence'
 import {driven} from './extensions'
 import { kit, kitModules } from './kit'
 import * as B from 'blockly/core'
+import { onCar } from './platform'
+import { carById, carCommands, carGroups, carModules, carValues, familyLabels, engineReady, familyOf, inFamily, makes, secretKeys, type Arg } from './picar'
 import { methods, sensors, sensorGroup, hex, controller, gpioPins } from './sensors'
 import { parser } from '@lezer/python'
-import { inspect, imports, forPalette, defs, eventsGroup, groups, render } from './python'
+import { inspect, imports, forPalette, defs, eventsGroup, groups, render, usable, matchCarValue } from './python'
 
 import { applyContents, tryShape, setupMain, conditionShape, collectionShape, collectionCode, testCode, iteratorFields, iteratorShape, rangeShape } from './shapes'
 
@@ -22,6 +24,16 @@ export const categories = [
   [kit.ranger,'#1165ab'], [kit.climate,'#1165ab'], [components.i2c, '#455d87'], ...Object.values(sensors).map(s => [s.model, s.color]), ['Čas', groups.Čas], ['Smyčky', groups.Smyčky],
   ['Podmínky', groups.Podmínky], [eventsGroup, groups[eventsGroup]], ['Matematika', groups.Matematika], ['Další Python', groups.Python],
 ]
+// The PiCar-X mode keeps the same groups and replaces only those that belong to Pico.
+const carParts: Record<string, string> = Object.fromEntries(Object.values(makes)
+  .map(type => ['car_' + type, familyLabels[type][0].toUpperCase() + familyLabels[type].slice(1)]))
+const kept = ['Importy knihoven', 'Připojení komponent', 'Výpis a text', 'Proměnné a seznamy', 'Funkce', 'Moje názvy']
+const carCategories = [...categories.filter(([g]) => kept.includes(g)), ...Object.entries(carGroups),
+  ...categories.filter(([g]) => ['Čas', 'Smyčky', 'Podmínky', 'Matematika', 'Další Python'].includes(g))]
+export const activeCategories = () => onCar() ? carCategories : categories
+export const activeComponents = () => onCar() ? carParts : components
+// Several blocks can create the same kind of part, for example a voice.
+export const partOf = (id: string) => makes[id] ? 'car_' + makes[id] : id
 function category(id: string) {
   if (['module', 'import'].includes(id)) return 'Importy knihoven'
   if (['read', 'analog'].includes(id)) return 'Čtení komponent'
@@ -32,6 +44,7 @@ function category(id: string) {
 }
 
 export const named = [
+  ...Object.keys(makes),
   ...Object.keys(kit), 'keyRead', 'celsius','relative','readCm',
   'task', 'asyncLight', 'asyncClimate',
   'wifi_station', 'i2c', 'device', ...Object.keys(sensors).map(id => 'direct_' + id), ...Object.keys(sensors), ...Object.keys(methods).map(x => 'sense_' + x),
@@ -85,11 +98,16 @@ targets.device = [2, 'i2c']
 for (const type of Object.keys(sensors)) targets[type] = [1, 'i2c']
 for (const [method, info] of Object.entries(methods)) targets['sense_' + method] = [1, info.type]
 const refs = (id: string): [number, string][] => {
+  if (carById[id]) return carById[id].args.flatMap((arg, i): [number, string][] => familyOf(arg) ? [[i, arg as string]] : [])
   if (id.startsWith('tm_')) return [[0, 'tm']]
   if (id === 'on_press' || id === 'on_release') return [targets[id], [1, 'task']]
   return targets[id] ? [targets[id]] : []
 }
+const partColors: Record<string, string> = { car: carGroups['Jízda'], flow: carGroups['Jízda'], music: carGroups['Zvuk a hudba'], tts: carGroups['Řeč'], stt: carGroups['Řeč'],
+  llm: carGroups['Umělá inteligence'], assistant: carGroups['Umělá inteligence'], remote: carGroups['Dálkové ovládání'], in: '#1165ab', adc: '#087c81', pwm: '#8a4c99', sonar: '#1165ab', accel: '#1165ab',
+  out: '#267894', servo: '#267894', motor: '#267894', rgb: '#267894', buzzer: '#267894' }
 const labels = {
+  ...Object.fromEntries(Object.entries(makes).map(([id, type]) => [id, familyLabels[type]])),
   ...kit,
   task: 'úloha',
   i2c: 'sběrnice I²C',
@@ -106,6 +124,7 @@ const labels = {
   def: 'funkce',
 }
 const colors = {
+  ...Object.fromEntries(carCommands.map(c => [c.id, makes[c.id] ? partColors[makes[c.id]] : carGroups[c.group] || groups[c.group]])),
   ...Object.fromEntries(Object.keys(kit).map(id=>[id,'#267894'])),
   task: groups[eventsGroup], i2c: '#455d87', ...Object.fromEntries(Object.entries(sensors).map(([id,s]) => [id, s.color])),
   led: '#087759',
@@ -134,7 +153,8 @@ const modules = {
   os: ['listdir', 'remove'],
   json: ['loads', 'dumps'],
 }
-const moduleMembers = (name: string): string[] => Object.hasOwn(modules, name) ? modules[name] : []
+const activeModules = (): Record<string, string[]> => onCar() ? carModules : modules
+const moduleMembers = (name: string): string[] => Object.hasOwn(activeModules(), name) ? activeModules()[name] : []
 const identifier = (s: string) =>
   s
     .normalize('NFD')
@@ -204,6 +224,10 @@ export function symbols(w: B.Workspace, active?: Set<string>) {
       for(const name of importMembers(b))if(['SSID','PASSWORD'].includes(name))
         outer.set(name,{id:'set',name,label:'nastavení Wi-Fi',args:[],color:groups['Wi-Fi']})
     }
+    if(id==='import'&&b.getFieldValue('f0')==='secret'){
+      for(const name of importMembers(b))if(secretKeys.includes(name))
+        outer.set(name,{id:'set',name,label:'klíč k AI',args:[],color:carGroups['Umělá inteligence']})
+    }
     if (!named.includes(id) && !['range', 'rangeStep', 'pairs', 'for'].includes(id)) continue
     const fields = id === 'for' || id === 'pairs' ? iteratorFields(b)
       : ['asyncClimate','unpack'].includes(id) ? ['f0', 'f1'] : ['f0']
@@ -237,6 +261,7 @@ export function symbols(w: B.Workspace, active?: Set<string>) {
   return outer
 }
 function matchingNames(idx: Index, type: string) {
+  if (type.startsWith('#')) return [...idx.values()].filter(x => inFamily(x.id, type.slice(1))).map(x => x.name)
   return [...idx.values()].filter(x => type==='mutable' ? ['list','dict'].includes(x.id) : x.id === (type === 'buttonInput' ? 'button' : type)).map(x => x.name)
 }
 function choices(b: B.Block, type: string) {
@@ -244,7 +269,7 @@ function choices(b: B.Block, type: string) {
   if (type === 'scl') return gpioPins.filter(pin => controller(Number(b.getFieldValue('f1')),pin) >= 0).map(String)
   if (type === 'controller') return ['0', '1']
   if (type === 'address') return sensors[componentType(b)].addresses.map(hex)
-  if (type === 'module') return Object.keys(modules)
+  if (type === 'module') return Object.keys(activeModules())
   if (type === 'member') return moduleMembers(b.getFieldValue('f0'))
   return matchingNames(indexOf(b), type)
 }
@@ -272,7 +297,7 @@ class Choice extends B.FieldDropdown {
         return [
           info && ['button', 'led'].includes(info.id)
             ? name + ' · ' + info.label
-            : type==='member' && block.getFieldValue('f0')==='machine' && ['SPI','UART','Timer'].includes(name) ? name+' · jen na desce' : name || choiceHint[type] || 'vyber čidlo',
+            : type==='member' && block.getFieldValue('f0')==='machine' && ['SPI','UART','Timer'].includes(name) ? name+' · jen na desce' : name || choiceHint[type] || (type.startsWith('#') || type === 'def' ? 'vyber jméno' : 'vyber čidlo'),
           name,
         ] as [string, string]
       })
@@ -319,6 +344,7 @@ class FirstImportChoice extends Choice {
     else super.loadState(state)
   }
 }
+const importDefaults = () => onCar() ? ['picarx', 'Picarx'] : defs.import.defaults
 const importField = (index: number) => index ? 'member' + index : 'f1'
 export function importMembers(b: B.Block): string[] {
   const result:string[]=[]
@@ -330,7 +356,7 @@ function setImportMembers(b: B.Block, members: string[]) {
   const row=b.getInput('imports')||b.appendDummyInput('imports')
   const count=importMembers(b).length
   if(count)row.removeField('addImport',true)
-  else row.appendField('z').appendField(new ImportModuleChoice(b,'module',defs.import.defaults[0]),'f0').appendField('importuj')
+  else row.appendField('z').appendField(new ImportModuleChoice(b,'module',importDefaults()[0]),'f0').appendField('importuj')
   for(let i=count-1;i>=members.length;i--){
     row.removeField(importField(i))
     if(i)row.removeField('and'+i)
@@ -424,6 +450,7 @@ class Suggest extends B.FieldTextInput {
   }
 }
 export function slot(id: string, i: number) {
+  if (carById[id]) return socket(carById[id].args[i])
   if(id==='catchAs'||id==='catchType'||id==='unpack'&&i<2||['decrease','multiply'].includes(id)&&!i)return ''
   if (i === 0 && (named.includes(id)||id==='legacyWifi')) return ''
   if (
@@ -467,6 +494,27 @@ export function slot(id: string, i: number) {
     return 'Number'
   return 'Any'
 }
+const socket = (arg: Arg) => typeof arg !== 'string' || arg === '=' || arg === 'Function' || arg.startsWith('#') ? '' : arg === 'List' ? 'Any' : arg
+// Every fixed part of a car command, the same for a command and for a value.
+function carField(b: B.Block, arg: Arg, initial: string): B.Field {
+  if (Array.isArray(arg)) return new B.FieldDropdown(arg)
+  if (familyOf(arg)) return new Choice(b, arg, initial)
+  if (arg === 'Function') return new Choice(b, 'def', initial)
+  return new Suggest(initial)
+}
+// Paths, models and sentences are hard to guess, so they come filled in. Numbers stay for the student.
+const sampleValue = (id: string, i: number) => {
+  const {args, defaults} = carById[id]
+  return socket(args[i]) && !(typeof args[i] === 'string' && ['Any', 'List'].includes(args[i] as string) && /^["'[]/.test(defaults[i])) ? '' : defaults[i]
+}
+function carValue(id: string, args = carById[id].args.map((arg, i) => socket(arg) || arg === 'Function' || familyOf(arg) ? '' : carById[id].defaults[i]), depth = 0): any {
+  const c = carById[id]
+  return {
+    type: 'pi_value', extraState: { op: 'car', name: id, args: [], check: c.output === 'Any' ? '' : c.output, color: colors[id] },
+    fields: Object.fromEntries(c.args.flatMap((arg, i) => socket(arg) ? [] : [['f' + i, args[i]]])),
+    inputs: Object.fromEntries(c.args.flatMap((arg, i) => socket(arg) ? [['a' + i, argument(args[i], socket(arg), depth + 1)]] : [])),
+  }
+}
 function addInput(b: B.Block, name: string, check: string, label = '') {
   const i = b.appendValueInput(name)
   if (label.trim()) i.appendField(label.trim())
@@ -481,7 +529,7 @@ const expressions:Record<string,[string,string[],string,string,string]>={
   index:['Proměnné a seznamy',['v seznamu','pozice hodnoty'],'@.index(@)','Number','Vrátí index prvního výskytu hodnoty. Nejprve ověř, že v seznamu je.'],
   pop:['Proměnné a seznamy',['ze seznamu','vyjmi na indexu'],'@.pop(@)','','Odebere položku a vrátí její hodnotu. Pro poslední položku zadej −1.'],
   last:['Proměnné a seznamy',['vyjmi poslední ze seznamu'],'@.pop()','','Vrátí poslední hodnotu a zkrátí seznam. Předem ověř, že není prázdný.'],
-  upper:['Výpis a text',['velká písmena'],'@.upper()','String','Vrátí kopii textu s velkými písmeny. Převod diakritiky závisí na verzi MicroPythonu.'],
+  upper:['Výpis a text',['velká písmena'],'@.upper()','String','Vrátí kopii textu s velkými písmeny. Převod diakritiky závisí na verzi Pythonu.'],
   split:['Výpis a text',['rozděl text','podle'],'@.split(@)','List','Rozdělí text na seznam podle oddělovače, třeba čárky.'],
   words:['Výpis a text',['rozděl na slova'],'@.split()','List','Rozdělí text podle mezer a dalších bílých znaků.'],
   formatted:['Výpis a text',['text s hodnotami'],'f@','String','Vlož text v uvozovkách, jména proměnných dej do složených závorek.'],
@@ -544,7 +592,19 @@ function defineValue(b: B.Block, s: Shape) {
     b.setNextStatement(true)
   }
   b.setInputsInline(true)
-  if (op === 'builtin') {
+  if (op === 'car') {
+    const c = carById[name]
+    const words = c.title.split('@')
+    c.args.forEach((arg, i) => {
+      if (socket(arg)) return addInput(b, 'a' + i, socket(arg), words[i])
+      const input = b.appendDummyInput()
+      if (words[i].trim()) input.appendField(words[i].trim())
+      input.appendField(carField(b, arg, c.defaults[i]), 'f' + i)
+    })
+    if (words.at(-1)!.trim()) b.appendDummyInput().appendField(words.at(-1)!.trim())
+    b.setTooltip(c.help + '\n' + render(c as any))
+  }
+  else if (op === 'builtin') {
     args.forEach((label, i) => addInput(b, 'a' + i,
       name === 'not' ? 'Boolean' : ['randint', 'uniform', 'abs', 'round'].includes(name) ? 'Number' : 'Any', label))
     b.setTooltip(expressions[name]?.[4] || singleArg[name]?.help || {
@@ -627,7 +687,7 @@ export function initBlocks() {
   B.Blocks.pi_import = {
     init(this: B.Block) {
       const d = defs.import
-      setImportMembers(this, [d.defaults[1]])
+      setImportMembers(this, [importDefaults()[1]])
       this.setInputsInline(true)
       this.setPreviousStatement(true)
       this.setNextStatement(true)
@@ -691,13 +751,14 @@ export function initBlocks() {
                 ['PULL_UP', 'Pin.PULL_UP'],
                 ['PULL_DOWN', 'Pin.PULL_DOWN'],
               ])
+            if (carById[id] && carById[id].args[i] !== '=') field = carField(this, carById[id].args[i], def)
             if (id === 'module') field = new Choice(this, 'module', def)
             input.appendField(field, 'f' + i)
           }
           txt = ''
         }
         if (txt.trim()) this.appendDummyInput('tail').appendField(txt.trim())
-        if (id === 'ms' || id === 'sec') {
+        if (!onCar() && (id === 'ms' || id === 'sec')) {
           this.removeInput('tail')
           this.appendDummyInput('unit').appendField(new B.FieldDropdown(
             id === 'ms' ? [['ms', 'ms'], ['s', 'sec']] : [['s', 'sec'], ['ms', 'ms']]
@@ -768,6 +829,8 @@ export function expression(src: string, depth = 0): any {
   const n = parser.parse(src).topNode.firstChild?.firstChild
   if (!n || n.from !== 0 || n.to !== src.length) return null
   const text = (x) => src.slice(x.from, x.to)
+  const own = matchCarValue(src)
+  if (own) return carValue(own.id, own.fields, depth)
   if(src==='None')return expressionBlock(src,[],depth)
   if(n.name==='FormatString' && /^f['"]/.test(src))return expressionBlock('formatted',[src.slice(1)],depth)
   if (n.name === 'Boolean') return value({ op: 'boolean', name: src, args: [], check: 'Boolean', color: groups.Podmínky })
@@ -1056,6 +1119,11 @@ function renderBlock(b: B.Block, missing?: Set<string>): string {
   if ((b as any).form) return render(defs[id], [testCode(b, 0, read)])
   if (id === 'value') {
     if (shape.op === 'boolean') return shape.name
+    if (shape.op === 'car') {
+      const c = carById[shape.name]
+      return render(c as any, c.args.map((arg, i) => !socket(arg) ? field('f' + i)
+        : c.pattern.split('@')[i + 1].startsWith('.') ? operand(read('a' + i), 'item') : read('a' + i)))
+    }
     const s: Shape = (b as any).shape,
       name = b.getFieldValue('name')
     if (s.op === 'method') return field('name') + '.' + s.name + '()' + (s.name === 'ifconfig' ? '[0]' : '')
@@ -1086,7 +1154,7 @@ function renderBlock(b: B.Block, missing?: Set<string>): string {
     return name + '(' + s.args.map((_, i) => (s.keywords?.[i]?s.keywords[i]+'=':'')+read('a' + i)).join(', ') + ')'
   }
   if (id === 'map') return render(defs.map, [field('f0'), operand(read('f1'),'*'), operand(read('f2'),'*',true)])
-  const d = defs[id === 'ms' || id === 'sec' ? b.getFieldValue('unit') : id]
+  const d = defs[id === 'ms' || id === 'sec' ? b.getFieldValue('unit') || id : id]
   const result = render(
     d,
     d.defaults.map((_, i) => {
@@ -1208,6 +1276,12 @@ export const searchImports=['machine.Pin','machine.ADC','machine.PWM','machine.I
   'time.ticks_diff','time.ticks_us','random.randint','random.choice','random.uniform','math.sqrt','tm1637.TM1637',
   ...Object.values(sensors).map(s=>'pie_i2c.'+s.model),'pie_events.schedule','pie_events.every','pie_events.on_press','pie_events.on_release',
   ...kitModules.map(name=>'pie_kit.'+name)]
+const carStarters: Record<string, string[]> = { 'Připojení komponent': ['picarx', 'Picarx'], 'Čas': ['time', 'sleep'], Kamera: ['vilib', 'Vilib'], 'Rozpoznávání': ['vilib', 'Vilib'],
+  'Klávesnice': ['readchar', 'readkey'], 'Jízda': ['picarx', 'Picarx'], 'Čidla auta': ['picarx', 'Picarx'], 'Zvuk a hudba': ['picarx.music', 'Music'], 'Řeč': ['picarx.tts', 'Piper'],
+  'Umělá inteligence': ['picarx.llm', 'Ollama'], 'Dálkové ovládání': ['sunfounder_controller', 'SunFounderController'], 'Robot HAT': ['robot_hat', 'Pin'] }
+const carSearch = Object.entries(carModules).filter(([name]) => !['json', 'os'].includes(name)).flatMap(([name, members]) => members.map(m => name + '.' + m))
+export const activeStarters = () => onCar() ? carStarters : starterImports
+export const activeSearchImports = () => onCar() ? carSearch : searchImports
 // How well each offered block matches the search.
 const weights = new WeakMap<object,number>()
 export function palette(group: string, query: string, idx: Index,
@@ -1220,15 +1294,17 @@ export function palette(group: string, query: string, idx: Index,
   // The last text only mentions the word, for example a help sentence.
   function include(g: string, s: string, type?: string, mention = '') {
     if (type && hidden.has(type)) return false
-    if (!terms.length) return g === group || (!!type && components[type] === group)
+    if (!terms.length) return g === group || (!!type && activeComponents()[type] === group)
     const words = norm(s + ' ' + g)
     found = finds(words, terms) ? 2 : 3
     return found === 2 || finds(words + ' ' + norm(mention), terms)
   }
+  // The file with keys for AI waits on the car, the block may be used before its import.
+  const lacks = (sample: string) => imports(available + '\n' + sample).filter(line => !line.startsWith('from secret '))
   function push(x: any) {
     if (available !== undefined) {
       const sample = sampleOf(x)
-      if (sample && imports(available + '\n' + sample).length) return
+      if (sample && lacks(sample).length) return
     }
     const item = { kind: 'block', ...x, gap: 16 }
     weights.set(item, found)
@@ -1237,11 +1313,13 @@ export function palette(group: string, query: string, idx: Index,
   function sampleOf(x:any):string {
     const shape = x.extraState
     const def = defs[x.type.slice(3)]
+    if (shape?.op === 'car') return render(carById[shape.name] as any)
+    if (carById[x.type.slice(3)]) return render(def, def.defaults.map((v, i) => x.fields['f' + i] || v))
     return x.type==='pi_device' ? x.fields.f1+'()' : def ? render(def) :
       (['builtin', 'choice'].includes(shape?.op) ? (shape.op === 'choice' ? 'choice' : shape.name) + '()' : '')
   }
   for (const x of orderedNames(idx)) {
-    if (hidden.has(x.id)) continue
+    if (hidden.has(partOf(x.id))) continue
     if (x.id === 'def') {
       for (const output of [true, false])
         if (include('Moje názvy', x.name + ' funkce volání volat volej zavolej spusť vlastní'))
@@ -1274,6 +1352,7 @@ export function palette(group: string, query: string, idx: Index,
     if (!include(g, [label, method, ...names, spoken(method)].join(' '), type)) return
     push(value({ op: 'method', name: method, args: [initialName(type)], check, color: colors[type] || groups[g] }))
   }
+  if (!onCar()) {
   methodBlock('value', 'button', sensorGroup, 'Number', 'Přečti stav vstupu')
   methodBlock('read_u16', 'adc', sensorGroup, 'Number', 'Přečti analogové měření')
   for (const [method, info] of Object.entries(methods))
@@ -1283,6 +1362,14 @@ export function palette(group: string, query: string, idx: Index,
     push(state('import', ['wifi_config', 'SSID, PASSWORD']))
   methodBlock('isconnected', 'wifi_station', 'Wi-Fi', 'Boolean', 'stav připojení je připojena')
   methodBlock('ifconfig', 'wifi_station', 'Wi-Fi', 'String', 'IP adresa')
+  } else for (const c of carValues) {
+    if (c.alt || !engineReady(c, available)) continue
+    const wanted = refs(c.id).map(([, type]) => matchingNames(idx, type))
+    if (available !== undefined && wanted.some(names => !names.length)) continue
+    const part = c.args.map(familyOf).find(Boolean)?.split('|')[0]
+    if (!include(c.group, [c.title, c.pattern, c.words, ...wanted.flat()].join(' '), part && 'car_' + part, c.help)) continue
+    push(carValue(c.id, c.args.map((arg, i) => familyOf(arg) ? initialName(arg as string) : arg === 'Function' ? initialName('def') : sampleValue(c.id, i))))
+  }
   if (include('Matematika', 'náhodný výběr random vyber ze seznamu choice'))
     push(value({ op: 'choice', name: 'sequence', args: [''], color: groups.Matematika }, ['']))
   if (include('Matematika', 'náhodný výběr random vyber z možností choice')) {
@@ -1295,25 +1382,33 @@ export function palette(group: string, query: string, idx: Index,
   }
   for (const [id, d] of Object.entries(defs)) {
     const type = refs(id)[0]?.[1]?.replace('buttonInput', 'button')
-    if (sensors[id] || id === 'module'||id==='legacyWifi') continue
-    const model = id==='ledOnboard' ? 'led' : id==='chipADC' ? 'adc' : id.replace(/^direct_/, '')
-    const component = components[model] ? model : components[type] ? type : undefined
-    if (hidden.has(type) || hidden.has(model) || (available !== undefined && refs(id).some(([, t]) => !matchingNames(idx, t).length))) continue
+    if (sensors[id] || id === 'module'||id==='legacyWifi' || !usable(id) || carById[id]?.alt || !engineReady(carById[id], available)) continue
+    const car = carById[id]
+    const model = car ? partOf(id) : id==='ledOnboard' ? 'led' : id==='chipADC' ? 'adc' : id.replace(/^direct_/, '')
+    const family = car && type ? 'car_' + type.slice(1).split('|')[0] : type
+    const component = activeComponents()[model] ? model : activeComponents()[family] ? family : undefined
+    if (hidden.has(family) || hidden.has(model) || (available !== undefined && refs(id).some(([, t]) => !matchingNames(idx, t).length))) continue
     const targetNames = refs(id).flatMap(([, type]) => matchingNames(idx, type))
     const methodKeywords = id.startsWith('sense_') ? searchKeywords[id.slice(6)] || '' : ''
-    const words = [d.group, d.title, d.pattern, spoken(model), methodKeywords, ...targetNames]
+    const words = [d.group, d.title, d.pattern, spoken(model), methodKeywords, car?.words || '', ...targetNames]
     if (id === 'device') words.push(...Object.values(sensors).map(s => s.model), 'externí čidlo senzor')
     if (id === 'try') words.push('except finally výjimka chyba')
     if (id === 'if') words.push('když jestliže jinak elif else podmínka rozhodnutí')
-    if (id === 'sec' && (available === undefined || !imports(available + '\nsleep_ms()').length)) continue
+    if (id === 'sec' && !onCar() && (available === undefined || !imports(available + '\nsleep_ms()').length)) continue
     if (['pairs', 'rangeStep', 'print', 'call', 'elif', 'else', 'except', 'finally', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) ||
       !include(category(id), words.join(' '), component, d.help)) continue
-    const a = d.defaults.map((v, i) => (slot(id, i) ? '' : v))
+    const a = id === 'import' ? [...importDefaults()] : d.defaults.map((v, i) => car ? sampleValue(id, i) : slot(id, i) ? '' : v)
     for (const [pos, type] of refs(id))
       a[pos] = initialName(type)
     if (id === 'on_press' || id === 'on_release') a[2] = idx.get(a[0])?.pressed ?? '0'
     if (id === 'every' || id === 'awaitMs') a[0] = d.defaults[0]
     if (named.includes(id)) a[0] = ''
+    car?.args.forEach((arg, i) => {
+      if (arg === 'Function') a[i] = initialName('def')
+      // Offer the library that the program has already loaded.
+      if (available !== undefined && Array.isArray(arg) && !secretKeys.includes(a[i]) && /^[A-Za-z]\w*$/.test(a[i]))
+        a[i] = arg.find(([, v]) => !lacks(v + '()').length)?.[1] ?? a[i]
+    })
     if (['range', 'for', 'increase', 'decrease', 'multiply', 'global', 'raw', 'comment'].includes(id)) a[0] = ''
     if (id === 'asyncClimate'||id==='unpack') a[1] = ''
     if (id.startsWith('direct_')) a.splice(1, 2, '4', '5')
@@ -1336,7 +1431,7 @@ export function palette(group: string, query: string, idx: Index,
   if (include('Výpis a text', 'vypiš více ' + spoken('print') + ' print')) {
     push(printBlock(['']))
   }
-  for(const [name,[groupName,args,pattern,,help]] of Object.entries(expressions))
+  for(const [name,[groupName,args,pattern,,help]] of Object.entries(expressions).filter(([name])=>!onCar()||name!=='ticks_us'))
     if(include(groupName,[name,...args,pattern,spoken(name)].join(' '),undefined,help))push(expressionBlock(name,args.map(()=>'')))
   for (const [name, info] of Object.entries(singleArg)) {
     const group = 'group' in info ? info.group : 'Výpis a text'
@@ -1353,6 +1448,7 @@ export function palette(group: string, query: string, idx: Index,
     ['ticks_ms', 'Čas', [], 'Number'],
     ['ticks_diff', 'Čas', ['uplynulo v ms od'], 'Number'],
   ] as [string, string, string[], string][]) {
+    if (onCar() && name.startsWith('ticks')) continue
     if (include(groupName, name + ' ' + args.join(' ') + ({
       get: ' čtení hodnota klíč výchozí náhradní', not: ' negace opak logika',
       randint: ' kostka číslo random náhoda celé losuj', uniform: ' číslo random náhoda desetinné losuj',
@@ -1369,7 +1465,7 @@ export function palette(group: string, query: string, idx: Index,
   const rank = item => {
       const d = defs[item.type.slice(3)]
       const shape = item.extraState
-      const title = norm((d?.title || [shape?.name, ...(shape?.args || [])].join(' ')).replace(/@/g,' '))
+      const title = norm((d?.title || (shape?.op === 'car' && carById[shape.name].title) || [shape?.name, ...(shape?.args || [])].join(' ')).replace(/@/g,' '))
       if (title === terms.join(' ') || norm(shape?.name || '') === terms.join(' ')) return 0
       // Names of pins inside a title describe the wiring, not the command.
       if (finds(title.split(/ gp\b/)[0], terms)) return 1
@@ -1384,19 +1480,21 @@ export function palette(group: string, query: string, idx: Index,
     items.sort((a, b) => rank(a) - rank(b))
   }
   if(!items.length && !terms.length && available!==undefined){
-    const first = starterImports[group]
-    if(first && imports(available+'\n'+first[1]+'()').length){
+    const first = activeStarters()[group]
+    if(first && imports(available+'\n'+first[1]+'()'+(first[1]==='Vilib'?'\nVilib.x':'')).length){
       items.push({kind:'label',text:'Bloky potřebují knihovnu.'},
         {kind:'button',text:'+ Přidat import '+first.join('.'),callbackKey:'add-'+first.join('.')},
         {kind:'button',text:'Proč nic nevidím?',callbackKey:'explain-imports'})
     }
   }
+  if(onCar() && group==='Klávesnice' && !terms.length && available!==undefined && !/\breadchar\b/.test(available))
+    items.push({kind:'label',text:'Pro čtení kláves bez Enteru:'},{kind:'button',text:'+ Přidat import readchar.readkey',callbackKey:'add-readchar.readkey'})
   // The searched block may exist and only wait for an import or a named part.
-  const missing = item => imports(available+'\n'+sampleOf(item))[0]?.replace(/^from (\w+) import (\w+).*/,'$1.$2') || ''
-  const unnamed = item => refs(item.type.slice(3)).map(([,type])=>type).filter(type=>!matchingNames(idx,type).length)
+  const missing = item => lacks(sampleOf(item))[0]?.replace(/^from ([\w.]+) import (\w+).*/,'$1.$2') || ''
+  const unnamed = item => refs(item.extraState?.op === 'car' ? item.extraState.name : item.type.slice(3)).map(([,type])=>type).filter(type=>!matchingNames(idx,type).length)
   const lacking = item => !!unnamed(item).length || item.extraState?.op==='method' && !item.extraState.args[0]
   const waiting = terms.length && available!==undefined && !hidden.size ? palette('',query,idx).filter(item=>item.type &&
-    (searchImports.includes(missing(item)) || !missing(item) && lacking(item))) : []
+    (activeSearchImports().includes(missing(item)) || !missing(item) && lacking(item))) : []
   // A block that also needs a named part must not hide one that is ready after an import.
   const offer = item => Math.max(rank(item), lacking(item) ? 2 : 0)
   const best = Math.min(4,...waiting.map(offer))
@@ -1406,7 +1504,7 @@ export function palette(group: string, query: string, idx: Index,
     const part=waiting.every(lacking)
     const collection=part&&waiting.every(item=>unnamed(item).length&&unnamed(item).every(type=>/^(list|dict|tuple)$/.test(type)))
     if(part||keys.length){
-      const pin=part&&!collection&&!keys.length&&imports(available+'\nPin()').length?['machine.Pin']:keys
+      const pin=part&&!collection&&!keys.length&&imports(available+(onCar()?'\nPicarx()':'\nPin()')).length?[onCar()?'picarx.Picarx':'machine.Pin']:keys
       items.unshift({kind:'label',text:collection?'Nejdřív vytvoř seznam v nabídce Proměnné a seznamy.':part?'Nejdřív pojmenuj součástku v nabídce Připojení komponent.':'Blok potřebuje knihovnu.'},
         ...pin.slice(0,3).map(key=>({kind:'button',text:'+ Přidat import '+key,callbackKey:'add-'+key})),
         {kind:'button',text:'Proč nic nevidím?',callbackKey:'explain-imports'})
@@ -1446,7 +1544,9 @@ export function adjustField(b: B.Block, e: any, w: B.WorkspaceSvg) {
   for (const x of w.getAllBlocks(false)) {
     const key = kind(x)
     if (key === 'value' && x.getFieldValue('name') === old) x.setFieldValue(e.newValue, 'name')
-    for (const [pos] of refs(key))
+    const command = key === 'value' && (x as any).shape?.op === 'car' ? (x as any).shape.name : key
+    const spots: number[] = [...refs(command).map(([pos]) => pos), ...(carById[command]?.args.flatMap((arg, i) => arg === 'Function' ? [i] : []) || [])]
+    for (const pos of spots)
       if (x.getFieldValue('f' + pos) === old) x.setFieldValue(e.newValue, 'f' + pos)
   }
 }

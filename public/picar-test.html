@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zkouška spojení s PiCar-X · b(M)acke the Pi</title>
+<link rel="icon" href="./pie.png">
+<style>
+*{box-sizing:border-box}
+:root{font:16px "Segoe UI",system-ui,sans-serif;color:#30283a;background:#f8f2e8}
+body{margin:0}
+header{display:flex;align-items:center;gap:12px;padding:4px 18px;background:white;border-top:3px solid #a40d38;border-bottom:1px solid #e9dfd4}
+header img{width:58px;height:58px;object-fit:contain}
+header strong{font:bold 23px Georgia,serif;color:#790b2d}
+header em{color:#bc123e;font-style:normal}
+header span{font-style:italic;color:#0a6a55}
+main{max-width:920px;margin:auto;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}
+h1{grid-column:1/-1;font-size:22px;margin:0}
+h2{font-size:17px;margin:0 0 10px}
+section{background:white;border:1px solid #e9dfd4;border-radius:12px;padding:16px}
+label{display:block;margin-bottom:10px}
+input{display:block;width:100%;margin-top:4px}
+button,input{font:inherit;color:inherit;border:1px solid #cdbfb0;border-radius:7px;background:white;padding:10px 12px}
+button{cursor:pointer;font-weight:550}
+button:hover{background:#fbefdf}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #0a6a55;outline-offset:2px}
+.primary{background:#a40d38;color:white;border-color:transparent}
+.primary:hover{background:#80072a}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;touch-action:none;user-select:none}
+.pad button{min-height:62px;padding:4px}
+.pad .held{background:#fae6ea;border-color:#a40d38}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0 0 14px}
+dd{margin:0;font-weight:600}
+#state{margin:12px 0 0;min-height:44px}
+p{line-height:1.45}
+</style>
+</head>
+<body>
+<header><img src="./pie.png" alt=""><strong>b<em>(M)</em>acke <span>the Pi</span></strong></header>
+<main>
+<h1>Zkouška spojení s PiCar-X</h1>
+<section>
+<h2>1. Připojení</h2>
+<form id="form">
+<label>Adresa auta<input id="address" placeholder="192.168.1.50" autocomplete="off" spellcheck="false" required></label>
+<label>Kód z terminálu<input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6 číslic" autocomplete="off" required></label>
+<button class="primary" id="connect">Připojit</button>
+</form>
+<p id="state" role="status">Odpojeno</p>
+</section>
+<section>
+<h2>2. Jízda</h2>
+<p>Před první jízdou auto podlož, aby se kola nedotýkala stolu. Jede jen po dobu, co držíš tlačítko nebo šipku.</p>
+<div class="pad" id="pad">
+<button disabled data-drive="1,-1">Vpřed vlevo</button><button disabled data-drive="1,0">Vpřed</button><button disabled data-drive="1,1">Vpřed vpravo</button>
+<span></span><button disabled class="primary" id="stop">Zastavit</button><span></span>
+<button disabled data-drive="-1,-1">Vzad vlevo</button><button disabled data-drive="-1,0">Vzad</button><button disabled data-drive="-1,1">Vzad vpravo</button>
+</div>
+</section>
+<section>
+<h2>3. Výsledek</h2>
+<dl>
+<dt>Vzdálenost</dt><dd id="distance">–</dd>
+<dt>Čidla čáry</dt><dd id="line">–</dd>
+<dt>Odezva, medián</dt><dd id="median">–</dd>
+<dt>Odezva, nejhorší</dt><dd id="worst">–</dd>
+<dt>Počet měření</dt><dd id="count">0</dd>
+<dt>Výpadky spojení</dt><dd id="drops">0</dd>
+</dl>
+<button id="copy">Zkopírovat výsledek</button>
+</section>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id)
+const buttons = [...document.querySelectorAll('#pad button')]
+const closeReasons = { 4001: 'Kód nesouhlasí. Opiš ho znovu z terminálu na Raspberry Pi.', 4002: 'Auto už ovládá někdo jiný.' }
+let ws, ready = false, simulated = false, held = null, driveTimer, pingTimer, pingId = 0, drops = 0
+let times = [], sent = new Map()
+
+const show = text => { $('state').textContent = text }
+
+function target(text) {
+  let [, host, port = '8765'] = text.trim().toLowerCase().match(/^([^:]*)(?::(\d{1,5}))?$/) || [, '']
+  if (/^[a-z0-9-]+$/.test(host) && host !== 'localhost') host += '.local'
+  const local = host === 'localhost' || /^[a-z0-9-]+\.local$/.test(host)
+  const ip = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)?.slice(1).map(Number)
+  const secret = ip && ip.every(n => n < 256) && (ip[0] === 10 || ip[0] === 127 || ip[0] === 192 && ip[1] === 168 ||
+    ip[0] === 172 && ip[1] >= 16 && ip[1] < 32 || ip[0] === 169 && ip[1] === 254)
+  if (!local && !secret) throw Error('Zadej adresu z místní sítě, kterou vypsal terminál, např. 192.168.1.50.')
+  return host + ':' + port
+}
+
+async function blocked() {
+  for (const name of ['local-network', 'loopback-network', 'local-network-access'])
+    try { if ((await navigator.permissions.query({ name })).state === 'denied') return true } catch { /* starší prohlížeč */ }
+  return false
+}
+
+function send(data) {
+  // Při zaseknuté síti nehromadíme staré příkazy k jízdě.
+  if (ready && ws.readyState === 1 && (data.type === 'stop' || ws.bufferedAmount === 0)) ws.send(JSON.stringify(data))
+}
+
+function release() {
+  clearInterval(driveTimer)
+  for (const b of buttons) b.classList.remove('held')
+  if (held) { held = null; send({ type: 'stop' }) }
+}
+
+function hold(direction, turn) {
+  release()
+  held = { type: 'drive', speed: direction * 30, angle: turn * 30 }
+  buttons.find(b => b.dataset.drive === direction + ',' + turn)?.classList.add('held')
+  send(held)
+  driveTimer = setInterval(() => send(held), 150)
+}
+
+function finish() {
+  release()
+  ready = false
+  clearInterval(pingTimer)
+  sent.clear()
+  for (const b of buttons) b.disabled = true
+  $('connect').textContent = 'Připojit'
+}
+
+function results() {
+  const sorted = [...times].sort((a, b) => a - b)
+  const middle = sorted.length >> 1
+  const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+  $('median').textContent = sorted.length ? Math.round(median) + ' ms' : '–'
+  $('worst').textContent = sorted.length ? Math.round(sorted.at(-1)) + ' ms' : '–'
+  $('count').textContent = sorted.length
+  $('drops').textContent = drops
+}
+
+function receive(text) {
+  const data = JSON.parse(text)
+  if (data.type === 'ready') {
+    ready = true
+    simulated = data.simulated
+    show(simulated ? 'Připojeno k náhradnímu autu bez hardwaru' : 'Připojeno k PiCar-X')
+    for (const b of buttons) b.disabled = false
+    pingTimer = setInterval(() => {
+      sent.set(++pingId, performance.now())
+      send({ type: 'ping', id: pingId })
+    }, 500)
+  } else if (data.type === 'pong' && sent.has(data.id)) {
+    times.push(performance.now() - sent.get(data.id))
+    sent.delete(data.id)
+    results()
+  } else if (data.type === 'sensors') {
+    $('distance').textContent = data.distance < 0 ? 'mimo dosah' : data.distance + ' cm'
+    $('line').textContent = data.line.join(' · ')
+  } else if (data.type === 'error') show('Chyba auta: ' + data.text)
+}
+
+$('form').addEventListener('submit', event => {
+  event.preventDefault()
+  if (ws) return ws.close()
+  let host
+  try { host = target($('address').value) } catch (error) { return show(error.message) }
+  times = []; drops = 0; results()
+  const code = $('code').value
+  const socket = ws = new WebSocket('ws://' + host)
+  $('connect').textContent = 'Odpojit'
+  show('Připojuji… Když se prohlížeč zeptá na přístup k místní síti, povol ho.')
+  socket.onopen = () => socket.send(JSON.stringify({ code }))
+  socket.onmessage = event => receive(event.data)
+  socket.onclose = async event => {
+    const connected = ready
+    finish()
+    ws = undefined
+    if (connected && event.code !== 1005 && event.code !== 1000) { drops++; results() }
+    if (closeReasons[event.code]) show(closeReasons[event.code])
+    else if (connected) show(event.code === 1005 || event.code === 1000 ? 'Odpojeno' : 'Spojení vypadlo. Auto se má samo zastavit.')
+    else show(await blocked()
+      ? 'Prohlížeč má přístup k místní síti zakázaný. Povol ho v nastavení webu vlevo od adresy, případně se obrať na správce.'
+      : 'Auto neodpovídá. Zkontroluj adresu, běžící službu, povolení místní sítě a stejnou Wi-Fi. Školní síť může spojení mezi zařízeními blokovat.')
+  }
+})
+
+for (const b of document.querySelectorAll('[data-drive]')) {
+  b.addEventListener('pointerdown', event => {
+    if (event.button) return
+    b.setPointerCapture(event.pointerId)
+    hold(...b.dataset.drive.split(',').map(Number))
+  })
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(name, release)
+  b.addEventListener('contextmenu', event => event.preventDefault())
+}
+$('stop').addEventListener('click', () => { release(); send({ type: 'stop' }) })
+
+const keys = new Set()
+function keyboard() {
+  const direction = keys.has('ArrowUp') - keys.has('ArrowDown')
+  if (direction) hold(direction, keys.has('ArrowRight') - keys.has('ArrowLeft'))
+  else release()
+}
+addEventListener('keydown', event => {
+  if (!ready || event.target.matches('input') || !event.key.startsWith('Arrow')) return
+  event.preventDefault()
+  if (!event.repeat) { keys.add(event.key); keyboard() }
+})
+addEventListener('keyup', event => { if (keys.delete(event.key)) keyboard() })
+const leave = () => { keys.clear(); release() }
+addEventListener('blur', leave)
+addEventListener('pagehide', leave)
+document.addEventListener('visibilitychange', () => { if (document.hidden) leave() })
+
+$('copy').addEventListener('click', async () => {
+  const text = ['Zkouška PiCar-X přes Wi-Fi', new Date().toLocaleString('cs'), 'Auto: ' + (simulated ? 'náhradní, bez hardwaru' : 'skutečné nebo nepřipojené'),
+    ...[...document.querySelectorAll('dt')].map(dt => dt.textContent + ': ' + dt.nextElementSibling.textContent),
+    'Stav: ' + $('state').textContent, navigator.userAgent].join('\n')
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Zkopírováno' }
+  catch { $('copy').textContent = 'Kopírování se nepovedlo' }
+  setTimeout(() => { $('copy').textContent = 'Zkopírovat výsledek' }, 2000)
+})
+</script>
+</body>
+</html>

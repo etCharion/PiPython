@@ -1,6 +1,19 @@
 # Projektový seznam úkolů
 
-## Opravy čtvrtého až osmého auditu • ověřeno lokálně, k nasazení
+## Režim PiCar-X • hotovo v simulaci, čeká na skutečné auto, nenasazeno
+
+Druhý režim pro PiCar-X a Raspberry Pi 4 se volí v Nastavení za ikonou přihlášení. Přehled příkazů a zjednodušení simulace je v [PICAR-PLAN.md](PICAR-PLAN.md), postup v [README](README.md#režim-picar-x).
+
+- **Hotovo** Bloky, převod z Pythonu a zpět, nápověda, wiki a simulace jízdy, čidel, kamery, zvuku, řeči, AI, ovladače a Robot HAT. Deset ukázek. Výuka pro auto zatím není.
+- **Připraveno** Spojení přes Wi-Fi a Bluetooth se službou [picar_service.py](public/picar_service.py), port 8767. Starší samostatná zkouška spojení má port 8765.
+- **Kontroly** Dvě nezávislé kontroly našly dohromady 30 chyb. Opravené jsou všechny, opravy druhé kontroly už další nezávislá kontrola neprověřovala.
+- **Testy, 23. 12. 2026, Windows 11, Google Chrome** Prošlo 1703 testů Vitest, kontrola typů, sestavení, carmode.mjs, carservice.mjs s náhradním autem, picar.mjs, smoke.mjs, journey.mjs a lessons.mjs se všemi návody. Z 44 programů z návodu a balíčku SunFounder jich v simulaci běží 39, zbylých pět potřebuje vlastní pomocný soubor, knihovnu openai nebo zápis, který MicroPython nezná.
+- **Omezení** Skutečné PiCar-X, Raspberry Pi, Bluetooth, Chromebook ani školní Wi-Fi nikdo nevyzkoušel. Sdílení projektů auta přes účet také ne. Služba na Linuxu používá části, které na Windows nejdou spustit.
+- **Příští krok** Zkusit s autem Wi-Fi a Bluetooth podle README. Když školní síť spojení zablokuje, vyzkoušet samostatný router nebo Bluetooth.
+
+## Opravy čtvrtého až osmého auditu • nasazeno a ověřeno
+
+[Běh pro ffed61f](https://github.com/etCharion/PiPython/actions/runs/51204432024) úspěšně publikoval verzi na [GitHub Pages](https://etcharion.github.io/PiPython/). V Google Chromu na Windows prošly na veřejné adrese postupně smoke.mjs a journey.mjs.
 
 Zadání je v AUDIT-4.md až AUDIT-8.md, každé kolo provedl nový nezávislý agent. Šesté až osmé kolo nenašlo žádnou závažnou chybu.
 

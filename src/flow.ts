@@ -3,12 +3,13 @@ import { parser } from '@lezer/python'
 import { route, rounded, type Box } from './routes'
 import { kit } from './kit'
 import * as B from 'blockly/core'
+import { carById, familyLabels, familyOf, inFamily, makes } from './picar'
 import { defs, imports, matchLine, inspect, spaced } from './python'
 import { codeOf, componentType, kind, state, symbols, visibleNames, expression, importMembers, changeImportMembers } from './values'
 import { controller, hex, methods, sensors } from './sensors'
 import { sections, setupMain, testCode } from './shapes'
 export function sectionFor(id: string) {
-  if (id === 'device' || id.startsWith('direct_')) return 1
+  if (id === 'device' || id.startsWith('direct_') || makes[id]) return 1
   return ['import', 'module'].includes(id) ? 0
       : [...Object.keys(kit), 'ledOnboard', 'chipADC', 'led', 'button', 'adc', 'tm', 'pwm', 'wifi_station','legacyWifi', 'i2c', ...Object.keys(sensors)].includes(id) ? 1
       : (['set', 'dict', 'list', 'tuple'].includes(id) || id.startsWith('sense_')) ? 2 : ['def','task'].includes(id) ? 3 : 4
@@ -402,11 +403,26 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
   }
   for (const b of w.getAllBlocks(false)) {
     if (!visited.has(b.id)) continue
-    if ([...Object.keys(kit), 'ledOnboard', 'chipADC', 'button', 'led', 'adc', 'tm', 'pwm'].includes(kind(b))) {
+    if ([...Object.keys(makes), ...Object.keys(kit), 'ledOnboard', 'chipADC', 'button', 'led', 'adc', 'tm', 'pwm'].includes(kind(b))) {
       const name = b.getFieldValue('f0')
       if (name && pins.has(name)) issue(b.id, 'Název ' + name + ' patří více součástkám. Zvol odlišná jména.')
       pins.set(name, kind(b))
     }
+  }
+  // A car command must work with a part of the right kind.
+  const owner = (b: B.Block): B.Block => b.outputConnection && b.getParent() ? owner(b.getParent()!) : b
+  for (const b of w.getAllBlocks(false)) {
+    const shape = (b as any).shape
+    const command = carById[shape?.op === 'car' ? shape.name : kind(b)]
+    if (!command || !visited.has(owner(b).id)) continue
+    command.args.forEach((arg, i) => {
+      const family = familyOf(arg), name = family && b.getFieldValue('f' + i)
+      if (!name) return
+      const made = pins.get(name)
+      if (made && !inFamily(made, family)) issue(owner(b).id, name + ' je ' + familyLabels[makes[made]] + ', tento blok potřebuje ' + family.split('|').map(x => familyLabels[x]).join(' nebo ') + '.')
+      else if (!made && !new RegExp('^\\s*(?:def\\s+\\w+\\([^)]*\\b' + name + '\\b|(?:for|with)\\b.*\\b' + name + '\\b|(?:\\w+\\s*,\\s*)*' + name + '\\s*(?:,\\s*\\w+\\s*)*=(?!=))', 'm').test(lines.join('\n')))
+        issue(owner(b).id, 'Nejdřív připoj součástku s názvem ' + name + '.')
+    })
   }
   for (const b of w.getAllBlocks(false)) {
     if (!visited.has(b.id) || !['on', 'off', 'toggle', 'write'].includes(kind(b))) continue
@@ -427,7 +443,7 @@ export function syncImports(w: B.WorkspaceSvg, main: B.BlockSvg, requested?: str
   const blocks = w.getBlocksByType('pi_import', false).filter(b=>result.visited.has(b.id))
   const pending = new Map<string,string[]>()
   for (const line of requested ? [...result.pre,requested] : result.pre) {
-    const m = /^from (\w+) import (.+)$/.exec(line)
+    const m = /^from ([\w.]+) import (.+)$/.exec(line)
     if (m) pending.set(m[1], [...(pending.get(m[1]) || []), ...m[2].split(', ')])
   }
   const machine = blocks.filter(b=>b.getFieldValue('f0')==='machine')

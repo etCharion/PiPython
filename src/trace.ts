@@ -1,5 +1,7 @@
 import {times,syntaxAdvice,syntaxHints,withoutText} from './diagnostics'
 import {imports} from './python'
+import {onCar} from './platform'
+import {carModules} from './picar'
 export type Collection = {kind: string, size: number, rows: [string,string][]}
 export type Frame = {
   line: number; vars: string; local: boolean
@@ -69,11 +71,11 @@ export function failureInfo(raw:string,code:string,pico=false,map:number[]=[],st
   const rows=code.split('\n')
   let line=0
   const original=raw.trim().replace(/^PythonError:\s*/,'').split(/\r?\n/).flatMap(row=>{
-    const frame=row.match(/File "([^"]+)", line (\d+)/)
+    const frame=row.replace(/File "[^"]*[\\/]pipython[\\/]main\.py"/,'File "main.py"').match(/File "([^"]+)", line (\d+)/)
     if(!frame)return [row]
     if(frame[1]==='main.py' || (pico && frame[1]==='<stdin>')){
       line=Math.min(rows.length,map[+frame[2]-1]||+frame[2])
-      return [row.replace(frame[0],'main.py, řádek '+line)]
+      return [row.replace(/File "[^"]+", line \d+/,'main.py, řádek '+line)]
     }
     return /^(<stdin>|pie_.*\.py)$/.test(frame[1])?[]:[row]
   }).join('\n')
@@ -94,7 +96,7 @@ export function failureInfo(raw:string,code:string,pico=false,map:number[]=[],st
   if(hint)line=hint.line
   const help=hint?hint.message:errorHelp(message,rows[line-1],code,line,pico)||'Přečti poslední řádek původního hlášení a zkontroluj hodnoty vstupů.'
   const path=pathAt(code,line)
-  return {line,help,original,summary:'✖ Chyba'+(pico?' na Picu':'')+(line?' na řádku '+line:'')+(path?' ('+path+')':'')+' · '+help}
+  return {line,help,original,summary:'✖ Chyba'+(pico?onCar()?' v autě':' na Picu':'')+(line?' na řádku '+line:'')+(path?' ('+path+')':'')+' · '+help}
 }
 
 // What each library offers. A name outside the list is not a mistake by itself.
@@ -105,6 +107,7 @@ const libraries:Record<string,string[]>={
   math:['sqrt','pi','sin','cos','tan','floor','ceil','radians','degrees','log','pow'],
   tm1637:['TM1637'],
 }
+const known=():Record<string,string[]>=>onCar()?carModules:libraries
 // Names of the parts, lists or functions that a row uses without reading a value from them.
 function objectTip(types:string[],source:string,code:string){
   const text=withoutText(source)
@@ -144,7 +147,18 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
   if(raised)return raised[1]?'Program sám ohlásil chybu: '+raised[1].replace(/[.!?]?$/,m=>m||'.'):'Program sám ohlásil chybu příkazem raise.'
   if(/NameError/.test(message)&&syntaxAdvice(source).startsWith('Poznámka'))return syntaxAdvice(source)
   if(/NameError/.test(message)&&/[„“”‚‘’]/.test(withoutText(source)))return syntaxAdvice(source)
-  if(!pico){
+  if(onCar()){
+    if(/api_key/.test(message+source)&&/ValueError/.test(message))return 'AI potřebuje klíč. Použij from secret import OPENAI_API_KEY, na autě ho ulož do souboru secret.py.'
+    const key=/\bsecret\b/.test(source)&&message.match(/can't import name '?(\w+)/)?.[1]
+    if(key)return 'Klíč '+key+' v souboru secret není. Možná jde o překlep, zkus například OPENAI_API_KEY.'
+    if(/can't import name '?(sleep|ticks)_/.test(message))return 'Tento čas umí jen Pico. V autě použij from time import sleep a čekej v sekundách, například sleep(0.5).'
+    const missing=message.match(/ImportError: (?:no module named|can't import name)\s*'?([\w.]+)/)?.[1]
+    if(missing&&/^(machine|network|utime|tm1637)$/.test(missing))return 'Knihovna '+missing+' patří Picu. V autě použij bloky z nabídky, vývody ovládá knihovna robot_hat.'
+    if(missing&&!pico&&!/^(picarx|robot_hat|vilib|time|random|math)$/.test(missing)&&!nearest(missing,Object.keys(carModules)))return 'Simulace nezná '+missing+'. Ve skutečném autě to fungovat může, vyzkoušej program tam.'
+    const lost=message.match(/ModuleNotFoundError: No module named '([\w.]+)'/)?.[1]
+    if(lost)return lost==='secret'?'V autě chybí soubor pipython/secret.py s klíčem k umělé inteligenci. Vytvoř ho v Raspberry Pi.':'V autě chybí knihovna '+lost+'. Nainstaluj ji podle návodu SunFounder.'
+  }
+  if(!pico&&!onCar()){
     const missing=/AttributeError/.test(message)&&message.match(/attribute '(\w+)'/)?.[1]
       ||message.match(/ImportError: (?:no module named|can't import name) '?(\w+)/)?.[1]||''
     const board=/ImportError/.test(message)?boardModules.test(missing)||boardNames.test(missing):boardNames.test(missing)&&!/'(int|str|list|float|function|NoneType|dict|tuple)' object/.test(message)
@@ -184,7 +198,7 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
     if(kind==='Pin'&&/^(zapni|rozsvit|rozsviť|vypni|zhasni|write|read|sleep)$/.test(attr))
       return say(attr==='sleep'?'Pauzu udělá sleep(1) bez jména součástky.':attr==='read'?'Stav přečti pomocí '+name+'.value().':/^(vypni|zhasni)$/.test(attr)?'Napiš '+name+'.off().':'Napiš '+name+'.on().')
     const library=message.match(/module '(\w+)'/)?.[1]||(/_Machine/.test(message)?'machine':'')
-    if(library&&nearest(attr,libraries[library]||[]))return 'V knihovně '+library+' název '+attr+' není.'+nearest(attr,libraries[library])
+    if(library&&nearest(attr,known()[library]||[]))return 'V knihovně '+library+' název '+attr+' není.'+nearest(attr,known()[library])
     if(kind==='module')return 'Knihovna neobsahuje název '+attr+'. Ověř jeho zápis.'
     const mode=({INPUT:'IN',OUTPUT:'OUT',INPUT_PULLUP:'PULL_UP'} as Record<string,string>)[attr.toUpperCase()]
     if(kind==='Pin'&&mode)return 'Objekt Pin nezná '+attr+'. Napiš Pin.'+mode+'.'
@@ -217,7 +231,7 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
     const wanted=message.match(/(?:named|name) '?([\w.]+)/)?.[1]||''
     const from=source.match(/^\s*from\s+(\w+)\s+import/)?.[1]||''
     if(wanted.includes('.'))return 'Část knihovny načti zápisem from '+wanted.split('.')[0]+' import '+wanted.split('.')[1]+'.'
-    const hint=nearest(wanted,from&&wanted!==from?libraries[from]||[]:Object.keys(libraries))
+    const hint=nearest(wanted,from&&wanted!==from?known()[from]||[]:Object.keys(known()))
     if(hint)return (wanted===from||!from?'Knihovna ':'V knihovně '+from+' název ')+wanted+(wanted===from||!from?' neexistuje.':' není.')+hint
     return 'Knihovna nebo její část chybí. Ověř jméno v importu i soubor na desce.'
   }

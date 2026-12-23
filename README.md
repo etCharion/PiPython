@@ -217,6 +217,39 @@ Přes **Sdílet odkazem** získáš odkaz na kopii pro kohokoli přihlášeného
 
 Použij aktuální desktopový Chrome nebo Edge s WebAssembly JSPI a Web Serial. Přístup k USB může omezit správce zařízení. Nabídka Připojit Pico obsahuje postup instalace firmwaru. Ověř skutečné zapojení před napájením. Simulace používá zjednodušený model pro podporované obvody, nepočítá proudy obecné sítě. Převod kódu rozpozná podporované příkazy po řádcích. Před složitější úpravou ulož originál.
 
+## Režim PiCar-X
+
+Ikona ozubeného kola za přihlášením otevře **Nastavení**. Vybereš v něm Raspberry Pi Pico W, nebo auto SunFounder PiCar-X s Raspberry Pi 4. Změna otevře nový prázdný projekt a prohlížeč si volbu pamatuje. Projekt si režim nese s sebou, soubor pro druhou desku proto aplikaci přepne sám.
+
+Bloky, Python, krokování, nápověda i ukládání fungují stejně jako u Pica. Místo nepájivého pole je vpravo panel **Auto**:
+
+- **Místnost** Přetáhni auto, překážky, barevné karty, tváře, značky, QR kódy, ruku, postavu a předměty. Vyber čáru a okraj stolu. Šipky posouvají vybranou věc, Delete ji odebere.
+- **Kamera** Ukazuje, co auto vidí a co program rozpoznal. Snímky z programu otevřeš tlačítkem pod obrazem.
+- **Klávesnice** Objeví se u programu s `readkey()`. Během simulace piš na klávesnici, nebo klikej na tlačítka.
+- **Telefon s ovladačem** Pole A až Q z programu dostanou joystick, směrový kříž, posuvník, plyn, tlačítko, přepínač nebo řeč.
+- **Umělá inteligence** Simulace nevolá žádnou službu a nepotřebuje klíč. Odpovídá podle jednoduchých pravidel, podle tvých připravených odpovědí nebo píšeš odpovědi sám.
+- **Robot HAT** Výstupy, vstupy, serva a další součástky, které program připojil.
+
+Otázky programu, řeč pro auto a odpovědi za umělou inteligenci se píšou do pole pod terminálem. Tlačítko Mluvit použije rozpoznávání řeči prohlížeče, který může nahrávku poslat svému výrobci. Hudba a zvuky jsou náhradní, soubory zůstávají v autě.
+
+Program z editoru používá knihovny SunFounderu a na autě běží beze změny. Simulace má vlastní zjednodušenou náhradu těchto knihoven, pohyb auta je jen přibližný.
+
+### Připojení auta
+
+Spojení je připravené, ale na skutečném autě ho zatím nikdo nevyzkoušel.
+
+1. Na Raspberry Pi nainstaluj knihovny podle [návodu SunFounder](https://docs.sunfounder.com/projects/picar-x-v20/en/latest/python/python_start/install_all_modules.html).
+2. Jednou spusť `sudo apt install python3-websockets python3-dbus python3-gi`, potom `wget https://etcharion.github.io/PiPython/picar_service.py`.
+3. Auto podlož, aby se kola nedotýkala stolu, a spusť `python3 picar_service.py`. Pro Bluetooth přidej `--bluetooth` a počítač předem spáruj.
+4. V aplikaci klikni vpravo nahoře na ikonu auta, opiš adresu a kód z terminálu a povol přístup k místní síti.
+5. Zelené tlačítko spustí program v autě. Výpis, vstup i chyby jsou v Terminálu.
+
+Program se po odpojení nebo po 5 sekundách ticha sám zastaví. Kdo zná kód, může v Raspberry Pi spustit libovolný program a spojení není šifrované. Službu používej jen v důvěryhodné síti a po práci ji ukonči pomocí Ctrl+C. Klíče k umělé inteligenci patří do souboru `pipython/secret.py` v autě, do projektu ani repozitáře je nedávej.
+
+### Zkouška samotného spojení
+
+Pokud nejde připojit, ověří síť jednodušší [zkušební stránka](https://etcharion.github.io/PiPython/picar-test.html) se službou [picar_server.py](public/picar_server.py). Umí jen jízdu, zastavení a čtení čidel, programy nespouští. Přepínač `--simulate` vyzkouší spojení bez auta. Rychlost je omezená na 30, ovladač SunFounder ale i nejmenší rychlost převádí nejméně na polovinu výkonu motoru.
+
 ## Vývoj
 
 Node 24, `npm ci`, `npm run dev`. Testy spustí `npm test`, produkční sestavení `npm run build`. Po sestavení lze s nainstalovaným Chrome použít `node smoke.mjs` nebo předat URL nasazeného webu. GitHub Actions publikuje větev main na Pages.
@@ -224,6 +257,8 @@ Node 24, `npm ci`, `npm run dev`. Testy spustí `npm test`, produkční sestaven
 Před změnami přečti [průvodce pro agenty](AGENTS.md) a [živý seznam úkolů](TODO.md). Interakce myší ověří `node journey.mjs`.
 
 Po sestavení spusť také `node lessons.mjs`. Chrome vymaže obě části každé ukázky, z pokynů ve Výuce sestaví zapojení a podle seznamu a obrázků vybere nové bloky z palety. Pro jejich připojení a nastavení polí používá rozhraní Blockly. Zapojení a vygenerovaný program porovná s původním vzorem. Nabídky ověřují také `src/lessonPalette.test.ts` a `src/lessonMenus.test.ts`.
+
+Režim PiCar-X ověří `node carmode.mjs`. Služby pro auto vyzkouší bez hardwaru `node carservice.mjs` a `node picar.mjs`, potřebují Python s balíčkem websockets, cestu k němu předej v proměnné `PYTHON`. Příkazy auta popisuje tabulka v src/picar.ts, simulaci tvoří src/carPython.js, src/carRuntime.js a src/carWorld.ts.
 
 Katalog bloků je v src/python.ts, model obvodů a projekty v src/model.ts. Přidání nového hardwaru vyžaduje doplnění jeho vývodů, chování v simulátoru, generování kódu a případných knihoven. Správa tříd a samostatné sdílení bloků nejsou součástí aktuální verze.
 

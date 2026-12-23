@@ -1,4 +1,5 @@
 import { parser } from '@lezer/python'
+import { onCar } from './platform'
 
 export function warningTopic(message:string){
   if(/I²C|I2C|SDA|SCL/.test(message))return 'p:i2c'
@@ -432,7 +433,7 @@ export function codeWarnings(code:string) {
     const warn=(text:string)=>warnings.push({line:i+1,text:'Řádek '+(i+1)+' · '+text})
     if(!s.trim() || /^\s*#/.test(s) || quoted.has(i))return
     const text=withoutText(s)
-    if(/(?<![.\w])input\s*\(/.test(text) && !/\bdef input\b/.test(code))
+    if(!onCar() && /(?<![.\w])input\s*\(/.test(text) && !/\bdef input\b/.test(code))
       warn('Příkaz input tu nemá kam přijmout odpověď. Zapiš hodnotu do proměnné, například jmeno = "Eva", nebo použij tlačítko.')
     // The rest looks at whole statements, not at their continuation.
     if(joined.has(i))return
@@ -494,7 +495,7 @@ export function codeWarnings(code:string) {
     const gp=s.match(/\bPin\(\s*["']GP(\d+)["']/)
     if(/\bPin\(\s*["']\d+["']/.test(s))warn('Číslo vývodu piš bez uvozovek, například Pin(15).')
     const silent=text.match(/^\s*(\w+)\s*=\s*(?:machine\.)?Pin\(\s*\w+\s*\)\s*$/)
-    if(silent && new RegExp('\\b'+silent[1]+'\\.(on|off|toggle|high|low|value\\([^)]+)\\b').test(code) && !new RegExp('\\b'+silent[1]+'\\.init\\(').test(code))
+    if(!onCar() && silent && new RegExp('\\b'+silent[1]+'\\.(on|off|toggle|high|low|value\\([^)]+)\\b').test(code) && !new RegExp('\\b'+silent[1]+'\\.init\\(').test(code))
       warn('Vývod nemá nastavený směr a nic nerozsvítí. Doplň Pin.OUT, například Pin(15, Pin.OUT).')
     if(gp)warn('Pro vývod použij samotné číslo, tedy Pin('+gp[1]+'). Zapojení ho pak pozná.')
     if(assignment && assignment[2]==='=' && /^-?\d+,\d+\s*(#.*)?$/.test(assignment[3]) || /\bsleep(?:_ms|_us)?\(\s*\d+,\d+\s*\)/.test(s))

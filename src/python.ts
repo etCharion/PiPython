@@ -2,6 +2,9 @@ import { guides, kitModules } from './kit'
 import { sensors, sensorGroup, hex, methods } from './sensors'
 import { parser } from '@lezer/python'
 import { operand } from './precedence'
+import { onCar } from './platform'
+import { threadTargets, threadTwins } from './threads'
+import { carGroups, carNeeds, carStatements, carById, carValues, classOf, secretKeys, type Command } from './picar'
 export function inspect(code: string) {
   const starts = new Set<number>(),
     errors: number[] = []
@@ -18,6 +21,7 @@ export function inspect(code: string) {
   return { starts, errors }
 }
 export function traced(code: string) {
+  if (onCar()) code = threadTargets(code)
   const { starts } = inspect(code),
     map: number[] = []
   const output: string[] = []
@@ -25,8 +29,12 @@ export function traced(code: string) {
   const tree = parser.parse(code)
   const {within} = scopes(code,tree)
   // locals() returns the global names in MicroPython, so each function lists its own.
+  // MicroPython cannot jump over too much code, so a very long function follows fewer names.
+  const rows = new Map<unknown,number>()
+  for (let row = 0; row < code.split('\n').length; row++) rows.set(within(row),(rows.get(within(row))||0)+1)
   const names = (row:number) => {
-    const own = [...within(row)?.names.keys() ?? []].filter(name=>!name.startsWith('_'))
+    const all = [...within(row)?.names.keys() ?? []].filter(name=>!name.startsWith('_'))
+    const own = !onCar() ? all : all.slice(0,Math.max(2,Math.floor(1000/rows.get(within(row))!)))
     return own.length ? '('+own.map(name=>'("'+name+'",lambda:'+name+'),').join('')+')' : 'locals()'
   }
   tree.iterate({enter(n) {
@@ -58,6 +66,11 @@ export function traced(code: string) {
     output.push(s)
     map.push(i + 1)
   })
+  if (onCar()) for (const twin of threadTwins(code, row => '_pie_step(' + row + ',' + names(row - 1) + ')')) {
+    const at = twin.before ? map.indexOf(twin.row) : map.lastIndexOf(twin.row) + 1
+    output.splice(at, 0, ...twin.lines)
+    map.splice(at, 0, ...twin.map)
+  }
   return { code: output.join('\n'), map }
 }
 export const eventsGroup = 'Události a úlohy'
@@ -78,6 +91,7 @@ export const groups: Record<string, string> = {
   'Wi-Fi': '#155c9b',
   'Výpis a text': '#565a92',
   Python: '#52647a',
+  ...carGroups,
 }
 type Def = {
   group: string
@@ -418,7 +432,51 @@ add(
   'Volej vlastní pojmenovanou funkci s argumenty.',
 )
 defs.call.regex = /^([A-Za-z_]\w*)\((.*)\)$/
-add('raw', 'Python', 'Python @', '@', ['pass'], 'Vlastní řádek MicroPythonu.')
+add('raw', 'Python', 'Python @', '@', ['pass'], 'Vlastní řádek Pythonu.')
+for (const c of carStatements) add(c.id, c.group, c.title, c.pattern, c.defaults, c.help)
+// Commands that make sense on both devices. The rest belongs to one of them.
+const shared = new Set(['Podmínky','Smyčky','Proměnné','Funkce','Matematika','Seznamy','Výpis a text','Python','Moje názvy'])
+export function usable(id: string) {
+  if (id.startsWith('car_')) return onCar()
+  return !onCar() || id === 'sec' || id !== 'map' && shared.has(defs[id]?.group)
+}
+// The guide writes some texts in single quotes, a fixed choice knows only one spelling.
+const quoted = (v: string) => /^'[^'"\\]*'$/.test(v) ? '"' + v.slice(1, -1) + '"' : v
+function valid(arg: Command['args'][number], v: string) {
+  if (Array.isArray(arg)) return arg.some(([, option]) => option === quoted(v))
+  if (arg === '=' || arg === 'Function' || arg.startsWith('#')) return /^[A-Za-z_]\w*$/.test(v)
+  if (!v.trim() || v !== v.trim()) return false
+  // A comma outside brackets or a named argument belongs to the call, not to its value.
+  const call = parser.parse('f(' + v + ')').topNode.firstChild?.firstChild
+  const list = call?.getChild('ArgList')
+  return call?.name === 'CallExpression' && call.to === v.length + 3 && !list?.getChild('AssignOp') &&
+    (arg === 'List' || !list?.getChild(',')) && !inspect('v = [' + v + ']').errors.length
+}
+// Tries every place where the text between two values may start, texts can contain the same signs.
+export function carFields(c: Command, text: string) {
+  const pieces = c.pattern.split('@')
+  if (!text.startsWith(pieces[0])) return
+  const fields: string[] = []
+  function next(k: number, from: number): boolean {
+    if (k === c.args.length) return from === text.length
+    const piece = pieces[k + 1]
+    for (let to = piece ? text.indexOf(piece, from + 1) : text.length; to > from; to = piece ? text.indexOf(piece, to + 1) : -1) {
+      const v = text.slice(from, to)
+      if (!valid(c.args[k], v)) continue
+      fields[k] = Array.isArray(c.args[k]) ? quoted(v) : v
+      if (next(k + 1, to + piece.length)) return true
+    }
+    return false
+  }
+  return next(0, pieces[0].length) ? fields.slice(0, c.args.length) : undefined
+}
+function carMatch(commands: Command[], text: string) {
+  for (const c of commands) {
+    const fields = carFields(c, text)
+    if (fields) return { id: c.id, fields }
+  }
+}
+export const matchCarValue = (text: string) => onCar() ? carMatch(carValues, text) : undefined
 export const render = (d: Def, fields = d.defaults) => {
   let i = 0
   return d.pattern.replace(/@/g, () => fields[i++] ?? '')
@@ -456,7 +514,9 @@ export function matchLine(text: string) {
     if (statement?.name === 'StatementGroup' || statement?.name === 'AssignStatement' &&
         statement.getChildren('AssignOp').length > 1) return {id:'raw',fields:[text]}
   }
-  const connect = text.match(/^(\w+)\.connect\(/)
+  const own = onCar() && carMatch(carStatements, text)
+  if (own) return own
+  const connect = !onCar() && text.match(/^(\w+)\.connect\(/)
   if (connect) {
     const call = parser.parse(text).topNode.firstChild?.firstChild
     const argList = call?.getChild('ArgList')
@@ -469,7 +529,7 @@ export function matchLine(text: string) {
   const dict = text.match(defs.dict.regex)
   if (dict) return { id: 'dict', fields: dict.slice(1) }
   for (const [id, d] of Object.entries(defs)) {
-    if (id === 'device' || id.startsWith('direct_') || id === 'raw' || id === 'call' || id === 'dict' || id === 'wifi_connect') continue
+    if (id === 'device' || id.startsWith('direct_') || id === 'raw' || id === 'call' || id === 'dict' || id === 'wifi_connect' || id.startsWith('car_') || !usable(id)) continue
     // Rozdělení podle samotné čárky by poškodilo vnořená volání a text.
     if (['insertItem','printEnd','drawText','drawPoint','turnSteps','pixelRGB','lcdLine','backlight','shift','climate','tm_pair', 'tm_scrollDelay', 'tm_segments', 'rangeStep'].includes(id)) {
       const match = text.match(d.regex)
@@ -501,7 +561,7 @@ export function forPalette(code:string) {
 }
 
 export function imports(code: string) {
-  const needs = {
+  const needs: Record<string, string[]> = onCar() ? carNeeds : {
     machine: ['Pin', 'ADC', 'PWM', 'I2C'],
     pie_kit: kitModules,
     pie_i2c: Object.values(sensors).map(s => s.model),
@@ -516,9 +576,13 @@ export function imports(code: string) {
   const bound = new Set<string>()
   const calls = new Set<string>()
   const modules = new Set<string>()
+  const read = new Set<string>()
   parser.parse(code).iterate({enter(ref) {
     const n = ref.node
     const name = n.getChild('VariableName')
+    if(n.name==='VariableName')read.add(code.slice(n.from,n.to))
+    if(onCar()&&n.name==='AssignStatement')for(let item=n.firstChild;item&&item.name!=='AssignOp';item=item.nextSibling)
+      if(item.name==='VariableName')bound.add(code.slice(item.from,item.to))
     if(n.name==='FunctionDefinition' && name) bound.add(code.slice(name.from,name.to))
     if(n.name==='ParamList')for(let item=n.firstChild;item;item=item.nextSibling)
       if(item.name==='VariableName'&&item.prevSibling?.name!=='AssignOp')bound.add(code.slice(item.from,item.to))
@@ -539,16 +603,20 @@ export function imports(code: string) {
       if(module)explicit.add(module+'.'+symbol)
     }
   }})
-  const needed = (name:string) => calls.has(name) && !bound.has(name)
+  // Vilib, key and the names of keys for AI are used without a call.
+  const needed = (name:string) => (calls.has(name) || onCar() && (['Vilib','key','ActionStatus'].includes(name) ? modules.has(name) : secretKeys.includes(name) && read.has(name))) && !bound.has(name)
   const missing: string[] = []
+  const taken = new Set<string>()
   for (const [module, names] of Object.entries(needs)) {
     const required = names.filter(
       (name) =>
-        needed(name) &&
+        needed(name) && !taken.has(name) &&
         !explicit.has(module+'.*') && !explicit.has(module+'.'+name),
     )
+    required.forEach(name => taken.add(name))
     if (required.length) missing.push('from ' + module + ' import ' + required.join(', '))
   }
+  if (onCar()) return missing
   if (needed('async_sleep_ms'))
     missing.push('from asyncio import sleep_ms as async_sleep_ms')
   if (modules.has('network') && !bound.has('network'))
@@ -567,18 +635,53 @@ function absentImports(code:string){
     if(at>=0&&!own(name))found.push('Řádek '+(at+1)+' · Chybí import. Na začátek programu přidej '+line+'.')
   }
   for(const line of imports(code)){
-    const names=line.match(/^from \w+ import (?:\w+ as )?(.+)$/)?.[1].split(', ')
-    if(names)tell(names.find(name=>!own(name))||names[0],line,'\\s*\\(')
+    const names=line.match(/^from [\w.]+ import (?:\w+ as )?(.+)$/)?.[1].split(', ')
+    if(names)tell(names.find(name=>!own(name))||names[0],line,onCar()?'\\b':'\\s*\\(')
     else tell(line.slice(7),line,'\\.\\w')
   }
-  for(const name of ['machine','time','random','math'])tell(name,'import '+name,'\\.[a-zA-Z]')
+  for(const name of onCar()?['time','random','math','readchar','threading','json','re','os','robot_hat']:['machine','time','random','math'])tell(name,'import '+name,'\\.[a-zA-Z]')
   return found
+}
+// Limits of the car, wrong part names and pins that the car already uses.
+export function carChecks(code: string) {
+  const errors: string[] = []
+  const rows = code.split('\n')
+  const at = (i: number, text: string) => errors.push('Řádek ' + (i + 1) + ' · ' + text)
+  const car = rows.some(s => /^\s*\w+\s*=\s*Picarx\(/.test(s))
+  const cars = rows.flatMap((s, i) => /^\s*\w+\s*=\s*Picarx\(/.test(s) ? [i] : [])
+  if (cars.length > 1) at(cars[1], 'Program má dvě auta. Nech jen jedno připojení Picarx().')
+  const taken: Record<string, string> = { D2: 'ultrazvuk', D3: 'ultrazvuk', D4: 'levý motor', D5: 'pravý motor', P0: 'otáčení kamery', P1: 'náklon kamery', P2: 'řízení', P12: 'pravý motor', P13: 'levý motor', A0: 'čidlo čáry', A1: 'čidlo čáry', A2: 'čidlo čáry' }
+  rows.forEach((row, i) => {
+    const s = row.trim()
+    if (!s || s.startsWith('#')) return
+    for (const c of Object.values(carById)) {
+      if (c.only) {
+        const own = carFields(c, s) || carFields(c, s.replace(/^\w+\s*=\s*/, '')), engine = own && classOf(code, own[0])
+        if (engine && /^(Piper|EdgeTTS|Espeak|Pico2Wave|OpenAI_TTS)$/.test(engine) && !c.only.includes(engine)) at(i, 'Hlas ' + engine + ' tento příkaz nezná. Patří k: ' + c.only.join(', ') + '.')
+      }
+      if (!c.limits) continue
+      const fields = carFields(c, s)
+      if (!fields) continue
+      for (const [k, [low, high]] of Object.entries(c.limits)) {
+        const n = Number(fields[Number(k)])
+        if (Number.isFinite(n) && (n < low || n > high)) at(i, 'Hodnota ' + n + ' je mimo rozsah. Zadej číslo od ' + low + ' do ' + high + '.')
+      }
+      break
+    }
+    if (car) for (const m of s.matchAll(/\b(?:Pin|PWM|ADC|Servo)\(["']([DPA]\d+)["']/g))
+      if (taken[m[1]]) at(i, 'Vývod ' + m[1] + ' už používá auto (' + taken[m[1]] + '). Vyber jiný.')
+    if (/api_key\s*=\s*(""|'')/.test(s)) at(i, 'Klíč k AI je prázdný. Použij from secret import OPENAI_API_KEY, simulace skutečný klíč nepotřebuje.')
+    if (/api_key\s*=\s*["'](?!ollama)[^"']{12,}["']|\bsk-[\w-]{16,}/.test(s)) at(i, 'Klíč k AI do projektu nepatří. Ulož ho na autě do souboru secret.py a použij from secret import API_KEY.')
+    if (/^(from|import)\s+(machine|tm1637|network)\b|\b(sleep|ticks)_(ms|us|diff|add)\b/.test(s)) at(i, 'Tento příkaz patří k Raspberry Pi Pico. Na autě použij knihovnu robot_hat a čekání sleep v sekundách.')
+  })
+  return errors
 }
 export function checks(code: string) {
   const pwm=new Map<number,number>()
   const used = new Set<string>(),
     errors: string[] = []
-  for (const m of code.matchAll(/^[ \t]*\w+\s*=\s*\w+\s*\([^#\n]*/gm)) {
+  if (onCar()) errors.push(...carChecks(code))
+  else for (const m of code.matchAll(/^[ \t]*\w+\s*=\s*\w+\s*\([^#\n]*/gm)) {
     for (const pin of m[0].matchAll(/\bPin\(\s*(-?\d+)\s*(?=[,)])/g)) {
       const n=Number(pin[1])
       if(n<0||n>28||[23,24,25].includes(n))errors.push('GP'+n+' není na vývodech Pico W. '+(n===25?'Pro vestavěnou LED použij Pin("LED").':'Vyber GP0 až GP22 nebo GP26 až GP28.'))

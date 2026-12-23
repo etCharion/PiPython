@@ -3,6 +3,7 @@ import {imports} from './python'
 import {sections as areas} from './shapes'
 import {sectionFor} from './flow'
 import {glossary,principles} from './wikiBasics'
+import {basics as shownBasics} from './carWiki'
 import {Mark,WikiLink,WikiSearch,WikiText,blockTopic} from './wikiLinks'
 import {partBlocks,passiveMistakes} from './wikiParts'
 import {choices} from './ProjectChoices'
@@ -17,7 +18,8 @@ import { indentWithTab } from '@codemirror/commands'
 import { acceptCompletion, autocompletion, completionStatus, selectedCompletionIndex, setSelectedCompletion } from '@codemirror/autocomplete'
 import { linter } from '@codemirror/lint'
 import {syntaxHints} from './diagnostics'
-import { defs, inspect, render } from './python'
+import { defs, inspect, render, usable } from './python'
+import { onCar } from './platform'
 import {wikiBlocks} from './wikiBlocks'
 import {wikiText} from './wikiText'
 import {WikiPreview} from './WikiPreview'
@@ -133,7 +135,7 @@ export function Editor({ code, change, focus, execution, locate, follow, stops, 
               const row = ctx.state.doc.lineAt(ctx.pos)
               const starting = !row.text.slice(0,word.from-row.from).trim()
               const s = ctx.state.doc.toString(),
-                labels = starting ? Object.values(defs).map((d) => render(d)) : []
+                labels = starting ? Object.entries(defs).filter(([id])=>usable(id)).map(([,d]) => render(d)) : []
               for (const m of s.matchAll(/^\s*(\w+)\s*=\s*(\w+)?/gm)) {
                 const n = m[1]
                 labels.push(n)
@@ -269,7 +271,7 @@ function ExampleCode({ id, d }) {
   )
 }
 const parts=Object.values(registry).sort((a,b)=>a.title.localeCompare(b.title,'cs'))
-const sections=['Vše','Principy','Pojmy','Součástky','Bloky a příkazy']
+const allSections=['Vše','Principy','Pojmy','Součástky','Bloky a příkazy']
 const terms=[...glossary].sort((a,b)=>a.title.localeCompare(b.title,'cs'))
 
 function Topic({id,title,children}:{id:string,title:React.ReactNode,children:React.ReactNode}){
@@ -322,6 +324,7 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
     const code=d?render(d):(e.id==='choice'?'choice':e.id)+'()'
     return [e.key,imports(code)]
   })),[entries])
+  const sections=onCar()?allSections.filter(s=>s!=='Součástky'):allSections
   const [selected,select]=useState('')
   const [category,filter]=useState('')
   const [q,set]=useState('')
@@ -364,9 +367,9 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
     if(section!=='Vše'&&section!==name)return []
     return query?list.map(e=>({e,rank:score(e)})).filter(x=>x.rank<9).sort((a,b)=>a.rank-b.rank):list.map(e=>({e,rank:0}))
   }
-  const foundBasics=pick('Principy',principles,e=>relevance(query,e.title,e.group,[e.text,e.code,e.question].join(' ')))
-  const foundTerms=pick('Pojmy',terms,g=>relevance(query,g.title,g.aliases.join(' '),g.text))
-  const foundParts=pick('Součástky',parts,p=>relevance(query,p.title,p.desc+' '+p.category,[purpose[p.id],p.imports,...p.pins].join(' ')))
+  const foundBasics=pick('Principy',shownBasics(principles),e=>relevance(query,e.title,e.group,[e.text,e.code,e.question].join(' ')))
+  const foundTerms=pick('Pojmy',shownBasics(terms),g=>relevance(query,g.title,g.aliases.join(' '),g.text))
+  const foundParts=pick('Součástky',onCar()?[]:parts,p=>relevance(query,p.title,p.desc+' '+p.category,[purpose[p.id],p.imports,...p.pins].join(' ')))
   const foundBlocks=pick('Bloky a příkazy',searchBlocks(entries.filter(e=>!category||category===e.group),q),e=>entryRank(e,query))
   const everything=[...foundBasics,...foundTerms,...foundParts,...foundBlocks]
   const mentions=everything.filter(x=>x.rank>=4).length
@@ -387,7 +390,7 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
   return <WikiSearch.Provider value={q}><div className="help wiki" ref={host}>
     <h2>Projektová wiki</h2>
     {(history.length>0||request?.from)&&<button className="wikiBack" onClick={goBack}>‹ Zpět</button>}
-    <input type="search" aria-label="Hledat ve wiki" placeholder="Hledej třeba LED, pauza, PWM…" value={q} onChange={e=>set(e.target.value)}/>
+    <input type="search" aria-label="Hledat ve wiki" placeholder={onCar()?'Hledej třeba jízda, kamera, pauza…':'Hledej třeba LED, pauza, PWM…'} value={q} onChange={e=>set(e.target.value)}/>
     <div className="wikiFilters">
       {sections.map(label=><button key={label} aria-pressed={section===label} onClick={()=>{choose(label);filter('')}}>{label}</button>)}
     </div>
@@ -418,7 +421,7 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
       <div className="legend">{Object.entries(roleNames).map(([k,v])=><span className={'role-'+k} key={k}>{v}</span>)}</div>
       {groups.map((variants,index)=>{
         const entry=variants[0]
-        const related=Object.entries(partBlocks).filter(([,p])=>variants.some(e=>p.make===e.id||p.use.includes(e.id))).map(([id])=>'c:'+id)
+        const related=onCar()?[]:Object.entries(partBlocks).filter(([,p])=>variants.some(e=>p.make===e.id||p.use.includes(e.id))).map(([id])=>'c:'+id)
         const subtitle=defs[entry.id]?.title.replaceAll('@','…')
         const required=prerequisites.get(entry.key)||[]
         return <Fragment key={entry.key}>

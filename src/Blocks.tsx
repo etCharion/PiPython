@@ -8,7 +8,7 @@ import * as cs from 'blockly/msg/cs'
 import { useEffect, useRef, useState } from 'react'
 import { methods, sensors } from './sensors'
 import { defs, eventsGroup, imports, matchLine, render } from './python'
-import { searchImports, starterImports, named, state, components, symbols, visibleNames, categories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
+import { activeSearchImports, activeStarters, named, state, activeComponents, partOf, symbols, visibleNames, activeCategories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
 import { areaOf, compile, syncImports, join, links, captions, paint, refreshNames, restore, type Port, restrictedSection, outletSection, edges } from './flow'
 import { setSection, removalOptions, restoreSlots, updateArguments } from './shapes'
 B.setLocale(cs as any)
@@ -38,6 +38,7 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
   const [group, setGroup] = useState(''),
     [query, setQuery] = useState('')
   const [helpInfo, showHelp] = useState<ReturnType<typeof describeBlock> | null>(null)
+  const components = activeComponents(), categories = activeCategories()
   const [filters, setFilters] = useState({ hidden: new Set<string>(), auto: true })
   const [choosing, choose] = useState(false)
   const [active, setActive] = useState(new Set<string>())
@@ -51,6 +52,7 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
   function applyFilters(next: typeof filters) {
     filterRef.current = next
     setFilters(next)
+    const components = activeComponents()
     const type = Object.keys(components).find(id => components[id] === group)
     tools.current?.open(type && (next.hidden.has(type) || next.auto && !active.has(type)) ? '' : group, query)
   }
@@ -161,7 +163,7 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
     const required = (b: B.Block) => {
       const id = kind(b)
       const def=defs[b.getFieldValue('unit') || id]
-      const sample = id === 'device' || !def ? codeOf(b) : render(def)
+      const sample = id === 'device' || id.startsWith('car_') || !def ? codeOf(b) : render(def)
       const deps = imports(available + '\n' + sample)
       const method = (b as any).shape?.op === 'method' && (b as any).shape.name
       const sensor = methods[method || (id.startsWith('sense_') ? id.slice(6) : '')]
@@ -286,7 +288,7 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
       }
       refreshNames(w)
       activeNames = symbols(w, result.visited)
-      setActive(new Set([...activeNames.values()].map(item => item.id)))
+      setActive(new Set([...activeNames.values()].map(item => partOf(item.id))))
       if (save) {
         areas.draw()
         latest.current.change(result.code, {
@@ -386,17 +388,18 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
       }
     }
     w.registerButtonCallback('explain-imports',()=>openWiki('p:bloky'))
-    const asked={query:''}
+    const asked={query:'',group:''}
     let picked=-1
-    for(const key of searchImports){
-      const [module,member]=key.split('.')
-      const category=Object.keys(starterImports).find(name=>starterImports[name].join('.')===key)||''
+    const starters=activeStarters()
+    for(const key of activeSearchImports()){
+      const member=key.split('.').at(-1)!, module=key.slice(0,-member.length-1)
+      const category=()=>Object.keys(starters).filter(name=>starters[name].join('.')===key).find(name=>name===asked.group)||Object.keys(starters).find(name=>starters[name].join('.')===key)||''
       w.registerButtonCallback('add-'+module+'.'+member,()=>{
         B.Events.setGroup(true)
         try {
           syncImports(w,main,'from '+module+' import '+member)
           generate()
-          tools.current?.open(asked.query?'':category,asked.query)
+          tools.current?.open(asked.query?'':category(),asked.query)
         } finally { B.Events.setGroup(false) }
       })
     }
@@ -478,6 +481,7 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
       },
       open: (g, q) => {
         asked.query=q
+        asked.group=g
         if (!g && !q) {
           close()
           return

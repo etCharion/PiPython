@@ -1,7 +1,9 @@
 import {wikiText} from './wikiText'
 import * as B from 'blockly/core'
 import {defs,render} from './python'
-import {categories,everyday,finds,palette,plain,searchKeywords,state,value,codeOf,type Index} from './values'
+import {onCar} from './platform'
+import {carById} from './picar'
+import {activeCategories,everyday,finds,palette,plain,searchKeywords,state,value,codeOf,type Index} from './values'
 import {methods} from './sensors'
 import {testCode} from './shapes'
 
@@ -70,7 +72,7 @@ export function entryRank(e:WikiEntry,query:string){
 // Take each distinct block from the actual flyout, including expressions without a Python definition.
 export function wikiBlocks(){
   const entries=new Map<string,WikiEntry>()
-  for(const [group] of categories)for(const item of palette(group,'',sampleNames)){
+  for(const [group] of activeCategories())for(const item of palette(group,'',sampleNames)){
     if(!item.type)continue
     const expr=item.type==='pi_value'
     const shape=item.extraState
@@ -92,8 +94,8 @@ export function wikiBlocks(){
     const method=methods[name]
     const target=method?defs[method.type].defaults[0]:({value:'tlacitko',read_u16:'potenciometr'}[name]||'wifi')
     const data=d?state(id,fields!):op==='method'?value({...shape,args:[target]}):
-      op==='collection'?value({...shape,args:input.map(()=>'')},input):value(shape,input)
-    const label=wifi?'Import nastavení Wi-Fi':titles[name]||titles[id]||method?.label||
+      op==='car'?item:op==='collection'?value({...shape,args:input.map(()=>'')},input):value(shape,input)
+    const label=op==='car'?carById[name].title.replaceAll('@','…'):wifi?'Import nastavení Wi-Fi':titles[name]||titles[id]||method?.label||
       (d?d.title.replaceAll('@','…'):shape.args.join(' ')||name)
     const clean=label.replace(/^…\s*(?:=\s*)?/,'').trim()||name||id
     const title=clean.charAt(0).toUpperCase()+clean.slice(1)+(op==='collection'||op==='call'||id==='tuple'||id==='list'||id==='dict'?(output?' · hodnota':' · příkaz'):expr&&op==='method'?' · hodnota':'')
@@ -101,7 +103,7 @@ export function wikiBlocks(){
     const search=[name,id,blockAliases[id]?.join(' '),d?.pattern,d?.help,method?.help,d&&render(d,fields),...related,shape?.args?.join(' '),
       id==='tuple'?'dvojice trojice tuple':'',id==='compare'?'== != > < >= <= and or in not in je v není v':'',
       id==='binary'?'+ - * / // % **':'',id==='ms'?'sleep sekundy':''].join(' ')
-    entries.set(key,{key,id,title,data,group,output,search,related,help:d?.help||method?.help||'',
+    entries.set(key,{key,id,title,data,group,output,search,related,help:d?.help||method?.help||(op==='car'?carById[name].help:''),
       textKey:op==='collection'||op==='call'&&output?id+'Value':name==='and'||name==='options'?name:wifi?'wifi_config':method?'sense_'+name:id})
   }
   return [...entries.values()]

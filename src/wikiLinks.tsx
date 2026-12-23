@@ -3,6 +3,8 @@ import {glossary,principles} from './wikiBasics'
 import {normalize,wikiBlocks,type WikiEntry} from './wikiBlocks'
 import {titles} from './model'
 import {registry} from './registry'
+import {basics} from './carWiki'
+import {onCar,platform} from './platform'
 import {ambiguous,forms} from './wikiForms'
 
 export function openWiki(id:string){
@@ -25,13 +27,14 @@ export function blockTopic(entry:WikiEntry) {
   if(entry.id==='choice' && (entry.data.extraState as any)?.name==='options')return 'b:options'
   return 'b:'+entry.id+(entry.output&&['call','tuple','list','dict'].includes(entry.id)?'Value':'')
 }
-let cached:Map<string,string>
+let cached:Map<string,string>,cachedFor=''
 export function topicNames(){
-  if(!cached){
+  if(!cached||cachedFor!==platform()){
+    cachedFor=platform()
     cached=new Map()
     for(const entry of wikiBlocks())cached.set(blockTopic(entry),entry.title)
-    for(const p of principles)cached.set('p:'+p.id,p.title)
-    for(const g of glossary)cached.set('g:'+g.id,g.title)
+    for(const p of basics(principles))cached.set('p:'+p.id,p.title)
+    for(const g of basics(glossary))cached.set('g:'+g.id,g.title)
     for(const p of Object.values(registry))cached.set('c:'+p.id,p.title)
     titles.forEach((name,i)=>cached.set('u:'+i,name))
   }
@@ -55,7 +58,7 @@ export function WikiText({text,inline=false,skip=''}:{text:string,inline?:boolea
   function termsIn(s:string){
     return s.split(matcher).map((part,i)=>{
       const key=i%2?terms.get(part.toLowerCase()):undefined
-      if(!key||linked.has('g:'+key))return <Mark key={i} text={part}/>
+      if(!key||linked.has('g:'+key)||onCar()&&!topicNames().has('g:'+key))return <Mark key={i} text={part}/>
       linked.add('g:'+key)
       return <WikiLink key={i} id={'g:'+key} label={part}/>
     })

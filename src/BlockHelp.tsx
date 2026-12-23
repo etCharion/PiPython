@@ -5,7 +5,29 @@ import type * as B from 'blockly/core'
 import { defs, render, imports } from './python'
 import { kind, codeOf } from './values'
 import { methods, sensors } from './sensors'
+import { onCar } from './platform'
+import { carById, carCommands, familyOf, inFamily, type Command } from './picar'
 
+const before:Record<string,string>={
+  car_say:'hlas.set_model("cs_CZ-jirka-medium")',
+  car_detected:'Vilib.camera_start(vflip=False, hflip=False)\nVilib.color_detect("red")\nsleep(1)',
+  car_askImage:'Vilib.camera_start(vflip=False, hflip=False)\nsleep(1)\nVilib.take_photo("snimek", "/home/pi/Pictures")',
+  car_line:'odstiny = auto.get_grayscale_data()',car_cliff:'odstiny = auto.get_grayscale_data()',
+  car_lower:'text = "AHOJ"',car_fileRead:'open("/home/pi/data.json", "w").write("Ahoj")',
+  car_keyDot:'import readchar',car_timeSleep:'import time',
+}
+before.car_askImageStream=before.car_askImage
+// A command of the car works only with the parts that it names.
+export function carSample(c:Command){
+  const need=c.args.flatMap((arg,i)=>{
+    const family=familyOf(arg)
+    const make=family&&carCommands.find(x=>x.makes&&inFamily(x.id,family)&&!x.alt)
+    return make?[carSample({...make,defaults:make.defaults.map((v,k)=>make.args[k]==='='?c.defaults[i]:make.makes==='tts'&&c.only?c.only[0]:v)}),
+      ...make.makes==='tts'&&c.id==='car_assistant'?[before.car_say]:[]]:arg==='Function'?['def '+c.defaults[i]+'():\n    print("Ahoj!")']:[]
+  })
+  const row=render(c as any)
+  return [...new Set([...need,...before[c.id]?.split('\n')||[],c.output?'print('+row+')':row])].join('\n')
+}
 const samples:Record<string,string> = {
   ledOnboard:'led = Pin("LED", Pin.OUT)\nled.on()',
   chipADC:'cip = ADC(4)\nprint(cip.read_u16())',
@@ -70,7 +92,7 @@ export function describeBlock(b:B.Block) {
   const name = shape?.name
   const d = defs[id]
   const help = d?.help || String(b.getTooltip() || 'Přetáhni hodnotu do odpovídajícího bílého políčka.')
-  const title = d?.title.replaceAll('@','…') || (id==='main' ? 'Program' : methods[name]?.label || b.toString(54))
+  const title = (d?.title || (shape?.op === 'car' && carById[name].title) || '').replaceAll('@','…') || (id==='main' ? 'Program' : methods[name]?.label || b.toString(54))
   const method = id.startsWith('sense_') ? id.slice(6) : name
   const sensor = methods[method]?.type
   let sample = (id==='value'?undefined:samples[id]) || samples[shape?.op] || samples[name]
@@ -101,6 +123,11 @@ export function describeBlock(b:B.Block) {
     if (type !== 'i2c') sample += '\n'+render(def)
     sample += '\nprint('+def.defaults[0]+'.'+(sensor ? method : sensors[type].channels[0].method)+'())'
   }
+  if (onCar()) {
+    const command = shape?.op === 'car' ? carById[name] : carById[id]
+    if (command) sample = carSample(command)
+  }
+  if (onCar()) sample=sample.replace(/sleep_ms\((\d+)\)/g,(_,n)=>'sleep('+n/1000+')').replace('Ahoj Pico','Ahoj Evo')
   if (!sample && d) sample = render(d)+(d.body?'\n    print("Ahoj!")':'')
   if (!sample) sample = 'print('+codeOf(b).replaceAll('___','1')+')'
   const example = imports(sample).concat(sample).join('\n')

@@ -1,4 +1,6 @@
 import { controller, sensors } from './sensors'
+import { carFiles, carSetup } from './carPython.js'
+import { carRuntime } from './carRuntime.js'
 const addresses = [60,62,98,...Object.values(sensors).flatMap(s => s.addresses)].sort((a,b) => a-b)
 let speed=1,paused=false,advance=false,inStep=false,values={},ticks=0,last=0,prints=0
 const send=(kind,data)=>postMessage({kind,data})
@@ -11,7 +13,7 @@ function now(){
  stamp=t
  return clock
 }
-let guided=false,frame,displayed
+let guided=false,frame,displayed,car
 let stops=new Set()
 const tests={}
 const levels=new Map(), registers=new Map()
@@ -67,6 +69,7 @@ async function checkpoint(ms,line,vars,local,items){
 }
 onmessage=async({data:d})=>{
  now()
+ if(d.car)car?.receive(d.car)
  if(d.values)values=d.values
  if(d.stops)stops=new Set(d.stops)
  if(d.speed)speed=d.speed
@@ -79,8 +82,9 @@ onmessage=async({data:d})=>{
  if(d.step){paused=true;advance=true}
  if(!d.base)return
  try{
+ if(d.platform==='picar')car=carRuntime({world:d.world,config:d.config,remote:d.remote,now,send,running:()=>!paused})
  const {loadMicroPython}=await import(/* @vite-ignore */ d.base+'micropython.mjs')
- const mp=await loadMicroPython({url:d.base+'micropython.wasm',stdout:x=>{if(prints++<100)send('log',x);else if(prints===101)send('log','Část výpisu byla vynechána. Přidej do smyčky čekání.')},stderr:x=>send('log',x)})
+ const mp=await loadMicroPython({url:d.base+'micropython.wasm',stdout:x=>{if(car)x=x.replace(/\r+$/,'').split('\r').at(-1);if(prints++<100)send('log',x);else if(prints===101)send('log','Část výpisu byla vynechána. Přidej do smyčky čekání.')},stderr:x=>send('log',x)})
  setInterval(()=>prints=0,500)
  for (const name of ['pie_i2c','pie_events','pie_kit']) {
    if (!d.code.includes(name)) continue
@@ -89,17 +93,22 @@ onmessage=async({data:d})=>{
    mp.FS.writeFile(name+'.py',await resp.text())
  }
  const sensor=(sda,scl,address,rh)=>values[sda+':'+scl+':'+address+(rh?':'+(rh===true?'rh':rh):'')]??-999
- mp.registerJsModule('bridge',{controller,sensor,checkpoint,finish:(vars,items)=>send('done',{vars,collections:items?JSON.parse(items):{},tests}),rate:()=>paused?(inStep||advance?20:0):speed,input:(pin,def)=>values[pin]??def,output,test:(line,result)=>{tests[line]=result},now:()=>Math.floor(now())})
- for(const name of ['network','time','machine','tm1637'])mp.FS.writeFile('_pie_'+name+'.py','')
+ mp.registerJsModule('bridge',{controller,sensor,checkpoint,finish:(vars,items)=>send('done',{vars,collections:items?JSON.parse(items):{},tests}),rate:()=>paused?(inStep||advance?20:0):speed,input:(pin,def)=>values[pin]??def,output,test:(line,result)=>{tests[line]=result},now:()=>Math.floor(now()),...(car?{car:car.call,ask:car.ask,answer:car.answer,watch:line=>paused||guided||stops.has(line)}:{})})
+ for(const name of ['network','time','machine','tm1637',...(car?carFiles:[])])mp.FS.writeFile('_pie_'+name+'.py','')
  mp.runPython(setup)
+ if(car){
+  for(const dir of ['/home','/home/pi','/home/pi/Pictures','/home/pi/Videos'])try{mp.FS.mkdir(dir)}catch{}
+  mp.runPython(carSetup)
+ }
  const run = "exec(compile("+JSON.stringify(d.code)+", 'main.py', 'exec'), _scope)"
  const finish = "\nif 'pie_events' in sys.modules and sys.modules['pie_events']._pending:\n await sys.modules['pie_events']._main()"
  try{
-  await mp.runPythonAsync(run+(d.code.includes('pie_events') ? finish : ''))
+  await mp.runPythonAsync(run+(car ? '\n_join_threads()' : d.code.includes('pie_events') ? finish : ''))
  }catch(e){
   // sys.exit() is a regular way to end a program.
-  if(!/SystemExit(?::[^\n]*)?\s*$/.test(String(e)))throw e
+  if(!/SystemExit(?::[^\n]*)?\s*$/.test(String(e))&&!(car&&/KeyboardInterrupt:?\s*$/.test(String(e).trim())))throw e
  }
+ car?.finish()
  mp.runPython('bridge.finish(_pie_vars(_scope),_pie_items(_scope))')
  }catch(e){send('error',{message:String(e),line:frame?.line||0})}
 }

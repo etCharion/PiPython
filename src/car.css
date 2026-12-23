@@ -1,0 +1,65 @@
+.carPanel{padding:10px 12px 20px;overflow:auto;display:flex;flex-direction:column;gap:14px;font-size:13px}
+.carPanel h4{margin:0 0 6px;color:#790b2d}
+.carPanel h4 em{color:#b00c22;font-style:normal}
+.carPanel p{margin:4px 0 8px;line-height:1.45}
+.carPanel button,.carPanel select,.carPanel input:not([type=range],[type=checkbox]){padding:5px 8px;font-size:13px}
+.carPanel button[aria-pressed=true]{background:#fae6ea;border-color:#a40d38;color:#931139}
+.carPlan,.carScene{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #d9c9b6}
+.carPlan{touch-action:none;user-select:none}
+.carItem{cursor:grab;outline:none}
+.carItem .focusRing{stroke:none;stroke-width:1.4}
+.carItem.chosen .focusRing{stroke:#0a6a55;stroke-dasharray:3 2}
+.carItem:focus-visible .focusRing{stroke:#0b57d0;stroke-width:2;stroke-dasharray:none}
+.carTools,.carEdit,.carPhotos,.carKeys{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.carTools{margin-top:7px;gap:6px 12px}
+.carTools label{display:flex;align-items:center;gap:5px}
+.carEdit input:not([type=number]){width:130px}
+.carEdit input[type=number]{width:58px}
+.carValues{display:flex;flex-wrap:wrap;gap:6px 16px;margin:9px 0 0}
+.carValues dt{color:#62738c;font-size:12px}
+.carValues dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}
+.carOff{padding:26px;text-align:center;background:#2c2832;color:#fff;border-radius:10px}
+.carPhotos{margin:7px 0}
+.remote{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.remote>div{border:1px solid #e9dfd4;border-radius:10px;padding:8px;min-width:0}
+.remote span{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.remote select{min-width:0;flex:1}
+.remote fieldset{border:0;padding:0;margin:0;min-width:0}
+.remote output{font-weight:650;overflow-wrap:anywhere}
+.joystick{width:112px;height:112px;margin:auto;border-radius:50%;background:#f3e7d8;border:2px solid #c9b59d;display:grid;place-items:center;touch-action:none;cursor:grab}
+.joystick i{width:40px;height:40px;margin:0;background:#a40d38}
+.dpad{display:grid;grid-template-areas:". u ." "l . r" ". d .";gap:4px;width:max-content;margin:auto}
+.dpad .forward{grid-area:u}.dpad .left{grid-area:l}.dpad .right{grid-area:r}.dpad .backward{grid-area:d}
+.slide{display:flex;align-items:center;gap:6px}
+.slide input{min-width:0;flex:1}
+.hatPart{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:5px 0;border-top:1px solid #f0e6d9}
+.hatPart i{margin:0}
+.hatPart span{color:#62738c}
+.hatPart input[type=number]{width:62px}
+.replyRow{display:flex;gap:6px;margin:6px 0}
+.replyRow input{width:38%}
+.replyRow textarea{flex:1;min-width:0;font:inherit;border:1px solid #e9dfd4;border-radius:7px;padding:5px 8px;resize:vertical}
+.carMute{color:#62738c}
+.carAsk{display:flex;align-items:end;gap:8px;padding:8px 10px;background:#fff5e0;color:#30283a;border-top:2px solid #dc8c13}
+.carAsk label{flex:1;min-width:0;font-weight:600}
+.carAsk small{display:block;max-height:3em;overflow:auto}
+.carAsk input{display:block;width:100%;margin-top:3px}
+.platforms{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.platforms button{white-space:normal;text-align:left;display:grid;gap:6px;padding:16px;font-weight:450}
+.platforms .toolbarIcon{width:30px;height:30px;color:#a40d38}
+.platforms button[aria-pressed=true]{border:2px solid #a40d38;background:#fff3f5}
+.carConnect label{display:block;margin:10px 0;font-weight:600}
+.carConnect input{display:block;width:100%;margin-top:4px}
+.carConnect code{overflow-wrap:anywhere}
+.carConnect [role=alert]{color:#a11b29}
+/* S otázkou se terminál zvětší, aby předchozí odpověď zůstala vidět. */
+#terminal-pane:has(.carAsk){min-height:210px}
+/* Otázka programu je jeden řádek, aby nad ní zůstal čitelný výpis. */
+.carAsk{align-items:center;padding:5px 8px;flex-shrink:0}
+.carAsk label{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.carAsk small{max-width:40%;overflow:hidden;text-overflow:ellipsis}
+.carAsk input,#terminal-pane .carAsk input{flex:1;width:auto;margin:0;padding:5px 8px;background:white;color:#30283a;border:1px solid #cdbfb0}
+.carAsk button,#terminal-pane .carAsk button{padding:5px 9px;color:#30283a;background:white;border:1px solid #cdbfb0}
+.carPanel .early{order:-1}.carPanel>section:first-child{order:-2}
+.carOff{padding:8px;margin:0}
+.carEdit input[type=number],.hatPart input[type=number]{width:62px}

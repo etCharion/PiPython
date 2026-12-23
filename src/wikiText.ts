@@ -1,3 +1,5 @@
+import {onCar} from './platform'
+import {carExamples} from './carWiki'
 import {sensors, methods} from './sensors'
 
 // Doplňuje stručnou nápovědu bloku. Stejná hesla používají příkazy i výrazy.
@@ -187,6 +189,7 @@ const aliases: Record<string,string> = {
 
 export function wikiText(id:string):string {
   const key = aliases[id] || id
+  if (onCar() && Object.hasOwn(carExamples,key)) return carExamples[key]
   if (Object.hasOwn(examples,key)) return examples[key]
   const type = key.replace(/^direct_/, '')
   if (Object.hasOwn(sensors,type)) {

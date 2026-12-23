@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Account, Change, Cloud, Entry } from './cloud'
 import { example, kinds, type Project } from './model'
+import {onCar} from './platform'
+import {carExample,carSamples} from './carProjects'
 import { choices, partTypes, byName, partIds, partLabels } from './ProjectChoices'
 import './cloud.css'
 
@@ -145,7 +147,7 @@ export function useCloud(p:Project, serialize:(name?:string)=>string, parse:(sou
   },[file])
   function create(){if(account)show("Nový projekt");else start()}
   function start(title?:string,color?:string) {
-    const next=example(6)
+    const next=onCar()?carExample():example(6)
     if(account) {
       const name=title?.trim()
       if (!name) return
@@ -167,7 +169,7 @@ export function useCloud(p:Project, serialize:(name?:string)=>string, parse:(sou
   }
   return {create,start,copyShared,show,refreshList:()=>bump(n=>n+1),enabled,api,account,failure,status,pending,link,file,refresh,reset,edited,save,
     change,perform,load,dismiss,logout:async()=>{
-      if (replace(example(0))) await api?.logout()
+      if (replace(onCar()?carExample(0):example(0))) await api?.logout()
     }}
 }
 
@@ -346,7 +348,13 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
         <button disabled={!!pending} onClick={()=>s.perform(async()=>{await api!.remove(account!.uid,e.id);s.refreshList()})}>Odebrat</button></div>
       </article>
     })),
-    ...(examples?choices:[]).filter(c=>(!tag||c.tags.includes(tag)) && matches(c.name,c.goal,...c.tags,...partLabels(c.parts)) &&
+    ...(examples&&onCar()?carSamples:[]).map((c,i)=>({c,i})).filter(({c})=>!part&&(!tag||c.tags.includes(tag))&&matches(c.name,c.goal,...c.tags)).map(({c,i})=>({
+      name:c.name,updated:0,created:0,tags:c.tags,
+      view:<button className="tile lesson" key={'car'+i} aria-label={c.name} onClick={()=>onOpen(carExample(i))}>
+        <strong className="exampleTitle">{c.name}</strong><small><span className="difficulty">{c.tags[0]}</span> {c.goal}</small><div><span>PiCar-X</span></div>
+      </button>
+    })),
+    ...(examples&&!onCar()?choices:[]).filter(c=>(!tag||c.tags.includes(tag)) && matches(c.name,c.goal,...c.tags,...partLabels(c.parts)) &&
       (part==='none'?!c.parts.length:!part||c.parts.includes(part))).map(c=>({
       name:c.name,updated:0,created:0,tags:c.tags,
       view:<button className="tile lesson" key={c.index} aria-label={c.name} onClick={()=>onOpen(example(c.index))}>
@@ -407,7 +415,7 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
       <label>Hledat<input type="search" placeholder="Název, popis…" value={query} onChange={e=>search(e.target.value)}/></label>
       {tab!=='Sdílené' && <label>Štítky<select aria-label="Štítek" value={tag} onChange={e=>filter(e.target.value)}><option value="">Štítky</option>
         {tags.map(t=><option key={t}>{t}</option>)}</select></label>}
-      {tab!=='Sdílené' && <label>Součástka<select aria-label="Součástka" value={part} onChange={e=>setPart(e.target.value)}>
+      {tab!=='Sdílené' && !onCar() && <label>Součástka<select aria-label="Součástka" value={part} onChange={e=>setPart(e.target.value)}>
         <option value="">Všechny součástky</option><option value="none">Bez součástek</option>
         {partTypes.map(t=><option key={t} value={t}>{kinds[t][0]}</option>)}</select></label>}
       <label>Řadit<select aria-label="Řadit" value={sort} onChange={e=>order(e.target.value)}>
