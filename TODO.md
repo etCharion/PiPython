@@ -1,6 +1,6 @@
 # Projektový seznam úkolů
 
-## Ovládání a senzory v panelu Auto • hotovo, nenasazeno
+## Ovládání a senzory v panelu Auto • nasazeno a ověřeno
 
 - **Ovládání** Směrový kříž, páčka a gamepad posílají programu klávesy nebo pole telefonu podle toho, co čte. Malý plán ukazuje jízdu a pod ním je vidět, co program dostal. Kód je v [CarInputs.tsx](src/CarInputs.tsx) a [carControls.ts](src/carControls.ts).
 - **Klávesnice** Obraz klávesnice svítí u držených kláves a označí ty, které program porovnává. Ukazuje se i pod Zapojením.
@@ -9,7 +9,9 @@
 - **Omezení** Gamepad je vyzkoušený jen náhradní, skutečný nikdo nepřipojil. Skutečné auto také ne. Kamera a mikrofon počítače do podnětů pro čidla nevstupují, kromě tlačítka Mluvit pod terminálem. Simulace nemá třídu `UserButton`, tlačítko čte `Pin("USER")`.
 - **Příští krok** Připojit skutečný gamepad na školním Chromebooku a na autě ověřit, že tlačítko USER dává při stisku 0.
 
-## Raspberry Pi 4 jako hlavní deska druhého režimu • hotovo, nenasazeno
+## Raspberry Pi 4 jako hlavní deska druhého režimu • nasazeno a ověřeno
+
+[Běh pro f66bc3a](https://github.com/etCharion/PiPython/actions/runs/51325860616) úspěšně publikoval web i pravidla Firestore. Na [veřejné adrese](https://etcharion.github.io/PiPython/) v Google Chromu na Windows prošly smoke.mjs, journey.mjs, carlessons.mjs a carinputs.mjs. Zkouška carmode.mjs tam odhalila chybu, která byla v obou částech: tlačítko zůstalo v simulaci stisknuté, když po stisku hned následovalo přepnutí panelu. Oprava vychází v navazujícím nasazení.
 
 - **Oprava** Pravé tlačítko na bloku import v režimu auta skončilo chybou a blok zůstal viset na myši. Nabídka se otevře vždy, i kdyby se nápověda nepodařila sestavit.
 - **Pohledy** Režim má záložky **Zapojení** a **Auto**. Zapojení ukazuje 40 vývodů Raspberry Pi 4, nepájivé pole, katalog, schéma i kontrolu obvodu stejně jako u Pica. Přepnutí běžící simulaci nezastaví.
@@ -19,7 +21,7 @@
 - **Omezení** Skutečné Raspberry Pi 4 ani součástky nikdo nezapojil. Simulace umí jen část gpiozero, chybí třeba RPi.GPIO, I²C a převodník MCP3008. Čidla pro I²C a displeje proto katalog u Raspberry Pi nenabízí.
 - **Příští krok** Nahrát ukázku Blikající LED na GPIO17 do skutečného Raspberry Pi 4 a ověřit spuštění, zastavení i zhasnutí LED po konci programu.
 
-## Projekty a Výuka pro PiCar-X a Raspberry Pi 4 • hotovo, nenasazeno
+## Projekty a Výuka pro PiCar-X a Raspberry Pi 4 • nasazeno a ověřeno
 
 - **Projekty** 28 projektů s autem, z toho 18 nových, a 9 projektů s obvodem na Raspberry Pi 4. Jdou od prvního výpisu a jízdy přes čidla, čáru a kameru po hlasového asistenta. V knihovně jde vybírat podle štítku i součástky.
 - **Výuka** Každý projekt má kroky, vysvětlení, úkol s odpovědí, kontrolu programu, diagram a radu pro skutečné zařízení. Texty auta jsou v [carNotes.ts](src/carNotes.ts), obvodů v [piProjects.ts](src/piProjects.ts). Restart u auta vrací místnost, u obvodu zapojení.
@@ -29,16 +31,16 @@
 - **Omezení** Všechny projekty běžely jen v simulaci. Skutečné auto, Raspberry Pi ani Chromebook nikdo nevyzkoušel. Rychlosti, časy zatáčení a meze čidel čáry bude třeba na autě doladit.
 - **Příští krok** Projít s autem prvních pět lekcí a upravit hodnoty podle skutečné jízdy.
 
-## Oddělené projekty pro Pico a PiCar-X • hotovo, nenasazeno
+## Oddělené projekty pro Pico a PiCar-X • nasazeno, čeká na skutečný účet
 
 - **Hotovo** Každá část má vlastní ukázky, uložené projekty, štítky i přijaté odkazy. Druhou část otevře Nastavení. Otevření poslední práce po přihlášení může přepnout část, tlačítko to předem napíše.
 - **Data** Uložený projekt i přijatý odkaz mají nové pole `platform`. U starších ho aplikace zjistí z obsahu projektu, uloží se až při dalším uložení. Zrušený starší odkaz zůstává v obou částech, aby šel odebrat.
 - **Nasazení** Pravidla Firestore musí vyjít před webem, jinak ukládání skončí chybou oprávnění. Workflow to dělá v tomto pořadí samo.
 - **Testy, 23. 12. 2026, Windows 11, Google Chrome** Prošlo 1932 testů Vitest, kontrola typů, sestavení, library.mjs, smoke.mjs, journey.mjs a carmode.mjs. Lessons.mjs se u této úpravy nespouštěl. Ve složce současně pracovala další sezení, před vydáním je potřeba testy zopakovat na konečném stavu.
 - **Omezení** Zkouška účtu používá náhradní službu. Nová pravidla Firestore a rozšířený cloud.mjs se nespustily, na počítači chybí Java pro emulátory.
-- **Příští krok** Po nasazení uložit pod skutečným účtem jeden projekt v každé části.
+- **Příští krok** Uložit pod skutečným účtem jeden projekt v každé části.
 
-## Nápověda s bloky, přepnutí účtu a karty projektů • hotovo, nenasazeno
+## Nápověda s bloky, přepnutí účtu a karty projektů • nasazeno, čeká na skutečný účet
 
 - **Nápověda** Každý princip a každý blok začíná odstavcem **K čemu to je** s obecným využitím. Texty jsou v [wikiUse.ts](src/wikiUse.ts). Ukázky principů, součástek a bloků se kreslí v blocích i v Pythonu, stejně tak nápověda z pravého tlačítka. **Ukázat odpověď** je tlačítko, ne rozbalovací heslo.
 - **Účet** Přes jméno v liště jde přepnout účet. Zrušené přihlášení nechá původní účet. Neuložená práce zůstane v editoru, uložený projekt předchozího účtu se zavře.

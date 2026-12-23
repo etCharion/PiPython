@@ -158,6 +158,19 @@ function App() {
     const timer=setInterval(()=>setLive(old=>tick(p.circuit,old)),1000)
     return ()=>clearInterval(timer)
   },[active,automatic,paused,p.circuit])
+  // A button cannot stay held when its board leaves the screen. A short tap still reaches the program.
+  useEffect(()=>{
+    if(right==='Zapojení')return
+    // Runs even after a quick return, the new board does not know about the old press.
+    setTimeout(()=>{
+      const held=(x:{type:string,value:number})=>x.type==='button'&&!!x.value
+      setLive(old=>{
+        const down=p.circuit.parts.filter(x=>x.type==='button'&&old[x.id]?.value)
+        return down.length?{...old,...Object.fromEntries(down.map(x=>[x.id,{...old[x.id],value:0}]))}:old
+      })
+      set(old=>old.circuit.parts.some(held)?{...old,circuit:{...old.circuit,parts:old.circuit.parts.map(x=>held(x)?{...x,value:0}:x)}}:old)
+    },120)
+  },[right])
   const circuit=useMemo(()=>!active?p.circuit:{...p.circuit,parts:p.circuit.parts.map(x=>live[x.id]?{...x,...live[x.id]}:x)},[active,p.circuit,live])
   const analysis = useMemo(() => analyze(circuit, p.code), [car, circuit, p.code])
   const warnings = useMemo(
