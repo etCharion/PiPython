@@ -72,6 +72,6 @@ function Priprav {
     }
     Write-Host ''
     if ($LASTEXITCODE -eq 255) { Write-Host 'Přihlášení se nepovedlo nebo se spojení přerušilo. Zkontroluj jméno a heslo a spusť mě znovu.' -ForegroundColor Red }
-    else { Write-Host 'Služba skončila. Až budeš chtít s autem znovu pracovat, spusť mě znovu.' }
+    else { Write-Host 'Služba skončila. Až budeš chtít s autem znovu pracovat, spusť mě znovu, nebo v terminálu auta napiš auto.' }
 }
 Priprav

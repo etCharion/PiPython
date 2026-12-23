@@ -1,5 +1,17 @@
 # Projektový seznam úkolů
 
+## Jeden systém pro PiCar-X s knihovnami SunFounder • nasazeno, vyzkoušeno na autě s koly ve vzduchu
+
+- **Rozhodnutí** Uživatel chce jednu kartu pro všechny funkce. Auto jsme převedli z EzBlocku na knihovny SunFounder ve stejném systému, služba EzBlocku je vypnutá. Podpora EzBlocku ve službě zůstává.
+- **Instalace** Umí ji [priprav-auto.sh](public/priprav-auto.sh) s `PIE_KNIHOVNY=1` a pomocník pro Windows. Řeší i věci, na kterých návod výrobce selhal: nesouladné verze NumPy, OpenCV a MediaPipe, chybějící `/opt/picar-x` a mikrofon s citlivostí 0 %.
+- **Příkaz auto** Instalace přidá do Raspberry Pi příkaz `auto`, který spustí spojení s aplikací, a uvítací hlášku po přihlášení přes ssh i Pi Connect. Vyzkoušeno na autě přes ssh, v Pi Connect ne.
+- **Doplněk knihovny** Po startu vrací deska asi sekundu nesmyslné hodnoty čidel, [picar_service.py](public/picar_service.py) na ně počká. Změř podlahu by jinak vyšla špatně.
+- **Hlas** Výchozí je Vlasta z EdgeTTS a bez internetu Kasandra z Piperu, uživatel oba hlasy vybral poslechem. Přibyl blok mluv hlasem s náhradou.
+- **Zkoušky na autě, 23. 12. 2026, PiCar-X, Raspberry Pi 4, Debian 12 po aktualizaci** Všech 30 projektů s autem se nasucho spustilo, u AI jen po odmítnutí neplatného klíče. Osm funkcí kamery, fotka, video, řeč a náhradní hlas bez internetu fungují. Z aplikace přes Wi-Fi běželo osm projektů, u devátého s AI se správně ukázalo, že chybí klíč.
+- **Omezení** AI se skutečným klíčem ani poslech lidského hlasu nikdo nevyzkoušel. Umělý hlas z vlastního reproduktoru auto poznávalo špatně. Na podlaze auto nejelo. Projekty s pie_pi v autě neběžely.
+- **Nasazení, 23. 12. 2026** Verze 2e2f63e je na webu a služba v autě jí odpovídá. Pi Connect je přihlášený.
+- **Příští krok** Nahrát klíč Mistralu a projít Povídej si s umělou inteligencí, Poslouchej povely a Zastav před zdí na podlaze.
+
 ## Přehlednější nabídka bloků a hledání • nasazeno
 
 - **Uspořádání** Kategorie Čtení, Ovládání a další mají podkategorie podle účelu a v nich nadpisy podle součástky. Na Picu je LED zvlášť od výstupů. Tabulka je v [shelves.ts](src/shelves.ts), příkaz se zařadí ke každé součástce, která mu rozumí.
@@ -10,16 +22,6 @@
 - **Omezení** V prázdném projektu zůstávají Události a úlohy (Pico) a Soubory (auto), jejich bloky fungují i bez importu.
 - **Další krok** Texty návodů, wiki a README opakují názvy kategorií a bloků ručně. Nahradit je odkazy, které se doplní z jedné tabulky, a testem hlídat neplatné. Usnadní to přejmenování i případný další jazyk. Navrhl uživatel 24. 12. 2026, dělat samostatně.
 - **Návody** Průvodce, texty návodů, wiki a README používají nové názvy. Testy jsou v [paletteFilter.test.ts](src/paletteFilter.test.ts).
-
-## Jeden systém pro PiCar-X s knihovnami SunFounder • nenasazeno, vyzkoušeno na autě s koly ve vzduchu
-
-- **Rozhodnutí** Uživatel chce jednu kartu pro všechny funkce. Auto jsme převedli z EzBlocku na knihovny SunFounder ve stejném systému, služba EzBlocku je vypnutá. Podpora EzBlocku ve službě zůstává.
-- **Instalace** Umí ji [priprav-auto.sh](public/priprav-auto.sh) s `PIE_KNIHOVNY=1` a pomocník pro Windows. Řeší i věci, na kterých návod výrobce selhal: nesouladné verze NumPy, OpenCV a MediaPipe, chybějící `/opt/picar-x` a mikrofon s citlivostí 0 %.
-- **Doplněk knihovny** Po startu vrací deska asi sekundu nesmyslné hodnoty čidel, [picar_service.py](public/picar_service.py) na ně počká. Změř podlahu by jinak vyšla špatně.
-- **Hlas** Výchozí je Vlasta z EdgeTTS a bez internetu Kasandra z Piperu, uživatel oba hlasy vybral poslechem. Přibyl blok mluv hlasem s náhradou.
-- **Zkoušky na autě, 23. 12. 2026, PiCar-X, Raspberry Pi 4, Debian 12 po aktualizaci** Všech 30 projektů s autem se nasucho spustilo, u AI jen po odmítnutí neplatného klíče. Osm funkcí kamery, fotka, video, řeč a náhradní hlas bez internetu fungují. Z aplikace přes Wi-Fi běželo osm projektů, u devátého s AI se správně ukázalo, že chybí klíč.
-- **Omezení** AI se skutečným klíčem ani poslech lidského hlasu nikdo nevyzkoušel. Umělý hlas z vlastního reproduktoru auto poznávalo špatně. Na podlaze auto nejelo. Projekty s pie_pi v autě neběžely.
-- **Příští krok** Nasadit, nahrát klíč Mistralu a projít Povídej si s umělou inteligencí, Poslouchej povely a Zastav před zdí na podlaze.
 
 ## Auto s EzBlockem, zastavení motorů a snadná příprava • nasazeno, vyzkoušeno na autě s koly ve vzduchu
 

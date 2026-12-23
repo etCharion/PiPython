@@ -40,6 +40,7 @@ export function CarConnect({ link, status, code, run, save }: { link: CarLink, s
     <p>Windows mohou před staženým souborem varovat. Zvol <b>Další informace</b> a <b>Přesto spustit</b>.</p>
     <p><b>Odjinud</b> se k Raspberry Pi přihlas přes ssh nebo monitor a v jeho terminálu spusť:</p>
     <pre><code>{prepare}</code></pre>
+    <p><b>Příště</b> stačí v terminálu Raspberry Pi napsat <code>auto</code>, třeba přes ssh nebo Pi Connect. Novou verzi stáhne <code>auto aktualizuj</code>.</p>
     <ol>
       <li>Vypíše se adresa a kód. Opiš je sem nahoru, prohlížeč se zeptá na přístup k místní síti a ty ho povol.</li>
       <li>Auto PiCar-X potřebuje knihovny. Pomocník pro Windows se zeptá, jestli je má nainstalovat, stačí to jednou. V terminálu místo <code>bash</code> na konci příkazu napiš <code>PIE_KNIHOVNY=1 bash</code>. Trvá to desítky minut. Samotné vývody GPIO nic dalšího nepotřebují.</li>

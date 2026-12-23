@@ -54,6 +54,48 @@ hlas = Piper(); hlas.update_model_list(); hlas.set_model("cs_CZ-kasandra-medium"
   [ -e /etc/asound.conf ] || echo "⚠ Reproduktor ještě zapni příkazem: cd ~/robot-hat && sudo bash i2samp.sh"
 }
 
+# Příkaz auto spustí službu jedním slovem a uvítání o něm řekne po přihlášení přes ssh i Pi Connect.
+prikaz_auto() {
+  local novy="$HOME/.auto.new" uvitani="$HOME/.bashrc"
+  cat >"$novy" <<'KONEC'
+#!/bin/bash
+# Spustí službu pro b(M)acke the Pi. Vytvořil ho priprav-auto.sh, vlastní úpravy přepíše.
+sluzba='python3 .*[p]icar_service\.py'
+case "${1:-}" in
+  '') ;;
+  aktualizuj)
+    soubor=$(mktemp)
+    curl -fsSL https://etcharion.github.io/PiPython/priprav-auto.sh -o "$soubor" || { echo "Novou verzi se nepodařilo stáhnout. Je Raspberry Pi připojené k internetu?"; exit 1; }
+    exec bash "$soubor" ;;
+  *) echo "Použití: auto             spustí spojení s aplikací"; echo "         auto aktualizuj  stáhne novou verzi a spustí ji"; exit 1 ;;
+esac
+if pgrep -u "$(id -u)" -f "$sluzba" >/dev/null; then
+  read -rp "Spojení už běží v jiném okně. Spustit ho znovu tady? Kód se změní a běžící program se zastaví. (a/n) " odpoved
+  [ "$odpoved" = a ] || exit 0
+  pkill -INT -u "$(id -u)" -f "$sluzba"
+  for _ in $(seq 40); do pgrep -u "$(id -u)" -f "$sluzba" >/dev/null || break; sleep 0.2; done
+fi
+echo "Auto podlož, aby se kola nedotýkala stolu. Toto okno nech otevřené, dokud s autem pracuješ."
+echo
+exec python3 "$HOME/picar_service.py"
+KONEC
+  if ! cmp -s "$novy" /usr/local/bin/auto; then
+    sudo install -m 755 "$novy" /usr/local/bin/auto || echo "⚠ Příkaz auto se nepodařilo přidat, službu spustíš příkazem python3 ~/picar_service.py"
+  fi
+  rm -f "$novy"
+  [ -x /usr/local/bin/auto ] || return 0
+  touch "$uvitani"
+  sed -i '/^# >>> b(M)acke the Pi$/,/^# <<< b(M)acke the Pi$/d' "$uvitani"
+  cat >>"$uvitani" <<'KONEC'
+# >>> b(M)acke the Pi
+if [ -t 1 ] && [ -z "${PIE_UVITANI:-}" ]; then
+  export PIE_UVITANI=1
+  printf '\n  \033[1mb(M)acke the Pi\033[0m\n  Pro spojení s aplikací napiš \033[1;32mauto\033[0m a potvrď klávesou Enter.\n\n'
+fi
+# <<< b(M)acke the Pi
+KONEC
+}
+
 # Vše je ve funkci, aby se nedotažený soubor nespustil napůl.
 priprav() {
   local web="${PIE_WEB:-https://etcharion.github.io/PiPython}" nova="$HOME/.picar_service.new" sluzba="$HOME/picar_service.py"
@@ -72,6 +114,7 @@ priprav() {
   python3 -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), "picar_service.py", "exec")' "$nova" 2>/dev/null \
     || { rm -f "$nova"; chyba "Stažený soubor není v pořádku, původní služba zůstala. Zkus to znovu."; }
   mv "$nova" "$sluzba"
+  prikaz_auto
 
   echo "2/3 Knihovna pro spojení"
   if ! python3 -c 'import websockets' 2>/dev/null; then
@@ -91,7 +134,7 @@ priprav() {
       sleep 0.2
     done
   fi
-  [ "${PIE_NESPOUSTET:-}" ] && { echo "✓ Hotovo. Službu spustíš příkazem python3 ~/picar_service.py"; return; }
+  [ "${PIE_NESPOUSTET:-}" ] && { echo "✓ Hotovo. Spojení s aplikací spustíš příkazem auto"; return; }
   echo "Auto podlož, aby se kola nedotýkala stolu. Toto okno nech otevřené, dokud s autem pracuješ."
   echo
   exec python3 "$sluzba"
