@@ -3,6 +3,7 @@ import { sensors, sensorGroup, hex, methods } from './sensors'
 import { parser } from '@lezer/python'
 import { operand } from './precedence'
 import { onCar } from './platform'
+import { gpioChecks, gpioUses } from './gpio'
 import { threadTargets, threadTwins } from './threads'
 import { carGroups, carNeeds, carStatements, carById, carValues, classOf, secretKeys, type Command } from './picar'
 export function inspect(code: string) {
@@ -470,13 +471,16 @@ export function carFields(c: Command, text: string) {
   }
   return next(0, pieces[0].length) ? fields.slice(0, c.args.length) : undefined
 }
+// A command without values is exact, it wins over one that would take the same text as a value.
+const exactFirst = (list: Command[]) => [...list.filter(c => !c.args.length), ...list.filter(c => c.args.length)]
+const carOrder = { statements: exactFirst(carStatements), values: exactFirst(carValues) }
 function carMatch(commands: Command[], text: string) {
   for (const c of commands) {
     const fields = carFields(c, text)
     if (fields) return { id: c.id, fields }
   }
 }
-export const matchCarValue = (text: string) => onCar() ? carMatch(carValues, text) : undefined
+export const matchCarValue = (text: string) => onCar() ? carMatch(carOrder.values, text) : undefined
 export const render = (d: Def, fields = d.defaults) => {
   let i = 0
   return d.pattern.replace(/@/g, () => fields[i++] ?? '')
@@ -514,7 +518,7 @@ export function matchLine(text: string) {
     if (statement?.name === 'StatementGroup' || statement?.name === 'AssignStatement' &&
         statement.getChildren('AssignOp').length > 1) return {id:'raw',fields:[text]}
   }
-  const own = onCar() && carMatch(carStatements, text)
+  const own = onCar() && carMatch(carOrder.statements, text)
   if (own) return own
   const connect = !onCar() && text.match(/^(\w+)\.connect\(/)
   if (connect) {
@@ -607,10 +611,17 @@ export function imports(code: string) {
   const needed = (name:string) => (calls.has(name) || onCar() && (['Vilib','key','ActionStatus'].includes(name) ? modules.has(name) : secretKeys.includes(name) && read.has(name))) && !bound.has(name)
   const missing: string[] = []
   const taken = new Set<string>()
+  // gpiozero and the libraries of the car both have LED and Buzzer, the pin tells them apart.
+  const twins: Record<string, string> = onCar() ? { LED: 'picarx.led', Buzzer: 'robot_hat' } : {}
+  const plain = new Set(onCar() ? gpioUses(code).map(use => use.type) : [])
+  for (const [name, other] of Object.entries(twins)) {
+    const own = plain.has(name) ? 'gpiozero' : other, wrong = own === other ? 'gpiozero' : other
+    if (calls.has(name) && explicit.has(wrong + '.' + name) && !explicit.has(own + '.' + name) && !explicit.has(own + '.*')) bound.delete(name)
+  }
   for (const [module, names] of Object.entries(needs)) {
     const required = names.filter(
       (name) =>
-        needed(name) && !taken.has(name) &&
+        needed(name) && !taken.has(name) && !(twins[name] && (module === 'gpiozero') !== plain.has(name)) &&
         !explicit.has(module+'.*') && !explicit.has(module+'.'+name),
     )
     required.forEach(name => taken.add(name))
@@ -644,7 +655,7 @@ function absentImports(code:string){
 }
 // Limits of the car, wrong part names and pins that the car already uses.
 export function carChecks(code: string) {
-  const errors: string[] = []
+  const errors: string[] = gpioChecks(code)
   const rows = code.split('\n')
   const at = (i: number, text: string) => errors.push('Řádek ' + (i + 1) + ' · ' + text)
   const car = rows.some(s => /^\s*\w+\s*=\s*Picarx\(/.test(s))
@@ -671,8 +682,8 @@ export function carChecks(code: string) {
     if (car) for (const m of s.matchAll(/\b(?:Pin|PWM|ADC|Servo)\(["']([DPA]\d+)["']/g))
       if (taken[m[1]]) at(i, 'Vývod ' + m[1] + ' už používá auto (' + taken[m[1]] + '). Vyber jiný.')
     if (/api_key\s*=\s*(""|'')/.test(s)) at(i, 'Klíč k AI je prázdný. Použij from secret import OPENAI_API_KEY, simulace skutečný klíč nepotřebuje.')
-    if (/api_key\s*=\s*["'](?!ollama)[^"']{12,}["']|\bsk-[\w-]{16,}/.test(s)) at(i, 'Klíč k AI do projektu nepatří. Ulož ho na autě do souboru secret.py a použij from secret import API_KEY.')
-    if (/^(from|import)\s+(machine|tm1637|network)\b|\b(sleep|ticks)_(ms|us|diff|add)\b/.test(s)) at(i, 'Tento příkaz patří k Raspberry Pi Pico. Na autě použij knihovnu robot_hat a čekání sleep v sekundách.')
+    if (/api_key\s*=\s*["'](?!ollama)[^"']{12,}["']|\bsk-[\w-]{16,}/.test(s)) at(i, 'Klíč k AI do projektu nepatří. Ulož ho na Raspberry Pi do souboru secret.py a použij from secret import API_KEY.')
+    if (/^(from|import)\s+(machine|tm1637|network)\b|\b(sleep|ticks)_(ms|us|diff|add)\b/.test(s)) at(i, 'Tento příkaz patří k Raspberry Pi Pico. Tady použij knihovnu gpiozero a čekání sleep v sekundách.')
   })
   return errors
 }

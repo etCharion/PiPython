@@ -2,7 +2,10 @@
 export type Item = { id: string, type: ItemType, x: number, y: number, w?: number, h?: number, value?: string }
 export type ItemType = 'wall' | 'color' | 'face' | 'sign' | 'qr' | 'hand' | 'body' | 'object'
 export type Track = 'none' | 'straight' | 'oval' | 'zigzag'
-export type World = { items: Item[], track: Track, edge: 'wall' | 'table', start: { x: number, y: number, angle: number }, battery: number }
+export type World = { items: Item[], track: Track, edge: 'wall' | 'table', start: { x: number, y: number, angle: number }, battery: number, senses?: Senses }
+// What the student does to a sensor by hand. A missing value means that the sensor measures the room.
+export type Senses = { distance?: { mode: 'set' | 'wave' | 'none', value: number }, gray?: number[], shown?: { type: ItemType, value: string, side: Side } }
+export type Side = 'left' | 'middle' | 'right'
 export type Pose = { x: number, y: number, angle: number, left: number, right: number, steer: number, pan: number, tilt: number, bumped: boolean, fallen: boolean }
 export const room = { w: 300, h: 200 }
 export const itemKinds: Record<ItemType, { label: string, size: number, tall: number, centre: number, value: string, values?: [string, string][] }> = {
@@ -46,8 +49,19 @@ export function readWorld(data: any): World {
   return {
     items, track: Object.hasOwn(tracks, data.track) ? data.track : 'none', edge: data.edge === 'table' ? 'table' : 'wall',
     start: { x: num(data.start?.x, 0, room.w, 60), y: num(data.start?.y, 0, room.h, 100), angle: num(data.start?.angle, -360, 360, 0) },
-    battery: num(data.battery, 5, 8.6, 7.9),
+    battery: num(data.battery, 5, 8.6, 7.9), ...readSenses(data.senses),
   }
+}
+function readSenses(data: any): { senses?: Senses } {
+  if (!data || typeof data !== 'object') return {}
+  const senses: Senses = {}, { distance, gray, shown } = data
+  if (['set', 'wave', 'none'].includes(distance?.mode)) senses.distance = { mode: distance.mode, value: num(distance.value, 2, 400, 30) }
+  if (Array.isArray(gray)) senses.gray = [0, 1, 2].map(i => Math.round(num(gray[i], 0, 4095, shades.floor)))
+  if (Object.hasOwn(itemKinds, shown?.type) && shown.type !== 'wall') {
+    const spec = itemKinds[shown.type as ItemType], value = typeof shown.value === 'string' ? shown.value.slice(0, 200) : spec.value
+    senses.shown = { type: shown.type, value: spec.values && !spec.values.some(([v]) => v === value) ? spec.value : value, side: ['left', 'right'].includes(shown.side) ? shown.side : 'middle' }
+  }
+  return Object.keys(senses).length ? { senses } : {}
 }
 const rad = (a: number) => a * Math.PI / 180
 const box = (i: Item) => {
@@ -142,11 +156,25 @@ export const shade = (w: World, p: Pose) => [-2, 0, 2].map(aside => {
   if (p.fallen || w.edge === 'table' && !inside(x, y)) return shades.cliff
   return toTrack(w.track, x, y) <= lineWidth / 2 ? shades.line : shades.floor
 })
+// The value that the program gets. A hand in front of the car comes and goes once in six seconds.
+export function distanceOf(w: World, p: Pose, time = 0) {
+  const s = w.senses?.distance
+  if (!s) return sonar(w, p)
+  return s.mode === 'none' ? -1 : s.mode === 'set' ? s.value : Math.round(55 + 45 * Math.cos(time / 6000 * 2 * Math.PI))
+}
+export const grayOf = (w: World, p: Pose) => w.senses?.gray || shade(w, p)
 export type Seen = { type: ItemType, value: string, x: number, y: number, w: number, h: number, distance: number }
 const focal = 320 / Math.tan(rad(31))
 const lens = 9
 // Where the camera sees each thing in a picture of 640 × 480 points, the biggest one first.
 export function look(w: World, p: Pose): Seen[] {
+  const held = w.senses?.shown
+  if (!held) return lookAround(w, p)
+  // A thing held in front of the lens stays in the picture wherever the car turns.
+  const spec = itemKinds[held.type], h = Math.min(400, 170 * spec.tall / spec.size), w2 = h * spec.size / spec.tall
+  return [{ type: held.type, value: held.value, x: { left: 130, middle: 320, right: 510 }[held.side], y: 240, w: Math.round(w2), h: Math.round(h), distance: 25 }, ...lookAround(w, p)]
+}
+function lookAround(w: World, p: Pose): Seen[] {
   const [cx, cy] = front(p, 7)
   const view = p.angle + p.pan
   return w.items.flatMap((i): Seen[] => {

@@ -3,7 +3,7 @@ import type {Lesson} from './lesson'
 
 // Ignore order only for simple imports with no aliases, without changing source.
 export function importKey(line:string){
-  const match=line.match(/^from\s+(\w+)\s+import\s+(\w+(?:\s*,\s*\w+)*)\s*(?:#.*)?$/)
+  const match=line.match(/^from\s+([\w.]+)\s+import\s+(\w+(?:\s*,\s*\w+)*)\s*(?:#.*)?$/)
   if(match)return 'from '+match[1]+' import '+match[2].split(/\s*,\s*/).sort().join(', ')
   return line
 }

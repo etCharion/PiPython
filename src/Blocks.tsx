@@ -329,12 +329,14 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
     }
     function configure(b: B.BlockSvg) {
       b.customContextMenu = (opts) => {
-        const info = describeBlock(b)
         for(let i=opts.length-1;i>=0;i--) {
           if (!opts[i].enabled || /^(Nápověda|Help)$/.test(String(opts[i].text))) opts.splice(i,1)
         }
         const defaults=opts.splice(0)
-        const items = [{text:'ⓘ  Nápověda k bloku', enabled:true, callback:()=>showHelp(info)}]
+        // An error here would leave the menu closed and the block stuck to the pointer.
+        let info: ReturnType<typeof describeBlock> | undefined
+        try { info = describeBlock(b) } catch (error) { console.error(error) }
+        const items = info ? [{text:'ⓘ  Nápověda k bloku', enabled:true, callback:()=>showHelp(info!)}] : []
         if (!b.isInFlyout) {
           const n = Number(Object.keys(mapping.current).find(k=>mapping.current[k] === b.id))
           const {project,toggleStop}=latest.current

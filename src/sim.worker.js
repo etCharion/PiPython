@@ -1,5 +1,6 @@
 import { controller, sensors } from './sensors'
 import { carFiles, carSetup } from './carPython.js'
+import { gpioFiles, gpioSetup } from './gpioPython.js'
 import { carRuntime } from './carRuntime.js'
 const addresses = [60,62,98,...Object.values(sensors).flatMap(s => s.addresses)].sort((a,b) => a-b)
 let speed=1,paused=false,advance=false,inStep=false,values={},ticks=0,last=0,prints=0
@@ -94,11 +95,13 @@ onmessage=async({data:d})=>{
  }
  const sensor=(sda,scl,address,rh)=>values[sda+':'+scl+':'+address+(rh?':'+(rh===true?'rh':rh):'')]??-999
  mp.registerJsModule('bridge',{controller,sensor,checkpoint,finish:(vars,items)=>send('done',{vars,collections:items?JSON.parse(items):{},tests}),rate:()=>paused?(inStep||advance?20:0):speed,input:(pin,def)=>values[pin]??def,output,test:(line,result)=>{tests[line]=result},now:()=>Math.floor(now()),...(car?{car:car.call,ask:car.ask,answer:car.answer,watch:line=>paused||guided||stops.has(line)}:{})})
- for(const name of ['network','time','machine','tm1637',...(car?carFiles:[])])mp.FS.writeFile('_pie_'+name+'.py','')
+ for(const name of ['network','time','machine','tm1637',...(car?[...carFiles,...gpioFiles]:[])])mp.FS.writeFile('_pie_'+name+'.py','')
  mp.runPython(setup)
  if(car){
   for(const dir of ['/home','/home/pi','/home/pi/Pictures','/home/pi/Videos'])try{mp.FS.mkdir(dir)}catch{}
   mp.runPython(carSetup)
+  // Both worlds have LED, Buzzer and Servo, so gpiozero gets a space of its own.
+  mp.runPython('exec('+JSON.stringify(gpioSetup)+', dict(globals()))')
  }
  const run = "exec(compile("+JSON.stringify(d.code)+", 'main.py', 'exec'), _scope)"
  const finish = "\nif 'pie_events' in sys.modules and sys.modules['pie_events']._pending:\n await sys.modules['pie_events']._main()"

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Account, Change, Cloud, Entry } from './cloud'
 import { example, kinds, type Project } from './model'
-import {onCar} from './platform'
-import {carExample,carSamples} from './carProjects'
-import { choices, partTypes, byName, partIds, partLabels } from './ProjectChoices'
+import {onCar,platform,platformNames,platformOf} from './platform'
+import {carChoices,carExample,firstCar} from './carProjects'
+import {partFits} from './piBoard'
+import { choices, Difficulty, partTypes, byName, partIds, partLabels } from './ProjectChoices'
 import './cloud.css'
 
 const enabled = Boolean(import.meta.env.VITE_FIREBASE_CONFIG ||
@@ -13,6 +14,9 @@ const tokenFromUrl = ()=>location.hash.match(/^#projekt=([a-f0-9]{32})$/)?.[1]
 const blank = ()=>({id:String(crypto.randomUUID()),revision:0,share:'',description:'',tags:'',edits:0,detailsChanged:false,ask:false})
 const tagsOf = (s:string)=>s.split(',').map(t=>t.trim()).filter(Boolean)
 const format = new Intl.DateTimeFormat('cs',{dateStyle:'short',timeStyle:'short'})
+// Older records do not name their part. It is read from the project once per visit.
+const indexed=new Map<string,Pick<Entry,'parts'|'platform'>>()
+const unchanged='Účet zůstal beze změny.'
 function explain(e:any) {
   if (!navigator.onLine) return 'Jsi offline. Změny si stáhni přes nabídku Projekt.'
   if (e.code==='auth/popup-blocked') return 'Povol v prohlížeči vyskakovací okna pro přihlášení.'
@@ -167,9 +171,23 @@ export function useCloud(p:Project, serialize:(name?:string)=>string, parse:(sou
     await api.change(account.uid,crypto.randomUUID(),0,'save',{name:project.name,description:'',tags:'',...(project.color?{color:project.color}:{})},JSON.stringify(project))
     bump(n=>n+1)
   }
-  return {create,start,copyShared,show,refreshList:()=>bump(n=>n+1),enabled,api,account,failure,status,pending,link,file,refresh,reset,edited,save,
+  // The previous account stays signed in until the new sign-in succeeds. Unsaved work stays in the editor.
+  async function switchAccount() {
+    if (!api || !account) return
+    message('')
+    let uid=account.uid
+    try { uid=(await api.login()).user.uid }
+    catch(e:any) {
+      if (!['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code)) throw e
+    }
+    if (uid===account.uid) return message(unchanged)
+    if (!dirty.current) replace(onCar()?carExample(firstCar):example(0))
+    if (current.current) current.current.ask=true
+    show('Jak chceš pokračovat?')
+  }
+  return {message,create,start,copyShared,switchAccount,show,refreshList:()=>bump(n=>n+1),enabled,api,account,failure,status,pending,link,file,refresh,reset,edited,save,
     change,perform,load,dismiss,logout:async()=>{
-      if (replace(onCar()?carExample(0):example(0))) await api?.logout()
+      if (replace(onCar()?carExample(firstCar):example(0))) await api?.logout()
     }}
 }
 
@@ -224,21 +242,36 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
     const fail=(e:unknown)=>{if(!stale) failed(explain(e))}
     api.list(account.uid).then(async data=>{
       if(stale)return
-      setEntries(data)
-      if(welcome)return
-      // Older project headers have no part index until their next save.
-      for(const entry of data){
+      const known=data.map(e=>({...e,...indexed.get(e.id+e.revision)}))
+      setEntries(known)
+      // Older project headers have no part index and no platform until their next save.
+      for(const entry of known){
         if(stale)return
-        if(entry.parts)continue
+        if(entry.parts&&entry.platform)continue
         try{
-          const {source}=await api.read(account.uid,entry.id)
-          const parts=partIds(JSON.parse(source))
-          if(!stale)setEntries(list=>list?.map(e=>e.id===entry.id?{...e,parts}:e))
+          const project=JSON.parse((await api.read(account.uid,entry.id)).source)
+          const found={parts:partIds(project),platform:platformOf(project)}
+          indexed.set(entry.id+entry.revision,found)
+          if(!stale)setEntries(list=>list?.map(e=>e.id===entry.id?{...e,...found}:e))
         }catch(e){fail(e)}
       }
     }).catch(fail)
     if(welcome) api.last(account.uid).then(id=>{if(!stale)setLast(id||'')}).catch(fail)
-    else api.inbox(account.uid).then(data=>{if(!stale)setInbox(data)}).catch(fail)
+    else api.inbox(account.uid).then(async data=>{
+      if(stale)return
+      const known=data.map(e=>({...e,...indexed.get(e.id)}))
+      setInbox(known)
+      for(const entry of known){
+        if(stale)return
+        if(entry.platform)continue
+        // A revoked link stays in both parts, so it can be removed from either.
+        try{
+          const found={platform:platformOf(JSON.parse(await api.shared(entry.id)))}
+          indexed.set(entry.id,found)
+          if(!stale)setInbox(list=>list.map(e=>e.id===entry.id?{...e,...found}:e))
+        }catch{}
+      }
+    }).catch(fail)
     return ()=>{stale=true}
   },[api,account,s.refresh,dialog,welcome])
   function open(id:string) {
@@ -251,10 +284,11 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
     if(api && account) void s.perform(async()=>{
       const source=await api.shared(token)
       if(token===link) {
-        const title=String(JSON.parse(source).name).slice(0,150)
-        await api.bookmark(account.uid,token,title)
+        const project=JSON.parse(source), home=platformOf(project)
+        await api.bookmark(account.uid,token,String(project.name).slice(0,150),home)
         s.dismiss()
         s.refreshList()
+        if(!copy) s.message(home===platform()?'':'Projekt je mezi sdílenými v části '+platformNames[home]+'. Přepneš ji v Nastavení.')
       }
       if(copy) s.load(source)
       else {s.show();select('Sdílené')}
@@ -294,7 +328,10 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
     <button className="primary" disabled={!title.trim()} onClick={()=>s.start(title,tint)}>Vytvořit projekt</button>
   </div>
   if(dialog==='Účet') return <div className="cloud">{warning}<p>{account?.email}</p>
-    <button disabled={!!pending} onClick={()=>s.perform(s.logout)}>Odhlásit se</button></div>
+    <button disabled={!!pending} onClick={()=>s.perform(s.switchAccount)}>Přepnout účet</button>{' '}
+    <button disabled={!!pending} onClick={()=>s.perform(s.logout)}>Odhlásit se</button>
+    <p>Při přepnutí vybereš jiný účet Google. Neuložená práce zůstane v editoru.</p>
+    {s.status===unchanged&&<output>{s.status}</output>}</div>
   const recent=entries?.find(e=>e.id===last)
   const shared=link && <aside>
     <strong>Sdílený projekt</strong>
@@ -308,18 +345,22 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
     <button className="primary" onClick={()=>s.show('')}>Ponechat rozdělanou práci</button>
     <p>Při prvním uložení nebo spuštění zadáš název projektu.</p>
     <button onClick={s.create}>Nový projekt</button>
-    <button disabled={!recent || !!pending} onClick={()=>open(last)}>Otevřít poslední projekt{recent?' · '+recent.name:''}</button>
+    <button disabled={!recent || !!pending} onClick={()=>open(last)}>Otevřít poslední projekt{recent?' · '+recent.name+(platformOf(recent)===platform()?'':' · '+platformNames[platformOf(recent)]):''}</button>
     {!recent && entries && !alert && <p>Zatím nemáš žádný naposledy otevřený projekt.</p>}
   </div>
+  // Each part of the app has its own library.
+  const mine=(entries||[]).filter(e=>platformOf(e)===platform())
+  const links=inbox.filter(e=>!e.platform||e.platform===platform())
   const url=location.origin+location.pathname+'#projekt='+file?.share
   const matches=(...fields:string[])=>fields.join(' ').toLowerCase().includes(query.trim().toLowerCase())
   const manual=(tags:string)=>tagsOf(tags).filter(t=>!partTypes.some(id=>byName(kinds[id][0],t)===0))
-  const tags=[...new Set([...choices.flatMap(c=>c.tags),...(entries||[]).flatMap(e=>manual(e.tags))])].sort(byName)
+  const samples=onCar()?carChoices:choices
+  const tags=[...new Set([...samples.flatMap(c=>c.tags),...mine.flatMap(e=>manual(e.tags))])].sort(byName)
   const own=account && (tab==='Vše'||tab==='Vlastní')
   const received=account && !part && !tag && (tab==='Vše'||tab==='Sdílené')
   const examples=tab==='Vše'||tab==='Ukázkové'
   const cards=[
-    ...(own?entries||[]:[]).filter(e=>(!tag||manual(e.tags).includes(tag))&&
+    ...(own?mine:[]).filter(e=>(!tag||manual(e.tags).includes(tag))&&
       (!part||(part==='none'?e.parts?.length===0:e.parts?.includes(part)))&&
       matches(e.name,e.description,e.tags,...partLabels(e.parts||[]))).map(e=>({
       name:e.name,updated:e.updated.toMillis(),created:e.created.toMillis(),tags:manual(e.tags),
@@ -335,7 +376,7 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
         </div>
       </article>
     })),
-    ...(received?inbox:[]).filter(e=>matches(e.name)).map(e=>({
+    ...(received?links:[]).filter(e=>matches(e.name)).map(e=>({
       name:e.name,updated:e.updated.toMillis(),created:e.updated.toMillis(),tags:[] as string[],
       view:<article key={e.id} className="received">
         <button className="tile" disabled={!!pending} onClick={()=>receive(e.id,true)}><strong>{e.name}</strong><small>Sdíleno se mnou</small></button>
@@ -348,18 +389,12 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
         <button disabled={!!pending} onClick={()=>s.perform(async()=>{await api!.remove(account!.uid,e.id);s.refreshList()})}>Odebrat</button></div>
       </article>
     })),
-    ...(examples&&onCar()?carSamples:[]).map((c,i)=>({c,i})).filter(({c})=>!part&&(!tag||c.tags.includes(tag))&&matches(c.name,c.goal,...c.tags)).map(({c,i})=>({
-      name:c.name,updated:0,created:0,tags:c.tags,
-      view:<button className="tile lesson" key={'car'+i} aria-label={c.name} onClick={()=>onOpen(carExample(i))}>
-        <strong className="exampleTitle">{c.name}</strong><small><span className="difficulty">{c.tags[0]}</span> {c.goal}</small><div><span>PiCar-X</span></div>
-      </button>
-    })),
-    ...(examples&&!onCar()?choices:[]).filter(c=>(!tag||c.tags.includes(tag)) && matches(c.name,c.goal,...c.tags,...partLabels(c.parts)) &&
+    ...(examples?samples:[]).filter(c=>(!tag||c.tags.includes(tag)) && matches(c.name,c.goal,...c.tags,...partLabels(c.parts)) &&
       (part==='none'?!c.parts.length:!part||c.parts.includes(part))).map(c=>({
       name:c.name,updated:0,created:0,tags:c.tags,
-      view:<button className="tile lesson" key={c.index} aria-label={c.name} onClick={()=>onOpen(example(c.index))}>
-        <strong className="exampleTitle">{c.name}</strong><small><span className="difficulty">{c.difficulty}</span> {c.goal}</small>
-        <div>{partLabels(c.parts).map(t=><span key={t}>{t}</span>)}</div>
+      view:<button className="tile lesson" key={c.index} aria-label={c.name} onClick={()=>onOpen((onCar()?carExample:example)(c.index))}>
+        <strong className="exampleTitle">{c.name}</strong><Difficulty program={c.program} wiring={c.wiring}/><small>{c.goal}</small>
+        <div>{[...c.tags.slice(1),...partLabels(c.parts)].map(t=><span key={t}>{t}</span>)}</div>
       </button>
     }))
   ].sort((a,b)=>sort==='name'?byName(a.name,b.name):sort==='tags'?byName(a.tags.join(),b.tags.join()):
@@ -399,6 +434,7 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
         <button disabled={!!pending} onClick={()=>s.save('revoke')}>Zrušit odkaz</button>
       </aside>}
       <output>{pending?'Probíhá přenos…':s.status}</output>
+      <p>Knihovna pro {platformNames[platform()]}. Projekty druhé části uvidíš po přepnutí v Nastavení.</p>
       <div className="tabs">{['Vše','Vlastní','Ukázkové','Sdílené'].map(t=><button key={t} aria-pressed={tab===t}
         onClick={()=>{select(t);filter('');setPart('');search('');order(t==='Ukázkové'?'difficulty':'updated')}}>{t}</button>)}
         <button onClick={s.refreshList}>Obnovit</button></div>
@@ -415,9 +451,9 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
       <label>Hledat<input type="search" placeholder="Název, popis…" value={query} onChange={e=>search(e.target.value)}/></label>
       {tab!=='Sdílené' && <label>Štítky<select aria-label="Štítek" value={tag} onChange={e=>filter(e.target.value)}><option value="">Štítky</option>
         {tags.map(t=><option key={t}>{t}</option>)}</select></label>}
-      {tab!=='Sdílené' && !onCar() && <label>Součástka<select aria-label="Součástka" value={part} onChange={e=>setPart(e.target.value)}>
+      {tab!=='Sdílené' && <label>Součástka<select aria-label="Součástka" value={part} onChange={e=>setPart(e.target.value)}>
         <option value="">Všechny součástky</option><option value="none">Bez součástek</option>
-        {partTypes.map(t=><option key={t} value={t}>{kinds[t][0]}</option>)}</select></label>}
+        {partTypes.filter(partFits).map(t=><option key={t} value={t}>{kinds[t][0]}</option>)}</select></label>}
       <label>Řadit<select aria-label="Řadit" value={sort} onChange={e=>order(e.target.value)}>
         {examples && <option value="difficulty">Od nejjednodušších</option>}
         {account && <><option value="updated">Poslední úprava</option><option value="created">Nejnovější</option></>}
@@ -425,6 +461,6 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
       </select></label>
     </div>
     <div className="projectChoices">{cards.map(c=>c.view)}</div>
-    {!cards.length && <p>{tab==='Vlastní' && !entries?.length?'Zatím nemáš uložený žádný projekt.':tab==='Sdílené' && !inbox.length?'Tady najdeš odkazy, které ti někdo poslal.':'Nic neodpovídá výběru.'}</p>}
+    {!cards.length && <p>{tab==='Vlastní' && !mine.length?(entries?.length?'V této části zatím nemáš uložený žádný projekt.':'Zatím nemáš uložený žádný projekt.'):tab==='Sdílené' && !links.length?'Tady najdeš odkazy, které ti někdo poslal.':'Nic neodpovídá výběru.'}</p>}
   </section>
 }

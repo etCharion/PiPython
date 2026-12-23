@@ -1,4 +1,4 @@
-// Prohlížečová zkouška režimu PiCar-X. Po sestavení spusť node carmode.mjs, nebo přidej URL nasazeného webu.
+// Prohlížečová zkouška režimu Raspberry Pi 4 a PiCar-X. Po sestavení spusť node carmode.mjs, nebo přidej URL nasazeného webu.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
@@ -35,7 +35,7 @@ const programs = {
   'metoda v proměnné': ['from threading import Thread\nfrom time import sleep\nclass A:\n    def j(self):\n        while True:\n            print("j")\n            sleep(0.2)\n    def d(self):\n        while True:\n            print("d")\n            sleep(0.2)\na = A()\nfor f in [a.j, a.d]:\n    Thread(target=f, daemon=True).start()\ndef deko(f):\n    def w():\n        while True:\n            f()\n            sleep(0.1)\n    return w\n@deko\ndef k():\n    print("k")\nThread(target=k, daemon=True).start()\nprint("main")\nsleep(0.3)\nprint("konec")', ['main', 'konec', '✓']],
   'čas': ['from threading import Thread\nfrom time import sleep\nimport time\na = time.time()\nsleep(2)\nprint(round(time.time() - a, 1))\nimport datetime\nprint(datetime.datetime.now().strftime("%Y"))', ['2.0', '✓']],
   'fronta a RLock': ['import threading, queue\nfrom time import sleep\nq = queue.Queue()\nz = threading.RLock()\ndef bere():\n    while True:\n        x = q.get()\n        with z:\n            with z:\n                print("vzal", x, threading.current_thread().name)\n        if x == 2: return\nt = threading.Thread(target=bere, name="V")\nt.start()\nfor i in range(3):\n    q.put(i)\n    sleep(0.05)\nt.join()\nprint(threading.current_thread().name)', ['vzal 2 V', 'MainThread', '✓']],
-  'vlákna v metodě': ['from threading import Thread\nfrom time import sleep\nclass Robot:\n    def __init__(self):\n        self.n = 0\n        self.bezi = True\n    def krok(self, o=1):\n        self.n += o\n    def prace(self):\n        while self.bezi:\n            self.krok(o=2)\n            sleep(0.1)\nr = Robot()\nt = Thread(target=r.prace)\nt.start()\njmeno = input("Jméno? ")\nprint("běželo", r.n > 6)\nr.bezi = False\nt.join()\nprint("konec vlákna", t.is_alive())', ['běželo True', 'konec vlákna False', '✓'], async page => { await page.waitForTimeout(900); await page.getByLabel('Jméno?').fill('Eva'); await page.keyboard.press('Enter') }],
+  'vlákna v metodě': ['from threading import Thread\nfrom time import sleep\nclass Robot:\n    def __init__(self):\n        self.n = 0\n        self.bezi = True\n    def krok(self, o=1):\n        self.n += o\n    def prace(self):\n        while self.bezi:\n            self.krok(o=2)\n            sleep(0.1)\nr = Robot()\nt = Thread(target=r.prace)\nt.start()\njmeno = input("Jméno? ")\nprint("běželo", r.n > 6)\nr.bezi = False\nt.join()\nprint("konec vlákna", t.is_alive())', ['běželo True', 'konec vlákna False', '✓'], async page => { await page.getByLabel('Jméno?').waitFor(); await page.waitForTimeout(900); await page.getByLabel('Jméno?').fill('Eva'); await page.keyboard.press('Enter') }],
   'zámek a událost': ['from threading import Thread, Event, Lock\nfrom time import sleep\ne = Event()\nz = Lock()\ndef ceka():\n    e.wait()\n    with z:\n        print("mám zámek")\nThread(target=ceka).start()\nz.acquire()\ne.set()\nsleep(0.3)\nprint("uvolňuji")\nz.release()', ['uvolňuji\nmám zámek', '✓']],
   klávesy: ['from readchar import readkey, key\nprint("piš")\nfor i in range(3):\n    k = readkey()\n    if k == key.UP:\n        print("nahoru")\n    elif k == key.SPACE:\n        print("mezera")\n    else:\n        print("znak", k)', ['znak w', 'nahoru', 'mezera', '✓'], async page => {
     await says(page, 'piš')
@@ -69,6 +69,8 @@ const programs = {
   }],
   hat: ['from robot_hat import Pin, ADC, PWM, Servo\nfrom time import sleep\nv = Pin("D0", Pin.OUT)\nv.on()\nt = Pin("D1", Pin.IN, Pin.PULL_UP)\na = ADC("A5")\ns = Servo("P5")\ns.angle(20)\nprint(t.value(), a.read(), a.read_voltage())\nwhile t.value() == 1:\n    sleep(0.05)\nprint("stisk")', ['1 2048 1.65', 'stisk', '✓'], async page => page.getByLabel('Vstup D1').click()],
   vstup: ['jmeno = input("Jméno? ")\nprint("Ahoj " + jmeno)', ['Ahoj Eva', '✓'], async page => { await page.getByLabel('Jméno?').fill('Eva'); await page.keyboard.press('Enter') }],
+  gpiozero: ['from gpiozero import PWMLED, RGBLED, Buzzer, TonalBuzzer, AngularServo\nfrom time import sleep\nlampa = PWMLED(18)\nlampa.pulse()\nduha = RGBLED(red=16, green=20, blue=21)\nduha.color = (1, 0.5, 0)\nb = TonalBuzzer(12, octaves=3)\nb.play("A4")\nsleep(0.2)\nb.stop()\nzavora = AngularServo(25)\nzavora.angle = 45\ns = Buzzer(19)\ns.beep(0.1, 0.1, n=2, background=False)\nprint(duha.color, round(zavora.angle), s.value)\nlampa.off()', ['(1, 0.5, 0) 45 0', '✓']],
+  'obsazený vývod': ['from gpiozero import LED\na = LED(17)\nb = LED(17)', ['Chyba na řádku 3', 'GPIO17']],
   chyba: ['from picarx import Picarx\nauto = Picarx()\nauto.forwrd(3)', ['Chyba na řádku 3']],
 }
 async function program([name, [code, expected, act]]) {
@@ -81,12 +83,104 @@ async function program([name, [code, expected, act]]) {
   } catch (e) { throw Error(name + ': ' + e.message) }
   await page.context().close()
 }
+const tab = (page, name) => page.locator('aside nav button', { hasText: name }).click()
+const lit = (page, on) => page.locator('[data-part=led][data-led-brightness="' + (on ? 100 : 0) + '"]').first().waitFor()
+const openProject = async (page, name, code, circuit = { parts: [], wires: [] }, extra = {}) => {
+  await page.locator('input[accept=".pipython,.py"]').setInputFiles({ name: name + '.pipython', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 1, platform: 'picar', name, code, circuit, ...extra })) })
+  await page.locator('.project', { hasText: name }).waitFor()
+}
+const lamp = { parts: [{ id: '1', type: 'res', pins: ['C6', 'C8'], value: 330 }, { id: '2', type: 'led', pins: ['E8', 'F8'], value: 0 }, { id: '3', type: 'button', pins: ['E22', 'F22'], value: 0 }],
+  wires: [{ a: 'P11', b: 'A6', color: '#2683d5' }, { a: 'P9', b: 'J8', color: '#344459' }, { a: 'P31', b: 'A22', color: '#14a66f' }, { a: 'P6', b: 'J22', color: '#344459' }] }
+// Pravé tlačítko otevře nabídku a blok nezůstane viset na myši.
+async function menuCheck() {
+  for (const mode of ['picar', 'pico']) {
+    const page = await open(1366, 768, mode)
+    await load(page, mode === 'picar' ? 'from picarx import Picarx\nfrom gpiozero import LED\nauto = Picarx()\nled = LED(17)\nled.on()\nauto.stop()' : 'from machine import Pin\nled = Pin(0, Pin.OUT)\nled.on()')
+    const blocks = page.locator('.pieCanvas .blocklyDraggable')
+    await blocks.first().waitFor()
+    await page.waitForTimeout(500)
+    const spots = await page.evaluate(() => [...document.querySelectorAll('.pieCanvas .blocklyDraggable.pi_import, .pieCanvas .blocklyDraggable[class*=import]')].map(b => { const r = b.querySelector(':scope > .blocklyPath').getBoundingClientRect(); return [r.x + 5, r.y + r.height / 2] }))
+    assert.ok(spots.length, mode + ': chybí blok import')
+    for (const [x, y] of spots) {
+      await page.mouse.click(x, y, { button: 'right' })
+      await page.locator('.blocklyContextMenu').waitFor()
+      await page.mouse.move(x + 200, y + 90, { steps: 4 })
+      assert.equal(await page.locator('.blocklyDragging').count(), 0, mode + ': blok se přichytil na myš')
+      await page.keyboard.press('Escape')
+    }
+    await page.mouse.click(...spots[0], { button: 'right' })
+    await page.locator('.blocklyContextMenu').getByText('Nápověda k bloku').click()
+    await page.locator('.blockGuide').waitFor()
+    await page.context().close()
+  }
+}
+async function pinsCheck() {
+  const page = await open(1024, 720)
+  // Součástka z nabídky, vodiče klikáním, Zpět a Znovu.
+  await openProject(page, 'prazdny', 'from gpiozero import LED\nfrom time import sleep\nled = LED(17)\nled.on()\nsleep(1)')
+  const hole = id => page.locator('[data-hole="' + id + '"]')
+  await page.locator('.pickPart').click()
+  assert.equal(await page.locator('[data-kind=pot]').count(), 0, 'Raspberry Pi nemá analogový vstup')
+  await page.locator('[data-kind=res]').click()
+  await hole('C6').click()
+  await page.locator('[data-part=res]').waitFor()
+  await page.locator('.pickPart').click()
+  await page.locator('[data-kind=led]').click()
+  await hole('E10').click()
+  await page.locator('[data-part=led]').waitFor()
+  await page.locator('.wireTool').click()
+  const wires = page.locator('.wireList .wireSelect')
+  for (const [a, b] of [['P11', 'A6'], ['P9', 'J10']]) { await hole(a).click(); await hole(b).click() }
+  await page.locator('.wireList summary').click()
+  assert.equal(await wires.count(), 2)
+  assert.match(await page.locator('.wireList').innerText(), /GPIO17/)
+  await page.locator('.zoom button[title="Zpět"]').click()
+  await page.waitForFunction(() => document.querySelectorAll('.wireList .wireSelect').length === 1)
+  await page.locator('.zoom button[title="Znovu"]').click()
+  await page.waitForFunction(() => document.querySelectorAll('.wireList .wireSelect').length === 2)
+  // Tlačítko a LED reagují, přepnutí pohledu běh nezastaví.
+  await openProject(page, 'lampa', 'from gpiozero import Button, LED\nfrom signal import pause\nled = LED(17)\ntlacitko = Button(6)\ndef stisk():\n    led.toggle()\n    print("stisk", led.value)\ntlacitko.when_pressed = stisk\npause()', lamp)
+  await lit(page, false)
+  await run(page)
+  await page.getByLabel('Zastavit', { exact: true }).first().waitFor()
+  await page.waitForTimeout(700)
+  await page.locator('[data-part=button] [data-part-body]').click()
+  await says(page, 'stisk 1')
+  await lit(page, true)
+  await tab(page, 'Auto')
+  await page.locator('.carPlan').waitFor()
+  await tab(page, 'Zapojení')
+  await lit(page, true)
+  await page.locator('[data-part=button] [data-part-body]').click()
+  await says(page, 'stisk 0')
+  await page.getByLabel('Zastavit', { exact: true }).first().click()
+  // Uložení a obnova po načtení stránky zachovají zapojení.
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByLabel('Uložit', { exact: true }).click()])
+  const data = JSON.parse(await (await import('node:fs/promises')).readFile(await file.path(), 'utf8'))
+  assert.equal(data.platform, 'picar')
+  assert.deepEqual([data.circuit.parts.length, data.circuit.wires.length], [3, 4])
+  // Auto a vlastní LED v jednom programu.
+  await openProject(page, 'oboji', 'from gpiozero import LED\nfrom picarx import Picarx\nfrom time import sleep\nauto = Picarx()\nled = LED(17)\nled.on()\nauto.forward(30)\nsleep(1.5)\nauto.stop()\nprint("hotovo")', lamp)
+  await run(page)
+  await lit(page, true)
+  await says(page, 'hotovo')
+  // Program jen pro auto začne pohledem na auto.
+  await openProject(page, 'jenauto', 'from picarx import Picarx\nauto = Picarx()\nauto.stop()')
+  await page.locator('.carPlan').waitFor()
+  // Wiki nabízí součástky a jejich text nemluví o Picu.
+  await page.getByRole('button', { name: 'Nápověda', exact: true }).click()
+  await page.getByLabel('Hledat ve wiki').fill('tlačítko')
+  await page.getByText(/^Součástky · /).waitFor()
+  await page.context().close()
+}
 async function interfaceCheck() {
   const page = await open(1024, 720, 'pico')
   await page.getByText('Zapojení', { exact: true }).waitFor()
   await page.getByLabel('Nastavení', { exact: true }).click()
-  await page.getByRole('button', { name: /PiCar-X · Raspberry/ }).click()
-  await page.locator('aside nav button', { hasText: 'Auto' }).waitFor()
+  await page.getByRole('button', { name: /Raspberry Pi 4 · PiCar-X/ }).click()
+  // Bez knihoven auta je první pohled na piny, auto je vedle.
+  await page.locator('[data-hole=P40]').waitFor({ state: 'attached' })
+  await tab(page, 'Auto')
   assert.equal(await page.locator('.palette').getByText('Ovládání komponent').count(), 0, 'Skupina Pica zůstala v nabídce')
   await page.locator('.palette').getByText('Jízda', { exact: true }).click()
   // Prázdný projekt nejdřív nabídne potřebný import, stejně jako u Pica.
@@ -108,11 +202,10 @@ async function interfaceCheck() {
   assert.equal(data.platform, 'picar')
   assert.equal(data.car.world.items.length, 3)
   await page.reload()
-  await page.locator('aside nav button', { hasText: 'Auto' }).waitFor()
+  await tab(page, 'Auto')
   await page.getByRole('button', { name: 'Nápověda', exact: true }).click()
   await page.getByLabel('Hledat ve wiki').fill('kamera')
   await page.getByText(/^Bloky a příkazy · /).waitFor()
-  assert.equal(await page.getByText(/^Součástky · /).count(), 0)
   for (const label of ['Python', 'Vedle sebe', 'Bloky']) await page.getByRole('button', { name: label, exact: true }).click()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Stránka přetéká')
   // Ctrl+C se dostane k programu i z klávesnice.
@@ -138,15 +231,15 @@ async function interfaceCheck() {
   // Otevření projektu pro Pico přepne režim zpátky.
   const pico = { format: 1, name: 'Pico', code: 'print(1)', circuit: { parts: [], wires: [] } }
   await page.locator('input[accept=".pipython,.py"]').setInputFiles({ name: 'a.pipython', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pico)) })
-  await page.getByText('Zapojení', { exact: true }).waitFor()
+  await page.locator('aside nav button', { hasText: 'Auto' }).waitFor({ state: 'detached' })
   assert.equal(await page.evaluate(() => localStorage.getItem('pipython:platform')), 'pico')
   await page.context().close()
 }
 try {
-  const jobs = [...Object.entries(programs).map(p => () => program(p)), interfaceCheck], failed = []
+  const jobs = [...Object.entries(programs).map(p => () => program(p)), interfaceCheck, menuCheck, pinsCheck], failed = []
   await Promise.all([...Array(4)].map(async () => { for (let job; job = jobs.shift();) await job().catch(e => failed.push(e.message)) }))
   assert.deepEqual([...failed, ...problems], [])
-  console.log('Režim PiCar-X: vše prošlo')
+  console.log('Režim Raspberry Pi 4 a PiCar-X: vše prošlo')
 } finally {
   await browser.close()
   await server?.close()

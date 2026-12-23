@@ -9,10 +9,11 @@ Zdroj: celý návod https://docs.sunfounder.com/projects/picar-x-v20/en/latest/ 
 1. Režim drží logiku a strukturu režimu pro Pico. Platí stejný `main` s pěti částmi, pojmenované součástky, bloky `from … import …`, převod bloků a Pythonu tam i zpět, paleta, nápověda, krokování, body zastavení a panely.
 2. Liší se jen nabídka bloků, kontroly programu, simulace místo nepájivého pole a spojení s deskou.
 3. Projekt má nepovinné pole `platform: "picar"`. Chybějící pole znamená Pico. Staré projekty se nemění.
-4. Program musí na autě běžet beze změny. Generuje se Python pro knihovny SunFounderu.
-5. Kód knihoven SunFounderu (GPL) se do webu nekopíruje. Simulace má vlastní náhradu se stejnými názvy.
-6. Klíče k AI službám nepatří do aplikace, projektu ani repozitáře. Na autě se čtou ze `secret.py`.
-7. Simulace nepotvrzuje funkci skutečného auta.
+4. Hlavní je Raspberry Pi 4, auto je jeho rozšíření. Vývody ovládá gpiozero, pohledy Zapojení a Auto se přepínají.
+5. Program musí na autě běžet beze změny. Generuje se Python pro knihovny SunFounderu.
+6. Kód knihoven SunFounderu (GPL) se do webu nekopíruje. Simulace má vlastní náhradu se stejnými názvy.
+7. Klíče k AI službám nepatří do aplikace, projektu ani repozitáře. Na autě se čtou ze `secret.py`.
+8. Simulace nepotvrzuje funkci skutečného auta.
 
 ## Seznam funkcí
 
@@ -38,6 +39,7 @@ Stav: ☐ chybí, ◐ rozpracováno, ☑ hotovo a otestováno v simulaci. Skute�
 | AI 20 | hledání barevných karet s řečí | ☑ | ☑ |
 | AI 21 | `VoiceAssistant`, výrazové pohyby (`ActionFlow`) | ☑ | ☑ |
 | Ezblock Remote | joystick, posuvník, tlačítko, přepínač, D-pad, číslo, graf, video | ☑ | ◐ hodnoty se ukazují jako text, graf ani video v poli ovladače se nekreslí |
+| Panel auta navíc | ruční podněty: vzdálenost, odstíny, věc před kamerou, mikrofon, tlačítko USER, náklon, gamepad počítače | – | ☑ |
 | Ezblock Map | přepočet rozsahu `mapping` | ☑ | ☑ |
 | Soubory | text a JSON do souboru a zpět | ☑ | ☑ |
 | Ezblock Debug | výpis, text z částí | ☑ | ☑ |

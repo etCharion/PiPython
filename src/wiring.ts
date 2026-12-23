@@ -1,4 +1,6 @@
-import { kinds, physical } from './model'
+import { kinds, header } from './model'
+import { onCar } from './platform'
+import { boardText, piTooltip } from './piBoard'
 
 // Pico W connector names and RP2040 GPIO function selection.
 // https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf
@@ -19,12 +21,13 @@ const spiSignals = ['RX', 'CSn', 'SCK', 'TX']
 const uartSignals = ['TX', 'RX', 'CTS', 'RTS']
 
 export function picoPinName(id: string) {
-  return /^P\d+$/.test(id) ? physical[Number(id.slice(1)) - 1] : undefined
+  return /^P\d+$/.test(id) ? header()[Number(id.slice(1)) - 1] : undefined
 }
 
 export function pinTooltip(id: string) {
   const name = picoPinName(id)
   if (!name) return id
+  if (onCar()) return piTooltip(id)
   if (!name.startsWith('GP')) return [id, name, systemPins[name]].join(' · ')
   const gpio = Number(name.slice(2))
   const group = Math.floor(gpio / 4)
@@ -42,7 +45,7 @@ export function pinTooltip(id: string) {
 
 export function wireEndpoint(id: string) {
   const name = picoPinName(id)
-  return name ? `${name} (${id})` : id
+  return name ? onCar() ? `${boardText(name)} (vývod ${id.slice(1)})` : `${name} (${id})` : id
 }
 
 export function componentPinLabel(type: string, index: number, signal?: string) {

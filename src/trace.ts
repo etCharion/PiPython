@@ -96,7 +96,7 @@ export function failureInfo(raw:string,code:string,pico=false,map:number[]=[],st
   if(hint)line=hint.line
   const help=hint?hint.message:errorHelp(message,rows[line-1],code,line,pico)||'Přečti poslední řádek původního hlášení a zkontroluj hodnoty vstupů.'
   const path=pathAt(code,line)
-  return {line,help,original,summary:'✖ Chyba'+(pico?onCar()?' v autě':' na Picu':'')+(line?' na řádku '+line:'')+(path?' ('+path+')':'')+' · '+help}
+  return {line,help,original,summary:'✖ Chyba'+(pico?onCar()?' na Raspberry Pi':' na Picu':'')+(line?' na řádku '+line:'')+(path?' ('+path+')':'')+' · '+help}
 }
 
 // What each library offers. A name outside the list is not a mistake by itself.
@@ -113,11 +113,23 @@ function objectTip(types:string[],source:string,code:string){
   const text=withoutText(source)
   const used=(type:string)=>[...code.matchAll(new RegExp(type==='function'?'^\\s*def\\s+(\\w+)':'^\\s*(\\w+)\\s*=(?!=).*\\b'+type+'\\(','gm'))].map(m=>m[1])
     .find(n=>new RegExp('(?<![\\w.])'+n+'\\b(?!\\s*[.(])').test(text))
-  if(types.includes('ADC')){const n=used('ADC')||'adc';return 'V proměnné '+n+' je celý vstup ADC, ne číslo. Hodnotu přečti pomocí '+n+'.read_u16().'}
+  if(types.includes('ADC')){const n=used('ADC')||'adc';return 'V proměnné '+n+' je celý vstup ADC, ne číslo. Hodnotu přečti pomocí '+n+(onCar()?'.read().':'.read_u16().')}
   if(types.includes('Pin')){const n=used('Pin')||'pin';return 'V proměnné '+n+' je celý vývod Pin, ne číslo. Hodnotu přečti pomocí '+n+'.value().'}
-  if(types.includes('PWM')){const n=used('PWM')||'pwm';return 'V proměnné '+n+' je celý výstup PWM, ne číslo. Nastavenou střídu vrátí '+n+'.duty_u16().'}
+  if(types.includes('PWM')){const n=used('PWM')||'pwm';return 'V proměnné '+n+' je celý výstup PWM, ne číslo. Nastavenou střídu vrátí '+n+(onCar()?'.pulse_width_percent().':'.duty_u16().')}
+  if(types.includes('Button')){const n=used('Button')||'tlacitko';return 'V proměnné '+n+' je celé tlačítko, ne číslo. Stav přečti pomocí '+n+'.is_pressed.'}
+  if(types.some(t=>/^(PWMLED|LED|PWMOutputDevice)$/.test(t))){const n=used('(?:PWMLED|LED|PWMOutputDevice)')||'led';return 'V proměnné '+n+' je celá součástka, ne číslo. Nastavenou hodnotu přečti pomocí '+n+'.value.'}
   if(types.some(t=>/^(function|closure|generator)$/.test(t))){const n=used('function')||'funkce';return 'Funkce se bez závorek nespustí. Napiš '+n+'().'}
   return ''
+}
+// Commands of the parts on a Raspberry Pi and on the Robot HAT.
+const led=['on','off','toggle','blink','value','is_lit'],input=['value','is_pressed','is_held','when_pressed','when_released','when_held','wait_for_press','wait_for_release']
+const carMethods:Record<string,string[]>={
+  LED:led,PWMLED:[...led,'pulse'],RGBLED:['on','off','toggle','blink','pulse','color','value','red','green','blue'],Buzzer:['on','off','toggle','beep','play','freq'],
+  DigitalOutputDevice:led,PWMOutputDevice:[...led,'pulse','frequency'],Button:input,MotionSensor:['motion_detected','when_motion','when_no_motion','wait_for_motion','wait_for_no_motion','value'],
+  TonalBuzzer:['play','stop','tone'],AngularServo:['angle','min','mid','max','detach'],
+  Pin:['on','off','value','high','low','irq','OUT','IN','PULL_UP','PULL_DOWN'],ADC:['read','read_voltage'],PWM:['freq','pulse_width_percent'],Servo:['angle'],
+  list:['append','pop','remove','sort','insert','reverse','clear','extend','index','count'],str:['upper','lower','split','strip','replace','join','find'],
+  Picarx:['forward','backward','stop','set_dir_servo_angle','set_cam_pan_angle','set_cam_tilt_angle','get_distance','get_grayscale_data','get_line_status','get_cliff_status','reset'],
 }
 const builtins=['print','range','len','int','str','float','input','abs','min','max','round','sorted','sum',
   'sleep','sleep_ms','sleep_us','ticks_ms','ticks_diff','randint','choice','Pin','PWM','ADC','I2C']
@@ -142,21 +154,24 @@ const typeNames:Record<string,string>={int:'číslo',float:'desetinné číslo',
 const randomTip='Náhodné číslo dá randint(1, 6). Na začátek programu přidej from random import randint.'
 export function errorHelp(message:string, source = '', code='', line=0, pico=false) {
   source ??= ''
-  if(/^\s*(import|from)\s+datetime\b/.test(source))return 'Knihovnu datetime Pico v základu nemá. Pro čas použij knihovnu time.'
+  if(!onCar()&&/^\s*(import|from)\s+datetime\b/.test(source))return 'Knihovnu datetime Pico v základu nemá. Pro čas použij knihovnu time.'
   const raised=/^\s*raise\b/.test(source)&&message.match(/^\w+:?\s*([^]*)$/)
   if(raised)return raised[1]?'Program sám ohlásil chybu: '+raised[1].replace(/[.!?]?$/,m=>m||'.'):'Program sám ohlásil chybu příkazem raise.'
   if(/NameError/.test(message)&&syntaxAdvice(source).startsWith('Poznámka'))return syntaxAdvice(source)
   if(/NameError/.test(message)&&/[„“”‚‘’]/.test(withoutText(source)))return syntaxAdvice(source)
   if(onCar()){
-    if(/api_key/.test(message+source)&&/ValueError/.test(message))return 'AI potřebuje klíč. Použij from secret import OPENAI_API_KEY, na autě ho ulož do souboru secret.py.'
+    // Properties of gpiozero look like the methods of other libraries.
+    const property=/callable/.test(message)&&source.match(/(\w+)\.(value|is_pressed|is_lit|motion_detected|angle|color|is_active)\s*\(\s*([^)]*)\)/)
+    if(property)return property[3]?'Hodnotu tu nastavíš rovnítkem, tedy '+property[1]+'.'+property[2]+' = '+property[3]+'.':'Za '+property[2]+' závorky nepatří. Napiš '+property[1]+'.'+property[2]+'.'
+    if(/api_key/.test(message+source)&&/ValueError/.test(message))return 'AI potřebuje klíč. Použij from secret import OPENAI_API_KEY, na Raspberry Pi ho ulož do souboru secret.py.'
     const key=/\bsecret\b/.test(source)&&message.match(/can't import name '?(\w+)/)?.[1]
     if(key)return 'Klíč '+key+' v souboru secret není. Možná jde o překlep, zkus například OPENAI_API_KEY.'
-    if(/can't import name '?(sleep|ticks)_/.test(message))return 'Tento čas umí jen Pico. V autě použij from time import sleep a čekej v sekundách, například sleep(0.5).'
+    if(/can't import name '?(sleep|ticks)_/.test(message))return 'Tento čas umí jen Pico. Tady použij from time import sleep a čekej v sekundách, například sleep(0.5).'
     const missing=message.match(/ImportError: (?:no module named|can't import name)\s*'?([\w.]+)/)?.[1]
-    if(missing&&/^(machine|network|utime|tm1637)$/.test(missing))return 'Knihovna '+missing+' patří Picu. V autě použij bloky z nabídky, vývody ovládá knihovna robot_hat.'
-    if(missing&&!pico&&!/^(picarx|robot_hat|vilib|time|random|math)$/.test(missing)&&!nearest(missing,Object.keys(carModules)))return 'Simulace nezná '+missing+'. Ve skutečném autě to fungovat může, vyzkoušej program tam.'
+    if(missing&&/^(machine|network|utime|tm1637)$/.test(missing))return 'Knihovna '+missing+' patří Picu. Tady použij bloky z nabídky, vývody ovládá knihovna gpiozero.'
+    if(missing&&!pico&&!/^(gpiozero|signal|picarx|robot_hat|vilib|time|random|math)$/.test(missing)&&!nearest(missing,Object.keys(carModules)))return 'Simulace nezná '+missing+'. Na skutečném Raspberry Pi to fungovat může, vyzkoušej program tam.'
     const lost=message.match(/ModuleNotFoundError: No module named '([\w.]+)'/)?.[1]
-    if(lost)return lost==='secret'?'V autě chybí soubor pipython/secret.py s klíčem k umělé inteligenci. Vytvoř ho v Raspberry Pi.':'V autě chybí knihovna '+lost+'. Nainstaluj ji podle návodu SunFounder.'
+    if(lost)return lost==='secret'?'Na Raspberry Pi chybí soubor pipython/secret.py s klíčem k umělé inteligenci. Vytvoř ho tam.':'Na Raspberry Pi chybí knihovna '+lost+'. '+(lost==='gpiozero'?'Nainstaluj ji příkazem sudo apt install python3-gpiozero.':/^(picarx|robot_hat|vilib|readchar|sunfounder_controller)/.test(lost)?'Nainstaluj ji podle návodu SunFounder.':'Nainstaluj ji v terminálu.')
   }
   if(!pico&&!onCar()){
     const missing=/AttributeError/.test(message)&&message.match(/attribute '(\w+)'/)?.[1]
@@ -178,7 +193,7 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
   if(own&&own.includes(' '))return /[.!?]$/.test(own)?own:own+'.'
   if(message.includes('AttributeError')){
     if(message.includes('NoneType'))return 'Hodnota None nemá tuto vlastnost. Ověř, zda funkce vrací výsledek pomocí return. Metoda append mění seznam přímo.'
-    const methods:Record<string,string[]>={Pin:['on','off','toggle','value','high','low','OUT','IN','PULL_UP','PULL_DOWN'],ADC:['read_u16'],PWM:['freq','duty_u16','duty_ns','deinit'],list:['append','pop','remove','sort','insert','reverse','clear','extend','index','count'],str:['upper','lower','split','strip','replace','join','find'],I2C:['scan','readfrom','writeto']}
+    const methods:Record<string,string[]>=onCar()?carMethods:{Pin:['on','off','toggle','value','high','low','OUT','IN','PULL_UP','PULL_DOWN'],ADC:['read_u16'],PWM:['freq','duty_u16','duty_ns','deinit'],list:['append','pop','remove','sort','insert','reverse','clear','extend','index','count'],str:['upper','lower','split','strip','replace','join','find'],I2C:['scan','readfrom','writeto']}
     const kind=message.match(/['"](\w+)['"] object/)?.[1]||message.match(/\b(Pin|PWM|ADC|list|str|I2C)\b/)?.[1]||''
     const attr=message.match(/attribute ['"]?(\w+)/)?.[1]||source.match(/\.(\w+)/)?.[1]||''
     const owner=source.match(new RegExp('(\\w+)\\.'+attr+'\\b'))?.[1]||''
@@ -187,16 +202,18 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
     if(home)return 'Příkaz '+attr+' patří '+home+(owner?', ale v proměnné '+owner+' je ':'. Před tečkou je ')+plain+'.'
     if(plain&&attr)return (owner?'V proměnné '+owner+' je ':'Před tečkou je ')+plain+' a nezná .'+attr+'. Ověř, zda jsi součástku nepřepsal jinou hodnotou.'
     const say=(text:string)=>'Příkaz '+attr+' tu není. '+text
-    if(/'time'/.test(message)&&/^(delay|wait|pause|sleepms|cekej)$/i.test(attr))return say('Pauzu udělá time.sleep(1) v sekundách nebo time.sleep_ms(500) v milisekundách.')
+    if(/'time'/.test(message)&&/^(delay|wait|pause|sleepms|cekej)$/i.test(attr))return say(onCar()?'Pauzu udělá time.sleep(1), čas je v sekundách.':'Pauzu udělá time.sleep(1) v sekundách nebo time.sleep_ms(500) v milisekundách.')
     const name=owner||'hodnota'
     if(kind==='list'&&/^(add|push|pridej)$/.test(attr))return say('Položku přidej pomocí '+name+'.append(…).')
     if(/^(list|str)$/.test(kind)&&/^(len\w*|size)$/.test(attr))return say('Délku zjistí len('+name+').')
     if(kind==='str'&&/^(append|add)$/.test(attr))return say('Texty spoj znaménkem +.')
-    if(kind==='ADC'&&/^(read|value|read_u12|read_uv)$/.test(attr))return say('Měření přečti pomocí '+name+'.read_u16().')
-    if(kind==='PWM'&&/^(duty|value|write|on|off)$/.test(attr))return say('Střídu nastav pomocí '+name+'.duty_u16(0 až 65535).')
-    if(kind==='Pin'&&/^(blink|blikej|blikni|flash)$/.test(attr))return say('Blikání slož ve smyčce z '+name+'.toggle() a čekání, například sleep(0.5).')
-    if(kind==='Pin'&&/^(zapni|rozsvit|rozsviť|vypni|zhasni|write|read|sleep)$/.test(attr))
-      return say(attr==='sleep'?'Pauzu udělá sleep(1) bez jména součástky.':attr==='read'?'Stav přečti pomocí '+name+'.value().':/^(vypni|zhasni)$/.test(attr)?'Napiš '+name+'.off().':'Napiš '+name+'.on().')
+    if(onCar()&&kind==='ADC'&&/^(read_u16|value)$/.test(attr))return say('Měření přečti pomocí '+name+'.read().')
+    if(onCar()&&kind==='PWM'&&/^(duty|duty_u16|value|write)$/.test(attr))return say('Střídu nastav pomocí '+name+'.pulse_width_percent(0 až 100).')
+    if(!onCar()&&kind==='ADC'&&/^(read|value|read_u12|read_uv)$/.test(attr))return say('Měření přečti pomocí '+name+'.read_u16().')
+    if(!onCar()&&kind==='PWM'&&/^(duty|value|write|on|off)$/.test(attr))return say('Střídu nastav pomocí '+name+'.duty_u16(0 až 65535).')
+    if(/^(Pin|LED)$/.test(kind)&&/^(blink|blikej|blikni|flash)$/.test(attr))return say(onCar()&&kind==='LED'?'Napiš '+name+'.blink().':'Blikání slož ve smyčce z '+name+(onCar()?'.on(), '+name+'.off()':'.toggle()')+' a čekání, například sleep(0.5).')
+    if(/^(Pin|LED|PWMLED|Buzzer|DigitalOutputDevice)$/.test(kind)&&(/^(zapni|rozsvit|rozsviť|vypni|zhasni|write|read|sleep)$/.test(attr)||kind!=='Pin'&&/^(high|low)$/.test(attr)))
+      return say(attr==='sleep'?'Pauzu udělá sleep(1) bez jména součástky.':attr==='read'?'Stav přečti pomocí '+name+(kind==='Pin'?'.value().':'.value.'):/^(vypni|zhasni|low)$/.test(attr)?'Napiš '+name+'.off().':'Napiš '+name+'.on().')
     const library=message.match(/module '(\w+)'/)?.[1]||(/_Machine/.test(message)?'machine':'')
     if(library&&nearest(attr,known()[library]||[]))return 'V knihovně '+library+' název '+attr+' není.'+nearest(attr,known()[library])
     if(kind==='module')return 'Knihovna neobsahuje název '+attr+'. Ověř jeho zápis.'
@@ -213,7 +230,7 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
     if(/remove/.test(message+source))return 'Hodnota v seznamu chybí. Před odebráním ověř, zda je v něm pomocí in.'
     if(/format code 'd'/.test(message))return 'Tady patří celé číslo. Desetinné převeď pomocí round(číslo) nebo int(číslo).'
     if(/Brightness/.test(message))return 'Jas displeje nastav od 0 do 7.'
-    if(/invalid pin/.test(message))return 'Tento vývod Pico nemá. Vyber GP0 až GP22 nebo GP26 až GP28.'
+    if(!onCar()&&/invalid pin/.test(message))return 'Tento vývod Pico nemá. Vyber GP0 až GP22 nebo GP26 až GP28.'
     if(/freq too/.test(message))return 'Tuto frekvenci PWM neumí. Zvol aspoň 8 Hz, pro pomalé blikání použij sleep.'
     if(/named pin/.test(message))return 'Číslo vývodu piš bez uvozovek, například Pin(15).'
     if(/ADC/.test(message))return 'Pro vnější analogový vstup použij GP26, GP27 nebo GP28.'
@@ -222,7 +239,7 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
     if(/empty sequence/.test(message))return 'Seznam je prázdný. Nejdřív ověř jeho délku pomocí len.'
     return 'Hodnota není přípustná. Zkontroluj rozsah a formát vstupů.'
   }
-  if(/OSError.*(ENODEV|EIO|Errno (19|5)\])/.test(message))return 'Zařízení neodpovídá. U I²C ověř 3V3, GND, pořadí SDA a SCL a adresu pomocí scan().'
+  if(/OSError.*(ENODEV|EIO|Errno (19|5)\])/.test(message))return 'Zařízení neodpovídá. U I²C ověř 3V3, GND, pořadí SDA a SCL a adresu'+(onCar()?' příkazem i2cdetect -y 1 v terminálu.':' pomocí scan().')
   if(/OSError.*(ETIMEDOUT|Errno 110)/.test(message))return 'Zařízení neodpovědělo včas. Ověř napájení a zda piny odpovídají zapojení.'
   if(/ImportError/.test(message)){
     const module=message.match(/\b(tm1637|pie_kit|pie_events|pie_i2c|pie_vl53)\b/)?.[1]
@@ -288,14 +305,15 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
     }
     if(name&&code.split('\n').slice(line).some(row=>new RegExp('^\\s*(async )?def '+name+'\\(').test(row)))
       return 'Funkce '+name+' vzniká až níž. Přesuň její definici nad první volání.'
-    if(name==='LED'&&/\bPin\(\s*LED\b/.test(source))return 'Vestavěnou LED napiš do uvozovek, tedy Pin("LED", Pin.OUT).'
+    if(!onCar()&&name==='LED'&&/\bPin\(\s*LED\b/.test(source))return 'Vestavěnou LED napiš do uvozovek, tedy Pin("LED", Pin.OUT).'
     if(name==='random'&&/(?<![.\w])random\s*\(/.test(source))return randomTip
-    if(/^(delay|wait|pause|cekej|pauza)$/i.test(name)&&/\w\s*\(/.test(source))return 'Příkaz '+name+' Python nezná. Pauzu udělá sleep_ms(500) po importu from time import sleep_ms.'
+    if(/^(delay|wait|pause|cekej|pauza)$/i.test(name)&&/\w\s*\(/.test(source))return 'Příkaz '+name+' Python nezná. Pauzu udělá '+(onCar()?'sleep(0.5) po importu from time import sleep.':'sleep_ms(500) po importu from time import sleep_ms.')
     if(name&&new RegExp('//\\s*'+name+'\\s*$').test(source))return 'Poznámka začíná znakem #, ne //.'
     const later=name?code.split('\n').findIndex(row=>new RegExp('^'+name+'\\s*=(?!=)').test(row)):-1
     if(later>=line&&line>0)return 'Proměnná '+name+' vzniká až na řádku '+(later+1)+'. Přiřazení přesuň nad její první použití.'
     if(name==='___')return 'V bloku zůstalo prázdné bílé políčko. Doplň do něj hodnotu.'
-    const missing=name?imports(name+'()'):[]
+    // On a Raspberry Pi the pin decides between two libraries with the same name, so look at the whole program.
+    const missing=name?[...(onCar()?imports(code).filter(row=>new RegExp('\\b'+name+'\\b').test(row)):[]),...imports(name+'()')]:[]
     if(missing.length)return 'Chybí import. Na začátek programu přidej '+missing[0]+'.'
     if(['machine','time','random','math','network'].includes(name))return 'Chybí import. Na začátek programu přidej import '+name+'.'
     const word=['True','False','None'].find(w=>w.toLowerCase()===name.toLowerCase())

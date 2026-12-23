@@ -1,10 +1,16 @@
+// node lessons.mjs [--picar] [--part=1/4] [part of a name]
 // Rebuild using only the visible tutorial. Read the original solely for the final comparison.
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {readFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import assert from 'node:assert/strict'
 
-const server=await createServer({server:{host:'127.0.0.1',hmr:false},plugins:[{
+const car=process.argv.includes('--picar')
+const [part,parts]=(process.argv.find(a=>a.startsWith('--part='))?.slice(7)||'1/1').split('/').map(Number)
+const only=process.argv.slice(2).find(a=>!a.startsWith('--'))
+const server=await createServer({cacheDir:join(tmpdir(),'pipython-lessons-'+(car?'car':'pico')+part),server:{host:'127.0.0.1',hmr:false},plugins:[{
   name:'lesson-test',
   resolveId(id){if(id==='/lesson-blockly.js')return id},
   load(id){if(id==='/lesson-blockly.js')return "import * as B from 'blockly/core'; export default B"}
@@ -25,18 +31,19 @@ async function save(){
   await click('Uložit')
   return JSON.parse(await readFile(await (await download).path(),'utf8'))
 }
-function normalize({code,circuit}){
+function normalize({code,circuit,car:setup}){
   const parts=circuit.parts.map(({type,pins,value})=>({type,pins,value}))
-  return {code:code.trim().replaceAll(/\n+/g,'\n'),parts,wires:circuit.wires.map(({a,b})=>[a,b])}
+  return {code:code.trim().replaceAll(/\n+/g,'\n'),parts,wires:circuit.wires.map(({a,b})=>[a,b]),...(car?{car:setup}:{})}
 }
 try{
   await p.exposeFunction('selectBranch',text=>p.locator('.blocklyMenuItem').getByText(text,{exact:true}).click())
+  if(car)await p.addInitScript(()=>localStorage.setItem('pipython:platform','picar'))
   await p.goto(server.resolvedUrls.local[0])
   await p.locator('.brand').click()
   const names=await p.locator('.modal .exampleTitle').allTextContents()
-  assert.equal(names.length,38)
+  assert.equal(names.length,car?37:38)
   const failures=[]
-  for(const name of names.filter(n=>!process.argv[2]||new RegExp(process.argv[2]).test(n))){
+  for(const name of names.filter((n,i)=>only?new RegExp(only).test(n):i%parts===part-1)){
     console.log(name)
     try{
       await click(name)
@@ -44,9 +51,9 @@ try{
       await click('Bloky')
       await click('Výuka')
       await p.locator('.courseHead summary').click()
-      await click('Vymazat obojí')
+      await click(car&&!expected.circuit.parts.length?'Vymazat kód a obnovit místnost':'Vymazat obojí')
       const blank=await save()
-      assert.deepEqual(normalize(blank),{parts:[],wires:[],code:''})
+      assert.deepEqual(normalize(blank),{parts:[],wires:[],code:'',...(car?{car:expected.car}:{})})
       if(await button('Sestavit na poli').count())await click('Sestavit na poli')
       while(await p.locator('.pinned').count()){
         const hint=p.locator('.pinned [role=status]')
@@ -66,7 +73,7 @@ try{
         }else{
           const ends=(await p.locator('.pinned b').innerText()).split('. ').slice(1).join('. ').split(' → ')
           for(const end of ends){
-            const pin=end.match(/\(pin (\d+)\)/)
+            const pin=end.match(/\((?:pin|vývod) (\d+)\)/)
             await hole(pin?'P'+pin[1]:end)
           }
         }
@@ -197,9 +204,29 @@ async function assemble(){
       fill(field,f.getValue())
       if(b.type==='pi_device'||b.type==='pi_import')await frame()
     }
+    for(const [i,count] of (ref.form?.terms??[]).entries()){
+      if(!b.form.terms[i]&&b.form.terms.length<=i){
+        plus(b,'branch')
+        await frame()
+        await window.selectBranch('Jinak pokud')
+        await frame()
+        check(b.form.terms.length>i,'Nepřibyla větev Jinak pokud')
+      }
+      while(b.form.terms[i]<count){
+        const before=b.form.terms[i]
+        plus(b,'more'+i)
+        await frame()
+        check(b.form.terms[i]>before,'Nepřibyla podmínka')
+      }
+    }
     while(slots(b).length<slots(ref).length){
       const n=slots(b).length
-      plus(b,'close')
+      if(b.type==='pi_range'){
+        plus(b,'addRange')
+        await frame()
+        await window.selectBranch(slots(ref).length===3?'Přidat krok':'Přidat začátek')
+        await frame()
+      }else plus(b,'close')
       check(slots(b).length>n,'Nepřibyl vstup '+b.type)
     }
     for(const input of slots(ref)){
@@ -229,7 +256,8 @@ async function assemble(){
       if(!block){
         const first=section.indexOf(dest.replace('Začni v části ',''))
         const parent=placed.get(Number(dest.split(' ').at(-1)))
-        const key=dest.includes('Jinak')?'elseBody':dest.includes('finally')?'finallyBody':'body'
+        const nth=dest.match(/(\d+)\. větve Jinak pokud/)?.[1]
+        const key=nth?'elifBody'+nth:dest.includes('Jinak')?'elseBody':dest.includes('finally')?'finallyBody':'body'
         const socket=first>=0?main.getInput('part'+first).connection:
           dest.startsWith('Připoj pod')?parent.nextConnection:parent.getInput(key)?.connection
         block=await take(group,ref,socket)

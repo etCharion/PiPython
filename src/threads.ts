@@ -6,7 +6,7 @@ import type { SyntaxNode } from '@lezer/common'
 export type Twin = { row: number, before?: boolean, lines: string[], map: number[] }
 const mark = '\u0001'
 const plainCalls = new Set(['print', 'range', 'len', 'int', 'float', 'str', 'bool', 'list', 'dict', 'tuple', 'set', 'abs', 'min', 'max', 'round', 'sum', 'sorted', 'enumerate', 'zip', 'isinstance', 'type', 'super', 'open'])
-const usesThreads = (code: string) => /\b(threading|Thread|Timer)\b/.test(code)
+const usesThreads = (code: string) => /\b(threading|Thread|Timer)\b|\.when_\w+\s*=/.test(code)
 // A method taken without a call, such as target=self.work, remembers where its twin is.
 export function threadTargets(code: string) {
   if (!usesThreads(code)) return code

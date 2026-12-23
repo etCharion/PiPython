@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type KeyboardEvent } from 'react'
-import { itemKinds, lineWidth, look, paint, room, shade, sonar, startPose, trackPoints, type Item, type ItemType, type Pose, type Seen, type Track, type World } from './carWorld'
+import { distanceOf, grayOf, itemKinds, lineWidth, look, paint, room, startPose, trackPoints, type Item, type ItemType, type Pose, type Seen, type Track, type World } from './carWorld'
 import { regions, usedRegions, widgetNames, widgetOf, type CarSetup, type Widget } from './carSetup'
 import { carSession, type CarState, type Part } from './carSession'
+import { Drive, Joystick, KeyPicture, SensorDesk, Tilt } from './CarInputs'
+import { readsKeys } from './carControls'
 
 const useCar = () => useSyncExternalStore(carSession.subscribe, carSession.read)
 const signs: Record<string, string> = { stop: 'STOP', left: '←', right: '→', forward: '↑' }
@@ -93,20 +95,6 @@ function Plan({ world, pose, chosen, choose, change }: { world: World, pose: Pos
     {pose.fallen && <text x="150" y="20" textAnchor="middle" fontSize="11" fontWeight="700" fill="#b00c22">Auto spadlo. Přetáhni ho zpátky.</text>}
   </svg>
 }
-function Joystick({ value, change, label }: { value: [number, number], change: (v: [number, number]) => void, label: string }) {
-  const [held, hold] = useState(false)
-  const move = (e: PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect(), limit = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * 100)
-    change([limit((e.clientX - r.left - r.width / 2) / (r.width * .38)), limit(-(e.clientY - r.top - r.height / 2) / (r.height * .38))])
-  }
-  return <div className="joystick" tabIndex={0} role="slider" aria-label={label} aria-valuenow={value[1]} aria-valuetext={'x ' + value[0] + ', y ' + value[1]}
-    onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); hold(true); move(e) }} onPointerMove={e => held && move(e)}
-    onPointerUp={() => { hold(false); change([0, 0]) }} onPointerCancel={() => { hold(false); change([0, 0]) }}
-    onKeyDown={e => { const d = ({ ArrowUp: [0, 100], ArrowDown: [0, -100], ArrowLeft: [-100, 0], ArrowRight: [100, 0] } as Record<string, [number, number]>)[e.key]; if (d) { e.preventDefault(); change(d) } }}
-    onKeyUp={() => change([0, 0])} onBlur={() => change([0, 0])}>
-    <i style={{ transform: `translate(${value[0] * .38}px,${-value[1] * .38}px)` }} />
-  </div>
-}
 function Control({ type, region, value }: { type: Widget, region: string, value: any }) {
   const set = (v: any) => carSession.control(region, v)
   const label = 'Pole ' + region + ', ' + widgetNames[type]
@@ -133,11 +121,20 @@ function Hardware({ pin, part, value }: { pin: string, part: Part, value: any })
     {part.kind === 'rgb' && <><i style={{ background: part.value }} /> {part.value}</>}
     {part.kind === 'buzzer' && (part.value ? part.value + ' Hz' : 'ticho')}
     {part.kind === 'accel' && ['x', 'y', 'z'].map((axis, i) => <label key={axis}>{axis} <input type="number" aria-label={'Zrychlení ' + axis} step="0.1" min="-2" max="2" value={value?.[i] ?? 0} onChange={e => set([0, 1, 2].map(k => k === i ? +e.target.value : value?.[k] ?? 0))} /></label>)}
+    {part.kind === 'accel' && <Tilt set={set} />}
   </div>
 }
-const keypad: [string, string][] = [['w', 'W'], ['a', 'A'], ['s', 'S'], ['d', 'D'], ['i', 'I'], ['j', 'J'], ['k', 'K'], ['l', 'L'], ['\x1b[A', '↑'], ['\x1b[D', '←'], ['\x1b[B', '↓'], ['\x1b[C', '→'], [' ', 'Mezerník'], ['\x1b', 'Esc'], ['\x03', 'Ctrl+C']]
+// Keys for a program that reads the keyboard. Both views show them, a program without the car can read keys too.
+export function CarKeys({ code }: { code: string }) {
+  const { keys } = useCar()
+  if (!readsKeys(code)) return null
+  return <section className="early carKeyboard" aria-label="Klávesnice"><h4>Klávesnice {keys ? '· program poslouchá' : ''}</h4>
+    <p>Po spuštění piš na klávesnici nebo klikej tady.</p>
+    <KeyPicture code={code} />
+  </section>
+}
 export function CarPanel({ setup, change, code, active }: { setup: CarSetup, change: (next: CarSetup) => void, code: string, active: boolean }) {
-  const { state, keys, photos, videos, controls, inputs, muted } = useCar()
+  const { state, photos, videos, controls, inputs, muted } = useCar()
   const [chosen, choose] = useState('car')
   const [adding, add] = useState<ItemType>('wall')
   const world = setup.world
@@ -149,12 +146,15 @@ export function CarPanel({ setup, change, code, active }: { setup: CarSetup, cha
   const seen = useMemo(() => look(world, pose).map(s => ({ ...s, x: camera?.hflip ? 640 - s.x : s.x, y: camera?.vflip ? 480 - s.y : s.y })), [world, pose.x, pose.y, pose.angle, pose.pan, pose.tilt, camera?.hflip, camera?.vflip])
   const used = usedRegions(code)
   const shown = Object.entries(state?.remote.shown || {}).filter(([k]) => regions.includes(k.replace('_region', '')))
-  const readsKeys = /\breadkey\s*\(|\breadchar\s*\(/.test(code), asksAI = /\.prompt\s*\(|\bVoiceAssistant\s*\(/.test(code)
+  const asksAI = /\.prompt\s*\(|\bVoiceAssistant\s*\(/.test(code)
   const [photo, open] = useState('')
   const parts = Object.entries(state?.parts || {})
   const kindOf = (d: Partial<Item>) => itemKinds[d.type!]
-  return <div className="carPanel">
-    <section aria-label="Místnost">
+  const panel = useRef<HTMLDivElement>(null)
+  const jump = (name: string) => panel.current?.querySelector('[data-jump="' + name + '"]')?.scrollIntoView({ behavior: 'smooth' })
+  return <div className="carPanel" ref={panel}>
+    <nav className="carJump" aria-label="Části panelu">{['Místnost', 'Ovládání', 'Kamera', 'Senzory'].map(name => <button key={name} onClick={() => jump(name)}>{name}</button>)}</nav>
+    <section aria-label="Místnost" data-jump="Místnost">
       <Plan world={world} pose={pose} chosen={chosen} choose={choose} change={edit} />
       <div className="carTools">
         <select aria-label="Co přidat do místnosti" value={adding} onChange={e => add(e.target.value as ItemType)}>{Object.entries(itemKinds).map(([id, k]) => <option key={id} value={id}>{k.label}</option>)}</select>
@@ -179,22 +179,22 @@ export function CarPanel({ setup, change, code, active }: { setup: CarSetup, cha
         <label>Baterie <input type="range" min="5" max="8.6" step="0.1" value={world.battery} onChange={e => edit({ ...world, battery: +e.target.value })} /> {world.battery.toFixed(1)} V</label>
       </div>
       <dl className="carValues">
-        <div><dt>Vzdálenost</dt><dd>{sonar(world, pose)} cm</dd></div>
-        <div><dt>Čidla čáry</dt><dd>{shade(world, pose).join(' · ')}</dd></div>
+        <div><dt>Vzdálenost</dt><dd>{(d => d < 0 ? 'bez ozvěny' : d + ' cm')(active && state?.sensed ? state.sensed.distance : distanceOf(world, pose))}</dd></div>
+        <div><dt>Čidla čáry</dt><dd>{grayOf(world, pose).join(' · ')}</dd></div>
         <div><dt>Kola L · P</dt><dd>{Math.round(pose.left)} · {Math.round(pose.right)} %</dd></div>
         <div><dt>Zatočení</dt><dd>{Math.round(pose.steer)}°</dd></div>
         <div><dt>Kamera</dt><dd>{Math.round(pose.pan)}° · {Math.round(pose.tilt)}°</dd></div>
       </dl>
     </section>
-    <section aria-label="Kamera"><h4>Kamera {camera?.on ? (camera.display ? '· vysílá na portu 9000' : '· zapnutá') : active ? '· vypnutá' : '· náhled'}{state?.record && <em> {state.record.on ? '● nahrává' : '❚❚ nahrávání stojí'}</em>}</h4>
+    <section aria-label="Kamera" data-jump="Kamera"><h4>Kamera {camera?.on ? (camera.display ? '· vysílá na portu 9000' : '· zapnutá') : active ? '· vypnutá' : '· náhled'}{state?.record && <em> {state.record.on ? '● nahrává' : '❚❚ nahrávání stojí'}</em>}</h4>
       {active && !camera?.on ? <p className="carOff">Program kameru nezapnul.</p> : <Scene seen={seen} detectors={camera?.detectors} vflip={camera?.vflip} hflip={camera?.hflip} tilt={pose.tilt} />}
       {camera?.qr && <p>Program ukazuje QR kód s textem <code>{camera.qr}</code></p>}
       {!!(photos.length + videos.length) && <div className="carPhotos">{photos.map(p => <button key={p.path} aria-pressed={photo === p.path} onClick={() => open(photo === p.path ? '' : p.path)}>📷 {p.path.split('/').at(-1)}</button>)}{videos.map(v => <span key={v}>🎞 {v.split('/').at(-1)}</span>)}</div>}
       {photos.filter(p => p.path === photo).map(p => <Scene key={p.path} seen={p.seen} />)}
     </section>
-    {readsKeys && <section className="early" aria-label="Klávesnice auta"><h4>Klávesnice {keys ? '· program poslouchá' : ''}</h4>
-      <p>Po spuštění piš na klávesnici nebo klikej tady.</p>
-      <div className="carKeys">{keypad.map(([k, label]) => <button key={label} disabled={!keys} onClick={() => carSession.key(k)}>{label}</button>)}</div></section>}
+    <Drive code={code} setup={setup} active={active} />
+    <SensorDesk setup={setup} change={change} code={code} active={active} />
+    <CarKeys code={code} />
     {!!(used.read.length || shown.length) && <section className="early" aria-label="Ovládání z telefonu"><h4>Telefon s ovladačem {active ? state?.remote.on ? '· připojený' : '· čeká na spuštění' : ''}</h4>
       <div className="remote">{used.read.map(r => <div key={r}><span><b>{r}</b><select aria-label={'Prvek v poli ' + r} disabled={active} value={widgetOf(setup, r)} onChange={e => change({ ...setup, widgets: { ...setup.widgets, [r]: e.target.value as Widget } })}>{Object.entries(widgetNames).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></span>
         <fieldset disabled={!active}><Control type={widgetOf(setup, r)} region={r} value={controls[r]} /></fieldset></div>)}

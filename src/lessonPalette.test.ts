@@ -1,9 +1,12 @@
-import {it,expect} from 'vitest'
+import {afterEach,it,expect} from 'vitest'
 import * as B from 'blockly/core'
 import {choices} from './ProjectChoices'
+import {carChoices} from './carProjects'
+import {setPlatform,type Platform} from './platform'
+import {carCommands} from './picar'
 import {lesson,restart} from './lesson'
 import {compile,restore} from './flow'
-import {categories,initBlocks,palette,symbols,visibleNames} from './values'
+import {activeCategories,initBlocks,palette,symbols,visibleNames} from './values'
 
 initBlocks()
 
@@ -15,7 +18,12 @@ function variant(type:string,shape:any){
   return shape.op+':'+shape.name
 }
 
-it.each(choices)('$name · každý krok je dostupný jen s dosavadními importy a názvy',({index})=>{
+// Words of a menu that are not names of the student.
+const fixed=new Set(['ms','sec','and','or','in',...carCommands.flatMap(c=>c.args.flatMap(a=>Array.isArray(a)?a.map(o=>o[1]):[]))])
+const lessons=[...choices.map(c=>({...c,mode:'pico' as Platform})),...carChoices.map(c=>({...c,mode:'picar' as Platform}))]
+afterEach(()=>setPlatform('pico'))
+it.each(lessons)('$mode · $name · každý krok je dostupný jen s dosavadními importy a názvy',({index,mode})=>{
+  setPlatform(mode)
   const {program}=lesson(index)!
   const code=program.map(ch=>ch.code).join('\n')
   const template=new B.Workspace() as B.WorkspaceSvg
@@ -41,7 +49,7 @@ it.each(choices)('$name · každý krok je dostupný jen s dosavadními importy 
       const inputs=JSON.stringify([available,[...names]])
       if(inputs!==signature){
         signature=inputs
-        offered=new Set(categories.flatMap(([group])=>palette(group,'',names,new Set(),available))
+        offered=new Set(activeCategories().flatMap(([group])=>palette(group,'',names,new Set(),available))
           .filter(item=>item.type).map(item=>variant(item.type,item.extraState)))
       }
       expect(offered.has(variant(reference.type,reference.saveExtraState?.())),context).toBe(true)
@@ -61,7 +69,7 @@ it.each(choices)('$name · každý krok je dostupný jen s dosavadními importy 
         for(const row of child.inputList)for(const field of row.fieldRow){
           if(!(field instanceof B.FieldDropdown)||child.type==='pi_import')continue
           const value=String(field.getValue())
-          if(/^[a-z_]\w*$/.test(value)&&!['ms','sec','and','or'].includes(value))
+          if(/^[a-z_]\w*$/.test(value)&&!fixed.has(value))
             expect(local.has(value),context+' · '+value).toBe(true)
         }
         if(child===block||child.isShadow())continue

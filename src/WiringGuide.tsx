@@ -1,7 +1,9 @@
 import {WikiText,WikiLink} from './wikiLinks'
 import {Electronics} from './Electronics'
 import { useEffect, useRef } from 'react'
-import {registry} from './registry'
+import {partInfo} from './piRegistry'
+import {onCar} from './platform'
+import {PiPinout} from './PiPinout'
 export {plans} from './registry'
 import { PartArt } from './PartArt'
 
@@ -12,7 +14,7 @@ export function WiringGuide({type,close}:{type:string,close:()=>void}){
     window.addEventListener('pipython:wiki',close)
     return ()=>window.removeEventListener('pipython:wiki',close)
   },[close])
-  const {title:name,pins,ends,imports,extra,guide,driver}=registry[type]
+  const {title:name,pins,ends,imports,extra,guide,driver}=partInfo(type)
   return <dialog className="wiringGuide" ref={ref} aria-label={'Zapojení · '+name} onClose={close}
     onClick={e=>{e.stopPropagation();if(e.target===ref.current)close()}}>
     <div>
@@ -24,7 +26,7 @@ export function WiringGuide({type,close}:{type:string,close:()=>void}){
       <b>Schéma zapojení · příklad</b>
       <ol>{pins.map((label,i)=><li key={i}><b><WikiText inline text={label}/></b> → <WikiText inline text={ends[i]}/></li>)}</ol>
       {guide&&guide!==extra&&<WikiText text={guide}/>}
-      <Electronics ends={ends}/>
+      {onCar()?<PiPinout ends={ends}/>:<Electronics ends={ends}/>}
       <WikiLink id={'c:'+type} label="Otevřít součástku ve wiki"/>
       <b>Importy</b><pre>{imports}</pre>
       {driver&&<small>Na Pico přenes soubor {driver}.</small>}

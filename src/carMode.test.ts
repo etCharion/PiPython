@@ -59,7 +59,7 @@ describe('Režim PiCar-X',()=>{
   it('chyba ze skutečného auta ukáže řádek programu',()=>{
     const raw='Traceback (most recent call last):\n  File "/home/pi/pipython/main.py", line 2, in <module>\n    print(x)\nNameError: name \'x\' is not defined'
     expect(failureInfo(raw,'y = 1\nprint(x)',true)).toMatchObject({line:2})
-    expect(failureInfo(raw,'y = 1\nprint(x)',true).summary).toContain('v autě')
+    expect(failureInfo(raw,'y = 1\nprint(x)',true).summary).toContain('na Raspberry Pi')
     expect(failureInfo("ModuleNotFoundError: No module named 'secret'",'x',true).help).toContain('secret.py')
   })
 })
@@ -69,7 +69,7 @@ describe('Texty a hlasy v režimu auta', () => {
     setPlatform('picar')
     const {basics}=await import('./carWiki'),{glossary,principles}=await import('./wikiBasics')
     const {wikiBlocks}=await import('./wikiBlocks'),{wikiText}=await import('./wikiText'),{topicNames}=await import('./wikiLinks')
-    const pico=/(?<!-)\bPic[aou]\b|\bGP\d|USB|VBUS|3V3|nepájiv|sleep_ms|ticks_|\bmachine\b|duty_u16|read_u16|Pin\(\d|MicroPython|tm1637/
+    const pico=/(?<!-)\bPic[aou]\b|\bGP\d|USB|VBUS|sleep_ms|ticks_|\bmachine\b|duty_u16|read_u16|Pin\(\d|MicroPython|tm1637/
     const texts=[...basics(principles).map(p=>[p.id,p.title+p.text+p.code+p.question+p.answer]),...basics(glossary).map(g=>[g.id,g.title+g.text]),
       ...wikiBlocks().map(e=>[e.id,e.title+e.help+wikiText(e.textKey)])]
     expect(texts.filter(([,t])=>pico.test(t))).toEqual([])

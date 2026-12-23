@@ -7,13 +7,17 @@ import {keys} from './extensions'
 import { KitPart } from './KitPart'
 import { adapters, dip, guides } from './kit'
 import { useState, useEffect, useLayoutEffect, useRef, useId, type PointerEvent } from 'react'
-import { kinds, rows, physical, type Circuit, type Part, type Wire } from './model'
-import { holes, pitch, onBoard, localHole, boardIndex, nearestHole, placementAt, point } from './placement'
+import { kinds, rows, header, type Circuit, type Part, type Wire } from './model'
+import { PiArt } from './PiArt'
+import { boardName, boardText } from './piBoard'
+import { partGuide } from './piRegistry'
+import { onCar } from './platform'
+import { holes, pitch, onBoard, localHole, boardIndex, nearestHole, placementAt, point, wirePath } from './placement'
 import { busPins, hex, sensorAddress, sensors } from './sensors'
 import { componentPinLabel, ledIntensity, picoPinName, pinTooltip, wireEndpoint } from './wiring'
 import './board-zoom.css'
 
-const pins = physical.map((_, i) => 'P' + (i + 1))
+const pins = Array.from({length:40}, (_, i) => 'P' + (i + 1))
 
 const pinGuide:Record<string,string> = {
   ...guides,
@@ -26,7 +30,14 @@ const pinGuide:Record<string,string> = {
   res: 'Bez polarity · vývody vlož do různých řad',
   tm: 'VCC na 3V3 · GND na zem · CLK a DIO na dva různé GPIO',
 }
-const pinTitles = new Map(pins.map(id => [id, pinTooltip(id)]))
+// The same advice for the Raspberry Pi, where the library sets the inner resistors.
+const piGuide:Record<string,string> = {
+  led: '+ přes rezistor na GPIO · − na GND · pro stmívání použij PWMLED',
+  rgb: 'R, G a B každý přes vlastní rezistor na jiný GPIO · společná katoda na GND',
+  button: 'A a B do různých řad · propoj GPIO a GND',
+  buzz: '+ na GPIO · − na GND · pro tóny použij TonalBuzzer',
+}
+const partHint=(type:string)=>onCar()&&(piGuide[type]||partGuide(type))||pinGuide[type]
 const zoomLevels = [60, 75, 90, 100, 125, 150, 175, 200, 250]
 const wireColors = ['#2683d5', '#000000', '#ff0000', '#14a66f', '#eb9330', '#f4cc00', '#803bc1', '#ed54ac', '#84909b', '#80bf16', '#884819']
 type Drag = {
@@ -41,7 +52,7 @@ type Drag = {
 }
 
 export function wireColor(start:string,color:string){
-  const pin=physical[Number(start.slice(1))-1]
+  const pin=header()[Number(start.slice(1))-1]
   return !start.startsWith('P')?color:pin==='GND'||pin==='AGND'?'#000000':pin==='3V3'?'#ff0000':color
 }
 
@@ -338,7 +349,7 @@ export function Board({
       stroke: endpoint ? '#fff' : pin ? '#e7c56e' : '#c3cad0',
       strokeWidth: endpoint ? 2.5 : pin ? 2 : 1.5,
     }
-    return pin && ['GND', 'AGND'].includes(physical[Number(id.slice(1)) - 1])
+    return pin && ['GND', 'AGND'].includes(header()[Number(id.slice(1)) - 1])
       ? <rect key={id} {...marker} x={x - 5} y={y - 5} width="10" height="10" />
       : <circle key={id} {...marker} cx={x} cy={y} r={pin ? 5 : 3.3} />
   }
@@ -358,7 +369,7 @@ export function Board({
         onPointerLeave={() => show('')}
         pointerEvents={active ? "none" : undefined} style={{ cursor: 'crosshair' }}
       >
-        <title>{pinTitles.get(id) ?? id}</title>
+        <title>{pinTooltip(id)}</title>
         <circle cx={x} cy={y} r="7" fill="transparent" />
       </g>
     )
@@ -416,7 +427,7 @@ export function Board({
       <span>
         {p.label || sensors[p.type]?.model || kinds[p.type][0]} <small>{sensors[p.type]
           ? valid ? 'SDA ' + gpio[2] + ' · SCL ' + gpio[3] : 'Zkontroluj zapojení'
-          : p.type==='motor' ? !valid?'Zkontroluj zapojení':Math.round(100*(ledIntensity(out[pin],false)-ledIntensity(out[reverse],false)))+' %' : p.type==='pump' ? !valid?'Zkontroluj zapojení':ledIntensity(out[pin],false)?'Čerpá':'Stojí' : dip.includes(p.type) ? valid ? 'zapojeno' : 'zkontroluj' : pin >= 0 ? 'GP' + pin : p.pins.join('–')}</small>
+          : p.type==='motor' ? !valid?'Zkontroluj zapojení':Math.round(100*(ledIntensity(out[pin],false)-ledIntensity(out[reverse],false)))+' %' : p.type==='pump' ? !valid?'Zkontroluj zapojení':ledIntensity(out[pin],false)?'Čerpá':'Stojí' : dip.includes(p.type) ? valid ? 'zapojeno' : 'zkontroluj' : pin >= 0 ? boardText('GP' + pin) : p.pins.join('–')}</small>
       </span>
       {p.type === 'led' && valid && <output className="ledPercent" aria-label="Jas LED" title="Jas LED" aria-live="off">
         {Math.round(level * 100)} %
@@ -607,13 +618,13 @@ export function Board({
           </span>
           <button title="Otočit pravým tlačítkem" onClick={turn}>↻ {reversed?180:turns*90}°</button>
           <button onClick={() => choose('wire')}>Zrušit</button>
-        </> : labelledPart ? pinGuide[labelledPart.p.type] || 'VCC na 3V3 · GND na zem · SDA a SCL na stejnou sběrnici I²C'
+        </> : labelledPart ? partHint(labelledPart.p.type) || 'VCC na 3V3 · GND na zem · SDA a SCL na stejnou sběrnici I²C'
           : picoPinName(hover) ? pinTooltip(hover)
           : selectedWire
           ? 'Změň barvu nahoře nebo smaž vodič klávesou Del.'
           : tool === 'erase'
           ? 'Klikni na součástku nebo vodič k odebrání.'
-          : picked.length ? 'Vyber konec vodiče' : parts.some(p=>p.type==='pump') ? 'Motor napájej mimo pole z vlastního zdroje, nikdy z Pica. Před spuštěním ho ponoř.' : 'Propoj dva vývody kliknutím'}{' '}
+          : picked.length ? 'Vyber konec vodiče' : parts.some(p=>p.type==='pump') ? boardText('Motor napájej mimo pole z vlastního zdroje, nikdy z Pica. Před spuštěním ho ponoř.') : 'Propoj dva vývody kliknutím'}{' '}
         <b>{placing ? '' : picoPinName(hover) || labelledPart ? '' : hover}</b>
         {!!picked.length && <button onClick={() => pick([])}>Zrušit</button>}
       </div>
@@ -625,7 +636,8 @@ export function Board({
           onClick={e => {
             if (skipPlacementClick.current) {skipPlacementClick.current = false; return}
             if (placing) place(tool, targetAt(e), movingPart, reversed)
-          }} viewBox={"0 0 505 "+(435+pitch*(boards-1))} width={zoom + '%'} aria-label="Pico W a nepájivé pole">
+          }} viewBox={"0 0 505 "+(435+pitch*(boards-1))} width={zoom + '%'} aria-label={boardName()+' a nepájivé pole'}>
+          {onCar() ? <PiArt/> : <>
           <rect
             x="44"
             y="16"
@@ -654,18 +666,20 @@ export function Board({
             <rect x="144" y="59" width="10" height="7" fill={out.LED?.led ? '#b7ff52' : '#bfd9be'} />
             <text x="149" y="81" fontSize="9" textAnchor="middle" fill="white">LED</text>
           </g>
-          {physical.map((n, i) => {
+          </>}
+          {header().map((n, i) => {
             const [x, y] = point(pins[i])
             return (
               <text
                 key={i}
                 fontSize={n.length > 4 ? 5.8 : 8.5}
+                fontWeight={onCar() && n.startsWith('GP') ? 'bold' : undefined}
                 x={x}
-                y={y + (i < 20 ? -9 : 15)}
+                y={y + (onCar() ? i % 2 ? -9 : 16 : i < 20 ? -9 : 15)}
                 textAnchor="middle"
                 fill="#fff"
               >
-                {n.replace('GP', '')}
+                {onCar() ? n.replace(/^GP|^ID_/, '').replace('VBUS', '5V') : n.replace('GP', '')}
               </text>
             )
           })}
@@ -704,10 +718,7 @@ export function Board({
           </g>)}
           {contacts.filter(id => !ends.has(id)).map(dot)}
           {wires.map((wire, i) => {
-            const [x, y] = point(wire.a)
-            const [u, v] = point(wire.b)
-            const bend = Math.sign(v - y) * Math.min(65, Math.abs(v - y) / 2)
-            const path = `M${x} ${y} C${x} ${y + bend} ${u} ${v - bend} ${u} ${v}`
+            const path = wirePath(wire.a, wire.b)
             return <g key={i} data-wire={i} data-selected={wire === selectedWire}
               className="schematicWire" onClick={() => selectWire(wire)}>
               {!active&&<title>{wireLabel(wire)}</title>}
@@ -908,7 +919,7 @@ export function Board({
           {labelledPart && <g className="componentPinLabels" pointerEvents="none">
             {labelledPart.p.pins.map((id, i) => (
               <PinLabel key={i} id={id} index={i}
-                label={componentPinLabel(labelledPart.p.type, i, labelledPart.names[i])} />
+                label={boardText(componentPinLabel(labelledPart.p.type, i, labelledPart.names[i]))} />
             ))}
           </g>}
           {preview && <g pointerEvents="none" data-preview={preview.error ? 'invalid' : 'valid'}
@@ -981,7 +992,7 @@ export function Board({
               <b>
                 {kinds[selected.p.type][0]} {!active&&selected.p.pins.join(' → ')}
               </b>
-              {!active&&guides[selected.p.type] && <p>{guides[selected.p.type]}</p>}
+              {!active&&partGuide(selected.p.type) && <p>{partGuide(selected.p.type)}</p>}
               <button className="guideLink" onClick={()=>guide(selected.p.type)}>Jak zapojit součástku</button>
               {controls(selected)}
               {!active&&<label>

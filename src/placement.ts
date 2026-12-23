@@ -1,5 +1,6 @@
 import { dip } from './kit'
 import { kinds, net, rows, type Circuit, type Part } from './model'
+import { onCar } from './platform'
 
 const rail = (row: string) => row.startsWith('+') || row.startsWith('−')
 const hole = (row: string, column: number) => row + (rail(row) ? ':' : '') + column
@@ -20,6 +21,8 @@ const rowY = (row: number) => 178 + 15 * row + (row >= 2 ? 11 : 0) + (row >= 7 ?
 export function point(id: string): [number, number] {
   if (id.startsWith('P')) {
     const n = Number(id.slice(1))
+    // Both rows of the Raspberry Pi header are next to each other, even numbers at the edge of the board.
+    if (onCar()) return [60 + 20 * Math.floor((n - 1) / 2), n % 2 ? 58 : 34]
     return [60 + 20 * (n <= 20 ? n - 1 : 40 - n), n <= 20 ? 117 : 29]
   }
   const [row, column] = grid(id)
@@ -80,4 +83,16 @@ export function placementAt(
     if (occupied) error = 'Otvor ' + occupied + ' je už obsazený.'
   }
   return { pins, error }
+}
+
+// A wire from the outer row passes beside the pin of the inner row.
+export function wirePath(a: string, b: string): string {
+  const outer = (id: string) => onCar() && /^P\d*[02468]$/.test(id)
+  if (outer(b) && !outer(a)) return wirePath(b, a)
+  let [x, y] = point(a)
+  const [u, v] = point(b), start = `M${x} ${y}`
+  const side = outer(a) && !outer(b) ? ` Q${x + 10} ${y} ${x + 10} ${y + 24}` : ''
+  if (side) { x += 10; y += 24 }
+  const bend = Math.sign(v - y) * Math.min(65, Math.abs(v - y) / 2)
+  return `${start}${side} C${x} ${y + bend} ${u} ${v - bend} ${u} ${v}`
 }

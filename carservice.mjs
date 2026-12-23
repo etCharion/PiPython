@@ -38,10 +38,10 @@ try {
     await page.locator('input[accept=".pipython,.py"]').setInputFiles({ name: 'zkouska.py', mimeType: 'text/plain', buffer: Buffer.from(source) })
     await page.waitForTimeout(300)
   }
-  const start = async () => { await page.getByLabel('Spustit v autě', { exact: true }).click() }
+  const start = async () => { await page.getByLabel('Spustit na Raspberry Pi', { exact: true }).click() }
   const login = async secret => {
-    await page.getByLabel('Připojit auto').click()
-    await page.getByLabel('Adresa auta').fill('127.0.0.1:' + port)
+    await page.getByLabel('Připojit Raspberry Pi').click()
+    await page.getByLabel('Adresa Raspberry Pi').fill('127.0.0.1:' + port)
     await page.getByLabel('Kód z terminálu').fill(secret)
     await page.locator('.carConnect .primary').click()
   }
@@ -49,28 +49,28 @@ try {
   await page.getByText('Kód nesouhlasí').waitFor()
   await page.getByLabel('Kód z terminálu').fill(code)
   await page.locator('.carConnect .primary').click()
-  await page.getByText('Připojeno · zkušební režim bez auta').waitFor()
+  await page.getByText('Připojeno · zkušební režim bez součástek').waitFor()
   await page.locator('.modal > button').click()
 
   await open('# picarx\njmeno = input("Jméno? ")\nprint("Ahoj " + jmeno + " žluťoučký")')
   await start()
   await says('Jméno?')
-  await page.getByPlaceholder('Text pro program v autě').fill('Evo')
+  await page.getByPlaceholder('Text pro program na Raspberry Pi').fill('Evo')
   await page.keyboard.press('Enter')
   await says('Ahoj Evo žluťoučký')
-  await says('✓ Program v autě skončil')
+  await says('✓ Program na Raspberry Pi skončil')
   await wait(() => log.includes('AUTO stojí'), 'Kola se po programu nezastavila')
 
   await open('x = 1\nprint(x + y)')
   await start()
-  await says('Chyba v autě na řádku 2')
+  await says('Chyba na Raspberry Pi na řádku 2')
 
   await open('from time import sleep\nwhile True:\n    print("jede")\n    sleep(0.2)  # picarx')
   await start()
   await says('jede')
-  await page.getByLabel('Zastavit v autě').click()
-  await says('■ Program v autě zastaven')
-  await page.getByLabel('Spustit v autě', { exact: true }).waitFor()
+  await page.getByLabel('Zastavit na Raspberry Pi').click()
+  await says('■ Program na Raspberry Pi zastaven')
+  await page.getByLabel('Spustit na Raspberry Pi', { exact: true }).waitFor()
 
   // Druhý prohlížeč má přijít o službu, dokud je první připojený.
   const other = await context.newPage()
@@ -83,7 +83,7 @@ try {
 
   const stops = () => log.split('AUTO stojí').length
   await start()
-  await wait(async () => (await page.getByLabel('Zastavit v autě').count()) > 0, 'Program neběží')
+  await wait(async () => (await page.getByLabel('Zastavit na Raspberry Pi').count()) > 0, 'Program neběží')
   await says('jede')
   const before = stops()
   await page.close()

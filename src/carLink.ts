@@ -9,7 +9,7 @@ export function carAddress(text: string) {
   const local = host === 'localhost' || /^[a-z0-9-]+\.local$/.test(host)
   const ip = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)?.slice(1).map(Number)
   const inside = ip && ip.every(n => n < 256) && (ip[0] === 10 || ip[0] === 127 || ip[0] === 192 && ip[1] === 168 || ip[0] === 172 && ip[1] >= 16 && ip[1] < 32 || ip[0] === 169 && ip[1] === 254)
-  if (!local && !inside || +port > 65535) throw Error('Zadej adresu z místní sítě, kterou vypsal terminál auta, například 192.168.1.50.')
+  if (!local && !inside || +port > 65535) throw Error('Zadej adresu z místní sítě, kterou vypsal terminál Raspberry Pi, například 192.168.1.50.')
   return host + ':' + port
 }
 export class CarLink {
@@ -37,7 +37,7 @@ export class CarLink {
     this.channel = channel
     socket.onopen = () => { if (this.channel === channel) this.open(channel, code) }
     socket.onmessage = e => { if (this.channel === channel) this.receive(e.data) }
-    socket.onclose = () => { if (this.channel === channel) this.lost('Auto neodpovídá. Zkontroluj adresu, běžící službu, stejnou Wi-Fi a povolení přístupu k místní síti vlevo od adresy webu. Školní síť může spojení mezi zařízeními blokovat.') }
+    socket.onclose = () => { if (this.channel === channel) this.lost('Raspberry Pi neodpovídá. Zkontroluj adresu, běžící službu, stejnou Wi-Fi a povolení přístupu k místní síti vlevo od adresy webu. Školní síť může spojení mezi zařízeními blokovat.') }
     return wait
   }
   async bluetooth(code: string) {
@@ -105,7 +105,7 @@ export class CarLink {
     this.settle = null
     this.close()
     if (settle) settle.fail(Error(reason))
-    else if (was) this.events.out('⚠ Spojení s autem vypadlo. Služba v autě program sama zastaví.\n')
+    else if (was) this.events.out('⚠ Spojení s Raspberry Pi vypadlo. Služba na něm program sama zastaví.\n')
   }
   close() {
     const channel = this.channel
@@ -119,7 +119,7 @@ export class CarLink {
     try { channel?.close() } catch {}
   }
   private send(data: any) {
-    if (!this.channel || !this.ready) throw Error('Nejprve připoj auto.')
+    if (!this.channel || !this.ready) throw Error('Nejprve připoj Raspberry Pi.')
     this.channel.send(JSON.stringify(data))
   }
   run(code: string) { this.send({ type: 'run', code }) }

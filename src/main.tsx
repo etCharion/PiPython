@@ -20,13 +20,13 @@ import { Blocks } from './Blocks'
 import { TerminalDivider } from './TerminalDivider'
 import { Icon } from './ToolbarIcon'
 import { CloudButton, CloudPanel, useCloud, projectColors } from './CloudPanel'
-import {CarAsk,CarPanel} from './CarPanel'
+import {CarAsk,CarKeys,CarPanel} from './CarPanel'
 import {CarConnect} from './CarConnect'
 import {CarLink} from './carLink'
 import {carSession} from './carSession'
 import {emptySetup,readSetup} from './carSetup'
-import {carExample} from './carProjects'
-import {onCar,platformOf,setPlatform,type Platform} from './platform'
+import {carExample,firstCar} from './carProjects'
+import {onCar,platformNames,platformOf,setPlatform,type Platform} from './platform'
 import './style.css'
 import './workspace.css'
 import './car.css'
@@ -41,17 +41,19 @@ function download(name: string, data: any) {
 }
 // The mode of the last visit opens again. A blocked storage only means the usual start.
 const remembered=()=>{try{return localStorage.getItem('pipython:platform')}catch{return null}}
-const noWires={links:[],errors:[],root:(s:string)=>s} as ReturnType<typeof analyze>
+// The car has its own view. Programs without its libraries start with the pins of the board.
+const usesCar=(code:string)=>/^\s*(from|import)\s+(picarx|robot_hat|vilib|sunfounder_controller)\b/m.test(code)
+const homePanel=(p:Project)=>platformOf(p)==='picar'&&!p.circuit.parts.length&&!p.circuit.wires.length&&(usesCar(p.code)||lesson(p.lesson))?'Auto':'Zapojení'
 const bytes = (s: string) => new TextEncoder().encode(s)
 function Settings({platform,choose}:{platform:Platform,choose:(next:Platform)=>void}){
-  return <><p>Co chceš programovat? Změna otevře nový prázdný projekt.</p><div className="platforms">
-    {([['pico','Raspberry Pi Pico W','Součástky na nepájivém poli a MicroPython.','pi'],['picar','PiCar-X · Raspberry Pi 4','Robotické auto s kamerou, čidly, řečí a umělou inteligencí v Pythonu.','car']] as const).map(([id,title,text,icon])=>
+  return <><p>Co chceš programovat? Každá část má vlastní ukázky a uložené projekty. Změna otevře nový prázdný projekt.</p><div className="platforms">
+    {([['pico',platformNames.pico,'Součástky na nepájivém poli a MicroPython.','pi'],['picar',platformNames.picar,'Součástky na vývodech GPIO, robotické auto, kamera, řeč a umělá inteligence v Pythonu.','pi4']] as const).map(([id,title,text,icon])=>
       <button key={id} aria-pressed={platform===id} onClick={()=>choose(id)}><Icon name={icon}/><strong>{title}</strong><span>{text}</span></button>)}
   </div></>
 }
 function App() {
   const [p, set] = useState<Project>(() => {
-    const next=remembered()==='picar'?carExample(0):example(0)
+    const next=remembered()==='picar'?carExample(firstCar):example(0)
     setPlatform(next.platform)
     return next
   })
@@ -65,7 +67,7 @@ function App() {
   const [sending, setSending] = useState(false)
   const [terminalHeight, resizeTerminal] = useState<number>()
   const [mode, modeSet] = useState('Bloky'),
-    [right, panel] = useState('Zapojení'),
+    [right, panel] = useState(()=>homePanel(p)),
     [tab, show] = useState('Terminál')
   const [session, sessionSet] = useState(1),
     [ver, setVersion] = useState(1),
@@ -99,7 +101,7 @@ function App() {
       if(/^u:\d+$/.test(id)){
         const index=Number(id.slice(2))
         if(!lesson(index)||sending||onPico)return
-        if(p.lesson!==index&&!replace(example(index)))return
+        if(p.lesson!==index&&!replace((car?carExample:example)(index)))return
         panel('Výuka')
         go(-1)
       }else{
@@ -140,10 +142,10 @@ function App() {
     },
     exit:(code,stopped)=>{
       const {tail,code:source}=sent.current, start=tail.lastIndexOf('Traceback (most recent call last):')
-      if(stopped)append('■ Program v autě zastaven')
-      else if(!code)append('✓ Program v autě skončil.')
+      if(stopped)append('■ Program na Raspberry Pi zastaven')
+      else if(!code)append('✓ Program na Raspberry Pi skončil.')
       else if(start>=0||/SyntaxError|IndentationError/.test(tail))reportFailure(tail.slice(Math.max(0,start)),source,true)
-      else append('✖ Program v autě skončil s kódem '+code+'.')
+      else append('✖ Program na Raspberry Pi skončil s kódem '+code+'.')
     },
   }),[])
   useEffect(()=>()=>link.close(),[])
@@ -157,7 +159,7 @@ function App() {
     return ()=>clearInterval(timer)
   },[active,automatic,paused,p.circuit])
   const circuit=useMemo(()=>!active?p.circuit:{...p.circuit,parts:p.circuit.parts.map(x=>live[x.id]?{...x,...live[x.id]}:x)},[active,p.circuit,live])
-  const analysis = useMemo(() => car ? noWires : analyze(circuit, p.code), [car, circuit, p.code])
+  const analysis = useMemo(() => analyze(circuit, p.code), [car, circuit, p.code])
   const warnings = useMemo(
     () => [...blockIssues(p.layout), ...checks(p.code), ...analysis.errors],
     [analysis, p.layout],
@@ -350,8 +352,8 @@ function App() {
     const old=h.current
     ;(redo?h.past:h.future).push(old)
     h.group=''
-    // The room may change during a run, the program may not.
-    if((old.code!==next.code||old.layout!==next.layout||!car)&&(worker.current||trace.count||failure))stop()
+    // The room may change during a run, the program and the wiring may not.
+    if((old.code!==next.code||old.layout!==next.layout||old.circuit!==next.circuit||!car)&&(worker.current||trace.count||failure))stop()
     if(old.layout!==next.layout || old.code!==next.code){
       select(undefined)
       reload()
@@ -443,7 +445,7 @@ function App() {
     modeSet(m)
   }
   function replace(next: Project) {
-    if(driving&&!confirm('Program v autě se zastaví. Pokračovat?'))return false
+    if(driving&&!confirm('Program na Raspberry Pi se zastaví. Pokračovat?'))return false
     if (dirty.current && !confirm('Otevřením se zahodí neuložené změny. Pokračovat?')) return false
     setPlatform(next.platform)
     try{localStorage.setItem('pipython:platform',platformOf(next))}catch{}
@@ -460,7 +462,7 @@ function App() {
     modeSet(next.layout?.draftBase!==undefined||!next.layout && inspect(next.code).errors.length ? 'Python' : 'Bloky')
     modal('')
     write('')
-    panel('Zapojení')
+    panel(homePanel(next))
     expand(false)
     return true
   }
@@ -487,7 +489,7 @@ function App() {
         code: source.replace(/\r\n/g, '\n'),
         circuit: { parts: [], wires: [] },
         // The libraries decide, otherwise the open mode stays.
-        ...((car&&!/^\s*(from|import)\s+(machine|network|tm1637)\b/m.test(source))||/^\s*(from|import)\s+(picarx|robot_hat|vilib)\b/m.test(source)?{platform:'picar',car:emptySetup()}:{}),
+        ...((car&&!/^\s*(from|import)\s+(machine|network|tm1637)\b/m.test(source))||/^\s*(from|import)\s+(picarx|robot_hat|vilib|sunfounder_controller|gpiozero|RPi)\b/m.test(source)?{platform:'picar',car:emptySetup()}:{}),
       })
     return replace(parse(source))
   }
@@ -615,21 +617,21 @@ function App() {
   function drive(){
     const issues=blockIssues(p.layout)
     if(issues.length||!p.code.trim())throw Error(issues.join('\n')||'Připoj příkaz pod main.')
-    if(warnings.length&&!confirm('Program má upozornění:\n\n'+warnings.slice(0,6).join('\n')+'\n\nPřesto spustit v autě?'))return
+    if(warnings.length&&!confirm('Program má upozornění:\n\n'+warnings.slice(0,6).join('\n')+'\n\nPřesto spustit na Raspberry Pi?'))return
     stop()
     if(!cloud.save())return
     modal('')
     collapse(false)
     show('Terminál')
-    write('▶ V autě · '+p.name+'\n')
+    write('▶ Raspberry Pi · '+p.name+'\n')
     sent.current={code:p.code,tail:''}
     link.run(p.code)
   }
   const upload = car ? (
-    <button className={'tool '+(driving?'stop':'usb')} aria-label={driving?'Zastavit v autě':'Spustit v autě'}
-      title={driving?'Zastavit program v autě':'Nahrát a spustit v PiCar-X'}
-      onClick={()=>driving?link.stop():connected?void attempt(async()=>drive()):modal('PiCar-X')}>
-      {driving?<Icon name="stop"/>:<><Icon name="play"/><Icon name="car"/></>}
+    <button className={'tool '+(driving?'stop':'usb')} aria-label={driving?'Zastavit na Raspberry Pi':'Spustit na Raspberry Pi'}
+      title={driving?'Zastavit program na Raspberry Pi':'Nahrát a spustit na Raspberry Pi 4'}
+      onClick={()=>driving?link.stop():connected?void attempt(async()=>drive()):modal('Raspberry Pi 4')}>
+      {driving?<Icon name="stop"/>:<><Icon name="play"/><Icon name="pi4"/></>}
     </button>
   ) : (
     <button className={'tool ' + (onPico ? 'stop' : 'usb')} disabled={sending || readingFiles}
@@ -699,11 +701,11 @@ function App() {
           }}>
           <Icon name="step"/>
         </button>
-        <button className="tool connect" onClick={() => modal(car?'PiCar-X':'Pico W')}
-          title={car ? connected ? 'Auto připojeno' : 'Připojit PiCar-X přes Wi-Fi nebo Bluetooth' : connected ? 'Pico připojeno – spravovat soubory a připojení' : 'Připojit Pico přes USB'}
-          aria-label={car ? connected ? 'Auto připojeno' : 'Připojit auto' : connected ? 'Pico připojeno' : 'Připojit Pico'}>
+        <button className="tool connect" onClick={() => modal(car?'Raspberry Pi 4':'Pico W')}
+          title={car ? connected ? 'Raspberry Pi připojeno' : 'Připojit Raspberry Pi 4 přes Wi-Fi nebo Bluetooth' : connected ? 'Pico připojeno – spravovat soubory a připojení' : 'Připojit Pico přes USB'}
+          aria-label={car ? connected ? 'Raspberry Pi připojeno' : 'Připojit Raspberry Pi' : connected ? 'Pico připojeno' : 'Připojit Pico'}>
           <i style={{ background: connected ? '#078660' : (car?carStatus:status) === 'Odpojeno' ? '#95a3b6' : '#dc8c13' }} />
-          <Icon name={car?'car':'pi'}/>
+          <Icon name={car?'pi4':'pi'}/>
         </button>
       </header>}
       <section className={'work ' + (maximized ? 'noSide maximized' : wide ? 'wide' : hidden ? 'noSide' : '')}>
@@ -735,7 +737,7 @@ function App() {
             </div>
           )}
           {(active || failure) && <div className={'traceBar' + (failure ? ' failed' : '')}>
-            <strong>{failure ? (picoFailure?'Chyba · na Picu':'Chyba') : hit ? '● Bod zastavení' : paused ? 'Na řadě' : 'Běží'}</strong>
+            <strong>{failure ? (picoFailure?car?'Chyba · na Raspberry Pi':'Chyba · na Picu':'Chyba') : hit ? '● Bod zastavení' : paused ? 'Na řadě' : 'Běží'}</strong>
             {trace.line > 0 && <button title="Přejít na aktuální příkaz" onClick={()=>jump(n=>n+1)}>Řádek {trace.line} ↗</button>}
             <code title={failure || p.code.split('\n')[trace.line-1]}>{failure || p.code.split('\n')[trace.line-1]?.trim() || 'Spouštím…'}</code>
             {failure && <button onClick={()=>openWiki('p:chyby')} title="Jak číst chybu">Wiki</button>}
@@ -806,7 +808,7 @@ function App() {
         </section>
         <aside>
           <nav>
-            {[car?'Auto':'Zapojení', 'Nápověda', ...(course?['Výuka']:[])].map((s) => btn(s, car&&right==='Zapojení'?'Auto':right, n=>{requestWiki(undefined);panel(n==='Auto'?'Zapojení':n)}))}
+            {['Zapojení', ...(car?['Auto']:[]), 'Nápověda', ...(course?['Výuka']:[])].map((s) => btn(s, right, n=>{requestWiki(undefined);panel(n)}))}
             <div className="spacer" />
             <button
               title="Skrýt postranní panel"
@@ -822,7 +824,7 @@ function App() {
             </button>
           </nav>
           {right==='Výuka'&&course ? <Tutorial addImports={text} student={p} lesson={course} step={step} go={go} busy={sending||onPico}
-            board={()=>panel('Zapojení')} restart={restartLesson}/> : right === 'Zapojení' && car ? <CarPanel setup={setup} code={p.code} active={active} change={next=>modify({car:next},'car')}/> : right === 'Zapojení' ? <>
+            board={()=>panel(car&&!course.hardware.length?'Auto':'Zapojení')} restart={restartLesson}/> : right === 'Auto' && car ? <CarPanel setup={setup} code={p.code} active={active} change={next=>modify({car:next},'car')}/> : right === 'Zapojení' ? <>
             {course?.hardware[step]&&<Pinned circuit={circuit} lesson={course} step={step} go={n=>{
               go(n)
               if(n===course.hardware.length)panel('Výuka')
@@ -869,6 +871,7 @@ function App() {
               out={out}
               active={active}
             />
+            {car && <CarKeys code={p.code}/>}
           </> : (
             <Help key={platformOf(p)} request={wikiRequest} back={()=>{panel(wikiRequest?.from||'Nápověda');requestWiki(undefined)}}
               source={p.code}
@@ -904,13 +907,13 @@ function App() {
             <>
               {tab === 'Graf' ? <Graph trace={trace}/> : tab === 'Proměnné' ? <Variables trace={trace}/> : <pre ref={scroll}>
                 {tab === 'Terminál'
-                  ? log || (car?'› Připraveno. Spusť simulaci auta.':'› Připraveno. Spusť simulaci nebo připoj Pico přes USB.')
+                  ? log || (car?'› Připraveno. Spusť simulaci nebo připoj Raspberry Pi 4.':'› Připraveno. Spusť simulaci nebo připoj Pico přes USB.')
                   : tab === 'Chyby'
                     ? warnings.length ? warnings.map((text,i)=><React.Fragment key={i}>
                         {/^Řádek \d+/.test(text)?<button onClick={()=>locateWarning(text)}>{text}</button>:text}
                         {' '}<button onClick={()=>openWiki(warningTopic(text))}>Wiki</button>{'\n'}
                       </React.Fragment>) : 'Bez zjištěných chyb.'
-                    : car ? 'PiCar-X · '+carStatus+'\nPokud se auto nepřipojí, ověř adresu a kód z terminálu Raspberry Pi, stejnou Wi-Fi a povolení místní sítě vlevo od adresy webu.\n'+(navigator.serial?'Bluetooth je v tomto prohlížeči dostupný.':'Bluetooth vyžaduje počítačový Chrome nebo Edge.') : status +
+                    : car ? 'Raspberry Pi 4 · '+carStatus+'\nPokud se nepřipojí, ověř adresu a kód z terminálu Raspberry Pi, stejnou Wi-Fi a povolení místní sítě vlevo od adresy webu.\n'+(navigator.serial?'Bluetooth je v tomto prohlížeči dostupný.':'Bluetooth vyžaduje počítačový Chrome nebo Edge.') : status +
                         ' · ' +
                         (navigator.serial
                           ? 'Web Serial je dostupné.'
@@ -933,7 +936,7 @@ function App() {
                     })
                   }}
                 >
-                  <input name="cmd" placeholder={car ? 'Text pro program v autě' : '>>> Příkaz do Pico'} />
+                  <input name="cmd" placeholder={car ? 'Text pro program na Raspberry Pi' : '>>> Příkaz do Pico'} />
                 </form>
               )}
             </>
@@ -990,7 +993,7 @@ function App() {
                 dialog
               )}
             </h2>
-            {dialog==='PiCar-X' ? <CarConnect link={link} status={carStatus} code={p.code} run={()=>void attempt(async()=>drive())}
+            {dialog==='Raspberry Pi 4' ? <CarConnect link={link} status={carStatus} code={p.code} run={()=>void attempt(async()=>drive())}
               save={()=>void attempt(async()=>{link.save(p.name,p.code);modal('');collapse(false);show('Terminál')})}/> : dialog==='Nastavení' ? <Settings platform={platformOf(p)} choose={next=>{
               if(next===platformOf(p))modal('')
               else replace(next==='picar'?carExample():example(6))

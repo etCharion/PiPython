@@ -1,9 +1,11 @@
-import {expect,it} from 'vitest'
+import {afterEach,expect,it} from 'vitest'
 import * as B from 'blockly/core'
 import {choices} from './ProjectChoices'
+import {carChoices} from './carProjects'
+import {setPlatform,type Platform} from './platform'
 import {lesson} from './lesson'
 import {restore} from './flow'
-import {adjustField,categories,components,changeImportMembers,importMembers,initBlocks,palette,symbols,useExampleNames,visibleNames} from './values'
+import {activeCategories,activeComponents,adjustField,changeImportMembers,importMembers,initBlocks,palette,symbols,useExampleNames,visibleNames} from './values'
 
 initBlocks()
 
@@ -21,7 +23,10 @@ function choose(block:B.Block,field:string,value:string){
   expect(block.getFieldValue(field),context).toBe(value)
 }
 
-it.each(choices)('$name · volby z rozbalovacích nabídek bez vlastních položek',({index})=>{
+const lessons=[...choices.map(c=>({...c,mode:'pico' as Platform})),...carChoices.map(c=>({...c,mode:'picar' as Platform}))]
+afterEach(()=>setPlatform('pico'))
+it.each(lessons)('$mode · $name · volby z rozbalovacích nabídek bez vlastních položek',({index,mode})=>{
+  setPlatform(mode)
   const sample=new B.Workspace() as B.WorkspaceSvg
   const blank=new B.Workspace()
   try{
@@ -44,8 +49,8 @@ it.each(choices)('$name · volby z rozbalovacích nabídek bez vlastních polož
         if(menus.length){
           if(previousContext!==context){
             previousContext=context
-            flyout=categories.flatMap(([group])=>{
-              const type=Object.keys(components).find(key=>components[key]===group)
+            flyout=activeCategories().flatMap(([group])=>{
+              const type=Object.keys(activeComponents()).find(key=>activeComponents()[key]===group)
               return type&&!active.has(type)?[]:palette(group,'',names,new Set(),imports.join('\n'))
             })
           }

@@ -1,10 +1,60 @@
 # Projektový seznam úkolů
 
-## Režim PiCar-X • hotovo v simulaci, čeká na skutečné auto, nenasazeno
+## Ovládání a senzory v panelu Auto • hotovo, nenasazeno
+
+- **Ovládání** Směrový kříž, páčka a gamepad posílají programu klávesy nebo pole telefonu podle toho, co čte. Malý plán ukazuje jízdu a pod ním je vidět, co program dostal. Kód je v [CarInputs.tsx](src/CarInputs.tsx) a [carControls.ts](src/carControls.ts).
+- **Klávesnice** Obraz klávesnice svítí u držených kláves a označí ty, které program porovnává. Ukazuje se i pod Zapojením.
+- **Senzory** Ručně jde měnit vzdálenost, odstíny pod autem, věc před kamerou, řeč do mikrofonu, tlačítko USER, baterii a náklon. Bez zásahu měří čidla místnost. Podněty pro ultrazvuk, čáru a kameru jsou v projektu v `car.world.senses`.
+- **Testy, 23. 12. 2026, Windows 11, Google Chrome** Prošel Vitest, kontrola typů, sestavení, carinputs.mjs, carmode.mjs, carlessons.mjs, smoke.mjs a journey.mjs. Při souběhu s dalšími sadami jednou spadla na časování zkouška času v carmode.mjs, jedno čekání na LED ve smoke.mjs a jeden krok v journey.mjs, po zopakování prošly.
+- **Omezení** Gamepad je vyzkoušený jen náhradní, skutečný nikdo nepřipojil. Skutečné auto také ne. Kamera a mikrofon počítače do podnětů pro čidla nevstupují, kromě tlačítka Mluvit pod terminálem. Simulace nemá třídu `UserButton`, tlačítko čte `Pin("USER")`.
+- **Příští krok** Připojit skutečný gamepad na školním Chromebooku a na autě ověřit, že tlačítko USER dává při stisku 0.
+
+## Raspberry Pi 4 jako hlavní deska druhého režimu • hotovo, nenasazeno
+
+- **Oprava** Pravé tlačítko na bloku import v režimu auta skončilo chybou a blok zůstal viset na myši. Nabídka se otevře vždy, i kdyby se nápověda nepodařila sestavit.
+- **Pohledy** Režim má záložky **Zapojení** a **Auto**. Zapojení ukazuje 40 vývodů Raspberry Pi 4, nepájivé pole, katalog, schéma i kontrolu obvodu stejně jako u Pica. Přepnutí běžící simulaci nezastaví.
+- **Vývody GPIO** Nová skupina bloků pro knihovnu gpiozero, je první z nabídky auta. Tabulka je v [gpio.ts](src/gpio.ts), simulace v [gpioPython.js](src/gpioPython.js). Přibylo devět projektů s obvodem a lekcí, první z nich je výchozí projekt.
+- **Audit** Čtyři kola srovnala obě části: nabídky, paletu, úpravy, Zpět a Znovu, uložení, krokování, body zastavení, chybová hlášení, katalog, lekce a okno 1024 × 720. Opravily se příkazy Pica v nápovědě, radách k chybám a našeptávání, import ze špatné knihovny u `LED(17)` a klávesnice, která po přidání záložek v Zapojení chyběla. Poslední kolo závažnou chybu nenašlo.
+- **Testy, 23. 12. 2026, Windows 11, Google Chrome** Prošlo 1941 testů Vitest, kontrola typů, sestavení, smoke.mjs, journey.mjs, carmode.mjs, carlessons.mjs, library.mjs, carservice.mjs a picar.mjs s náhradním autem a lessons.mjs pro obě desky.
+- **Omezení** Skutečné Raspberry Pi 4 ani součástky nikdo nezapojil. Simulace umí jen část gpiozero, chybí třeba RPi.GPIO, I²C a převodník MCP3008. Čidla pro I²C a displeje proto katalog u Raspberry Pi nenabízí.
+- **Příští krok** Nahrát ukázku Blikající LED na GPIO17 do skutečného Raspberry Pi 4 a ověřit spuštění, zastavení i zhasnutí LED po konci programu.
+
+## Projekty a Výuka pro PiCar-X a Raspberry Pi 4 • hotovo, nenasazeno
+
+- **Projekty** 28 projektů s autem, z toho 18 nových, a 9 projektů s obvodem na Raspberry Pi 4. Jdou od prvního výpisu a jízdy přes čidla, čáru a kameru po hlasového asistenta. V knihovně jde vybírat podle štítku i součástky.
+- **Výuka** Každý projekt má kroky, vysvětlení, úkol s odpovědí, kontrolu programu, diagram a radu pro skutečné zařízení. Texty auta jsou v [carNotes.ts](src/carNotes.ts), obvodů v [piProjects.ts](src/piProjects.ts). Restart u auta vrací místnost, u obvodu zapojení.
+- **Wiki** Deset principů a slovník pro auto v [carBasics.ts](src/carBasics.ts). Elektronika má v tomto režimu texty a ukázky pro GPIO a gpiozero.
+- **Blok** Přibyl blok pro hledání barvy uložené v proměnné.
+- **Testy, 23. 12. 2026, Windows 11, Google Chrome** Prošlo 1931 testů Vitest, kontrola typů, sestavení, carlessons.mjs, smoke.mjs a journey.mjs. Lessons.mjs sestavil z palety od nuly všech 37 lekcí tohoto režimu i 38 lekcí pro Pico. Carmode.mjs prošel až při opakování, zkouška vlákna v metodě předtím při souběhu více zkoušek jednou selhala. Ve složce současně pracovala další sezení, před vydáním je potřeba testy zopakovat na konečném stavu.
+- **Omezení** Všechny projekty běžely jen v simulaci. Skutečné auto, Raspberry Pi ani Chromebook nikdo nevyzkoušel. Rychlosti, časy zatáčení a meze čidel čáry bude třeba na autě doladit.
+- **Příští krok** Projít s autem prvních pět lekcí a upravit hodnoty podle skutečné jízdy.
+
+## Oddělené projekty pro Pico a PiCar-X • hotovo, nenasazeno
+
+- **Hotovo** Každá část má vlastní ukázky, uložené projekty, štítky i přijaté odkazy. Druhou část otevře Nastavení. Otevření poslední práce po přihlášení může přepnout část, tlačítko to předem napíše.
+- **Data** Uložený projekt i přijatý odkaz mají nové pole `platform`. U starších ho aplikace zjistí z obsahu projektu, uloží se až při dalším uložení. Zrušený starší odkaz zůstává v obou částech, aby šel odebrat.
+- **Nasazení** Pravidla Firestore musí vyjít před webem, jinak ukládání skončí chybou oprávnění. Workflow to dělá v tomto pořadí samo.
+- **Testy, 23. 12. 2026, Windows 11, Google Chrome** Prošlo 1932 testů Vitest, kontrola typů, sestavení, library.mjs, smoke.mjs, journey.mjs a carmode.mjs. Lessons.mjs se u této úpravy nespouštěl. Ve složce současně pracovala další sezení, před vydáním je potřeba testy zopakovat na konečném stavu.
+- **Omezení** Zkouška účtu používá náhradní službu. Nová pravidla Firestore a rozšířený cloud.mjs se nespustily, na počítači chybí Java pro emulátory.
+- **Příští krok** Po nasazení uložit pod skutečným účtem jeden projekt v každé části.
+
+## Nápověda s bloky, přepnutí účtu a karty projektů • hotovo, nenasazeno
+
+- **Nápověda** Každý princip a každý blok začíná odstavcem **K čemu to je** s obecným využitím. Texty jsou v [wikiUse.ts](src/wikiUse.ts). Ukázky principů, součástek a bloků se kreslí v blocích i v Pythonu, stejně tak nápověda z pravého tlačítka. **Ukázat odpověď** je tlačítko, ne rozbalovací heslo.
+- **Účet** Přes jméno v liště jde přepnout účet. Zrušené přihlášení nechá původní účet. Neuložená práce zůstane v editoru, uložený projekt předchozího účtu se zavře.
+- **Karty** Zvýraznění vede kolem celé karty vlastního i sdíleného projektu. Náročnost ukazují dva štítky s tečkami, Program a Zapojení.
+- **Oprava** Nápověda některých bloků v režimu auta končila chybou.
+- **Testy, 23. 12. 2026, Windows 11, Google Chrome** Prošlo 1705 testů Vitest, kontrola typů, sestavení, smoke.mjs, journey.mjs, carmode.mjs a lessons.mjs. Všech 368 témat wiki se vykreslilo bez chyby.
+- **Omezení** Přepnutí účtu je vyzkoušené jen s náhradní přihlašovací službou. Test je doplněný v cloud.mjs, ale nespustil se, protože na počítači chybí Java pro emulátory Firebase. Se skutečným účtem Google ho nikdo nezkoušel.
+- **Příští krok** Spustit cloud.mjs na počítači s Javou nebo přepnutí vyzkoušet po nasazení se dvěma účty.
+
+## Režim PiCar-X • nasazeno, čeká na skutečné auto
+
+[Běh pro 3551d37](https://github.com/etCharion/PiPython/actions/runs/51312523146) úspěšně publikoval verzi na [GitHub Pages](https://etcharion.github.io/PiPython/). V Google Chromu na Windows prošly na veřejné adrese souběžně smoke.mjs, journey.mjs a carmode.mjs. Soubor picar_service.py je na webu ke stažení.
 
 Druhý režim pro PiCar-X a Raspberry Pi 4 se volí v Nastavení za ikonou přihlášení. Přehled příkazů a zjednodušení simulace je v [PICAR-PLAN.md](PICAR-PLAN.md), postup v [README](README.md#režim-picar-x).
 
-- **Hotovo** Bloky, převod z Pythonu a zpět, nápověda, wiki a simulace jízdy, čidel, kamery, zvuku, řeči, AI, ovladače a Robot HAT. Deset ukázek. Výuka pro auto zatím není.
+- **Hotovo** Bloky, převod z Pythonu a zpět, nápověda, wiki a simulace jízdy, čidel, kamery, zvuku, řeči, AI, ovladače a Robot HAT. Projekty a Výuka mají vlastní oddíl výše.
 - **Připraveno** Spojení přes Wi-Fi a Bluetooth se službou [picar_service.py](public/picar_service.py), port 8767. Starší samostatná zkouška spojení má port 8765.
 - **Kontroly** Dvě nezávislé kontroly našly dohromady 30 chyb. Opravené jsou všechny, opravy druhé kontroly už další nezávislá kontrola neprověřovala.
 - **Testy, 23. 12. 2026, Windows 11, Google Chrome** Prošlo 1703 testů Vitest, kontrola typů, sestavení, carmode.mjs, carservice.mjs s náhradním autem, picar.mjs, smoke.mjs, journey.mjs a lessons.mjs se všemi návody. Z 44 programů z návodu a balíčku SunFounder jich v simulaci běží 39, zbylých pět potřebuje vlastní pomocný soubor, knihovnu openai nebo zápis, který MicroPython nezná.

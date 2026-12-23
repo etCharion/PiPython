@@ -2,6 +2,7 @@ import {afterAll, beforeAll, describe, expect, it} from 'vitest'
 import * as B from 'blockly/core'
 import {setPlatform} from './platform'
 import {carById, carCommands, carGroups, carModules, familyOf, makes, type Command} from './picar'
+import {gpioCommands} from './gpio'
 import {carFields, checks, imports, matchLine, render} from './python'
 import {activeCategories, codeOf, expression, initBlocks, kind, palette, state, symbols} from './values'
 import {compile, restore, sectionFor, syncImports} from './flow'
@@ -10,10 +11,12 @@ beforeAll(()=>setPlatform('picar'))
 afterAll(()=>setPlatform('pico'))
 const row=(c:Command)=>render(c as any)
 // One program with every kind of part, so each command finds the name it needs.
-const parts=['picarx','music','tts','stt','ollama','assistant','flow','remote','out','input','adc','pwm','servo','motor','sonar','rgb','buzzer','accel','led']
+const plainParts=gpioCommands.filter(c=>c.makes&&!c.alt).map(row).join('\n')
+const onPins=(c:Command)=>gpioCommands.includes(c)||/^car_(on|off|toggle)$/.test(c.id)
+const hatParts=['picarx','music','tts','stt','ollama','assistant','flow','remote','out','input','adc','pwm','servo','motor','sonar','rgb','buzzer','accel','led']
   .map(id=>row(carById['car_'+id])).join('\n')
 const helper='def moje_funkce():\n    pass'
-const sample=(c:Command)=>c.makes?parts.split('\n').map(s=>s.startsWith(c.defaults[0]+' = ')?row(c):s).join('\n'):[parts,helper,c.output?'odstiny = [1, 2, 3]\ntext = "A"\nvysledek = '+row(c):row(c)].join('\n')
+const sample=(c:Command)=>{const parts=onPins(c)?plainParts:hatParts;return c.makes?parts.split('\n').map(s=>s.startsWith(c.defaults[0]+' = ')?row(c):s).join('\n'):[parts,helper,c.output?'odstiny = [1, 2, 3]\ntext = "A"\nvysledek = '+row(c):row(c)].join('\n')}
 const withImports=(code:string)=>(code.includes('time.sleep')?'import time\n':code.includes('readchar.readkey')?'import readchar\n':'')+imports(code).concat(code).join('\n')
 function blocks(code:string,run:(w:B.WorkspaceSvg,main:B.BlockSvg)=>void){
   const w=new B.Workspace() as B.WorkspaceSvg
@@ -55,15 +58,15 @@ describe('Příkazy PiCar-X', () => {
       })
     })
     // The sample drives the motors twice on purpose to have every kind of part.
-    expect(checks(code).filter(s=>!/Vývod (P13|D[2-4]) už/.test(s))).toEqual([])
+    expect(checks(code).filter(s=>!/Vývod (P13|D[2-4]) už|přidej blok čekej na události/.test(s))).toEqual([])
   })
   it('nabízí každý příkaz ve své skupině', () => {
-    blocks(parts,(w,main)=>{
+    blocks(plainParts+'\n'+hatParts,(w,main)=>{
       const names=symbols(w,compile(w,main).visited)
       const available=Object.entries(carModules).map(([m,all])=>'from '+m+' import '+all.join(', ')).join('\n')
       const found=new Set<string>()
       for(const [group] of activeCategories())for(const item of palette(group,'',names,new Set(),available))
-        if(item.type)found.add(item.type==='pi_value'?item.extraState.name:item.type.slice(3))
+        if(item.type)found.add(item.type==='pi_value'?item.extraState.op==='symbol'?'':item.extraState.name:item.type.slice(3))
       for(const c of carCommands)if(!c.alt)expect([...found],c.id).toContain(c.id)
       for(const id of ['led','adc','tm','wifi_station','ms','ticks','ticks_ms'])expect([...found]).not.toContain(id)
     })
@@ -105,7 +108,7 @@ describe('Příkazy PiCar-X', () => {
   })
   it('jméno součástky přejmenuje ve výrazech i příkazech', () => {
     expect(sectionFor('car_picarx')).toBe(1)
-    expect(Object.keys(carGroups)).toHaveLength(11)
+    expect(Object.keys(carGroups)).toHaveLength(12)
     blocks('auto = Picarx()\nx = auto.get_distance()',(w)=>{
       const value=w.getAllBlocks(false).find(b=>(b as any).shape?.op==='car')!
       expect(codeOf(value)).toBe('auto.get_distance()')

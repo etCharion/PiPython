@@ -1,4 +1,4 @@
-import { detect, itemKinds, look, move, readWorld, shade, sonar, startPose } from './carWorld'
+import { detect, distanceOf, grayOf, itemKinds, look, move, readWorld, startPose } from './carWorld'
 // Lengths of the sounds that the simulation can play, in milliseconds.
 export const soundLength = name => /start-engine/.test(name) ? 2600 : /horn/.test(name) ? 900 : /\.mp3$/i.test(name) ? 30000 : 1000
 // State of the car during one run. The worker calls it from Python, the panel gets its pictures.
@@ -8,6 +8,8 @@ export function carRuntime({ world: source, config = {}, remote, now, send, runn
   const parts = {}, inputs = {}, keys = [], heard = [], typed = [], answers = new Map()
   const controls = { ...(remote || {}) }, shownRemote = {}
   let record = null, recordOn = false, mute = true, remoteOn = false
+  // Sensors that the program has already read.
+  const read = {}
   const advance = () => {
     const t = now()
     pose = move(world, pose, t - last)
@@ -20,7 +22,7 @@ export function carRuntime({ world: source, config = {}, remote, now, send, runn
     const t = performance.now()
     if (!force && t - sent < 45) return
     advance()
-    const state = { pose, camera: { on: camera.on, vflip: camera.vflip, hflip: camera.hflip, display: camera.display, fps: camera.fps, detectors: camera.on_, qr: camera.qrShown ? camera.qr : '' }, parts, remote: { on: remoteOn, shown: shownRemote }, record: record && { path: record, on: recordOn }, time: Math.round(now()) }
+    const state = { pose, camera: { on: camera.on, vflip: camera.vflip, hflip: camera.hflip, display: camera.display, fps: camera.fps, detectors: camera.on_, qr: camera.qrShown ? camera.qr : '' }, parts, remote: { on: remoteOn, shown: shownRemote }, record: record && { path: record, on: recordOn }, read, sensed: { distance: Math.round(distanceOf(world, pose, now())), gray: grayOf(world, pose) }, time: Math.round(now()) }
     const text = JSON.stringify({ ...state, time: 0 })
     if (text === shown && !force) return
     shown = text
@@ -40,9 +42,10 @@ export function carRuntime({ world: source, config = {}, remote, now, send, runn
       publish()
     },
     servo(name, angle) { advance(); pose = { ...pose, [name]: angle }; publish() },
-    sonar: () => sonar(world, advance()),
-    gray: () => shade(world, advance()).map(v => v + Math.round(Math.random() * 12 - 6)),
-    battery: () => world.battery,
+    sonar() { read.distance = true; return distanceOf(world, advance(), now()) },
+    // Values set by hand come to the program exactly as they are.
+    gray() { read.gray = true; const all = grayOf(world, advance()); return world.senses?.gray ? all : all.map(v => v + Math.round(Math.random() * 12 - 6)) },
+    battery() { read.battery = true; return world.battery },
     camera(on, v, h) { camera.on = on; camera.vflip = v; camera.hflip = h; publish() },
     cameraOn: () => camera.on,
     display(on) { camera.display = on; publish() },
@@ -72,7 +75,8 @@ export function carRuntime({ world: source, config = {}, remote, now, send, runn
     },
     qrcode(text) { camera.qr = text; publish() },
     qrshow(on) { camera.qrShown = on; publish() },
-    part(pin, kind, value) { parts[pin] = { kind, value: inputs[pin] ?? value }; publish() },
+    // The button on the Robot HAT gives 1 until somebody presses it.
+    part(pin, kind, value) { if (pin === 'USER' && kind === 'in') value = 1; parts[pin] = { kind, value: inputs[pin] ?? value }; publish() },
     drop(pin) { delete parts[pin] },
     write(pin, value, extra) { parts[pin] = { ...parts[pin], value, extra }; publish() },
     read: pin => inputs[pin] ?? parts[pin]?.value ?? 0,

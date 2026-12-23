@@ -111,3 +111,32 @@ it('různá hesla mají odlišné vysvětlení',()=>{
     seen.set(text,entry.textKey)
   }
 })
+
+import {principleBlocks,principleUse,useOf} from './wikiUse'
+import {programBlocks} from './LessonBlocks'
+import {setPlatform} from './platform'
+it('každý princip vysvětlí obecné využití a jeho ukázka má bloky',()=>{
+  expect(Object.keys(principleUse).sort()).toEqual(principles.map(p=>p.id).sort())
+  for(const p of principles){
+    expect(principleUse[p.id].length,p.id).toBeGreaterThan(100)
+    if(p.code)expect(programBlocks(p.code).length,p.id).toBeGreaterThan(0)
+  }
+  for(const id of Object.keys(principleBlocks))expect(principles.some(p=>p.id===id),id).toBe(true)
+  for(const [id,part] of Object.entries(partBlocks))expect(programBlocks(part.example).length,id).toBeGreaterThan(0)
+})
+it('nápověda ke každému bloku má obecné využití i ukázku z bloků, u auta bez zmínek o Picu',()=>{
+  try{
+    for(const platform of ['pico','picar'] as const){
+      setPlatform(platform)
+      const w=new B.Workspace()
+      for(const entry of wikiBlocks()){
+        expect(useOf(entry),entry.key).toMatch(/.{60}/)
+        const info=describeBlock(B.serialization.blocks.append(entry.data,w))
+        expect(info.use,entry.key).toMatch(/.{60}/)
+        expect(programBlocks(info.example).length,entry.key).toBeGreaterThan(0)
+        if(platform==='picar')expect(info.use).not.toMatch(/\bPic[aou]\b|GP\d|MicroPython/)
+      }
+      w.dispose()
+    }
+  }finally{setPlatform('pico')}
+})

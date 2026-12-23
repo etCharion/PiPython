@@ -1,9 +1,11 @@
-import {createContext,useContext} from 'react'
+import {createContext,useContext,useState} from 'react'
 import {glossary,principles} from './wikiBasics'
 import {normalize,wikiBlocks,type WikiEntry} from './wikiBlocks'
 import {titles} from './model'
 import {registry} from './registry'
 import {basics} from './carWiki'
+import {carForms,carGlossary} from './carBasics'
+import {carSamples} from './carProjects'
 import {onCar,platform} from './platform'
 import {ambiguous,forms} from './wikiForms'
 
@@ -36,7 +38,7 @@ export function topicNames(){
     for(const p of basics(principles))cached.set('p:'+p.id,p.title)
     for(const g of basics(glossary))cached.set('g:'+g.id,g.title)
     for(const p of Object.values(registry))cached.set('c:'+p.id,p.title)
-    titles.forEach((name,i)=>cached.set('u:'+i,name))
+    for(const [i,name] of (onCar()?carSamples.map(s=>s.name):titles).entries())cached.set('u:'+i,name)
   }
   return cached
 }
@@ -46,10 +48,19 @@ export function WikiLink({id,label}:{id:string,label?:string}){
   return <button type="button" className="wikiLink" onClick={()=>openWiki(id)}><Mark text={text}/></button>
 }
 
+// A plain button. A triangle would look like another topic of the wiki.
+export function Answer({text,children}:{text:string,children?:React.ReactNode}){
+  const [shown,toggle]=useState(false)
+  return <div className="answer">
+    <button type="button" aria-expanded={shown} onClick={()=>toggle(!shown)}>{shown?'Skrýt odpověď':'Ukázat odpověď'}</button>
+    {shown&&<div><WikiText text={text}/>{children}</div>}
+  </div>
+}
+
 export const terms=new Map<string,string>()
-for(const item of glossary)for(const term of [item.title,...(item.aliases??[])])
+for(const item of [...glossary,...carGlossary])for(const term of [item.title,...(item.aliases??[])])
   if(term.trim().length>1&&!ambiguous.includes(term.toLowerCase()))terms.set(term.toLowerCase(),item.id)
-for(const [id,list] of Object.entries(forms))for(const form of list.toLowerCase().split(', '))
+for(const [id,list] of [...Object.entries(forms),...Object.entries(carForms)])for(const form of list.toLowerCase().split(', '))
   if(!terms.has(form))terms.set(form,id)
 const words=[...terms.keys()].sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))
 const matcher=new RegExp('(?<![\\p{L}\\d_])('+words.join('|')+')(?![\\p{L}\\d_])','giu')
@@ -58,7 +69,7 @@ export function WikiText({text,inline=false,skip=''}:{text:string,inline?:boolea
   function termsIn(s:string){
     return s.split(matcher).map((part,i)=>{
       const key=i%2?terms.get(part.toLowerCase()):undefined
-      if(!key||linked.has('g:'+key)||onCar()&&!topicNames().has('g:'+key))return <Mark key={i} text={part}/>
+      if(!key||linked.has('g:'+key)||!topicNames().has('g:'+key))return <Mark key={i} text={part}/>
       linked.add('g:'+key)
       return <WikiLink key={i} id={'g:'+key} label={part}/>
     })

@@ -17,7 +17,8 @@ service cloud.firestore {
       match /inbox/{token} {
         allow read, delete: if owner(uid);
         allow create, update: if owner(uid) && token.matches('[a-f0-9]{32}')
-          && request.resource.data.keys().hasOnly(['name','updated'])
+          && request.resource.data.keys().hasOnly(['name','updated','platform'])
+          && (!('platform' in request.resource.data) || request.resource.data.platform in ['pico','picar'])
           && request.resource.data.name is string && request.resource.data.name.size() <= 150
           && request.resource.data.updated == request.time;
       }
@@ -25,7 +26,8 @@ service cloud.firestore {
     match /users/{uid}/projects/{id} {
       allow read, delete: if owner(uid);
       function valid(data) {
-        return owner(uid) && data.keys().hasOnly(['name','description','tags','created','updated','revision','share','color','parts'])
+        return owner(uid) && data.keys().hasOnly(['name','description','tags','created','updated','revision','share','color','parts','platform'])
+          && (!('platform' in data) || data.platform in ['pico','picar'])
           && (!('parts' in data) || (data.parts is list && data.parts.size() <= 100))
           && (!('color' in data) || data.color in ['#ffffff','#fce5ea','#e2f5ee','#e3efff','#efe7fc','#f9e6d9','#e8edf1'])
           && data.name is string && data.name.size() > 0 && data.name.size() <= 150

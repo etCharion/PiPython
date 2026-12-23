@@ -1,6 +1,6 @@
 import { example, kinds, titles } from './model'
 
-const levels = ['Začátečnický', 'Mírně pokročilý', 'Těžký', 'Velmi těžký']
+export const levels = ['Začátečnický', 'Mírně pokročilý', 'Těžký', 'Velmi těžký']
 
 // Pedagogické pořadí od jednoduchých smyček přes práci se vstupy až k souběžným úlohám.
 // Při změně ukázky přehodnoť její místo podle konstrukcí Pythonu, rozsahu kódu a zapojení.
@@ -51,12 +51,20 @@ const wiringLevels = [1,2,3,2,1,2,0,1,0,3,2,3,2,2,2,2,2,3,3,3,2,3,1,3,4,4,3,4,4,
 export const choices = lessons.map(([index, level, goal]) => ({
   index,
   level: levels[level],
-  difficulty: 'Programování '+(index===29?1:level+1)+'/4 · '+(wiringLevels[index]?'Zapojení '+wiringLevels[index]+'/4':'Bez zapojení'),
+  program: index===29?1:level+1,
+  wiring: wiringLevels[index],
   goal,
   tags: [levels[level]],
   name: titles[index],
   parts: example(index).circuit.parts.map(({ type }) => type),
 }))
+// Two quiet labels, dots show the level. A project without wiring has just the first one.
+export function Difficulty({program,wiring=0}:{program:number,wiring?:number}){
+  return <span className="difficulty">{([['Program','program',program],['Zapojení','wiring',wiring]] as const).map(([name,kind,level])=>
+    !!level&&<span key={kind} className={'level '+kind} title={name+' · náročnost '+level+' ze 4'}>{name}
+      <span className="dots" role="img" aria-label={level+' ze 4'}>{[1,2,3,4].map(n=><i key={n} className={n<=level?'on':''}/>)}</span>
+    </span>)}</span>
+}
 export const partTypes = Object.keys(kinds)
   .sort((a, b) => byName(kinds[a][0], kinds[b][0]))
 

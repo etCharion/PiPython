@@ -1,15 +1,16 @@
-import {WikiText,WikiLink} from './wikiLinks'
+import {Answer,WikiText,WikiLink} from './wikiLinks'
 import {codeStatus,importKey} from './checkLesson'
 import {useState,useMemo} from 'react'
 import {analyze,net,type Circuit,type Project} from './model'
 import {Diagram} from './Diagram'
 import {PartArt} from './PartArt'
-import {purpose} from './partPurpose'
-import {registry} from './registry'
-import {partBlocks} from './wikiParts'
+import {partInfo,partPrograms,partPurpose} from './piRegistry'
+import {boardText} from './piBoard'
 import {Logic} from './Logic'
 import {LessonBlocks} from './LessonBlocks'
-import {resets,remaining,activeTarget,stepStatus,type Reset,type Lesson} from './lesson'
+import {resets,carResets,remaining,activeTarget,stepStatus,type Reset,type Lesson} from './lesson'
+import {Difficulty} from './ProjectChoices'
+import {onCar} from './platform'
 import './tutorial.css'
 
 type Props={addImports:(source:string)=>void,student:Project,lesson:Lesson,step:number,go:(n:number)=>void,board:()=>void,restart:(action:Reset)=>void,busy:boolean}
@@ -37,15 +38,16 @@ function Instructions({steps,code,why,tryIt,answer}:Lesson['program'][number]){
       <tbody>{melody.map(([,tone,ms],i)=><tr key={i}><td>{i+1}</td><td>{tone}</td><td>{ms}</td></tr>)}</tbody></table>}
     {why&&<><h4>Proč to funguje</h4><WikiText text={why}/></>}
     {tryIt&&<><h4>Vyzkoušej</h4><WikiText text={tryIt}/></>}
-    {answer&&<details><summary>Ukázat odpověď</summary><WikiText text={answer}/></details>}
+    {answer&&<Answer text={answer}/>}
   </>
 }
 
 function connection(a:string,b:string){
   const pin=net(a)
-  if(pin==='GND')return 'GND je společný bod, vůči kterému Pico měří napětí. Zemní vývody GND jsou uvnitř desky propojené.'
+  if(pin==='GND')return 'GND je společný bod, vůči kterému '+(onCar()?'Raspberry Pi':'Pico')+' měří napětí. Zemní vývody GND jsou uvnitř desky propojené.'
   if(pin==='3V3')return 'Tudy přivádíš napájení 3,3 V. Zkontroluj, že řada není přímo spojená se zemí.'
-  if(pin==='VBUS')return 'VBUS vede napájení z USB. Na datové vývody GPIO smí přijít nejvýše 3,3 V.'
+  if(pin==='VBUS')return (onCar()?'Vývod 5V vede napájení ze zdroje desky':'VBUS vede napájení z USB')+'. Na datové vývody GPIO smí přijít nejvýše 3,3 V.'
+  if(pin.startsWith('GP')&&onCar())return 'V programu píšeš jen číslo '+pin.slice(2)+' z názvu '+boardText(pin)+'. Číslo vývodu v závorce určuje polohu na desce.'
   if(pin.startsWith('GP'))return 'Číslo za GP je číslo GPIO. U třídy Pin píšeš Pin('+pin.slice(2)+'), některé ovladače přijímají přímo číslo '+pin.slice(2)+'. Fyzický pin určuje polohu na desce.'
   return 'Propoj otvory '+a+' a '+b+'. Vodič spojí obě skupiny kontaktů do jednoho elektrického uzlu.'
 }
@@ -58,6 +60,8 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
   const present=new Set(student.code.split('\n').map(importKey))
   const missing=imports.filter(l=>!present.has(importKey(l)))
   const offset=hardware.length
+  // On a Raspberry Pi a project either drives the car, or has its own wiring.
+  const pi=onCar(),car=pi&&!offset,actions=car?carResets:resets
   const last=offset+program.length
   const group=hardware[step],item=activeTarget(group,student.circuit),part=item?.part,wire=item?.wire
   const checks=useMemo(()=>codeStatus(lesson,student.code),[lesson,student.code])
@@ -68,14 +72,14 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
   const pin=wire?.a??part?.pins[0]
   const [previous,remember]=useState(-1)
   function start(action:Reset){
-    if(confirm(resets[action]+'? Nejdřív si ulož vlastní řešení.'))restart(action)
+    if(confirm(actions[action]+'? Nejdřív si ulož vlastní řešení.'))restart(action)
   }
   const chapter=program[step-offset]
   const first=step===-1
   const logic=step===-2
   return <div className="tutorial">
     <div className="courseHead">
-      <small>{choice.difficulty}</small>
+      <Difficulty program={choice.program} wiring={choice.wiring}/>
       <h2>{choice.name}</h2>
       <div>
         <button aria-pressed={first} onClick={()=>go(-1)}>Úvod</button>
@@ -86,32 +90,34 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
       <details>
         <summary>Restart výukového projektu</summary>
         <p>Nejdřív si ulož vlastní řešení. Změnu můžeš v tomto okně vrátit pomocí Ctrl+Z nebo ⌘Z.</p>
-        {Object.entries(resets).map(([key,title])=>
+        {Object.entries(actions).map(([key,title])=>
           <button key={key} disabled={busy} onClick={e=>{
             if(!confirm(title+'? Vybrané části se nahradí včetně tvých úprav.'))return
             e.currentTarget.closest('details')!.open=false
             restart(key as Reset)
           }}>{title}</button>)}
-        {busy&&<p>Počkej na konec přenosu a zastav běh na Pico. Restart mění jen projekt v editoru.</p>}
+        {busy&&<p>Počkej na konec přenosu a zastav běh {car?'v autě':pi?'na Raspberry Pi':'na Pico'}. Restart mění jen projekt v editoru.</p>}
       </details>
     </div>
     <div className="courseBody" key={step}>
       {first?<><h3>{choice.goal}</h3>
-        <p>Spusť simulaci a prohlédni si výsledek. Před vymazáním si ulož vlastní úpravy.</p>
+        <p>Spusť simulaci a prohlédni si výsledek{car?' v panelu Auto':''}. Před vymazáním si ulož vlastní úpravy.</p>
+        {car&&<button onClick={board}>Ukázat auto</button>}
         {!!offset&&<button disabled={busy} onClick={()=>start('both')}>Postavím vše sám</button>}
-        <button disabled={busy} onClick={()=>start('code')}>Jen program</button>
+        <button disabled={busy} onClick={()=>start('code')}>{car?'Sestavím program sám':'Jen program'}</button>
         <button onClick={()=>go(0)}>Prohlédnu si vzor</button>
         {offset?<><h4>Co budeš potřebovat</h4>
           <div className="materials">{[...new Set(circuit.parts.map(p=>p.type))].map(type=>{
             const i=hardware.findIndex(h=>h.targets.some(t=>t.part?.type===type))
             return <button key={type} onClick={()=>go(i)}>
-              <PartArt type={type}/>{circuit.parts.filter(p=>p.type===type).length}× {registry[type].name}
+              <PartArt type={type}/>{circuit.parts.filter(p=>p.type===type).length}× {partInfo(type).name}
             </button>
           })}</div>
-          <p>Pico W nebo WH, nepájivé pole a {count} {count===1?'propojovací vodič':count<5?'propojovací vodiče':'propojovacích vodičů'}. Začni v simulaci. Při stavbě odpoj napájení a ověř vývody konkrétního modulu. Silové spoje motorů veď mimo pole a Pico.</p>
+          <p>{pi?'Raspberry Pi 4':'Pico W nebo WH'}, nepájivé pole a {count} {count===1?'propojovací vodič':count<5?'propojovací vodiče':'propojovacích vodičů'}. Začni v simulaci. Při stavbě odpoj napájení a ověř vývody konkrétního modulu. Silové spoje motorů veď mimo pole a {pi?'Raspberry Pi':'Pico'}.</p>
           <p>Na poli jsou v každé řadě propojené otvory A–E a zvlášť F–J. Přes mezeru mezi E a F proud sám neprojde.</p>
           <button onClick={()=>show(true)}>Schéma vzoru</button>
-        </>:<p>Nepotřebuješ další součástky ani vodiče. Začni rovnou programem.</p>}
+        </>:car?<p>Místnost je připravená. Překážky, karty i auto v ní můžeš přetahovat, přes restart ji vrátíš do původní podoby.</p>:
+          <p>Nepotřebuješ další součástky ani vodiče. Začni rovnou programem.</p>}
         <h4>Nové pojmy v tomto projektu</h4>
         <div className="terms">{lesson.terms.map(id=><WikiLink key={id} id={'g:'+id}/>)}</div>
         <h4>Program krok za krokem</h4>
@@ -121,8 +127,9 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
         {!!offset&&<p>Zapojení podle vzoru · {done} / {offset}</p>}
         <p>Kód podle vzoru · {checks.filter(c=>c.startsWith('✓')).length} / {checks.length}</p>
         {checks.map((c,i)=>!complete(i)&&<button key={i} className="chapter" onClick={()=>go(offset+i)}>{i+1}. {c}</button>)}
-        <small>Jiné řešení může být také správné.</small><p>Spusť simulaci. Odpovídá výsledek cíli „{choice.goal}“? V režimu Vedle sebe použij Krok. Před každým příkazem zkus říct, co se změní, a porovnej odhad s terminálem a zapojením.</p>
-        <p>Pokud se výsledek liší, projdi diagram a porovnej čísla GPIO, názvy a odsazení s ukázkou.</p></>:
+        <small>Jiné řešení může být také správné.</small><p>Spusť simulaci. Odpovídá výsledek cíli „{choice.goal}“? V režimu Vedle sebe použij Krok. Před každým příkazem zkus říct, co se změní, a porovnej odhad s terminálem a {car?'pohybem auta':'zapojením'}.</p>
+        <p>Pokud se výsledek liší, projdi diagram a porovnej {car?'čísla':'čísla GPIO'}, názvy a odsazení s ukázkou.</p>
+        {pi&&<><h4>Na skutečném {car?'autě':'Raspberry Pi'}</h4><WikiText text={lesson.real}/><WikiLink id={car?'p:zkouska':'p:bezpecnost'}/></>}</>:
         <>
           <select aria-label="Krok výuky" value={step} onChange={e=>go(Number(e.target.value))}>
             <optgroup label="Zapojení">{hardware.map((h,i)=><option value={i} key={i}>{i+1}. {h.title}</option>)}</optgroup>
@@ -131,14 +138,14 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
           {item?<><h3>{group.title}</h3>
             {group.targets.length>1&&<p>Začni červeně označeným cílem. Po každém správném kroku se zvýrazní další.</p>}
             {part&&<><div className="lessonArt"><PartArt type={part.type} value={part.value}/></div>
-              {!hardware.slice(0,step).some(h=>h.targets.some(t=>t.part?.type===part.type))&&<><WikiText text={purpose[part.type]}/><WikiLink id={'c:'+part.type} label={partBlocks[part.type]?'Jak díl použít v programu':'Více o dílu'}/></>}
-              <p>Klikni na <b>Sestavit na poli</b>. Přes <b>＋ Součástka</b> vyber {registry[part.type].name} a klikni na označený otvor <b>{part.pins[0]}</b>. Pokud díl chybí, vymaž hledání a vypni „Jen podle importů“.</p>
+              {!hardware.slice(0,step).some(h=>h.targets.some(t=>t.part?.type===part.type))&&<><WikiText text={partPurpose(part.type)}/><WikiLink id={'c:'+part.type} label={partPrograms()[part.type]?'Jak díl použít v programu':'Více o dílu'}/></>}
+              <p>Klikni na <b>Sestavit na poli</b>. Přes <b>＋ Součástka</b> vyber {partInfo(part.type).name} a klikni na označený otvor <b>{part.pins[0]}</b>. Pokud díl chybí, vymaž hledání a vypni „Jen podle importů“.</p>
               {step===0&&<p>Šipkou › nad polem přejdi k dalšímu kroku. U vodičů klikni na oba označené otvory. Barva na funkci nemá vliv.</p>}
               {part.type==='res'&&<p>V seznamu součástek nastav odpor na {part.value} Ω.</p>}</>}
             {wire&&<><p>Klikni postupně na oba konce vodiče.</p><div className="wireSample" style={{background:wire.color}}/></>}
             <div className="pinList">{group.targets.map((t,i)=><div key={i}>{stepStatus(t,student.circuit).startsWith('✓')?'✓ ':''}{t.wire&&<b>{t.title} · </b>}{t.body}</div>)}</div>
             {circuit.parts.filter(p=>p===part&&!hardware.slice(0,step).some(h=>h.targets.some(t=>t.part?.type===p.type))).map(p=>{
-              const {guide,extra,title}=registry[p.type]
+              const {guide,extra,title}=partInfo(p.type)
               const hint=guide||(!['led','res','rgb','button'].includes(p.type)&&extra)
               return hint&&<p key={p.id}><b>{title} na skutečné desce</b><br/>
                 {p.type==='sound'&&'Nepřipojuj výstup 5 V přímo na GP27. '}

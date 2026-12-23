@@ -1,3 +1,4 @@
+import { gpioCommands, gpioGroup, gpioLabels, gpioNames } from './gpio'
 // Commands of the PiCar-X car in one table. Blocks, Python, help, imports and checks all read it.
 export type Option = [string, string]
 // '=' defines a name, '#x' picks a named part of that family, a list offers fixed choices,
@@ -5,9 +6,10 @@ export type Option = [string, string]
 export type Arg = '=' | 'Number' | 'Any' | 'Boolean' | 'List' | 'Function' | `#${string}` | Option[]
 export type Command = {
   id: string, group: string, title: string, pattern: string, args: Arg[], defaults: string[], help: string
-  words?: string, output?: 'Number' | 'String' | 'Boolean' | 'List' | 'Any', makes?: string, alt?: boolean, only?: string[], limits?: Record<number,[number,number]>
+  words?: string, output?: 'Number' | 'String' | 'Boolean' | 'List' | 'Any', makes?: string, also?: string, alt?: boolean, only?: string[], limits?: Record<number,[number,number]>
 }
 export const carGroups: Record<string, string> = {
+  [gpioGroup]: '#267894',
   'Jízda': '#087759',
   'Čidla auta': '#1165ab',
   'Kamera': '#14738e',
@@ -53,7 +55,7 @@ const pulses = [...Array(20).keys()].map(n => 'P' + n)
 const providers = ['OpenAI', 'Gemini', 'Qwen', 'Grok', 'Deepseek', 'Doubao']
 const regions = [...'ABCDEFGHIJKLMNOPQ']
 
-export const carCommands: Command[] = []
+export const carCommands: Command[] = [...gpioCommands]
 const define = (id: string, group: string, title: string, pattern: string, args: Arg[], defaults: string[], help: string, more: Partial<Command> = {}) =>
   carCommands.push({ id: 'car_' + id, group, title, pattern, args, defaults, help, ...more })
 
@@ -85,7 +87,7 @@ define('remote', parts, '@ = dálkový ovladač', '@ = SunFounderController()', 
   'Spojí program s ovladačem v telefonu. Prvky mají pole A až Q. V simulaci ovladač najdeš v panelu auta.', { makes: 'remote', words: 'mobil telefon joystick aplikace' })
 define('out', parts, '@ = výstup @', '@ = Pin(@, Pin.OUT)', ['=', texts(...digital, 'LED')], ['vystup', '"D0"'],
   'Digitální výstup na Robot HAT. "LED" je dioda přímo na desce. Vývody D2 až D5 používá auto.', { makes: 'out', words: 'pin LED relé' })
-define('input', parts, '@ = vstup @ s @', '@ = Pin(@, Pin.IN, @)', ['=', texts(...digital, 'USER'), [['PULL_UP', 'Pin.PULL_UP'], ['PULL_DOWN', 'Pin.PULL_DOWN']]], ['tlacitko', '"D0"', 'Pin.PULL_UP'],
+define('input', parts, '@ = vstup @ s @', '@ = Pin(@, Pin.IN, @)', ['=', texts(...digital, 'USER'), [['PULL_UP', 'Pin.PULL_UP'], ['PULL_DOWN', 'Pin.PULL_DOWN']]], ['vstup', '"D0"', 'Pin.PULL_UP'],
   'Digitální vstup na Robot HAT. S PULL_UP je v klidu 1 a po spojení se zemí 0.', { makes: 'in', words: 'pin tlačítko spínač' })
 define('led', parts, '@ = blikající LED @', '@ = LED(@)', ['=', texts('LED', ...digital)], ['dioda', '"LED"'],
   'LED, která umí sama blikat na pozadí. "LED" je dioda přímo na desce.', { makes: 'led', words: 'dioda blikat světlo' })
@@ -111,7 +113,7 @@ define('forward', 'Jízda', '@ jeď vpřed rychlostí @', '@.forward(@)', ['#car
   'Rozjede auto dopředu. Rychlost 0 až 100. Auto jede, dokud nedostane další příkaz.', { words: 'jet dopředu rovně pohyb forward', limits: { 1: [0, 100] } })
 define('backward', 'Jízda', '@ jeď vzad rychlostí @', '@.backward(@)', ['#car', 'Number'], ['auto', '30'],
   'Rozjede auto dozadu. Rychlost 0 až 100.', { words: 'jet dozadu couvat zpátky backward', limits: { 1: [0, 100] } })
-define('stop', 'Jízda', '@ zastav', '@.stop()', ['#car|flow'], ['auto'], 'Zastaví oba motory. U fronty pohybů ukončí její vykonávání.', { words: 'stop stůj brzda' })
+define('stop', 'Jízda', '@ zastav', '@.stop()', ['#car|flow|gtone'], ['auto'], 'Zastaví oba motory. U fronty pohybů ukončí její vykonávání, u bzučáku umlčí tón.', { also: gpioGroup, words: 'stop stůj brzda' })
 define('steer', 'Jízda', '@ natoč kola na @ °', '@.set_dir_servo_angle(@)', ['#car', 'Number'], ['auto', '0'],
   'Řízení od −30 do 30 stupňů. Záporné číslo zatáčí vlevo, kladné vpravo, 0 jede rovně.', { words: 'zatoč zatáčet řízení směr doleva doprava', limits: { 1: [-30, 30] } })
 define('pan', 'Jízda', '@ otoč kameru do strany na @ °', '@.set_cam_pan_angle(@)', ['#car', 'Number'], ['auto', '0'],
@@ -181,6 +183,8 @@ define('qrShow', 'Kamera', 'ukaž QR kód na monitoru auta @ na webu @', 'Vilib.
 // Recognition
 define('color', 'Rozpoznávání', 'hledej barvu @', 'Vilib.color_detect(@)', [named({ '"red"': 'červená', '"orange"': 'oranžová', '"yellow"': 'žlutá', '"green"': 'zelená', '"blue"': 'modrá', '"purple"': 'fialová', '"magenta"': 'purpurová' })], ['"red"'],
   'Hledá v obrazu největší plochu zvolené barvy. Polohu a velikost přečteš blokem výsledek kamery.', { words: 'detekce karta color' })
+define('colorAny', 'Rozpoznávání', 'hledej barvu z proměnné @', 'Vilib.color_detect(@)', ['Any'], ['barva'],
+  'Barvu vezme z proměnné. Program ji tak může měnit nebo losovat. Názvy jsou anglicky: red, orange, yellow, green, blue, purple a magenta.', { words: 'detekce karta color náhodná' })
 define('colorOff', 'Rozpoznávání', 'přestaň hledat barvu', 'Vilib.close_color_detection()', [], [], 'Ukončí hledání barvy.', { words: 'detekce vypni' })
 define('face', 'Rozpoznávání', '@ hledání tváří', 'Vilib.face_detect_switch(@)', [onOff], ['True'], 'Najde tváře před kamerou a počítá je.', { words: 'obličej člověk osoba detekce chodec' })
 define('traffic', 'Rozpoznávání', '@ hledání dopravních značek', 'Vilib.traffic_detect_switch(@)', [onOff], ['True'],
@@ -277,12 +281,12 @@ define('mapping', 'Dálkové ovládání', 'přepočítej @ z rozsahu @ až @ na
 define('ip', 'Dálkové ovládání', 'IP adresa auta', 'get_ip()', [], [], 'Vrátí adresu auta v síti jako text.', { output: 'String', words: 'síť wifi' })
 
 // Robot HAT
-define('on', 'Robot HAT', 'zapni @', '@.on()', ['#out|led|buzzer'], ['vystup'], 'Zapne výstup nebo bzučák.', { words: 'svítit rozsviť LED' })
-define('off', 'Robot HAT', 'vypni @', '@.off()', ['#out|led|buzzer'], ['vystup'], 'Vypne výstup nebo bzučák.', { words: 'zhasni LED' })
+define('on', gpioGroup, 'zapni @', '@.on()', ['#gled|gout|gpwm|grgb|gbuzzer|out|led|buzzer'], ['led'], 'Zapne LED, výstup nebo bzučák.', { also: 'Robot HAT', words: 'svítit rozsviť LED' })
+define('off', gpioGroup, 'vypni @', '@.off()', ['#gled|gout|gpwm|grgb|gbuzzer|out|led|buzzer'], ['led'], 'Vypne LED, výstup nebo bzučák.', { also: 'Robot HAT', words: 'zhasni LED' })
 define('blink', 'Robot HAT', '@ blikej @ × po @ s pauza @ s', '@.blink(times=@, delay=@, pause=@)', ['#led', 'Number', 'Number', 'Number'], ['dioda', '2', '0.1', '0.5'], 'Bliká na pozadí, dokud LED nezapneš, nevypneš nebo neskončí program.', { words: 'LED blikání svítit' })
-define('toggle', 'Robot HAT', 'přepni @', '@.toggle()', ['#led'], ['dioda'], 'Rozsvícenou LED zhasne a zhasnutou rozsvítí.', { words: 'LED přepínat' })
+define('toggle', gpioGroup, 'přepni @', '@.toggle()', ['#gled|gout|gpwm|grgb|gbuzzer|led'], ['led'], 'Rozsvícenou LED zhasne a zhasnutou rozsvítí. Stejně přepne i výstup.', { also: 'Robot HAT', words: 'LED přepínat' })
 define('write', 'Robot HAT', 'nastav @ na @', '@.value(@)', ['#out', 'Boolean'], ['vystup', '1'], 'Zapíše na výstup 0 nebo 1.', { words: 'zapiš výstup' })
-define('value', 'Robot HAT', '@ stav vstupu', '@.value()', ['#in|out'], ['tlacitko'], 'Přečte 0 nebo 1.', { output: 'Number', words: 'tlačítko stisk přečti' })
+define('value', 'Robot HAT', '@ stav vstupu', '@.value()', ['#in|out'], ['vstup'], 'Přečte 0 nebo 1.', { output: 'Number', words: 'tlačítko stisk přečti' })
 define('read', 'Robot HAT', '@ přečti čidlo', '@.read()', ['#adc|sonar'], ['mereni'], 'Analogový vstup vrací 0 až 4095, ultrazvuk vzdálenost v cm.', { output: 'Number', words: 'měření analog vzdálenost' })
 define('voltage', 'Robot HAT', '@ napětí ve V', '@.read_voltage()', ['#adc'], ['mereni'], 'Přepočítá analogové měření na 0 až 3,3 V.', { output: 'Number', words: 'měření analog volt' })
 define('axis', 'Robot HAT', '@ zrychlení v ose @', '@.read(@)', ['#accel', [['x', '0'], ['y', '1'], ['z', '2']]], ['naklon', '0'], 'Zrychlení v násobcích g. Na rovině má osa z přibližně 1.', { output: 'Number', words: 'akcelerometr náklon' })
@@ -322,6 +326,7 @@ export const carStatements = carCommands.filter(c => !c.output)
 export const carValues = carCommands.filter(c => c.output)
 export const makes: Record<string, string> = Object.fromEntries(carCommands.filter(c => c.makes).map(c => [c.id, c.makes!]))
 export const familyLabels: Record<string, string> = {
+  ...gpioLabels,
   car: 'auto', music: 'přehrávač', tts: 'hlas', stt: 'poslech', llm: 'AI', assistant: 'asistent', flow: 'pohyby', remote: 'ovladač',
   led: 'blikající LED', out: 'výstup', in: 'vstup', adc: 'analogový vstup', pwm: 'PWM', servo: 'servo', motor: 'motor', sonar: 'ultrazvuk', rgb: 'RGB LED', buzzer: 'bzučák', accel: 'akcelerometr',
 }
@@ -333,6 +338,8 @@ export const familyOf = (arg: Arg) => typeof arg === 'string' && arg.startsWith(
 
 // What each import offers in the block. Several modules may offer the same name, the first one is suggested.
 export const carModules: Record<string, string[]> = {
+  gpiozero: gpioNames,
+  signal: ['pause'],
   picarx: ['Picarx'],
   'picarx.music': ['Music'],
   'picarx.tts': ['Espeak', 'Pico2Wave', 'Piper', 'EdgeTTS', 'OpenAI_TTS'],

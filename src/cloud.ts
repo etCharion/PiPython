@@ -1,4 +1,5 @@
 import { partIds } from './ProjectChoices'
+import { platformOf, type Platform } from './platform'
 import { initializeApp } from 'firebase/app'
 import { browserSessionPersistence, browserPopupRedirectResolver, connectAuthEmulator, GoogleAuthProvider,
   initializeAuth, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
@@ -6,7 +7,7 @@ import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestor
   runTransaction, serverTimestamp, type Timestamp } from 'firebase/firestore/lite'
 
 export type Entry = {
-  parts?:string[], color?:string, id:string, revision:number, name:string, description:string, tags:string, share:string,
+  platform?:Platform, parts?:string[], color?:string, id:string, revision:number, name:string, description:string, tags:string, share:string,
   created:Timestamp, updated:Timestamp
 }
 export type Details = Pick<Entry, 'color'|'name'|'description'|'tags'>
@@ -36,10 +37,10 @@ export async function connect() {
     remember: (uid:string,last:string)=>setDoc(doc(db,'users',uid),{last}),
     async inbox(uid:string) {
       return (await getDocs(collection(db,'users',uid,'inbox'))).docs.map(d=>({
-        id:d.id,name:String(d.data().name),updated:d.data().updated as Timestamp
+        id:d.id,name:String(d.data().name),updated:d.data().updated as Timestamp,platform:d.data().platform as Platform|undefined
       }))
     },
-    bookmark: (uid:string,token:string,name:string)=>setDoc(doc(db,'users',uid,'inbox',token),{name,updated:serverTimestamp()}),
+    bookmark: (uid:string,token:string,name:string,platform:Platform)=>setDoc(doc(db,'users',uid,'inbox',token),{name,platform,updated:serverTimestamp()}),
     remove: (uid:string,token:string)=>deleteDoc(doc(db,'users',uid,'inbox',token)),
     login: ()=>signInWithPopup(auth,new GoogleAuthProvider().setCustomParameters({prompt:'select_account'})),
     logout: ()=>signOut(auth),
@@ -88,7 +89,8 @@ export async function connect() {
             share = crypto.randomUUID().replaceAll('-','')
             tx.set(doc(db,'shares',share),{owner:uid,source})
           }
-          tx.set(ref,{...info,parts:partIds(JSON.parse(source)),share,revision:revision+1,created:old?.created ?? serverTimestamp(),updated:serverTimestamp()})
+          const project=JSON.parse(source)
+          tx.set(ref,{...info,platform:platformOf(project),parts:partIds(project),share,revision:revision+1,created:old?.created ?? serverTimestamp(),updated:serverTimestamp()})
           tx.set(content,{source})
         }
         return {share,revision:revision+1}

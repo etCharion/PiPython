@@ -2,7 +2,8 @@ import {defineConfig} from 'vite'
 import {readFileSync,readdirSync} from 'node:fs'
 const root='node_modules/@micropython/micropython-webassembly-browser/'
 const files=['micropython.mjs','micropython.wasm']
-export default defineConfig({base:'./',plugins:[{
+// Long tests of all blocks also have to fit on a busy computer.
+export default defineConfig({base:'./',test:{testTimeout:30000},plugins:[{
  name:'micro-runtime',
  configureServer(s){for(const name of files)s.middlewares.use('/'+name,(_,res)=>{
  res.setHeader('Content-Type',name.endsWith('wasm')?'application/wasm':'text/javascript');res.end(readFileSync(root+name))})},

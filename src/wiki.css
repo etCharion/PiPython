@@ -48,3 +48,10 @@ button.wikiLink,.wiki button.wikiLink,.blockGuide button.wikiLink,.wiringGuide b
 }
 button.wikiLink:hover {color:#821032}
 .wiki mark {background:#ffe5a2;color:#572232}
+.answer {margin:10px 0 14px}
+.answer>button {font-weight:600;color:#59432e;background:#fff7e7;border-color:#e3c795}
+.answer>div {margin-top:8px;padding:2px 12px;border-left:3px solid #c18b3b;background:#fffaf0}
+.wiki .lessonBlocks,.blockGuide .lessonBlocks {margin:8px 0;background:white}
+.blockGuide p strong {color:#075e53}
+.lessonBlocks svg.blocklySvg {background:none!important}
+.wiki h4.example {margin:12px 0 4px;font-size:13px;color:#62586c}

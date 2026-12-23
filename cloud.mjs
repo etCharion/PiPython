@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { initializeApp, setLogLevel } from 'firebase/app'
-import { connectFirestoreEmulator, getFirestore, getDoc, getDocs, setDoc, deleteDoc, doc, collection } from 'firebase/firestore/lite'
+import { connectFirestoreEmulator, getFirestore, getDoc, getDocs, setDoc, deleteDoc, doc, collection, serverTimestamp } from 'firebase/firestore/lite'
 
 function database(uid) {
   const db=getFirestore(initializeApp({projectId:'demo-pipython'},randomUUID()))
@@ -24,6 +24,12 @@ async function checkRules(){
   await denied(getDocs(collection(b,'users/'+owner+'/projects')))
   await denied(getDocs(collection(b,'shares')))
   await setDoc(doc(a,'users',owner),{last:'one'})
+  const entry=platform=>({name:'Auto',description:'',tags:'',share:'',parts:[],platform,revision:1,created:serverTimestamp(),updated:serverTimestamp()})
+  await setDoc(doc(a,'users',owner,'projects','two'),entry('picar'))
+  await denied(setDoc(doc(a,'users',owner,'projects','three'),entry('jiné')))
+  const token=randomUUID().replaceAll('-','')
+  await setDoc(doc(a,'users',owner,'inbox',token),{name:'Auto',platform:'picar',updated:serverTimestamp()})
+  await denied(setDoc(doc(a,'users',owner,'inbox',token),{name:'Auto',platform:'jiné',updated:serverTimestamp()}))
   await denied(getDoc(doc(b,'users',owner)))
   await denied(setDoc(doc(b,'users',owner),{last:'two'}))
   await denied(getDocs(collection(b,'users',owner,'inbox')))
@@ -58,7 +64,12 @@ async function login(url) {
   }
   const popup=page.waitForEvent('popup')
   await page.locator(url===base?'header .cloudButton':'.cloud .cloudButton').click()
-  const auth=await popup
+  await signIn(await popup)
+  await button(page,'Ponechat rozdělanou práci').waitFor()
+  if(url===base) await button(page,'Ponechat rozdělanou práci').click()
+  return page
+}
+async function signIn(auth) {
   await auth.waitForLoadState('load')
   for(let n=0;n<3 && !(await auth.locator('#email-input').isVisible());n++){
     await auth.getByText('Add new account').click()
@@ -66,9 +77,6 @@ async function login(url) {
   }
   await auth.locator('#email-input').fill(randomUUID()+'@example.com')
   await auth.locator('#sign-in').click()
-  await button(page,'Ponechat rozdělanou práci').waitFor()
-  if(url===base) await button(page,'Ponechat rozdělanou práci').click()
-  return page
 }
 const close=page=>page.locator('.cloudModal > button').click()
 const saved=page=>page.locator('.cloudButton small').filter({hasText:'Uloženo'}).waitFor()
@@ -187,10 +195,21 @@ try {
   await button(a,'Vytvořit projekt').click()
   await a.locator('header .project').filter({hasText:'Nová práce'}).waitFor()
   await saved(a)
+  // Switching keeps the old account until the new sign-in succeeds and hides its projects afterwards.
+  await a.locator('header .cloudButton').click()
+  const switching=a.waitForEvent('popup')
+  await button(a,'Přepnout účet').click()
+  await signIn(await switching)
+  await button(a,'Ponechat rozdělanou práci').click()
+  assert.equal(await a.locator('header .project').filter({hasText:'Nová práce'}).count(),0)
+  await a.locator('header .project').click()
+  await button(a,'Vlastní').click()
+  await a.getByText('Zatím nemáš uložený žádný projekt.').waitFor()
+  await close(a)
   await a.locator('header .cloudButton').click()
   await button(a,'Odhlásit se').click()
   await a.locator('.cloudButton').filter({hasText:'Přihlásit se'}).waitFor()
-  console.log('Google emulator, autosave, metadata, sharing, revocation, deletion and logout OK')
+  console.log('Google emulator, autosave, metadata, sharing, revocation, deletion, account switch and logout OK')
 } finally {
   await browser.close()
   await server.close()

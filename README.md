@@ -19,9 +19,9 @@ Disketa po přihlášení ukládá online. Bez účtu stáhne celý projekt. ▶
 
 ## Výuka a projektová wiki
 
-Začni projektem **Ahoj, Pico**. Pokračuj přes **Proměnná a počítání**, **Opakuj 10×** a **Rozhodni se** k projektu **Blikni LED na desce**. Všech pět vyzkoušíš bez přídavných součástek. Karty hodnotí zvlášť náročnost programu a zapojení. Stupeň 1 je nejjednodušší, 4 nejnáročnější.
+Začni projektem **Ahoj, Pico**. Pokračuj přes **Proměnná a počítání**, **Opakuj 10×** a **Rozhodni se** k projektu **Blikni LED na desce**. Všech pět vyzkoušíš bez přídavných součástek. Karty hodnotí zvlášť náročnost programu a zapojení. Jedna tečka znamená nejjednodušší, čtyři nejnáročnější. Štítek Zapojení chybí u projektů bez vodičů.
 
-Z úvodu Výuky otevřeš vysvětlení nových pojmů. Tlačítko **‹ Zpět** ve wiki tě vrátí do návodu. V **Principech** najdeš postup od prvního programu až po elektroniku a souběžné úlohy. V části **Pojmy** můžeš vyhledat třeba střídu nebo PULL_UP.
+Z úvodu Výuky otevřeš vysvětlení nových pojmů. Tlačítko **‹ Zpět** ve wiki tě vrátí do návodu. V **Principech** najdeš postup od prvního programu až po elektroniku a souběžné úlohy. Každé téma začíná odstavcem **K čemu to je** a ukázku uvidíš v blocích i v Pythonu. V části **Pojmy** můžeš vyhledat třeba střídu nebo PULL_UP.
 
 Otevři ukázku a vpravo vedle **Nápovědy** vyber **Výuka**. **Začít** tě provede po jednotlivých součástkách, vodičích a úsecích programu. **Sestavit na poli** připne aktuální krok nad zapojení. Ve skupině stejných dílů nebo několika vodičů se zvýraznění posune po každé shodě samo. Šipkou přejdeš k další skupině. Klikni na první uvedený otvor, aby se u dílů s různou roztečí použila rozteč vzoru. Odpor nastav v seznamu součástek. Na skutečné desce ověř také díly, které už model zahrnuje, například dělič nebo převodník úrovní.
 
@@ -111,7 +111,7 @@ Seznamy, slovníky a n-tice mají samostatné vstupy pro jednotlivé prvky. Pře
 - Příkazy najdeš také pod názvem komponenty. Fotorezistor a potenciometr sdílejí **ADC · analog**, stmívání LED i zvuk bzučáku používají **PWM · pulzní řízení**. Na nákresu Pico poznáš zemní piny GND a AGND podle čtvercového rámečku.
 - V **Další Python** vlož `try` a přes **+ větev** přidej `except` pro zachycení chyby nebo `finally` pro úklid po skončení. Můžeš použít obě větve. Pravým tlačítkem na bloku větev odebereš. Její obsah zůstane vedle programu.
 
-- Do hledání zkus zadat „zvuk“, „světlo“, „teplota“ nebo „náklon“. Funguje i zápis bez diakritiky. Přes pravé tlačítko a **Nápověda k bloku** otevřeš vysvětlení s ukázkou Pythonu.
+- Do hledání zkus zadat „zvuk“, „světlo“, „teplota“ nebo „náklon“. Funguje i zápis bez diakritiky. Přes pravé tlačítko a **Nápověda k bloku** otevřeš vysvětlení s ukázkou v blocích i v Pythonu.
 - Importy, připojení komponent a definice funkcí mají vlastní části. Ve **Funkcích** můžeš vedle sebe položit více definic. Fialová šipka označuje začátek volně rozmístěných funkcí. Malinovým **+** u konce první definice propoj další. V ostatních částech polož další skupinu napravo od první a připoj ji šipkou. Samotná poloha neurčuje pořadí příkazů.
 - U **pro prvek v** přidává **+** další jména. Dvě jména použij, když každá položka obsahuje dvojici, například tón a délku. U číselného rozsahu přidá **+** začátek a potom krok.
 - V **Podmínkách** najdeš `True`, `False` i porovnání. Vstup můžeš číst přímo z **Čtení komponent**. Nula v podmínce znamená nepravdu, jednička pravdu. U tlačítka s PULL_UP znamená stisk nulu.
@@ -207,9 +207,9 @@ Otevři **Události · Měření a tlačítko** a spusť simulaci. Podrž tlač�
 
 Bez účtu si před zavřením stáhni celý soubor `.pipython`. Obsahuje i zapojení. Soubor `.py` obsahuje samotný kód. Spouštěj jen důvěryhodné projekty. Simulátor běží ve webovém workeru s MicroPythonem a jeho JavaScriptovým rozhraním.
 
-Tlačítko **Přihlásit se** otevře Google. Po přihlášení můžeš ponechat rozdělanou práci, založit nový projekt nebo otevřít poslední vlastní projekt. U ponechané práce potvrď název při prvním uložení nebo spuštění. Odhlásíš se přes své jméno v horní liště.
+Tlačítko **Přihlásit se** otevře Google. Po přihlášení můžeš ponechat rozdělanou práci, založit nový projekt nebo otevřít poslední vlastní projekt. U ponechané práce potvrď název při prvním uložení nebo spuštění. Přes své jméno v horní liště se odhlásíš nebo zvolíš **Přepnout účet**. Dokud se nepřihlásíš jiným účtem, zůstává ten původní. Neuložená práce zůstane v editoru, uložený projekt předchozího účtu se zavře.
 
-Pod názvem projektu najdeš společnou knihovnu. Přepínej mezi vlastními projekty, ukázkami a přijatými odkazy. Hledej podle názvu, popisu i štítků. Tužkou na dlaždici upravíš údaje. Duplikování vytvoří kopii uložené verze. V části **Sdílené** si můžeš projekt zkopírovat do vlastních nebo odebrat odkaz ze svého seznamu.
+Pod názvem projektu najdeš knihovnu. Pico a PiCar-X mají každý vlastní ukázky, uložené projekty i přijaté odkazy. Druhou knihovnu uvidíš po přepnutí v **Nastavení**. Přepínej mezi vlastními projekty, ukázkami a přijatými odkazy. Hledej podle názvu, popisu i štítků. Tužkou na dlaždici upravíš údaje. Duplikování vytvoří kopii uložené verze. V části **Sdílené** si můžeš projekt zkopírovat do vlastních nebo odebrat odkaz ze svého seznamu.
 
 Přihlášeným se projekt ukládá při spuštění simulace, spuštění na Pico a přenosu main.py či celého projektu. Před zavřením počkej na **Uloženo**. Změny mezi spuštěními ulož přes **Uložit online**. Při výpadku zvol v nabídce projektu **Stáhnout projekt**. Soubor neobsahuje soukromé poznámky z knihovny.
 
@@ -217,32 +217,40 @@ Přes **Sdílet odkazem** získáš odkaz na kopii pro kohokoli přihlášeného
 
 Použij aktuální desktopový Chrome nebo Edge s WebAssembly JSPI a Web Serial. Přístup k USB může omezit správce zařízení. Nabídka Připojit Pico obsahuje postup instalace firmwaru. Ověř skutečné zapojení před napájením. Simulace používá zjednodušený model pro podporované obvody, nepočítá proudy obecné sítě. Převod kódu rozpozná podporované příkazy po řádcích. Před složitější úpravou ulož originál.
 
-## Režim PiCar-X
+## Režim Raspberry Pi 4 a PiCar-X
 
-Ikona ozubeného kola za přihlášením otevře **Nastavení**. Vybereš v něm Raspberry Pi Pico W, nebo auto SunFounder PiCar-X s Raspberry Pi 4. Změna otevře nový prázdný projekt a prohlížeč si volbu pamatuje. Projekt si režim nese s sebou, soubor pro druhou desku proto aplikaci přepne sám.
+Ikona ozubeného kola za přihlášením otevře **Nastavení**. Vybereš v něm Raspberry Pi Pico W, nebo Raspberry Pi 4, ke kterému může patřit auto SunFounder PiCar-X. Změna otevře nový prázdný projekt a prohlížeč si volbu pamatuje. Projekt si režim nese s sebou, soubor pro druhou desku proto aplikaci přepne sám.
 
-Bloky, Python, krokování, nápověda i ukládání fungují stejně jako u Pica. Místo nepájivého pole je vpravo panel **Auto**:
+Bloky, Python, krokování, nápověda i ukládání fungují stejně jako u Pica. Vpravo přepínáš mezi dvěma pohledy, běžící simulace přitom pokračuje.
+
+**Zapojení** ukazuje všech 40 vývodů Raspberry Pi 4 a nepájivé pole. Součástky ovládají bloky ze skupiny Vývody GPIO a knihovna gpiozero. Čísla v programu jsou čísla GPIO, tedy `LED(17)` je na vývodu 11. Raspberry Pi nemá analogové vstupy, potenciometr proto katalog nenabízí. Vývody D0 až D16 desky Robot HAT vedou na stejná GPIO.
+
+**Auto** ukazuje robota. Otevře se samo u programu, který používá knihovny auta a nemá nic na poli:
 
 - **Místnost** Přetáhni auto, překážky, barevné karty, tváře, značky, QR kódy, ruku, postavu a předměty. Vyber čáru a okraj stolu. Šipky posouvají vybranou věc, Delete ji odebere.
 - **Kamera** Ukazuje, co auto vidí a co program rozpoznal. Snímky z programu otevřeš tlačítkem pod obrazem.
-- **Klávesnice** Objeví se u programu s `readkey()`. Během simulace piš na klávesnici, nebo klikej na tlačítka.
+- **Ovládání** Směrový kříž, páčka a gamepad připojený k počítači posílají to, co program čte. Programu s `readkey()` posílají klávesy, programu s ovladačem pole telefonu. Pod nimi vidíš, co program dostal.
+- **Senzory** Bez zásahu čidla měří místnost. Ultrazvuku můžeš podstrčit překážku, ruku nebo ztracenou ozvěnu, čidlům čáry vlastní odstíny a kameře kartu, značku, tvář nebo QR kód. Promluvíš do mikrofonu, stiskneš tlačítko USER na Robot HAT a vybiješ baterii. Štítek **program čte** ukazuje, která čidla program používá. Nastavení ultrazvuku, čáry, kamery a baterie se ukládá do projektu.
+- **Klávesnice** Objeví se u programu s `readkey()`. Během simulace piš na klávesnici, nebo klikej na tlačítka. Držené klávesy svítí a klávesy, které program porovnává, mají tučný okraj.
 - **Telefon s ovladačem** Pole A až Q z programu dostanou joystick, směrový kříž, posuvník, plyn, tlačítko, přepínač nebo řeč.
 - **Umělá inteligence** Simulace nevolá žádnou službu a nepotřebuje klíč. Odpovídá podle jednoduchých pravidel, podle tvých připravených odpovědí nebo píšeš odpovědi sám.
 - **Robot HAT** Výstupy, vstupy, serva a další součástky, které program připojil.
 
 Otázky programu, řeč pro auto a odpovědi za umělou inteligenci se píšou do pole pod terminálem. Tlačítko Mluvit použije rozpoznávání řeči prohlížeče, který může nahrávku poslat svému výrobci. Hudba a zvuky jsou náhradní, soubory zůstávají v autě.
 
-Program z editoru používá knihovny SunFounderu a na autě běží beze změny. Simulace má vlastní zjednodušenou náhradu těchto knihoven, pohyb auta je jen přibližný.
+**Výuka** má 37 projektů. Devět staví obvod na nepájivém poli od blikající LED po závoru se servem. Dalších 28 učí jízdu, čidla, sledování čáry, kameru, zvuk, řeč, umělou inteligenci a dálkové ovládání. Lekce vede po krocích, kontroluje program a na konci radí, na co dát pozor na skutečném zařízení. **Restart výukového projektu** vrátí i místnost. Principy a pojmy pro auto a Raspberry Pi najdeš v Nápovědě.
 
-### Připojení auta
+Program z editoru používá knihovny gpiozero a SunFounder a na Raspberry Pi běží beze změny. Simulace má vlastní zjednodušenou náhradu těchto knihoven, pohyb auta je jen přibližný.
 
-Spojení je připravené, ale na skutečném autě ho zatím nikdo nevyzkoušel.
+### Připojení Raspberry Pi
 
-1. Na Raspberry Pi nainstaluj knihovny podle [návodu SunFounder](https://docs.sunfounder.com/projects/picar-x-v20/en/latest/python/python_start/install_all_modules.html).
+Spojení je připravené, ale na skutečném Raspberry Pi ani autě ho zatím nikdo nevyzkoušel.
+
+1. Knihovna gpiozero už je v Raspberry Pi OS. Pro auto nainstaluj knihovny podle [návodu SunFounder](https://docs.sunfounder.com/projects/picar-x-v20/en/latest/python/python_start/install_all_modules.html).
 2. Jednou spusť `sudo apt install python3-websockets python3-dbus python3-gi`, potom `wget https://etcharion.github.io/PiPython/picar_service.py`.
 3. Auto podlož, aby se kola nedotýkala stolu, a spusť `python3 picar_service.py`. Pro Bluetooth přidej `--bluetooth` a počítač předem spáruj.
-4. V aplikaci klikni vpravo nahoře na ikonu auta, opiš adresu a kód z terminálu a povol přístup k místní síti.
-5. Zelené tlačítko spustí program v autě. Výpis, vstup i chyby jsou v Terminálu.
+4. V aplikaci klikni vpravo nahoře na ikonu desky s tečkou, opiš adresu a kód z terminálu a povol přístup k místní síti.
+5. Zelené tlačítko spustí program na Raspberry Pi. Výpis, vstup i chyby jsou v Terminálu.
 
 Program se po odpojení nebo po 5 sekundách ticha sám zastaví. Kdo zná kód, může v Raspberry Pi spustit libovolný program a spojení není šifrované. Službu používej jen v důvěryhodné síti a po práci ji ukonči pomocí Ctrl+C. Klíče k umělé inteligenci patří do souboru `pipython/secret.py` v autě, do projektu ani repozitáře je nedávej.
 
@@ -256,9 +264,9 @@ Node 24, `npm ci`, `npm run dev`. Testy spustí `npm test`, produkční sestaven
 
 Před změnami přečti [průvodce pro agenty](AGENTS.md) a [živý seznam úkolů](TODO.md). Interakce myší ověří `node journey.mjs`.
 
-Po sestavení spusť také `node lessons.mjs`. Chrome vymaže obě části každé ukázky, z pokynů ve Výuce sestaví zapojení a podle seznamu a obrázků vybere nové bloky z palety. Pro jejich připojení a nastavení polí používá rozhraní Blockly. Zapojení a vygenerovaný program porovná s původním vzorem. Nabídky ověřují také `src/lessonPalette.test.ts` a `src/lessonMenus.test.ts`.
+Po sestavení spusť také `node lessons.mjs`. Chrome vymaže obě části každé ukázky, z pokynů ve Výuce sestaví zapojení a podle seznamu a obrázků vybere nové bloky z palety. Pro jejich připojení a nastavení polí používá rozhraní Blockly. Zapojení a vygenerovaný program porovná s původním vzorem. Nabídky ověřují také `src/lessonPalette.test.ts` a `src/lessonMenus.test.ts`. Lekce pro Raspberry Pi a auto sestaví `node lessons.mjs --picar`. Přepínač `--part=1/4` spustí jen čtvrtinu, části mohou běžet současně.
 
-Režim PiCar-X ověří `node carmode.mjs`. Služby pro auto vyzkouší bez hardwaru `node carservice.mjs` a `node picar.mjs`, potřebují Python s balíčkem websockets, cestu k němu předej v proměnné `PYTHON`. Příkazy auta popisuje tabulka v src/picar.ts, simulaci tvoří src/carPython.js, src/carRuntime.js a src/carWorld.ts.
+Oddělené knihovny projektů ověří `node library.mjs` s náhradní službou účtu, sestavení ani Javu nepotřebuje. Režim PiCar-X ověří `node carmode.mjs`. Ovládání a senzory auta ověří `node carinputs.mjs`. Po sestavení zkontroluje `node carlessons.mjs`, že každý z 37 projektů splní v simulaci svůj cíl a že Výukou jde projít. Texty lekcí auta jsou v src/carNotes.ts, principy a pojmy v src/carBasics.ts. Služby pro auto vyzkouší bez hardwaru `node carservice.mjs` a `node picar.mjs`, potřebují Python s balíčkem websockets, cestu k němu předej v proměnné `PYTHON`. Příkazy auta popisuje tabulka v src/picar.ts, simulaci tvoří src/carPython.js, src/carRuntime.js a src/carWorld.ts.
 
 Katalog bloků je v src/python.ts, model obvodů a projekty v src/model.ts. Přidání nového hardwaru vyžaduje doplnění jeho vývodů, chování v simulátoru, generování kódu a případných knihoven. Správa tříd a samostatné sdílení bloků nejsou součástí aktuální verze.
 

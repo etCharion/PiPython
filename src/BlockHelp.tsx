@@ -1,11 +1,14 @@
 import {WikiText, openWiki} from './wikiLinks'
 import {wikiText} from './wikiText'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { CodeBlocks } from './LessonBlocks'
+import { wikiBlocks } from './wikiBlocks'
+import { useOf } from './wikiUse'
 import type * as B from 'blockly/core'
 import { defs, render, imports } from './python'
 import { kind, codeOf } from './values'
 import { methods, sensors } from './sensors'
-import { onCar } from './platform'
+import { onCar, platform } from './platform'
 import { carById, carCommands, familyOf, inFamily, type Command } from './picar'
 
 const before:Record<string,string>={
@@ -14,6 +17,7 @@ const before:Record<string,string>={
   car_askImage:'Vilib.camera_start(vflip=False, hflip=False)\nsleep(1)\nVilib.take_photo("snimek", "/home/pi/Pictures")',
   car_line:'odstiny = auto.get_grayscale_data()',car_cliff:'odstiny = auto.get_grayscale_data()',
   car_lower:'text = "AHOJ"',car_fileRead:'open("/home/pi/data.json", "w").write("Ahoj")',
+  car_colorAny:'barva = "red"\nVilib.camera_start(vflip=False, hflip=False)',
   car_keyDot:'import readchar',car_timeSleep:'import time',
 }
 before.car_askImageStream=before.car_askImage
@@ -25,7 +29,7 @@ export function carSample(c:Command){
     return make?[carSample({...make,defaults:make.defaults.map((v,k)=>make.args[k]==='='?c.defaults[i]:make.makes==='tts'&&c.only?c.only[0]:v)}),
       ...make.makes==='tts'&&c.id==='car_assistant'?[before.car_say]:[]]:arg==='Function'?['def '+c.defaults[i]+'():\n    print("Ahoj!")']:[]
   })
-  const row=render(c as any)
+  const row=render(c as any)+(/^car_gon/.test(c.id)?'\npause()':'')
   return [...new Set([...need,...before[c.id]?.split('\n')||[],c.output?'print('+row+')':row])].join('\n')
 }
 const samples:Record<string,string> = {
@@ -86,6 +90,11 @@ const samples:Record<string,string> = {
   call:'def pozdrav(jmeno):\n    print(jmeno)\npozdrav("Eva")',
   def:'def dvojnasobek(x):\n    return x * 2\nprint(dvojnasobek(3))',
 }
+const groups:Record<string,Map<string,string>>={}
+function groupOf(textKey:string){
+  groups[platform()]??=new Map(wikiBlocks().reverse().map(e=>[e.textKey,e.group]))
+  return groups[platform()].get(textKey)||'Moje názvy'
+}
 export function describeBlock(b:B.Block) {
   const id = b.getFieldValue('unit') || kind(b)
   const shape = (b as any).shape
@@ -126,8 +135,9 @@ export function describeBlock(b:B.Block) {
   if (onCar()) {
     const command = shape?.op === 'car' ? carById[name] : carById[id]
     if (command) sample = carSample(command)
+    if (id === 'import') sample = 'from '+b.getFieldValue('f0')+' import '+b.getFieldValue('f1')
   }
-  if (onCar()) sample=sample.replace(/sleep_ms\((\d+)\)/g,(_,n)=>'sleep('+n/1000+')').replace('Ahoj Pico','Ahoj Evo')
+  if (onCar()) sample=sample?.replace(/sleep_ms\((\d+)\)/g,(_,n)=>'sleep('+n/1000+')').replace('Ahoj Pico','Ahoj Evo')
   if (!sample && d) sample = render(d)+(d.body?'\n    print("Ahoj!")':'')
   if (!sample) sample = 'print('+codeOf(b).replaceAll('___','1')+')'
   const example = imports(sample).concat(sample).join('\n')
@@ -137,8 +147,10 @@ export function describeBlock(b:B.Block) {
     :shape.op==='collection'?name+'Value':['item','symbol','call','choice'].includes(shape.op)?shape.op:name
   const parent=({elif:'if',else:'if',except:'try',finally:'try',pairs:'for',rangeStep:'range',sec:'ms'} as Record<string,string>)[key]||key
   const topic=key==='main'||id.startsWith('slot')?'p:bloky':'b:'+parent
-  const text=wikiText(methods[key]?'sense_'+key:key)
-  return {title,help,topic,text,example,color:b.getColour(),usage:b.outputConnection
+  const textKey=methods[key]?'sense_'+key:key
+  const text=wikiText(textKey)
+  const use=useOf({textKey,group:groupOf(textKey)})
+  return {title,help,topic,text,example,use,color:b.getColour(),usage:b.outputConnection
     ? 'Přetáhni tento blok do bílého políčka, například do výpisu nebo podmínky.'
     : d?.body ? 'Další příkazy vlož dovnitř bloku. V Pythonu poznáš jeho tělo podle odsazení.'
     : 'Příkaz zapoj do programu. Názvy v příkladu přizpůsob svému projektu.'}
@@ -146,8 +158,11 @@ export function describeBlock(b:B.Block) {
 
 export function BlockHelp({info,close}:{info:ReturnType<typeof describeBlock>,close:()=>void}) {
   const dialog=useRef<HTMLDialogElement>(null)
+  // Blockly needs a visible place to measure the blocks.
+  const [open,ready]=useState(false)
   useEffect(()=>{
     dialog.current?.showModal()
+    ready(true)
     window.addEventListener('pipython:wiki',close)
     return ()=>window.removeEventListener('pipython:wiki',close)
   },[close])
@@ -158,10 +173,13 @@ export function BlockHelp({info,close}:{info:ReturnType<typeof describeBlock>,cl
       <small>Nápověda k bloku</small>
       <h3 style={{color:info.color}}>{info.title}</h3>
       <WikiText text={info.help}/>
+      <WikiText text={'**K čemu to je** · '+info.use}/>
       {info.text&&<WikiText text={info.text}/>}
       <button onClick={()=>{close();openWiki(info.topic)}}>Otevřít ve wiki</button>
       <p>{info.usage}</p>
-      <strong>Příklad v Pythonu</strong>
+      <strong>Příklad v blocích</strong>
+      {open&&<CodeBlocks code={info.example}/>}
+      <strong>Stejný příklad v Pythonu</strong>
       <pre>{info.example}</pre>
     </article>
   </dialog>

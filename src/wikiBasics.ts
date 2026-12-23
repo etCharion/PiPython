@@ -36,7 +36,7 @@ const answers:Record<string,string>={
 }
 function section(group:string,id:string,title:string,code:string,result:string,why:string,question:string,terms:string[][]){
   const links=terms.map(([key,name])=>'[[g:'+key+'|'+name+']]')
-  principles.push({group,id,title,code,question,answer:answers[id],text:'**Co se stane** · '+result+'\n\n**Proč** · '+why+'\n\n**Související** · '+links.join(' · ')})
+  principles.push({group,id,title,code,question,answer:answers[id],text:'**Co se stane** · '+result+'\n\n**Proč to funguje** · '+why+'\n\n**Související** · '+links.join(' · ')})
   terms.forEach(([key,name,definition,...aliases])=>glossary.push({id:key,title:name,aliases,text:definition+'  [[p:'+id+'|'+title+']]'}))
 }
 const programming='Programování', hardware='Elektronika', advanced='Pokročilé'

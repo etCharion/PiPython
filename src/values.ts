@@ -105,7 +105,7 @@ const refs = (id: string): [number, string][] => {
 }
 const partColors: Record<string, string> = { car: carGroups['Jízda'], flow: carGroups['Jízda'], music: carGroups['Zvuk a hudba'], tts: carGroups['Řeč'], stt: carGroups['Řeč'],
   llm: carGroups['Umělá inteligence'], assistant: carGroups['Umělá inteligence'], remote: carGroups['Dálkové ovládání'], in: '#1165ab', adc: '#087c81', pwm: '#8a4c99', sonar: '#1165ab', accel: '#1165ab',
-  out: '#267894', servo: '#267894', motor: '#267894', rgb: '#267894', buzzer: '#267894' }
+  gled: '#087759', gpwm: '#8a4c99', grgb: '#087759', gbtn: '#1165ab', gpir: '#1165ab', gout: '#267894', gbuzzer: '#a34c3b', gtone: '#a34c3b', gservo: '#267894', out: '#267894', servo: '#267894', motor: '#267894', rgb: '#267894', buzzer: '#267894' }
 const labels = {
   ...Object.fromEntries(Object.entries(makes).map(([id, type]) => [id, familyLabels[type]])),
   ...kit,
@@ -344,7 +344,7 @@ class FirstImportChoice extends Choice {
     else super.loadState(state)
   }
 }
-const importDefaults = () => onCar() ? ['picarx', 'Picarx'] : defs.import.defaults
+const importDefaults = () => onCar() ? ['gpiozero', 'LED'] : defs.import.defaults
 const importField = (index: number) => index ? 'member' + index : 'f1'
 export function importMembers(b: B.Block): string[] {
   const result:string[]=[]
@@ -1276,7 +1276,7 @@ export const searchImports=['machine.Pin','machine.ADC','machine.PWM','machine.I
   'time.ticks_diff','time.ticks_us','random.randint','random.choice','random.uniform','math.sqrt','tm1637.TM1637',
   ...Object.values(sensors).map(s=>'pie_i2c.'+s.model),'pie_events.schedule','pie_events.every','pie_events.on_press','pie_events.on_release',
   ...kitModules.map(name=>'pie_kit.'+name)]
-const carStarters: Record<string, string[]> = { 'Připojení komponent': ['picarx', 'Picarx'], 'Čas': ['time', 'sleep'], Kamera: ['vilib', 'Vilib'], 'Rozpoznávání': ['vilib', 'Vilib'],
+const carStarters: Record<string, string[]> = { 'Připojení komponent': ['gpiozero', 'LED'], 'Vývody GPIO': ['gpiozero', 'LED'], 'Čas': ['time', 'sleep'], Kamera: ['vilib', 'Vilib'], 'Rozpoznávání': ['vilib', 'Vilib'],
   'Klávesnice': ['readchar', 'readkey'], 'Jízda': ['picarx', 'Picarx'], 'Čidla auta': ['picarx', 'Picarx'], 'Zvuk a hudba': ['picarx.music', 'Music'], 'Řeč': ['picarx.tts', 'Piper'],
   'Umělá inteligence': ['picarx.llm', 'Ollama'], 'Dálkové ovládání': ['sunfounder_controller', 'SunFounderController'], 'Robot HAT': ['robot_hat', 'Pin'] }
 const carSearch = Object.entries(carModules).filter(([name]) => !['json', 'os'].includes(name)).flatMap(([name, members]) => members.map(m => name + '.' + m))
@@ -1396,7 +1396,7 @@ export function palette(group: string, query: string, idx: Index,
     if (id === 'if') words.push('když jestliže jinak elif else podmínka rozhodnutí')
     if (id === 'sec' && !onCar() && (available === undefined || !imports(available + '\nsleep_ms()').length)) continue
     if (['pairs', 'rangeStep', 'print', 'call', 'elif', 'else', 'except', 'finally', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) ||
-      !include(category(id), words.join(' '), component, d.help)) continue
+      !include(category(id), words.join(' '), component, d.help) && !(car?.also && include(car.also, words.join(' '), undefined, d.help))) continue
     const a = id === 'import' ? [...importDefaults()] : d.defaults.map((v, i) => car ? sampleValue(id, i) : slot(id, i) ? '' : v)
     for (const [pos, type] of refs(id))
       a[pos] = initialName(type)
@@ -1504,7 +1504,8 @@ export function palette(group: string, query: string, idx: Index,
     const part=waiting.every(lacking)
     const collection=part&&waiting.every(item=>unnamed(item).length&&unnamed(item).every(type=>/^(list|dict|tuple)$/.test(type)))
     if(part||keys.length){
-      const pin=part&&!collection&&!keys.length&&imports(available+(onCar()?'\nPicarx()':'\nPin()')).length?[onCar()?'picarx.Picarx':'machine.Pin']:keys
+      const first=onCar()&&waiting.flatMap(unnamed).some(type=>type.startsWith('#g'))?['LED(17)','gpiozero.LED']:onCar()?['Picarx()','picarx.Picarx']:['Pin()','machine.Pin']
+      const pin=part&&!collection&&!keys.length&&imports(available+'\n'+first[0]).length?[first[1]]:keys
       items.unshift({kind:'label',text:collection?'Nejdřív vytvoř seznam v nabídce Proměnné a seznamy.':part?'Nejdřív pojmenuj součástku v nabídce Připojení komponent.':'Blok potřebuje knihovnu.'},
         ...pin.slice(0,3).map(key=>({kind:'button',text:'+ Přidat import '+key,callbackKey:'add-'+key})),
         {kind:'button',text:'Proč nic nevidím?',callbackKey:'explain-imports'})

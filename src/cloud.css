@@ -43,7 +43,13 @@ section.modal.cloudModal {width:min(920px,95vw)}
 
 .cloud button.lesson:hover{background:#f9e1b8;box-shadow:inset 0 0 0 1px #b37b23}
 .cloud .lesson span{background:#fff8e9;color:#73460e}
-.cloud .lesson .difficulty{background:#805214;color:white;font-weight:600}
+.difficulty,.cloud .tile .difficulty{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;padding:0;background:none}
+.difficulty .level,.cloud .tile .difficulty .level{display:inline-flex;align-items:center;gap:6px;margin:0;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:600;line-height:1.4}
+.difficulty .program,.cloud .tile .difficulty .program{background:#fae6ea;color:#790b2d}
+.difficulty .wiring,.cloud .tile .difficulty .wiring{background:#dff1ea;color:#075e53}
+.difficulty .dots,.cloud .tile .difficulty .dots{display:inline-flex;gap:3px;margin:0;padding:0;background:none;color:inherit}
+.difficulty i,.cloud .tile .difficulty i{flex:none;margin:0;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.25}
+.difficulty i.on,.cloud .tile .difficulty i.on{opacity:1}
 .cloud .projectChoices article:not(.received) .tile{background:transparent}
 .projectColors{display:flex;align-items:center;gap:6px;margin:6px 0;font-size:12px}
 .cloud .projectColors button,.projectDot{width:19px;height:19px;border:1px solid #44546a55;border-radius:50%;padding:0;margin:0;display:inline-block;vertical-align:middle}
@@ -62,3 +68,6 @@ section.modal.cloudModal {width:min(920px,95vw)}
 .cloud .ownProject .actions button{background:transparent;font-weight:600}
 .cloud .ownProject .actions button:hover{background:#fff}
 .cloud .ownProject .actions .danger{margin-left:auto;color:#92163d}
+/* The open button covers only part of the card, the highlight belongs to all of it. */
+.cloud .projectChoices article:has(button.tile:hover),.cloud .projectChoices article:has(button.tile:focus-visible){border-color:#be5e76;box-shadow:0 0 0 1px #be5e76}
+.cloud .projectChoices article button.tile:hover,.cloud .projectChoices article button.tile:focus-visible{box-shadow:none;outline:none}

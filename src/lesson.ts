@@ -1,7 +1,12 @@
 import {example, kinds, net, type Part, type Project, type Wire, type Circuit} from './model'
-import {registry} from './registry'
+import {partInfo} from './piRegistry'
+import {boardText} from './piBoard'
 import {picoPinName} from './wiring'
 import {choices} from './ProjectChoices'
+import {carChoices,carExample,carSamples} from './carProjects'
+import {carNotes} from './carNotes'
+import {piNotes} from './piProjects'
+import {onCar} from './platform'
 import {notes} from './lessonNotes'
 import {devices} from './lessonDevices'
 
@@ -13,19 +18,28 @@ export const resets = {
   both:'Vymazat obojí',
   restore:'Obnovit hotový projekt',
 }
+// Projects that drive the car have a room instead of the wiring.
+export const carResets:typeof resets = {
+  code:'Vymazat jen kód',
+  circuit:'Obnovit jen místnost',
+  both:'Vymazat kód a obnovit místnost',
+  restore:'Obnovit hotový projekt',
+}
 export type Reset = keyof typeof resets
 
 export function restart(index:number, action:Reset):Partial<Project>{
-  const model=example(index)
+  const model=(onCar()?carExample:example)(index)
+  const room=model.car&&(action==='restore'||!model.circuit.parts.length)
   return {
     ...(action==='circuit'?{}:{code:action==='restore'?model.code:'',layout:undefined,breakpoints:[]}),
-    ...(action==='code'?{}:{circuit:action==='restore'?model.circuit:{parts:[],wires:[]}}),
+    ...(action==='code'?{}:{circuit:action==='restore'?model.circuit:{parts:[],wires:[]},...(room?{car:model.car}:{})}),
   }
 }
 
 export function endpoint(pin:string) {
   const name=picoPinName(pin)
-  return name?name+' (pin '+pin.slice(1)+')':pin
+  if(!name)return pin
+  return onCar()?boardText(name)+' (vývod '+pin.slice(1)+')':name+' (pin '+pin.slice(1)+')'
 }
 
 type Target={title:string,body:string,part?:Part,wire?:Wire}
@@ -71,7 +85,7 @@ export function activeTarget(step:HardwareStep|undefined,c:Circuit){
 export function stepStatus({part,wire}:Target,c:Circuit){
   if(part){
     const placed=c.parts.find(p=>p.type===part.type&&p.pins.join()===part.pins.join())
-    if(!placed)return 'Vyber ＋ Součástka → '+registry[part.type].name+' a klikni na '+part.pins[0]+'.'
+    if(!placed)return 'Vyber ＋ Součástka → '+partInfo(part.type).name+' a klikni na '+part.pins[0]+'.'
     if(part.type==='res'&&placed.value!==part.value)return 'V seznamu Součástky změň odpor z '+placed.value+' na '+part.value+' Ω.'
   }
   if(wire&&!c.wires.some(w=>w.a===wire.a&&w.b===wire.b||w.a===wire.b&&w.b===wire.a))
@@ -94,12 +108,14 @@ const terms=[
 ]
 
 export function lesson(index?:number){
-  const choice=choices.find(c=>c.index===index)
+  const car=onCar()
+  const choice=(car?carChoices:choices).find(c=>c.index===index)
   if(!choice)return
-  const project=example(choice.index)
+  const project=(car?carExample:example)(choice.index)
   const {parts,wires}=project.circuit
   const lines=project.code.split('\n')
-  const chapters=(notes[choice.index]||devices[choice.index])
+  const chapters=car?carNotes[choice.index]||piNotes(choice.name):notes[choice.index]||devices[choice.index]
+  if(!chapters)return
   let cursor=-1
   const starts=chapters.map(({start:prefix})=>{
     cursor=lines.findIndex((line,i)=>i>cursor&&line.trim().startsWith(prefix))
@@ -111,7 +127,7 @@ export function lesson(index?:number){
     code:lines.slice(starts[i],starts[i+1]).join('\n').trimEnd()
   }))
   const targets=parts.map((part):Target=>{
-    const {name,pins:labels}=registry[part.type]
+    const {name,pins:labels}=partInfo(part.type)
     const value=part.type==='res'?' · '+(part.value>=1000?part.value/1000+' kΩ':part.value+' Ω'):''
     return {title:name+value,part,body:part.pins.map((h,i)=>labels[i]+' → '+h).join(' · ')}
   })
@@ -124,6 +140,6 @@ export function lesson(index?:number){
     const {a,b}=wire
     targets.push({wire,title:endpoint(a)+' → '+endpoint(b),body:contact(a)+' ↔ '+contact(b)})
   }
-  return {choice,project,terms:terms[choice.index].split(' '),hardware:groupTargets(targets,wires.length),program,lines}
+  return {choice,project,real:car?carSamples[choice.index].real:'',terms:(car?carSamples[choice.index].terms:terms[choice.index]).split(' '),hardware:groupTargets(targets,wires.length),program,lines}
 }
 export type Lesson=NonNullable<ReturnType<typeof lesson>>

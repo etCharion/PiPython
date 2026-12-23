@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {analyze,kinds,type Circuit} from './model'
 import {connections,rowLabel} from './connections'
 import {wireEndpoint} from './wiring'
+import {boardText} from './piBoard'
 import {branches} from './branches'
 import './diagram.css'
 
@@ -77,8 +78,8 @@ export function Diagram({tutorial,circuit,analysis,initial,close}:Props){
             opacity={selected && selected!==n ? 0.25:1} style={{cursor:'pointer'}}>
             <rect x={x(i)-29} y="14" width="58" height="48" rx="6" fill={n.color}/>
             <g fill="white" textAnchor="middle">
-              <text x={x(i)} y="34" fontSize={n.title.length>6?9:13} fontWeight="bold">{n.title}</text>
-              <text x={x(i)} y="51" fontSize="11">{n.pins.length>1?n.pins.length+' pinů':n.pins.length?'Pico '+n.pins[0]:(n.free?'volný':'uzel')}</text>
+              <text x={x(i)} y="34" fontSize={n.title.length>6?9:13} fontWeight="bold">{boardText(n.title)}</text>
+              <text x={x(i)} y="51" fontSize="11">{n.pins.length>1?n.pins.length+' pinů':n.pins.length?boardText('Pico ')+n.pins[0]:(n.free?'volný':'uzel')}</text>
             </g>
             <path d={'M'+x(i)+' 62V'+bottom[i]} stroke={n.color} strokeWidth={selected===n?4:2}/>
             <path d={'M'+x(i)+' 62V'+bottom[i]} stroke="transparent" strokeWidth="16"/>
@@ -106,7 +107,7 @@ export function Diagram({tutorial,circuit,analysis,initial,close}:Props){
                 {symbols[p.type]&&<rect x={body+9} y={y-10} width="154" height="20" fill="white"/>}
                 <text x={body+12} y={y+5} fontWeight="bold">{kinds[p.type][1][pin]}</text>
                 <text x={body+70} y={y+5}>{id}</text>
-                <text x={body+157} y={y+5} textAnchor="end" fill={n.color}>{n.free?'volný':n.title}</text>
+                <text x={body+157} y={y+5} textAnchor="end" fill={n.color}>{n.free?'volný':boardText(n.title)}</text>
               </g>
             })}
             {symbols[p.type]&&<g transform={'translate('+(body+191)+' '+rows[0].y+')'}>
@@ -117,7 +118,7 @@ export function Diagram({tutorial,circuit,analysis,initial,close}:Props){
         </svg>}
       </div>
       <div className="netList">
-        <strong>{selected?'Uzel '+selected.title:'Elektrické uzly · '+all.length}</strong>
+        <strong>{selected?'Uzel '+boardText(selected.title):'Elektrické uzly · '+all.length}</strong>
         {selected&&<button className="allNets" onClick={()=>pick('')}>Zobrazit vše</button>}
         {compact&&<p>Větve, které se liší jen číslem vývodu, jsou sbalené do první z nich.</p>}
         <p>Každý sloupec je jeden elektrický uzel. N1, N2 a další čísla rozlišují spoje bez názvu vývodu. Tečka značí spoj. Křížení bez tečky je bez kontaktu. Kliknutím na čáru zvýrazníš celý uzel.</p>
@@ -125,7 +126,7 @@ export function Diagram({tutorial,circuit,analysis,initial,close}:Props){
           {analysis.errors.map((error,i)=><p key={i}>{error}</p>)}</details>}
         {(selected?[selected]:all).map(n=><div key={n.id} className="nodeInfo" style={{borderLeftColor:n.color}}>
           <button aria-pressed={selected===n} onClick={()=>select(n.id)} style={{color:n.color}}>
-            {n.pins.length?n.pins.map(wireEndpoint).join(', '):n.title+' · '+(n.free?'Volný vývod':'Mimo Pico')}
+            {n.pins.length?n.pins.map(wireEndpoint).join(', '):n.title+' · '+(n.free?'Volný vývod':boardText('Mimo Pico'))}
           </button>
           {n.ends.map(({part,pin,hole},i)=><div key={i}>{part} · <b>{pin}</b> ({hole})</div>)}
           {[...n.contacts.values()].map(holes=>{

@@ -60,6 +60,7 @@
 .carAsk small{max-width:40%;overflow:hidden;text-overflow:ellipsis}
 .carAsk input,#terminal-pane .carAsk input{flex:1;width:auto;margin:0;padding:5px 8px;background:white;color:#30283a;border:1px solid #cdbfb0}
 .carAsk button,#terminal-pane .carAsk button{padding:5px 9px;color:#30283a;background:white;border:1px solid #cdbfb0}
+.carKeyboard{padding:10px 12px;font-size:13px}.carPanel .carKeyboard{padding:0}.carKeyboard h4{margin:0 0 6px}
 .carPanel .early{order:-1}.carPanel>section:first-child{order:-2}
 .carOff{padding:8px;margin:0}
 .carEdit input[type=number],.hatPart input[type=number]{width:62px}

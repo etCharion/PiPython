@@ -1,4 +1,6 @@
-import type {Platform} from './platform'
+import {onCar,type Platform} from './platform'
+import {boardText,partFits,piGpio,piHeader} from './piBoard'
+import {gpioPinsUsed,gpioUses} from './gpio'
 import type {CarSetup} from './carSetup'
 import {extensions, commonGround} from './extensions'
 import { adapters, dip, dipPins, segmentPins, shiftPins } from './kit'
@@ -18,18 +20,21 @@ for(const [id,s] of Object.entries(sensors)) kinds[id]=[s.model+' · '+s.title,b
 export const rows=['+','−',...'ABCDE',...'FGHIJ','+2','−2']
 export const gp=gpioPins
 export const physical=['GP0','GP1','GND','GP2','GP3','GP4','GP5','GND','GP6','GP7','GP8','GP9','GND','GP10','GP11','GP12','GP13','GND','GP14','GP15','GP16','GP17','GND','GP18','GP19','GP20','GP21','GND','GP22','RUN','GP26','GP27','AGND','GP28','ADC_VREF','3V3','3V3_EN','GND','VSYS','VBUS']
+// Pins of the board that the open project uses.
+export const header=()=>onCar()?piHeader:physical
 export function net(id:string){
  const slash=id.indexOf("/")
  if(slash>0)return id.slice(0,slash+1)+localNet(id.slice(slash+1))
  return localNet(id)
 }
 function localNet(id:string){
- const key=physical[Number(id.slice(1))-1]
+ const key=header()[Number(id.slice(1))-1]
  if(id.startsWith('P'))return key==='AGND'?'GND':key||id
  return id.replace(/^[A-E](?=\d)/,'L').replace(/^[F-J](?=\d)/,'R').replace(/^([+−]2?):\d+$/,'$1')
 }
 // Numbers of the pins that the program uses. A pin counted at run time stays unknown.
 export function usedPins(code:string){
+ if(onCar())return gpioPinsUsed(code)
  const text=code.replace(/#.*$/gm,''),pins=new Set<number>()
  let unknown=false
  for(const [,kind,first,end] of text.matchAll(/\b(Pin|ADC|PWM)\((?=\s*(?:(?:id|pin)\s*=\s*)?([\w."']+)\s*(.?))/g)){
@@ -50,7 +55,7 @@ export function analyze(c:Circuit,code:string){
  const parent=new Map<string,string>()
  function root(k:string):string{let n=net(k);while(parent.has(n))n=parent.get(n)!;return n}
  for(const {a,b} of c.wires){const x=root(a),y=root(b);if(x!==y)parent.set(x,y)}
- const power=['GND','3V3','VBUS','VSYS',...gp.map(n=>'GP'+n)]
+ const power=['GND','3V3','VBUS',...(onCar()?piGpio:['VSYS',...gp]).map(n=>typeof n==='number'?'GP'+n:n)]
  const errors:string[]=[]
  const taken=new Set<string>()
  for(const k of power){if(taken.has(root(k)))errors.push('Přímé propojení pinů desky u '+k+' – zkontroluj zkrat.');taken.add(root(k))}
@@ -79,6 +84,10 @@ export function analyze(c:Circuit,code:string){
  let pin=sensor||p.type==='tm'?gpio[2]:Math.max(...gpio)
  let reverse=-1
  const err=(s:string)=>errors.push((p.label||kinds[p.type][0])+' '+p.id+' · '+s)
+ if(!partFits(p.type)){
+   err('K Raspberry Pi 4 tuto součástku aplikace připojit neumí. Desce chybí analogové vstupy nebo ovladač. Použij ji v projektu pro Pico.')
+   return {p,pin,reverse,transistor:false,names,gpio,divider:undefined,valid:false,xBus:-1}
+ }
  if(!dip.includes(p.type)&&new Set(p.pins.map(root)).size!==p.pins.length)err('Vývody jsou ve stejné vodivé řadě.')
  if(p.type!=='res'&&p.type!=='npn'&&!passive.includes(p.type)&&pin<0)err('Chybí signál GPIO.')
  if(extensions[p.type]&&p.type!=='motor'){
@@ -189,7 +198,8 @@ export function analyze(c:Circuit,code:string){
    const n=set.length===1&&set[0][1].match(/^(\d+)\s*(#.*)?$/)?.[1]
    return n?'Pin('+n:all
  })
- for(const {p,pin,names,valid} of links){
+ if(onCar())piButtons()
+ else for(const {p,pin,names,valid} of links){
    if(p.type!=='button'||!valid||adjacent(p.pins.find(h=>find(h)==='GP'+pin)||p.pins[0]).length)continue
    const low=names.includes('GND')
    const wrong=low?'PULL_DOWN':'PULL_UP'
@@ -214,7 +224,17 @@ export function analyze(c:Circuit,code:string){
    if(buses.length&&!buses.some(m=>+m[1]===xBus&&+m[2]===gpio[2]&&+m[3]===gpio[3]))
      errors.push(sensors[p.type].model+' používá SDA GP'+gpio[2]+' a SCL GP'+gpio[3]+'. Uprav blok I²C nebo zapojení.')
  }
- return {links,errors,root}
+ // gpiozero turns the inner resistor on by itself, only its direction can be wrong.
+ function piButtons(){
+   for(const {p,pin,names,valid} of links){
+     const use=p.type==='button'&&valid&&gpioUses(code).find(u=>u.type==='Button'&&u.pins[0]===pin)
+     if(!use||adjacent(p.pins.find(h=>find(h)==='GP'+pin)||p.pins[0]).length)continue
+     const low=names.includes('GND'),up=!/pull_up\s*=\s*(False|None)/.test(use.args)
+     if(low!==up)errors.push('Tlačítko na GP'+pin+' vede na '+(low?'GND':'3V3')+', program ale čeká opak. Použij Button('+pin+(low?').':', pull_up=False).'))
+   }
+   if(c.wires.some(w=>[w.a,w.b].some(h=>/^P2[78]$/.test(h))))errors.push('Vývody 27 a 28 patří paměti rozšiřujících desek. Nech je volné.')
+ }
+ return {links,errors:onCar()?errors.map(e=>boardText(e).replace('Doplň definici Pin nebo přepoj','Doplň do programu součástku s tímto číslem nebo přepoj')):errors,root}
 }
 export function inputs(links:ReturnType<typeof analyze>['links']){
  const values:Record<string,number>={}

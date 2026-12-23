@@ -15,6 +15,7 @@ Výukové IDE pro MicroPython a Raspberry Pi Pico W / WH. Studenti pracují v č
 
 | Oblast | Kód | Při změnách hlídej |
 | --- | --- | --- |
+| Projekty a Výuka auta | src/carProjects.ts, src/carNotes.ts, src/carBasics.ts, src/piProjects.ts, carlessons.mjs | Nové projekty jen na konec seznamu, uložený projekt si pamatuje pozici |
 | Stav projektu a režimy | src/main.tsx | Nový projekt, import, export, upozornění na neuložené změny, spuštění |
 | Knihovna příkazů | src/python.ts | České popisky, vzor Pythonu, nápověda, automatické importy a diagnostika |
 | Výrazy a jména | src/values.ts | Druhy vstupů, převod výrazů přes Lezer, pojmenované objekty, volání funkcí, výběr importů |
@@ -23,6 +24,7 @@ Výukové IDE pro MicroPython a Raspberry Pi Pico W / WH. Studenti pracují v č
 | Editor a rozložení | src/Editor.tsx, src/style.css, src/workspace.css | CodeMirror, nápověda, panely |
 | Součástky | src/model.ts, src/Board.tsx | Číslování fyzických vývodů a GPIO, řady pole, odporový dělič, nabídka pravým tlačítkem |
 | Simulace | src/sim.worker.js, vite.config.js | WebAssembly JSPI, virtuální machine/time/tm1637, mapování trasování na zdroj |
+| Raspberry Pi 4 | src/piBoard.ts, src/gpio.ts, src/gpioPython.js, src/piRegistry.ts, src/piProjects.ts | Čísla vývodů a GPIO, bloky a simulace gpiozero, obsazené vývody, součástky a ukázky. Vnitřní uzly mají názvy GPn, text pro studenta převádí boardText |
 | Pico | src/device.ts, public/tm1637.py | Raw REPL, časové limity, přenos po částech, kontrola zápisu, licence |
 | Offline režim | sw.template.js, vite.config.js, public/app.webmanifest | Ukládají se statické prostředky. Práce studentů zůstává v paměti do exportu |
 | Testy | src/core.test.ts, src/flow.test.ts, smoke.mjs, journey.mjs | Logika, simulace, obnova souboru, skutečné interakce myší |

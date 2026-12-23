@@ -26,7 +26,7 @@ it.each(choices)('$name · ověření kódu a zapojení',({index})=>{
   }
   expect(codeStatus(course,'')[0]).toContain('Chybí')
   expect(hardware.every(step=>remaining(step,project.circuit).length===0)).toBe(true)
-  if(course.choice.difficulty.startsWith('Programování 1'))expect(hardware.length).toBeLessThanOrEqual(10)
+  if(course.choice.program===1)expect(hardware.length).toBeLessThanOrEqual(10)
   const changed=code.replace(/Pin\(\d+/, 'Pin(99')
   if(changed!==code)expect(codeStatus(course,changed).join(' ')).toContain('Pin(99')
 })

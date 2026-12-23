@@ -3,10 +3,11 @@ import {imports} from './python'
 import {sections as areas} from './shapes'
 import {sectionFor} from './flow'
 import {glossary,principles} from './wikiBasics'
-import {basics as shownBasics} from './carWiki'
-import {Mark,WikiLink,WikiSearch,WikiText,blockTopic} from './wikiLinks'
-import {partBlocks,passiveMistakes} from './wikiParts'
+import {basics as shownBasics,generalUse,inBlocks} from './carWiki'
+import {Answer,Mark,WikiLink,WikiSearch,WikiText,blockTopic} from './wikiLinks'
+import {passiveMistakes} from './wikiParts'
 import {choices} from './ProjectChoices'
+import {carChoices} from './carProjects'
 import {entryRank,normalize as norm,relevance,searchBlocks,type WikiEntry} from './wikiBlocks'
 import { EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
 import { gutter, GutterMarker, keymap, lineNumbers, Decoration, type DecorationSet } from '@codemirror/view'
@@ -24,9 +25,10 @@ import {wikiBlocks} from './wikiBlocks'
 import {wikiText} from './wikiText'
 import {WikiPreview} from './WikiPreview'
 import { PartArt } from './PartArt'
-import { registry } from './registry'
-import { purpose } from './partPurpose'
+import { partInfo, partList, partPrograms, partPurpose } from './piRegistry'
 import { WiringGuide } from './WiringGuide'
+import {useOf} from './wikiUse'
+import {BlockPicture,CodeBlocks} from './LessonBlocks'
 import './wiki.css'
 const markExecution = StateEffect.define<number>()
 const executionLine = StateField.define<DecorationSet>({
@@ -139,12 +141,17 @@ export function Editor({ code, change, focus, execution, locate, follow, stops, 
               for (const m of s.matchAll(/^\s*(\w+)\s*=\s*(\w+)?/gm)) {
                 const n = m[1]
                 labels.push(n)
-                const methods = {
+                const methods = (onCar() ? {
+                  LED: 'on() off() toggle() blink() value', PWMLED: 'on() off() pulse() value', RGBLED: 'on() off() color', Button: 'is_pressed wait_for_press() when_pressed when_released',
+                  MotionSensor: 'motion_detected wait_for_motion() when_motion', DigitalOutputDevice: 'on() off() toggle()', PWMOutputDevice: 'on() off() value', Buzzer: 'on() off() beep()',
+                  TonalBuzzer: 'play(440) stop()', AngularServo: 'angle', Picarx: 'forward(30) backward(30) stop() set_dir_servo_angle(0) get_distance() get_grayscale_data()',
+                  Pin: 'on() off() value()', ADC: 'read() read_voltage()', PWM: 'freq(50) pulse_width_percent(50)', Servo: 'angle(0)',
+                } : {
                   Pin: 'on() off() value() toggle()',
                   PWM: 'freq(440) duty_u16(32768) deinit()',
                   ADC: 'read_u16()',
                   TM1637: 'number(0) show("") brightness(5)',
-                }[m[2]]
+                } as Record<string, string>)[m[2]]
                 if (methods) labels.push(...methods.split(' ').map((x) => n + '.' + x))
               }
               return { from: word.from, options: [...new Set(labels)].map((label) => ({ label })) }
@@ -270,9 +277,8 @@ function ExampleCode({ id, d }) {
     </pre>
   )
 }
-const parts=Object.values(registry).sort((a,b)=>a.title.localeCompare(b.title,'cs'))
+const shownParts=()=>Object.values(partList()).sort((a,b)=>a.title.localeCompare(b.title,'cs'))
 const allSections=['Vše','Principy','Pojmy','Součástky','Bloky a příkazy']
-const terms=[...glossary].sort((a,b)=>a.title.localeCompare(b.title,'cs'))
 
 function Topic({id,title,children}:{id:string,title:React.ReactNode,children:React.ReactNode}){
   const [shown,toggle]=useState(false)
@@ -280,6 +286,16 @@ function Topic({id,title,children}:{id:string,title:React.ReactNode,children:Rea
     <summary>{title}</summary>
     {shown&&children}
   </details>
+}
+// Blocks first, most students read them before Python.
+function Example({code}:{code:string}){
+  return <><h4 className="example">Bloky</h4><CodeBlocks code={code}/><h4 className="example">Python</h4><pre>{code}</pre></>
+}
+const printed=(text:string)=>[...text.matchAll(/`(print\([^`]+\))`/g)].map(m=>m[1])
+const pictures=new WeakMap<WikiEntry,Parameters<typeof BlockPicture>[0]['items']>()
+function picture(entry:WikiEntry){
+  if(!pictures.has(entry))pictures.set(entry,[{label:'',state:entry.data}])
+  return pictures.get(entry)!
 }
 function relatedPrinciple(entry:WikiEntry){
   const group=entry.group
@@ -299,16 +315,16 @@ function Related({ids}:{ids:string[]}){
   return <div className="wikiRelated">{ids.map(id=><WikiLink key={id} id={id}/>)}</div>
 }
 function ComponentGuide({id,showGuide}:{id:string,showGuide:(id:string)=>void}){
-  const p=registry[id], program=partBlocks[id]
-  const examples=choices.filter(c=>id==='board'?c.parts.length:c.parts.includes(id))
+  const p=partInfo(id), program=partPrograms()[id]
+  const examples=(onCar()?carChoices:choices).filter(c=>id==='board'?c.parts.length:c.parts.includes(id))
   return <>
     <h4>K čemu slouží</h4>
-    <WikiText text={purpose[id]}/>
+    <WikiText text={partPurpose(id)}/>
     <h4>Zapojení v kostce</h4>
     <WikiText text={p.pins.map((label,i)=>label+' → '+p.ends[i]).join(' · ')}/>
     <button onClick={()=>showGuide(id)}>Zapojení a importy</button>
     <h4>V programu</h4>
-    {program?<><WikiLink id={'b:'+program.make}/><Related ids={program.use.map(b=>'b:'+b)}/><pre>{program.example}</pre></>
+    {program?<><WikiLink id={'b:'+program.make}/><Related ids={program.use.map(b=>'b:'+b)}/><Example code={program.example}/></>
       :<p>V programu se neobjeví. Je součástí fyzického zapojení.</p>}
     <h4>Typická chyba</h4>
     <WikiText text={program?.mistake||passiveMistakes[id]}/>
@@ -324,7 +340,7 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
     const code=d?render(d):(e.id==='choice'?'choice':e.id)+'()'
     return [e.key,imports(code)]
   })),[entries])
-  const sections=onCar()?allSections.filter(s=>s!=='Součástky'):allSections
+  const sections=allSections
   const [selected,select]=useState('')
   const [category,filter]=useState('')
   const [q,set]=useState('')
@@ -367,9 +383,9 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
     if(section!=='Vše'&&section!==name)return []
     return query?list.map(e=>({e,rank:score(e)})).filter(x=>x.rank<9).sort((a,b)=>a.rank-b.rank):list.map(e=>({e,rank:0}))
   }
-  const foundBasics=pick('Principy',shownBasics(principles),e=>relevance(query,e.title,e.group,[e.text,e.code,e.question].join(' ')))
-  const foundTerms=pick('Pojmy',shownBasics(terms),g=>relevance(query,g.title,g.aliases.join(' '),g.text))
-  const foundParts=pick('Součástky',onCar()?[]:parts,p=>relevance(query,p.title,p.desc+' '+p.category,[purpose[p.id],p.imports,...p.pins].join(' ')))
+  const foundBasics=pick('Principy',shownBasics(principles),e=>relevance(query,e.title,e.group,[generalUse(e.id),inBlocks(e.id),e.text,e.code,e.question].join(' ')))
+  const foundTerms=pick('Pojmy',[...shownBasics(glossary)].sort((a,b)=>a.title.localeCompare(b.title,'cs')),g=>relevance(query,g.title,g.aliases.join(' '),g.text))
+  const foundParts=pick('Součástky',shownParts(),p=>relevance(query,p.title,p.desc+' '+p.category,[partPurpose(p.id),p.imports,...p.pins].join(' ')))
   const foundBlocks=pick('Bloky a příkazy',searchBlocks(entries.filter(e=>!category||category===e.group),q),e=>entryRank(e,query))
   const everything=[...foundBasics,...foundTerms,...foundParts,...foundBlocks]
   const mentions=everything.filter(x=>x.rank>=4).length
@@ -390,7 +406,7 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
   return <WikiSearch.Provider value={q}><div className="help wiki" ref={host}>
     <h2>Projektová wiki</h2>
     {(history.length>0||request?.from)&&<button className="wikiBack" onClick={goBack}>‹ Zpět</button>}
-    <input type="search" aria-label="Hledat ve wiki" placeholder={onCar()?'Hledej třeba jízda, kamera, pauza…':'Hledej třeba LED, pauza, PWM…'} value={q} onChange={e=>set(e.target.value)}/>
+    <input type="search" aria-label="Hledat ve wiki" placeholder={onCar()?'Hledej třeba LED, jízda, kamera…':'Hledej třeba LED, pauza, PWM…'} value={q} onChange={e=>set(e.target.value)}/>
     <div className="wikiFilters">
       {sections.map(label=><button key={label} aria-pressed={section===label} onClick={()=>{choose(label);filter('')}}>{label}</button>)}
     </div>
@@ -403,10 +419,14 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
     {basics.map((e,i)=><Fragment key={e.id}>
       {(query?!i:basics[i-1]?.group!==e.group)&&<h3>Principy · {query?basics.length:e.group}</h3>}
       <Topic id={'p:'+e.id} title={<Mark text={e.title}/>}>
-        {e.code&&<><pre>{e.code}</pre><button onClick={()=>insert(e.code)}>Vložit ukázku</button></>}
-        {e.text.split('\n\n').map((line,i)=><WikiText key={i} text={line}/>)}
+        <WikiText text={'**K čemu to je** · '+generalUse(e.id)}/>
+        {e.code&&<><Example code={e.code}/><button onClick={()=>insert(e.code)}>Vložit ukázku</button></>}
+        {e.text.split('\n\n').map((line,i)=><Fragment key={i}><WikiText text={line}/>
+          {line.startsWith('**Co se stane**')&&inBlocks(e.id)&&<WikiText text={'**V blocích** · '+inBlocks(e.id)}/>}
+        </Fragment>)}
         <p><strong>Zkus si</strong> · <WikiText inline text={e.question}/></p>
-        <details><summary>Ukázat odpověď</summary><WikiText text={e.answer}/></details>
+        {printed(e.question).map(code=><CodeBlocks key={code} code={code}/>)}
+        <Answer text={e.answer}>{printed(e.answer).map(code=><CodeBlocks key={code} code={code}/>)}</Answer>
       </Topic>
     </Fragment>)}
     {!query&&glossaryList}
@@ -421,7 +441,7 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
       <div className="legend">{Object.entries(roleNames).map(([k,v])=><span className={'role-'+k} key={k}>{v}</span>)}</div>
       {groups.map((variants,index)=>{
         const entry=variants[0]
-        const related=onCar()?[]:Object.entries(partBlocks).filter(([,p])=>variants.some(e=>p.make===e.id||p.use.includes(e.id))).map(([id])=>'c:'+id)
+        const related=Object.entries(partPrograms()).filter(([,p])=>variants.some(e=>p.make===e.id||p.use.includes(e.id))).map(([id])=>'c:'+id)
         const subtitle=defs[entry.id]?.title.replaceAll('@','…')
         const required=prerequisites.get(entry.key)||[]
         return <Fragment key={entry.key}>
@@ -429,12 +449,14 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
           <article data-wiki={entry.id}>
             <Topic id={blockTopic(entry)} title={<Mark text={entry.title.replace(' · hodnota',variants.length>1?'':' · hodnota')}/>}>
               {subtitle&&<small>{subtitle}</small>}
+              <WikiText text={'**K čemu to je** · '+useOf(entry)}/>
               <p><strong>Nabídka</strong> › {entry.group} · {entry.output&&variants.length===1?'Hodnota do políčka':areas[sectionFor(entry.id)]}</p>
               {!!required.length&&<p>Potřebuješ <code>{required.join(', ')}</code></p>}
               {entry.help&&entry.id!=='tuple'&&<WikiText text={entry.help}/>}
               <WikiText text={wikiText(entry.textKey)}/>
               {variants.map(e=><Fragment key={e.key}>
                 {variants.length>1&&<p>{e.output?'Vlož hodnotu přímo do výpisu nebo výpočtu.':'Ulož výsledek měření do proměnné pro další použití.'}</p>}
+                {selected!==e.key&&<BlockPicture items={picture(e)} scale={.8}/>}
                 {selected!==e.key&&!e.output&&defs[e.id]&&e.textKey!=='wifi_config'&&e.id!=='wifi_connect'&&<ExampleCode id={e.id} d={defs[e.id]}/>}
                 <button className="tryBlock" aria-expanded={selected===e.key} onClick={()=>select(selected===e.key?'':e.key)}>
                   {selected===e.key?'Skrýt blok':variants.length>1?(e.output?'Vyzkoušet hodnotu':'Vyzkoušet příkaz'):'Vyzkoušet blok'}

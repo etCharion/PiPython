@@ -1,11 +1,12 @@
 import {kinds,net,type Circuit} from './model'
 import {picoPinName} from './wiring'
+import {boardText} from './piBoard'
 import {boardIndex,localHole} from './placement'
 
 export function rowLabel(id:string){
   const hole=localHole(id)
   const row=net(hole)
-  if(picoPinName(id))return 'Pico · '+picoPinName(id)
+  if(picoPinName(id))return boardText('Pico · '+picoPinName(id))
   const label=/^[LR]\d+$/.test(row)?(row[0]==='L'?'A–E ':'F–J ')+row.slice(1):'lišta '+row
   return 'Pole '+(boardIndex(id)+1)+' · '+label
 }

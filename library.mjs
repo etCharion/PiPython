@@ -1,0 +1,121 @@
+// Zkouška oddělených knihoven Pica a PiCar-X s náhradní službou účtu. Firebase ani Javu nepotřebuje.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { createServer } from 'vite'
+
+process.env.VITE_FIREBASE_EMULATORS = '1'
+const server = await createServer({ server: { host: '127.0.0.1', port: 5194, strictPort: true } })
+await server.listen()
+const browser = await chromium.launch({ channel: 'chrome' })
+const problems = []
+
+// Replaces src/cloud.ts. Records without platform imitate projects saved by older versions.
+const service = `
+const at = n => ({ toMillis: () => n, toDate: () => new Date(n) })
+const source = (name, platform) => JSON.stringify({ format: 1, name, code: 'print(1)', circuit: { parts: [], wires: [] }, ...(platform ? { platform } : {}) })
+const projects = new Map(), shares = new Map(), inbox = new Map(), reads = window.reads = []
+const put = (id, name, inside, header) => projects.set(id, { source: source(name, inside), entry: { id, name, description: '', tags: 'moje ' + id, share: '', revision: 1, parts: [], created: at(1), updated: at(1), ...header } })
+put('p1', 'Lampa nová', 'pico', { platform: 'pico' })
+put('p2', 'Lampa stará')
+put('c1', 'Jízda nová', 'picar', { platform: 'picar' })
+put('c2', 'Jízda stará', 'picar')
+const token = c => c.repeat(32)
+shares.set(token('a'), source('Od Evy pro Pico')); shares.set(token('b'), source('Od Adama pro auto', 'picar'))
+inbox.set(token('a'), { name: 'Od Evy pro Pico' }); inbox.set(token('b'), { name: 'Od Adama pro auto' }); inbox.set(token('c'), { name: 'Zrušený odkaz' })
+shares.set(token('d'), source('Nový odkaz na auto', 'picar'))
+export async function connect() { return {
+  observe(notify) { setTimeout(() => notify({ uid: 'u', email: 'zak@example.com', name: 'Zkušební účet' })); return () => {} },
+  last: async () => 'c1', remember: async () => {}, login: async () => {}, logout: async () => {},
+  inbox: async () => [...inbox].map(([id, e]) => ({ id, updated: at(1), ...e })),
+  bookmark: async (uid, id, name, platform) => { inbox.set(id, { name, platform }) },
+  remove: async (uid, id) => { inbox.delete(id) },
+  list: async () => [...projects.values()].map(p => ({ ...p.entry })),
+  read: async (uid, id) => { reads.push(id); return { source: projects.get(id).source, entry: { ...projects.get(id).entry } } },
+  shared: async id => { reads.push(id); if (!shares.has(id)) throw Error('Odkaz už není platný.'); return shares.get(id) },
+  async change(uid, id, revision, action, info, text) {
+    if (action === 'delete') projects.delete(id)
+    else projects.set(id, { source: text, entry: { id, share: '', parts: [], created: at(2), updated: at(2), ...info, platform: JSON.parse(text).platform === 'picar' ? 'picar' : 'pico', revision: revision + 1 } })
+    return { share: '', revision: revision + 1 }
+  },
+} }`
+
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+const library = page => page.locator('header .project').click()
+const names = page => page.locator('.projectChoices article strong').allInnerTexts().then(all => all.sort())
+async function shows(page, tab, expected) {
+  await button(page, tab).click()
+  let seen
+  for (const end = Date.now() + 5000; Date.now() < end; await page.waitForTimeout(50)) {
+    seen = await names(page)
+    if (seen.join() === [...expected].sort().join()) return
+  }
+  assert.deepEqual(seen, [...expected].sort(), tab)
+}
+async function choose(page, title) {
+  await page.getByLabel('Nastavení', { exact: true }).click()
+  await page.locator('.platforms button', { hasText: title }).click()
+}
+try {
+  const page = await browser.newPage({ viewport: { width: 1024, height: 720 } })
+  page.setDefaultTimeout(12000)
+  page.on('pageerror', e => problems.push(String(e).slice(0, 300)))
+  page.on('dialog', d => d.accept())
+  await page.route('**/src/cloud.ts*', r => r.fulfill({ contentType: 'text/javascript', body: service }))
+  await page.goto('http://127.0.0.1:5194/')
+  await page.getByRole('button', { name: 'Otevřít poslední projekt · Jízda nová · Raspberry Pi 4 · PiCar-X', exact: true }).waitFor()
+  await button(page, 'Ponechat rozdělanou práci').click()
+
+  await library(page)
+  await shows(page, 'Vlastní', ['Lampa nová', 'Lampa stará'])
+  const tags = await page.getByLabel('Štítek', { exact: true }).locator('option').allInnerTexts()
+  assert.ok(tags.includes('moje p2') && !tags.includes('moje c2'))
+  await shows(page, 'Sdílené', ['Od Evy pro Pico', 'Zrušený odkaz'])
+  await button(page, 'Ukázkové').click()
+  const pico = await page.locator('.projectChoices .lesson').evaluateAll(all => all.map(e => e.ariaLabel))
+  await page.screenshot({ path: '.test-library-pico.png' })
+  await page.locator('.cloudModal > button').click()
+
+  await choose(page, 'PiCar-X')
+  await library(page)
+  await shows(page, 'Vlastní', ['Jízda nová', 'Jízda stará'])
+  await page.screenshot({ path: '.test-library-car.png' })
+  await shows(page, 'Sdílené', ['Od Adama pro auto', 'Zrušený odkaz'])
+  await button(page, 'Ukázkové').click()
+  const car = await page.locator('.projectChoices .lesson').evaluateAll(all => all.map(e => e.ariaLabel))
+  assert.ok(pico.length > 20 && car.length > 20, 'Chybí ukázky')
+  // The source of an older project is read only once. A revoked link is asked again.
+  const reads = await page.evaluate(() => window.reads.filter(id => id !== 'c'.repeat(32)))
+  assert.deepEqual(reads.sort(), ['a'.repeat(32), 'b'.repeat(32), 'c2', 'p2'].sort())
+
+  // A copy and a new project stay in the part where they were made.
+  await button(page, 'Vlastní').click()
+  await page.locator('article', { hasText: 'Jízda stará' }).getByText('Duplikovat').click()
+  await shows(page, 'Vlastní', ['Jízda nová', 'Jízda stará', 'Kopie · Jízda stará'])
+  await page.locator('.cloudModal > button').click()
+  await button(page, 'Nový projekt').click()
+  await page.getByLabel('Název nového projektu').fill('Moje auto')
+  await button(page, 'Vytvořit projekt').click()
+  await page.locator('.cloudButton small').filter({ hasText: 'Uloženo' }).waitFor()
+  await library(page)
+  await shows(page, 'Vlastní', ['Jízda nová', 'Jízda stará', 'Kopie · Jízda stará', 'Moje auto'])
+  await page.locator('.cloudModal > button').click()
+  await choose(page, 'Pico W')
+  await library(page)
+  await shows(page, 'Vlastní', ['Lampa nová', 'Lampa stará'])
+
+  // A link for the other part says where to find it.
+  await page.evaluate(() => { location.hash = '#projekt=' + 'd'.repeat(32) })
+  await button(page, 'Přidat do sdílených').click()
+  await page.getByText('Projekt je mezi sdílenými v části Raspberry Pi 4 · PiCar-X').waitFor()
+  await shows(page, 'Sdílené', ['Od Evy pro Pico', 'Zrušený odkaz'])
+  await page.locator('.cloudModal > button').click()
+  await choose(page, 'PiCar-X')
+  await library(page)
+  await shows(page, 'Sdílené', ['Od Adama pro auto', 'Nový odkaz na auto', 'Zrušený odkaz'])
+  assert.deepEqual(problems, [])
+  console.log('Oddělené knihovny Pica a PiCar-X: vše prošlo')
+} finally {
+  await browser.close()
+  await server.close()
+}
+process.exit()

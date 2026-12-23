@@ -1,5 +1,6 @@
 // Stand-ins for the libraries of the PiCar-X written for the simulation. They keep the names and
 // the behaviour described in the SunFounder guide, the code of the original libraries is not used.
+import { hatPins } from './piBoard'
 export const carSetup = `
 import os as _real_os
 for _n in ('machine','network','utime','tm1637','wifi_config'): sys.modules.pop(_n, None)
@@ -395,7 +396,9 @@ def _input(prompt=''): return _run(_t_input(prompt))
 _pie_twins[_input] = _t_input
 _scope.update({'__file__':'/home/pi/picar-x/example/main.py', 'input':_input, 'print':print, '_step':_step, '_pie_step':_thread_step, '_pie_twins':_pie_twins, '_pie_call':_pie_call, '_pie_method':_pie_method, '_pie_bound':_pie_bound, '_pie_lambda':_pie_lambda, '_pie_free':_pie_free, '_pie_reg':_pie_reg, '_pie_super':_pie_super})
 
-# Robot HAT
+# Robot HAT, its digital pins are wired to the header of the Raspberry Pi
+_hat_pins = ${JSON.stringify(hatPins)}
+def _header_pin(name): return int(name[4:]) if name[:4] == 'GPIO' else _hat_pins.get(name, -1)
 def _check_pin(name, letter, top, extra=()):
     if isinstance(name, str) and (name in extra or name[:1] == letter and name[1:].isdigit() and int(name[1:]) <= top): return name
     raise ValueError('Vývod ' + repr(name) + ' na Robot HAT není.')
@@ -419,11 +422,15 @@ class Pin:
     def value(self, v=None):
         if v is None:
             if self.mode is None: self.setup(Pin.IN)
-            return self._v if self.mode == Pin.OUT else _tell('read', self.pin)
+            return self._v if self.mode == Pin.OUT else self._read()
         if self.mode != Pin.OUT: self.setup(Pin.OUT)
         self._v = 1 if v else 0
         _tell('write', self.pin, self._v)
+        if _header_pin(self.pin) >= 0: bridge.output(_header_pin(self.pin), 'led', self._v)
         return self._v
+    def _read(self):
+        v = bridge.input(_header_pin(self.pin), -1)
+        return _tell('read', self.pin) if v < 0 else v
     def on(self): return self.value(1)
     def off(self): return self.value(0)
     high = on

@@ -6,10 +6,11 @@ export type Part = { kind: string, value: any, extra?: any }
 export type CarState = {
   pose: Pose, camera: { on: boolean, vflip: boolean, hflip: boolean, display: boolean, fps: boolean, detectors: Record<string, any>, qr: string }
   parts: Record<string, Part>, remote: { on: boolean, shown: Record<string, any> }, record: null | { path: string, on: boolean }, time: number
+  read: { distance?: boolean, gray?: boolean, battery?: boolean }, sensed: { distance: number, gray: number[] }
 }
 export type Ask = { id: number, kind: 'input' | 'listen' | 'llm', prompt?: string, lang?: string, messages?: { role: string, content: string }[], view?: Seen[] | null }
-type View = { state: CarState | null, ask: Ask | null, hearing: boolean, keys: boolean, photos: { path: string, seen: Seen[] }[], videos: string[], controls: Record<string, any>, inputs: Record<string, any>, muted: boolean }
-const fresh = () => ({ state: null, ask: null, hearing: false, keys: false, photos: [], videos: [], controls: {}, inputs: {} })
+type View = { state: CarState | null, ask: Ask | null, hearing: boolean, keys: boolean, photos: { path: string, seen: Seen[] }[], videos: string[], controls: Record<string, any>, inputs: Record<string, any>, muted: boolean, held: string[], sent: string[] }
+const fresh = () => ({ state: null, ask: null, hearing: false, keys: false, held: [], sent: [], photos: [], videos: [], controls: {}, inputs: {} })
 const special: Record<string, string> = { Enter: '\r', Backspace: '\x7f', Escape: '\x1b', ArrowUp: '\x1b[A', ArrowDown: '\x1b[B', ArrowRight: '\x1b[C', ArrowLeft: '\x1b[D' }
 
 // Connects the running program with the panel, the keyboard and the sound of the computer.
@@ -44,11 +45,13 @@ export class CarSession {
     const controls = Object.fromEntries(usedRegions(code).read.map(r => [r, idle(widgetOf(setup, r))]))
     this.set({ ...fresh(), controls })
     window.addEventListener('keydown', this.press, true)
+    this.watch(true)
     return controls
   }
   // A program on the real car reads the keyboard of this computer in the same way.
   listen(send: ((text: string) => void) | null) {
     window.removeEventListener('keydown', this.press, true)
+    this.watch(!!send)
     this.post = send ? m => { if (m.key) send(m.key) } : () => {}
     if (send) window.addEventListener('keydown', this.press, true)
     this.set({ ...fresh(), keys: !!send })
@@ -59,7 +62,8 @@ export class CarSession {
     this.silence()
     this.post = () => {}
     window.removeEventListener('keydown', this.press, true)
-    this.set(clear ? fresh() : { ask: null, hearing: false, keys: false })
+    this.watch(false)
+    this.set(clear ? fresh() : { ask: null, hearing: false, keys: false, held: [] })
   }
   pause(on: boolean) {
     if (!this.audio || !this.master) return
@@ -72,7 +76,24 @@ export class CarSession {
     if (muted) window.speechSynthesis?.cancel()
   }
   forget() { this.config = {}; this.set({}) }
-  key(text: string) { if (this.view.keys) this.post({ key: text }) }
+  key(text: string) {
+    if (!this.view.keys) return
+    this.set({ sent: [...this.view.sent, text].slice(-6) })
+    this.post({ key: text })
+  }
+  hold(text: string, on: boolean) {
+    const others = this.view.held.filter(k => k !== text)
+    if (this.view.keys || !on) this.set({ held: on ? [...others, text] : others })
+  }
+  // The picture of the keyboard shows which keys the student holds.
+  private watch(on: boolean) {
+    for (const [name, f] of [['keyup', this.release], ['blur', this.leave]] as const) {
+      window.removeEventListener(name, f as EventListener, true)
+      if (on) window.addEventListener(name, f as EventListener, true)
+    }
+  }
+  private release = (e: KeyboardEvent) => { if (this.view.held.length) this.set({ held: this.view.held.filter(k => k !== (special[e.key] || e.key.toLowerCase())) }) }
+  private leave = (e: Event) => { if (e.target === window && this.view.held.length) this.set({ held: [] }) }
   private press = (e: KeyboardEvent) => {
     const at = e.target as Element | null
     const stop = e.ctrlKey && e.key.toLowerCase() === 'c' && !String(window.getSelection() || '')
@@ -81,7 +102,9 @@ export class CarSession {
     if (!text) return
     e.preventDefault()
     e.stopImmediatePropagation()
-    this.post({ key: text })
+    const down = text.toLowerCase() === text || text.length > 1 ? text : text.toLowerCase()
+    if (text !== '\x03' && !this.view.held.includes(down)) this.set({ held: [...this.view.held, down] })
+    this.key(text)
   }
   control(region: string, value: any) {
     this.set({ controls: { ...this.view.controls, [region]: value } })

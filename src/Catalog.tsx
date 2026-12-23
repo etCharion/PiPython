@@ -1,16 +1,16 @@
 import { WiringGuide } from './WiringGuide'
 import { forPalette } from './python'
 import { useState, useRef } from 'react'
-import {registry} from './registry'
+import {partInfo,partList} from './piRegistry'
 import { PartArt } from './PartArt'
 export function importedParts(code:string) {
   const modules=new Set<string>()
-  for(const [,module,names] of forPalette(code).matchAll(/^from\s+(\w+)\s+import\s+([^#\n]+)/gm))
+  for(const [,module,names] of forPalette(code).matchAll(/^from\s+([\w.]+)\s+import\s+([^#\n]+)/gm))
     for(const n of names.split(',')) modules.add(module+'.'+n.trim().split(/\s/)[0])
-  return (type:string)=>registry[type]?.needs.some(name=>{
+  return (type:string)=>partInfo(type)?.needs.some(name=>{
     const full=name.includes('.')?name:'machine.'+name
     return modules.has(full)||modules.has(full.split('.')[0]+'.*')
-  })||registry[type]?.needs.length===0
+  })||partInfo(type)?.needs.length===0
 }
 const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 export function Catalog({code,choose}:{code:string,choose:(key:string)=>void}) {
@@ -18,7 +18,7 @@ export function Catalog({code,choose}:{code:string,choose:(key:string)=>void}) {
   const [query,search]=useState(''),[group,filter]=useState(''),[only,limit]=useState(false),[sort,order]=useState('name')
   const [help,guide]=useState('')
   const available=importedParts(code)
-  const list=Object.values(registry).filter(item=>(!group||item.category===group)&&(!only||available(item.id))&&normalize(item.name+' '+item.desc).includes(normalize(query)))
+  const list=Object.values(partList()).filter(item=>(!group||item.category===group)&&(!only||available(item.id))&&normalize(item.name+' '+item.desc).includes(normalize(query)))
   .sort((a,b)=>(sort==='name'?a.name:a.desc).localeCompare(sort==='name'?b.name:b.desc,'cs'))
   return <>
     <button className="boardButton pickPart" onClick={()=>ref.current?.showModal()}>＋ Součástka</button>
