@@ -11,7 +11,7 @@
 
 ## Raspberry Pi 4 jako hlavní deska druhého režimu • nasazeno a ověřeno
 
-[Běh pro f66bc3a](https://github.com/etCharion/PiPython/actions/runs/51325860616) úspěšně publikoval web i pravidla Firestore. Na [veřejné adrese](https://etcharion.github.io/PiPython/) v Google Chromu na Windows prošly smoke.mjs, journey.mjs, carlessons.mjs a carinputs.mjs. Zkouška carmode.mjs tam odhalila chybu, která byla v obou částech: tlačítko zůstalo v simulaci stisknuté, když po stisku hned následovalo přepnutí panelu. Oprava vychází v navazujícím nasazení.
+[Běh pro f66bc3a](https://github.com/etCharion/PiPython/actions/runs/51325860616) úspěšně publikoval web i pravidla Firestore. Na [veřejné adrese](https://etcharion.github.io/PiPython/) v Google Chromu na Windows prošly smoke.mjs, journey.mjs, carlessons.mjs a carinputs.mjs. Zkouška carmode.mjs tam odhalila chybu, která byla v obou částech: tlačítko zůstalo v simulaci stisknuté, když po stisku hned následovalo přepnutí panelu. Oprava vyšla v [běhu pro d2d979c](https://github.com/etCharion/PiPython/actions/runs/51329020584), po něm na webu prošly smoke.mjs, journey.mjs i carmode.mjs.
 
 - **Oprava** Pravé tlačítko na bloku import v režimu auta skončilo chybou a blok zůstal viset na myši. Nabídka se otevře vždy, i kdyby se nápověda nepodařila sestavit.
 - **Pohledy** Režim má záložky **Zapojení** a **Auto**. Zapojení ukazuje 40 vývodů Raspberry Pi 4, nepájivé pole, katalog, schéma i kontrolu obvodu stejně jako u Pica. Přepnutí běžící simulaci nezastaví.
