@@ -228,6 +228,7 @@ class Controller:
         self.port = port
         self.values = {}
         self.idle = {}
+        self.current = {}
         self.pad = None
         self.changed = asyncio.Event()
         self.task = None
@@ -242,9 +243,21 @@ class Controller:
             self.update(held)
         return bool(held)
 
+    def arrange(self, pad, idle):
+        """Nové rozložení. Prvek, který zmizel, už nikdo nepustí, třeba když je telefon bez signálu."""
+        items = pad.get('items')
+        names = {i.get('name') for i in items if isinstance(i, dict) and isinstance(i.get('name'), str)} if isinstance(items, list) else set()
+        gone = {n: v for n, v in self.idle.items() if n not in idle and n not in names}
+        self.rest(gone)
+        # Opožděná zpráva z telefonu ho může ještě stisknout, klidová hodnota proto platí do dalšího spuštění.
+        self.idle = {**gone, **idle}
+        self.current = idle
+        self.pad = pad
+
     def start(self, code):
         self.stop()
         self.values = {}
+        self.idle = self.current
         if re.search(r'\bsunfounder_controller\b', code):
             self.task = asyncio.create_task(self.follow())
 
@@ -483,11 +496,7 @@ class Service:
             # Rozložení ovladače pro telefon a klidové hodnoty jeho prvků.
             if not isinstance(data['pad'], dict) or len(json.dumps(data['pad'])) > 40_000:
                 raise ValueError('Neplatný ovladač.')
-            idle = checked(data['idle'])
-            # Prvek, který z plochy zmizel, už nikdo nepustí, třeba když je telefon zrovna bez signálu.
-            self.controller.rest([name for name in self.controller.idle if name not in idle])
-            self.controller.idle = idle
-            self.controller.pad = data['pad']
+            self.controller.arrange(data['pad'], checked(data['idle']))
             await self.tell_all({'type': 'pad', 'pad': data['pad']})
         elif kind == 'stop':
             await program.stop()

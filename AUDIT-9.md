@@ -129,3 +129,27 @@ Navíc v README: řádek 278 uvádí 37 projektů, jinde 39.
 - Čtečka obrazovky. Kontrast jsem počítal jen u hlavních barev.
 - Lekce 9, 37 a 38 jsem nesestavoval blok po bloku, porovnal jsem texty s plochou a gamepadem. U lekce 9 jsem rozpor nenašel.
 - Prohození dvou jmen přes pomocné jméno a hotová rozložení jsem neprojížděl celá, pokrývá je `pad.mjs` jen zčásti.
+
+## Další kola, 23. 12. 2026
+
+Dva noví kontroloři prošli všechny tehdy nenasazené změny, tedy ovladač, součástky pro Raspberry Pi 4, AI Vibe, klíče i spojení souběžných prací. Třetí kontrolor potom ověřil opravy.
+
+**Závažné, opravené**
+
+- Mezerník po kliknutí myší nedošel do programu a po kliknutí na šipku kříže auto znovu rozjel. Způsobila to oprava nálezu 14.
+- Poslední napsaná věta přežila zastavení a program ji po novém startu hned vykonal.
+
+**Střední, opravené**
+
+- Aplikace posílala starší službě příkazy, které nezná, a plnila Terminál chybami.
+- Kód pro telefon zadaný v počítači vypadal jako úspěšné připojení.
+- Simulace spuštěná za jízdy auta nereagovala na ovladač.
+- Prvek přejmenovaný ve chvíli, kdy byl telefon bez signálu, zůstal stisknutý.
+- Návod Ovladač v telefonu popisoval starý postup.
+
+**Drobné**
+
+- Opravené: hromadění držených kláves v simulaci, důvod nespuštění v celé obrazovce, id prvků s diakritikou, příliš velká čísla ve službě, soubor secret.py z Windows, klíč uložený v proměnné, zbytečné varování u kláves se starší službou a opožděná zpráva z telefonu.
+- Ponechané: skutečné auto po puštění kříže s klávesami dokončí povely, které už dostalo. Neobvyklé zápisy v secret.py, například dva klíče na jednom řádku, úprava klíče nezachová.
+
+Poslední kolo závažnou ani střední chybu nenašlo.

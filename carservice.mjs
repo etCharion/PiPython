@@ -232,10 +232,13 @@ try {
     main.send('{"type":"remote","values":{"rychlost":1' + '0'.repeat(400) + '}}')
     await pause(500)
     const result = [main.got.trim().split('\n').at(-1), main.readyState]
-    clearInterval(alive); say(main, { type: 'stop' }); await pause(1200); phone.close(); main.close(); await pause(1200)
+    // Opožděná zpráva telefonu, který vzápětí zmizí.
+    say(phone, { type: 'remote', values: { plyn: 91 } }); phone.close(); await pause(900)
+    result.push(main.got.trim().split('\n').at(-1), main.got.includes('plyn 91'))
+    clearInterval(alive); say(main, { type: 'stop' }); await pause(1200); main.close(); await pause(1200)
     return result
   }, { port, code, second, program: 'from sunfounder_controller import SunFounderController\nfrom time import sleep\no = SunFounderController()\no.start()\nold = 5\nwhile True:\n    new = o.get("plyn")\n    if new != old:\n        print("plyn", new)\n    old = new\n    sleep(0.02)  # picarx' })
-  assert.deepEqual(kept, ['plyn 0', 1])
+  assert.deepEqual(kept, ['plyn 0', 1, 'plyn 0', true])
   await login(code)
   await page.getByText('Připojeno · zkušební režim bez součástek').waitFor()
   await page.locator('.modal > button').click()
