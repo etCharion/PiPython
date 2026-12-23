@@ -1,5 +1,5 @@
 import * as B from 'blockly/core'
-import {compile, readLine} from './flow'
+import {compile, readLine, restore} from './flow'
 import {defs, inspect} from './python'
 import {state} from './values'
 
@@ -48,7 +48,19 @@ function header(old:any, next:any, elif:number){
   return {inputs,fields,extraState:{...old.extraState,terms:terms.map((n,i)=>i===elif?0:n),otherwise:!!old.extraState?.otherwise}}
 }
 
-function patch(layout:any, before:string[], after:string[]){
+const width=(line:string)=>line.length-line.trimStart().length
+// Enter first leaves an empty row. Text typed into it later is a new command.
+function closeGap(layout:any, before:string[], after:string[]){
+  let start=0, end=before.length, stop=after.length
+  while(start<end&&before[start]===after[start])start++
+  while(end>start&&stop>start&&before[end-1]===after[stop-1]){end--;stop--}
+  if(end===start||before.slice(start,end).some(s=>s.trim())||after.slice(start,stop).every(s=>!s.trim()))return before
+  const rest=[...before.slice(0,start),...before.slice(end)]
+  if(!patch(layout,before,rest))return before
+  layout.lines=Object.fromEntries(Object.entries(layout.lines).map(([line,id])=>[+line>end?+line-(end-start):+line,id]))
+  return rest
+}
+function patch(layout:any, before:string[], after:string[]):boolean{
   const nodes=locations(layout)
   const at=(i:number)=>nodes.get(layout.lines[i+1])
   let start=0, end=before.length, stop=after.length
@@ -85,6 +97,11 @@ function patch(layout:any, before:string[], after:string[]){
       remember(old,elif?'elif'+elif:'statement',row)
       continue
     }
+    if(old.type==='pi_while'&&id==='while'){
+      Object.assign(old,header(old,state('while',fields),0))
+      remember(old,'statement',row)
+      continue
+    }
     const replacement=state(id,fields)
     if(body&&old.type!==replacement.type||!body&&defs[id].body)return false
     if(body){
@@ -116,7 +133,12 @@ function patch(layout:any, before:string[], after:string[]){
     const indent=(line:string)=>line.length-line.trimStart().length
     const append=previous && left>=0 && indent(before[left])===indent(after[common]) &&
       (right===before.length || indent(before[right])<indent(after[common]))
-    const slot=append ? (previous.next??={}) : next?.slot ?? (previous && (previous.next??={}))
+    // A command after a nested body follows the statement that owns the body.
+    let row=left
+    while(row>=0&&(!before[row].trim()||width(before[row])>width(after[common])||width(before[row])===width(after[common])&&/^\s*(else|elif|except|finally)\b/.test(before[row])))row--
+    const owner=row>=0&&width(before[row])===width(after[common])?at(row)?.block:undefined
+    const beside=right<before.length&&width(before[right])===width(after[common])
+    const slot=append ? (previous.next??={}) : owner&&!beside ? (owner.next??={}) : next?.slot ?? (previous && (previous.next??={}))
     if(!slot)return false
     for(let i=stop-1;i>=common;i--){
       const added=statement(after[i])
@@ -130,13 +152,28 @@ function patch(layout:any, before:string[], after:string[]){
 
 // Python ignores spaces at the end of a line. They must not lock the blocks.
 const trimmed=(code:string)=>code.replace(/[ \t\r]+$/gm,'')
-// Without parked blocks and arrows the text describes the whole graph.
+// Without arrows the text describes the whole graph except the parked blocks.
 function movable(layout:any){
-  if((layout.blocks?.blocks?.length??0)!==1)return false
   return [...locations(layout).values()].every(({block})=>{
-    const {area,formatting,indentUnit,...arrows}=JSON.parse(block.data||'{}')
+    const {area,formatting,indentUnit,prefix,...arrows}=JSON.parse(block.data||'{}')
     return !Object.values(arrows).some(Boolean)
   })
+}
+// Reads the program again and puts the parked blocks back to their places.
+function rebuilt(layout:any, code:string){
+  const parked=layout.blocks.blocks.filter((b:Saved)=>b.type!=='pi_main')
+  const place=layout.blocks.blocks.find((b:Saved)=>b.type==='pi_main')
+  if(!parked.length)return
+  const w=new B.Workspace() as B.WorkspaceSvg
+  try{
+    const {main}=restore(w,{code})
+    for(const block of parked)B.serialization.blocks.append(structuredClone(block),w)
+    const result=compile(w,main)
+    if(trimmed(result.code)!==trimmed(code)||result.pre.length)return
+    const saved=B.serialization.workspaces.save(w) as any
+    for(const block of saved.blocks.blocks)if(block.type==='pi_main'){block.x=place?.x;block.y=place?.y}
+    return {...layout,...saved,lines:result.mapping,issues:result.issues,spatial:result.spatial}
+  }finally{w.dispose()}
 }
 /** Chyby uložené s bloky platí jen tehdy, když bloky odpovídají Pythonu. */
 export const blockIssues=(layout:any):string[]=>layout?.draftBase===undefined?layout?.issues??[]:[]
@@ -149,22 +186,25 @@ export function reconcile(layout:any, previous:string, code:string){
   const pending={...saved,draftBase:base}
   if(inspect(code).errors.length)return pending
   // A project without its own arrangement can always be read again from Python.
-  let fallback:any=pending
-  try{ if(movable(saved))fallback=undefined }catch{ /* Keep the draft of an unreadable layout. */ }
   const w=new B.Workspace() as B.WorkspaceSvg
   B.Events.disable()
+  const fallback=()=>{
+    try{ if(movable(saved))return saved.blocks.blocks.length===1?undefined:rebuilt(saved,code)??pending }catch{ /* Keep the draft of an unreadable layout. */ }
+    return pending
+  }
   try{
     const copy=structuredClone(saved)
-    if(!patch(copy,trimmed(base).split('\n'),trimmed(code).split('\n')))return fallback
+    const next=trimmed(code).split('\n')
+    if(!patch(copy,closeGap(copy,trimmed(base).split('\n'),next),next))return fallback()
     B.serialization.workspaces.load(copy,w)
     const roots=w.getBlocksByType('pi_main',false) as B.BlockSvg[]
-    if(roots.length!==1)return fallback
+    if(roots.length!==1)return fallback()
     const result=compile(w,roots[0])
-    if(trimmed(result.code)!==trimmed(code)||result.pre.length)return fallback
+    if(trimmed(result.code)!==trimmed(code)||result.pre.length)return fallback()
     return {...saved,...B.serialization.workspaces.save(w),lines:result.mapping,
       issues:result.issues,spatial:result.spatial}
   }catch{
-    return fallback
+    return fallback()
   }finally{
     w.dispose()
     B.Events.enable()

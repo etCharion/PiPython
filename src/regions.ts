@@ -259,5 +259,5 @@ export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolea
     if (links(previous).next) return
     socket?.connect(block.previousConnection)
   }
-  return {draw,drop,preview}
+  return {draw,drop,preview,remove:()=>panel.remove()}
 }

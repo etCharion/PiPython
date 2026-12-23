@@ -328,6 +328,8 @@ footer.monitor{height:clamp(155px,22vh,230px)}
 .graph svg{flex:1;min-width:60px;height:100%}
 @media(max-width:1050px){
   .work:not(.noSide) .flowBar small:has(button){display:block}
+  .work:not(.noSide) .flowBar button>span{display:none}
+  .work:not(.noSide) .editors:has(.editor) .blockPanel{flex-grow:1.5}
   header select{padding:6px 2px;font-size:12px}
   header .brand strong{font-size:15px}
   .work:not(.noSide) footer nav button{padding:4px;font-size:11px}
@@ -346,7 +348,11 @@ footer.monitor{height:clamp(155px,22vh,230px)}
 .flowBar{flex-wrap:nowrap;overflow-x:auto;height:36px;flex-shrink:0;scrollbar-width:thin}
 .flowBar small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .flowBar small:has(button){overflow:visible}
-.flowBar button{padding:3px 6px}
+.flowBar button{padding:3px 6px;flex-shrink:0;white-space:nowrap}
+.srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.keyPick>.blocklyPath{stroke:#111;stroke-width:4px}
+/* Místo, kam klávesa Enter vloží nalezený blok. */
+.palette:has(input:focus)~.blockStage .insertPlace>.blocklyPath{stroke:#ffb000;stroke-width:4px}
 
 .blockGuide{padding:0;border:1px solid #e3d5c6;border-top-width:6px;border-radius:14px;color:#31283b;width:min(560px,90vw);box-shadow:0 12px 60px #250f2445}
 .blockGuide::backdrop{background:#26132355}

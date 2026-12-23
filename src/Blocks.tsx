@@ -9,11 +9,11 @@ import { useEffect, useRef, useState } from 'react'
 import { methods, sensors } from './sensors'
 import { defs, eventsGroup, imports, matchLine, render } from './python'
 import { searchImports, starterImports, named, state, components, symbols, visibleNames, categories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
-import { areaOf, compile, syncImports, join, links, captions, paint, refreshNames, restore, type Port } from './flow'
+import { areaOf, compile, syncImports, join, links, captions, paint, refreshNames, restore, type Port, restrictedSection, outletSection, edges } from './flow'
 import { setSection, removalOptions, restoreSlots, updateArguments } from './shapes'
 B.setLocale(cs as any)
 initBlocks()
-type Tools = { find: (missing:boolean)=>void; open: (s: string, q: string) => void; connect: (p: Port) => void; cancel: () => void }
+type Tools = { release: ()=>void; choose: (step:number)=>void; insert: ()=>void; find: (missing:boolean)=>void; open: (s: string, q: string) => void; connect: (p: Port) => void; cancel: () => void }
 function reveal(b: B.BlockSvg) {
   const w = b.workspace
   const main = w.getBlocksByType('pi_main',false)[0] as B.BlockSvg
@@ -32,7 +32,7 @@ function reveal(b: B.BlockSvg) {
     if (shiftX || shiftY) w.scroll(w.scrollX-shiftX,w.scrollY-shiftY)
   })
 }
-export function Blocks({ session, travel, project, trace, toggleStop, change, select, line, tracing, failure, path, follow, locate, version, visible }) {
+export function Blocks({ session, travel, catchUp, project, trace, toggleStop, change, select, line, tracing, failure, path, follow, locate, version, visible }) {
   const host = useRef<HTMLDivElement>(null),
     workspace = useRef<B.WorkspaceSvg | null>(null)
   const [group, setGroup] = useState(''),
@@ -55,6 +55,7 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
     tools.current?.open(type && (next.hidden.has(type) || next.auto && !active.has(type)) ? '' : group, query)
   }
   const [compact, compactSet] = useState(false)
+  const [option, setOption] = useState('')
   const [hint, setHint] = useState('')
   const [issues, setIssues] = useState<string[]>([])
   const [notice, report] = useState(''),
@@ -67,9 +68,15 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
   const mapping = useRef<Record<number, string>>({})
   const latest = useRef({ change, select, trace, project, toggleStop, follow, tracing })
   latest.current = { change, select, trace, project, toggleStop, follow, tracing }
+  // Creating the canvas is slow, so a new version of the program reuses it.
+  const stage = useRef<{w:B.WorkspaceSvg,session:number}|null>(null)
   useEffect(() => {
     if (!visible || !host.current) return
-    const w = B.inject(host.current, {
+    if (stage.current && stage.current.session !== session) {
+      stage.current.w.dispose()
+      stage.current = null
+    }
+    const w = stage.current?.w ?? B.inject(host.current, {
       renderer: 'zelos',
       plugins: {connectionChecker: SectionConnectionChecker},
       sounds: false,
@@ -80,12 +87,26 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
       zoom: { controls: false, wheel: true, startScale: 0.74, minScale: 0.32, maxScale: 1.55 },
       grid: { spacing: 22, length: 2, colour: '#d9c9b8', snap: false },
     })
+    stage.current = {w,session}
     workspace.current = w
     const fly = w.getFlyout()!
     fly.autoClose = true
     w.getCanvas().classList.add('pieCanvas')
+    // A notice above the canvas must not move the blocks under the pointer.
+    const above = () => host.current ? host.current.offsetTop - (host.current.parentElement?.offsetTop ?? 0) : 0
+    let shifted = above()
     const resize = new ResizeObserver(() => {
       B.svgResize(w)
+      const now = above(), delta = now - shifted
+      shifted = now
+      if (delta && !w.isDragging()) {
+        // workspace.scroll() would close the menu or the field that is being edited.
+        const {scrollTop, scrollLeft, scrollHeight, viewHeight} = w.getMetrics()
+        const y = Math.min(Math.max(w.scrollY - delta, -(scrollTop + scrollHeight - viewHeight)), -scrollTop)
+        w.scrollY = y
+        w.scrollbar?.set(-(w.scrollX + scrollLeft), -(y + scrollTop), false)
+        w.translate(w.scrollX, y)
+      }
       draw()
       const {follow,tracing,trace} = latest.current
       const id = mapping.current[trace.line]
@@ -95,7 +116,7 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
       }
     })
     resize.observe(host.current)
-    const { main, mapping: initial } = (() => {
+    const { main, mapping: initial, lost } = (() => {
       B.Events.disable()
       try {
         const restored=restore(w, project)
@@ -212,6 +233,13 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
         requestAnimationFrame(() => { if (live && !pressed && !block?.isDisposed()) mark(block) })
       }
     }
+    // The last chosen command stays the place for inserting, even when a search field takes the focus.
+    let anchor: B.BlockSvg | null = null
+    function place(b: B.BlockSvg | null) {
+      if (anchor && !anchor.isDisposed()) anchor.getSvgRoot().classList.remove('insertPlace')
+      anchor = b
+      b?.getSvgRoot().classList.add('insertPlace')
+    }
     function mark(b: B.BlockSvg | null) {
       if (pressed) { deferred = b; return }
       current = b
@@ -246,7 +274,7 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
         needsHelp = null
         if (!source) report('')
       }
-      setHint(result.pre.length ? 'Doplněno automaticky · ' + result.pre.join(' · ') : '')
+      setHint(result.pre.length ? 'Chybí import · ' + result.pre.join(' · ') + ' · Doplní se s první změnou v blocích.' : '')
       const stops = remapStops(latest.current.project.breakpoints || [],mapping.current,result.mapping)
       if (save) mapping.current = result.mapping
       setIssues(result.diagnostics.map(d=>d.text))
@@ -359,6 +387,7 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
     }
     w.registerButtonCallback('explain-imports',()=>openWiki('p:bloky'))
     const asked={query:''}
+    let picked=-1
     for(const key of searchImports){
       const [module,member]=key.split('.')
       const category=Object.keys(starterImports).find(name=>starterImports[name].join('.')===key)||''
@@ -371,7 +400,74 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
         } finally { B.Events.setGroup(false) }
       })
     }
+    const offered=()=>(fly.isVisible() ? fly.getWorkspace().getTopBlocks(true) : []) as B.BlockSvg[]
     tools.current = {
+      release: () => {
+        place(null)
+        B.common.getSelected()?.unselect()
+        mark(null)
+      },
+      choose: step => {
+        const blocks=offered()
+        if(!blocks.length)return
+        picked=picked<0 ? (step>0 ? 0 : blocks.length-1) : (picked+step+blocks.length)%blocks.length
+        blocks.forEach((b,i)=>b.getSvgRoot().classList.toggle('keyPick',i===picked))
+        const b=blocks[picked], sheet=fly.getWorkspace(), metrics=sheet.getMetrics()
+        const top=b.getRelativeToSurfaceXY().y*sheet.scale
+        if(top<metrics.viewTop||top+b.height*sheet.scale>metrics.viewTop+metrics.viewHeight)
+          sheet.scrollbar?.setY(top-metrics.scrollTop-20)
+        const words=(b:B.Block):string=>b.inputList.flatMap(i=>[...i.fieldRow.filter(f=>!(f instanceof B.FieldImage)).map(f=>f.getText()),i.connection?.targetBlock()?.outputConnection?words(i.connection.targetBlock()!):'']).join(' ')
+        setOption(words(b).replace(/\s+/g,' ').trim())
+      },
+      // Inserts the chosen block after the selected one, or at the end of its section.
+      insert: () => {
+        const blocks=offered(), option=blocks[Math.max(0,picked)]
+        if(!option)return
+        let selected=anchor&&!anchor.isDisposed()&&!anchor.isInFlyout&&anchor.workspace===w ? anchor : null
+        while(selected?.outputConnection)selected=selected.getSurroundParent()
+        const own=(b:B.Block):B.Block[]=>[b,...b.inputList.flatMap(i=>i.connection?.targetBlock()?.outputConnection ? own(i.connection.targetBlock()!) : [])]
+        const search=document.activeElement as HTMLElement
+        let message=''
+        B.Events.setGroup(true)
+        try{
+          if(option.outputConnection){
+            const slot=(selected ? own(selected) : []).flatMap(b=>b.inputList).find(i=>i.type===B.inputs.inputTypes.VALUE&&i.isVisible()&&i.connection&&
+              (!i.connection.targetBlock()||i.connection.targetBlock()!.isShadow()&&!codeOf(i.connection.targetBlock()).replace('___','').trim())&&
+              w.connectionChecker.doTypeChecks(i.connection,option.outputConnection!))
+            if(!slot)message='Nejdřív vyber příkaz s prázdným políčkem.'
+            else{
+              const b=fly.createBlock(option)
+              slot.connection!.connect(b.outputConnection!)
+              b.select()
+            }
+          }else{
+            const section=restrictedSection(option) ?? (kind(option)==='set' ? 2 : 4)
+            const within=(b:B.Block|null):b is B.BlockSvg=>{
+              const top=b&&outletSection(b,'next',edges(w))
+              return !!b&&kind(b)!=='main'&&!!b.nextConnection&&(section===top||section===2&&top===4)
+            }
+            let place:B.Connection|null=selected&&within(selected) ? selected.nextConnection : null
+            if(!place){
+              place=main.getInput('part'+section)!.connection
+              for(let b=place!.targetBlock();b?.nextConnection;b=b.getNextBlock())place=b.nextConnection
+            }
+            const empty=selected&&section===4&&(selected.getInput('body')?.connection)
+            if(empty&&!empty.targetBlock())place=empty
+            const b=fly.createBlock(option), after=place!.targetBlock()
+            if(after)after.previousConnection!.disconnect()
+            place!.connect(b.previousConnection!)
+            if(after&&b.nextConnection)b.nextConnection.connect(after.previousConnection!)
+            // An import or a part goes to its own section, the place in the program stays.
+            if(section===4||!selected||outletSection(selected,'next',edges(w))!==4)b.select()
+            reveal(b)
+          }
+        }finally{B.Events.setGroup(false)}
+        picked=-1
+        close()
+        if(message)report(message)
+        setOption(message||'Blok je vložený.')
+        requestAnimationFrame(()=>search?.focus())
+      },
       find: missing => {
         close()
         const issue = missing && issueBlocks.length ? issueBlocks[findIndex++ % issueBlocks.length] : null
@@ -396,6 +492,7 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
           }
         }
         fly.show(blocks)
+        picked=-1
         for (const b of fly.getWorkspace().getTopBlocks(false)) {
           configure(b)
           const need = required(b)
@@ -424,7 +521,10 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
       dropSlot = undefined
       if (e.button === 0 && !source) pressed = true
       const el = (e.target as Element).closest('.blocklyDraggable[data-id]')
-      if (!el) return
+      if (!el) {
+        if ((e.target as Element).closest('.blocklyMainBackground')) place(null)
+        return
+      }
       const b = w.getBlockById(el.getAttribute('data-id')!)
       if (b && source) {
         e.preventDefault()
@@ -460,11 +560,16 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
     setGroup('')
     setQuery('')
     generate(false)
+    if (lost) report('Uložené rozložení bloků nešlo načíst. Bloky jsou znovu sestavené z Pythonu.')
     const saved=viewport.current
     if(saved&&saved.session===session){
       w.setScale(saved.scale)
       w.scroll(saved.x,saved.y)
     }
+    // A press may already be waiting for these blocks, so they are laid out at once.
+    B.renderManagement.triggerQueuedRenders(w)
+    areas.draw()
+    B.renderManagement.triggerQueuedRenders(w)
     const handle = (e: any) => {
       if (!live) return
       if (e.type === B.Events.VIEWPORT_CHANGE || e.element === 'section') {
@@ -477,6 +582,7 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
           receive(b)
           return
         }
+        if (b) place(b)
         mark(b)
         return
       }
@@ -570,7 +676,20 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
       workspace.current = null
       tools.current = null
       areas.preview(null)
-      w.dispose()
+      if (host.current) {
+        w.removeChangeListener(handle)
+        w.cancelCurrentGesture()
+        B.hideChaff()
+        fly.hide()
+        layer.remove()
+        areas.remove()
+        B.Events.disable()
+        try { w.clear() } finally { B.Events.enable() }
+        w.trashcan?.emptyContents()
+      } else {
+        w.dispose()
+        stage.current = null
+      }
     }
   }, [visible, version])
   useEffect(() => {
@@ -606,15 +725,37 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
   }
   const showFlow = tracing ? !!path : !!pending || !!detached || issues.length > 0 || ports.some(attached)
   return (
-    <div inert={project.layout?.draftBase!==undefined} className={'blockPanel'+(compact ? ' compact' : '')}>
+    <div inert={project.layout?.draftBase!==undefined} className={'blockPanel'+(compact ? ' compact' : '')}
+      onPointerMoveCapture={catchUp} onFocusCapture={catchUp}
+      onPointerDownCapture={e=>{
+        const inside=host.current?.contains(e.target as Node)
+        if(!catchUp()||!inside)return
+        // The block under the pointer was just replaced, its successor takes the press.
+        e.preventDefault()
+        e.stopPropagation()
+        const {clientX,clientY,pointerId,pointerType,button,buttons,ctrlKey,shiftKey,altKey,metaKey}=e
+        document.elementFromPoint(clientX,clientY)?.dispatchEvent(new PointerEvent('pointerdown',
+          {bubbles:true,cancelable:true,composed:true,clientX,clientY,pointerId,pointerType,button,buttons,ctrlKey,shiftKey,altKey,metaKey}))
+      }}>
       {helpInfo && <BlockHelp info={helpInfo} close={()=>showHelp(null)}/>}
       <div className="palette">
         <input
           aria-label="Hledat blok"
           placeholder="⌕  Hledat blok"
           value={query}
+          aria-describedby="paletteKeys"
+          title="Šipkami vyber blok, klávesou Enter ho vlož za vybraný příkaz"
           onChange={(e) => tools.current?.open('', e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key==='ArrowDown' || e.key==='ArrowUp') tools.current?.choose(e.key==='ArrowDown' ? 1 : -1)
+            else if (e.key==='Enter') tools.current?.insert()
+            else if (e.key==='Escape' && !query && !group) tools.current?.release()
+            else return
+            e.preventDefault()
+          }}
         />
+        <span className="srOnly" id="paletteKeys">Šipkami vyber blok, klávesou Enter ho vlož za vybraný příkaz. Escape výběr zruší a další blok přijde na konec programu.</span>
+        <span className="srOnly" role="status">{option}</span>
         <div className="paletteList">
         {categories.filter(([g]) => {
           const type = Object.keys(components).find(id => components[id] === g)
@@ -624,7 +765,14 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
             key={g}
             title={g===eventsGroup?'Pokročilé · souběžné úlohy a reakce na události':undefined}
             className={(['Moje názvy', ...Object.values(components)].includes(g) ? 'subgroup ' : '') + (group === g ? 'chosen' : '')}
-            onClick={() => tools.current?.open(group === g ? '' : g, '')}
+            onClick={e => {
+              tools.current?.open(group === g ? '' : g, '')
+              // From the keyboard continue straight to choosing a block.
+              if (!e.detail && group !== g) {
+                e.currentTarget.closest('.palette')!.querySelector('input')!.focus()
+                tools.current?.choose(1)
+              }
+            }}
           >
             <i style={{ background: color }} />
             {g}
@@ -682,7 +830,7 @@ export function Blocks({ session, travel, project, trace, toggleStop, change, se
                 {issues.length
                   ? <button className="problem" onClick={()=>tools.current?.find(true)}>⚠ Zkontroluj bloky</button>
                   : detached
-                    ? <button onClick={()=>tools.current?.find(false)}>Mimo main · {detached} · nespustí se ↗</button>
+                    ? <button onClick={()=>tools.current?.find(false)}>Mimo main · {detached}<span> · nespustí se</span> ↗</button>
                     : null}
               </small>
             </>

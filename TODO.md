@@ -1,6 +1,20 @@
 # Projektový seznam úkolů
 
-## Opravy druhého a třetího auditu • hotovo a ověřeno lokálně, nenasazeno
+## Opravy čtvrtého až osmého auditu • ověřeno lokálně, k nasazení
+
+Zadání je v AUDIT-4.md až AUDIT-8.md, každé kolo provedl nový nezávislý agent. Šesté až osmé kolo nenašlo žádnou závažnou chybu.
+
+- **Bloky** Vkládání klávesnicí za vybraný příkaz, příkazy na více řádků, úpravy Pythonu vedle odložených bloků, smyčka s `else`.
+- **Python** Bloky se při psaní obnovují po krátké pauze a plocha se nevytváří znovu, takže psaní nezdržuje a paměť neroste. Úprava bloku hned po psaní platí. Zpět nechá kurzor u změny. Body zastavení se posouvají se svým řádkem.
+- **Rady a hledání** Chybějící import hlásí Chyby před spuštěním, přibyly rady k častým omylům a běžná slova v paletě i wiki.
+- **Simulace** Import s hvězdičkou, čas podle rychlosti a pauzy, kontrola čísel vývodů a klidové hodnoty tlačítka.
+- **Testy, 23. 12. 2026, Windows 11, Google Chrome** Prošlo 1328 testů Vitest, kontrola typů, sestavení, smoke.mjs, journey.mjs a lessons.mjs se všemi 38 návody.
+- **Omezení** Fyzické Pico, školní Chromebook, macOS a Edge neověřeny. Otevřené zůstávají nálezy S3 až S14 z AUDIT-8.md, střední jsou S3 až S5 (rady u desetinných čísel a odsazení, slova v hledání).
+- **Příští krok** Opravit S3 až S5 a vyzkoušet program a hlášení chyb na skutečném Picu a na školním Chromebooku.
+
+## Opravy druhého a třetího auditu • nasazeno a ověřeno
+
+[Běh pro 66b9689](https://github.com/etCharion/PiPython/actions/runs/51124851701) úspěšně publikoval verzi na [GitHub Pages](https://etcharion.github.io/PiPython/). V Google Chromu na Windows prošly na veřejné adrese postupně smoke.mjs a journey.mjs.
 
 Zadání je v AUDIT-2.md a AUDIT-3.md. Třetí audit provedl nezávislý agent po opravách druhého.
 
@@ -11,7 +25,7 @@ Zadání je v AUDIT-2.md a AUDIT-3.md. Třetí audit provedl nezávislý agent p
 - **AUDIT-3, N11 až N13, N17** Hledání bloku nabídne chybějící import, wiki neodkazuje víceznačná slova, opravené texty lekcí.
 - **Testy, 22. 12. 2026, Windows 11, Google Chrome** Prošlo 1024 testů Vitest, kontrola typů, sestavení, smoke.mjs, journey.mjs a lessons.mjs se všemi 38 návody. Lessons.mjs nově čeká na kategorii nové součástky nejvýš 2 sekundy, objevuje se asi 50 ms po překreslení a test předtím občas spadl.
 - **Omezení** Fyzické Pico, školní Chromebook a macOS neověřeny. Opravy třetího auditu už další nezávislý audit neprověřoval.
-- **Příští krok** Zkontrolovat změny, vydat verzi a zopakovat smoke.mjs a journey.mjs na veřejné adrese. Potom vyzkoušet hlášení chyb na skutečném Picu.
+- **Příští krok** Vyzkoušet program a hlášení chyb na skutečném Picu a na školním Chromebooku.
 
 ## Výuka jen z bloků • rozpracováno
 

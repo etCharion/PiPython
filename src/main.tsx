@@ -3,9 +3,11 @@ import { tick, type Live } from './simulation'
 import { emptyTrace, failureInfo, recordTrace, pathAt } from './trace'
 import {openWiki} from './wikiLinks'
 import {warningTopic} from './diagnostics'
+import { moveStops } from './debugView'
 import { Graph, Variables } from './Monitor'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
 import { sensors } from './sensors'
 import { example, analyze, inputs, Project, kinds } from './model'
 import { Pico } from './device'
@@ -42,7 +44,7 @@ function App() {
     [right, panel] = useState('Zapojení'),
     [tab, show] = useState('Terminál')
   const [session, sessionSet] = useState(1),
-    [ver, reload] = useState(1),
+    [ver, setVersion] = useState(1),
     [focus, select] = useState<any>(),
     [log, write] = useState(''),
     [status, statusSet] = useState('Odpojeno')
@@ -119,6 +121,7 @@ function App() {
     [analysis, p.layout],
   )
   const pending=typeof p.layout?.draftBase==='string'
+  const absent=useMemo(()=>pending?imports(p.code):[],[pending,p.code])
   const lastValid = useRef(p)
   const invalid = useMemo(() => !!inspect(p.code).errors.length, [p.code])
   if (!invalid || p.layout) lastValid.current = p
@@ -302,7 +305,7 @@ function App() {
     if(worker.current||trace.count||failure)stop()
     if(old.layout!==next.layout || old.code!==next.code){
       select(undefined)
-      reload(n=>n+1)
+      reload()
       if(next.layout?.draftBase!==undefined||!next.layout && inspect(next.code).errors.length)modeSet('Python')
     }
     h.current={...old,circuit:next.circuit,code:next.code,layout:next.layout,breakpoints:next.breakpoints}
@@ -344,22 +347,41 @@ function App() {
     dirty.current = true
     set(h.current)
   }
+  // Blocks follow the text after a short pause, typing must not wait for them.
+  const refresh=useRef(0), cost=useRef(0)
+  function reload(delay=0){
+    clearTimeout(refresh.current)
+    refresh.current=0
+    if(!delay){
+      const start=performance.now()
+      setVersion(x=>x+1)
+      requestAnimationFrame(()=>setTimeout(()=>{cost.current=performance.now()-start}))
+    }
+    // A slow computer waits longer, so that redrawing does not fall between two keys.
+    else refresh.current=window.setTimeout(()=>reload(),Math.min(2000,Math.max(delay,cost.current*3)))
+  }
+  // Before a block is touched, the blocks must match the text just typed.
+  function catchUp(){
+    if(!refresh.current)return false
+    flushSync(()=>reload())
+    return true
+  }
   function text(code: string) {
     const prev=history.current.current
     const layout=reconcile(prev.layout,prev.code,code)
     if(layout?.draftBase!==undefined && mode==='Bloky')modeSet('Vedle sebe')
-    modify({code,layout,breakpoints:[]},'python')
-    if(layout?.draftBase===undefined&&!inspect(code).errors.length)reload(x=>x+1)
+    modify({code,layout,breakpoints:moveStops(prev.breakpoints||[],prev.code,code)},'python')
+    if(refresh.current||layout?.draftBase===undefined&&!inspect(code).errors.length)reload(400)
   }
   function revertPython(){
     const {draftBase,...layout}=p.layout
     modify({code:draftBase,layout})
-    reload(x=>x+1)
+    reload()
   }
   function rebuild(){
     if(invalid||!confirm('Vytvořit nové rozložení z Pythonu? Odložené bloky, pozice a šipky se ztratí.'))return false
     modify({code:p.code,layout:undefined})
-    reload(x=>x+1)
+    reload()
     return true
   }
   function switchMode(m: string) {
@@ -381,7 +403,7 @@ function App() {
     history.current={past:[],future:[],current:next,group:"",time:0}
     set(next)
     lastValid.current = next
-    reload((x) => x + 1)
+    reload()
     select(undefined)
     modeSet(next.layout?.draftBase!==undefined||!next.layout && inspect(next.code).errors.length ? 'Python' : 'Bloky')
     modal('')
@@ -397,7 +419,7 @@ function App() {
     modify(restart(course.choice.index,action))
     if(action!=='circuit'){
       select(undefined)
-      reload(x=>x+1)
+      reload()
     }
     if(action!=='code'){
       toggleAuto(false)
@@ -628,7 +650,8 @@ function App() {
           {(pending||p.layout?.spatial) && mode !== 'Bloky' && (
             <div className="notice">
               {pending ? <>
-                {invalid?'Dopiš nebo oprav řádek. Bloky se pak samy obnoví.':'Tahle změna se do bloků se šipkami sama nepřenese. Program můžeš spustit i tak.'}
+                {invalid?'Dopiš nebo oprav řádek. Bloky se pak samy obnoví.':absent.length?'Chybí '+absent.join(' · ')+'. Po doplnění se bloky samy obnoví.':'Tuto změnu se nepodařilo přenést do bloků. Program můžeš spustit i tak.'}
+                {!invalid&&absent.length>0&&<>{' '}<button onClick={()=>text(absent.join('\n')+'\n'+p.code)}>Přidat import</button></>}
                 {' '}<button onClick={revertPython}>Vrátit původní Python</button>
                 {!invalid&&<button onClick={rebuild}>Nové rozložení</button>}
               </>:'Python ukazuje program napojený na main. Místní úpravy zachovají pozice a šipky.'}
@@ -672,9 +695,9 @@ function App() {
               project={pending?{...p,code:p.layout.draftBase}:lastValid.current}
               trace={trace}
               toggleStop={toggleStop}
-              session={session} travel={travel}
+              session={session} travel={travel} catchUp={catchUp}
               change={(code, layout, breakpoints, group) => {
-                if (!pending&&(!invalid || p.layout)) modify({ code, layout, breakpoints },group)
+                if (!refresh.current&&!pending&&(!invalid || p.layout)) modify({ code, layout, breakpoints },group)
               }}
               version={ver}
               select={select}

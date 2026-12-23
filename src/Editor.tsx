@@ -6,13 +6,15 @@ import {glossary,principles} from './wikiBasics'
 import {Mark,WikiLink,WikiSearch,WikiText,blockTopic} from './wikiLinks'
 import {partBlocks,passiveMistakes} from './wikiParts'
 import {choices} from './ProjectChoices'
-import {normalize as norm,searchBlocks,type WikiEntry} from './wikiBlocks'
-import { StateEffect, StateField } from '@codemirror/state'
-import { gutter, GutterMarker, Decoration, type DecorationSet } from '@codemirror/view'
+import {entryRank,normalize as norm,relevance,searchBlocks,type WikiEntry} from './wikiBlocks'
+import { EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
+import { gutter, GutterMarker, keymap, lineNumbers, Decoration, type DecorationSet } from '@codemirror/view'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { EditorView, basicSetup } from 'codemirror'
 import { python } from '@codemirror/lang-python'
-import { autocompletion } from '@codemirror/autocomplete'
+import { indentUnit, syntaxTree } from '@codemirror/language'
+import { indentWithTab } from '@codemirror/commands'
+import { acceptCompletion, autocompletion, completionStatus, selectedCompletionIndex, setSelectedCompletion } from '@codemirror/autocomplete'
 import { linter } from '@codemirror/lint'
 import {syntaxHints} from './diagnostics'
 import { defs, inspect, render } from './python'
@@ -55,6 +57,34 @@ const stopLines = StateField.define<number[]>({
     return tr.docChanged ? [] : prev
   },
 })
+// A click on the number or left of it sets a breakpoint.
+const stopHandlers=(toggle:(line:number)=>void)=>({
+  mousedown(v:EditorView,line:{from:number},e:Event) {
+    if((e as MouseEvent).button!==0)return false
+    const n = v.state.doc.lineAt(line.from).number
+    if(inspect(v.state.doc.toString()).starts.has(n))toggle(n)
+    return true
+  },
+})
+// Tab takes the first offered word. Enter always ends the row unless the arrows picked one.
+const takeOffer=(v:EditorView)=>{
+  if(completionStatus(v.state)!=='active')return false
+  if((selectedCompletionIndex(v.state)??-1)<0)v.dispatch({effects:setSelectedCompletion(0)})
+  return acceptCompletion(v)
+}
+// A closing bracket typed on its own row uses the one that the editor has added below.
+const closeBelow=(v:EditorView,from:number,to:number,text:string)=>{
+  if(from!==to||!/^[)\]}]$/.test(text))return false
+  const doc=v.state.doc.toString(),row=v.state.doc.lineAt(from)
+  const gap=doc.slice(from).match(/^\s*\n\s*/)?.[0].length
+  if(row.text.trim()||!gap||doc[from+gap]!==text)return false
+  const open={')':'(',']':'[','}':'{'}[text]!
+  const rest=doc.replace(/"[^"\n]*"|'[^'\n]*'|#.*/g,'')
+  if(rest.split(open).length!==rest.split(text).length)return false
+  const start=v.state.doc.lineAt(from+gap).from
+  v.dispatch({changes:{from:row.from,to:start},selection:{anchor:from+gap+1-(start-row.from)},userEvent:'input.type'})
+  return true
+}
 export function Editor({ code, change, focus, execution, locate, follow, stops, toggleStop }) {
   const host = useRef<HTMLDivElement>(null),
     view = useRef<EditorView | null>(null),
@@ -74,17 +104,14 @@ export function Editor({ code, change, focus, execution, locate, follow, stops, 
           renderEmptyElements:true,
           lineMarker:(v,line)=>v.state.field(stopLines).includes(v.state.doc.lineAt(line.from).number) ? stopMarker : null,
           lineMarkerChange: u=>u.startState.field(stopLines)!==u.state.field(stopLines),
-          domEventHandlers:{
-            mousedown(v,line,e) {
-              if((e as MouseEvent).button!==0)return false
-              const n = v.state.doc.lineAt(line.from).number
-              if(inspect(v.state.doc.toString()).starts.has(n))stopAction.current(n)
-              return true
-            },
-          },
+          domEventHandlers:stopHandlers(n=>stopAction.current(n)),
         }),
+        lineNumbers({domEventHandlers:stopHandlers(n=>stopAction.current(n))}),
+        // Three quotes would close twice, only single ones are paired.
+        Prec.highest(EditorState.languageData.of(()=>[{closeBrackets:{brackets:['(','[','{',"'",'"']}}])),
+        Prec.highest(EditorView.inputHandler.of(closeBelow)),
         basicSetup, executionLine,
-        python(),
+        python(), indentUnit.of('    '), keymap.of([indentWithTab]),
         EditorView.lineWrapping,
         EditorView.updateListener.of((u) => {
           if (u.docChanged && !external.current) latest.current(u.state.doc.toString())
@@ -94,13 +121,19 @@ export function Editor({ code, change, focus, execution, locate, follow, stops, 
             from,to,message,severity:message.startsWith('Pro ')?'warning':'error'
           })),
         ),
+        Prec.highest(keymap.of([{key:'Tab',run:takeOffer}])),
         autocompletion({
+          selectOnOpen: false,
           override: [
             (ctx) => {
               const word = ctx.matchBefore(/[\w.]*/)
               if (!word || (!ctx.explicit && !word.text)) return null
+              // A text or a comment is the student's own, there is nothing to offer.
+              if (/String|Comment/.test(syntaxTree(ctx.state).resolveInner(ctx.pos,-1).name)) return null
+              const row = ctx.state.doc.lineAt(ctx.pos)
+              const starting = !row.text.slice(0,word.from-row.from).trim()
               const s = ctx.state.doc.toString(),
-                labels = Object.values(defs).map((d) => render(d))
+                labels = starting ? Object.values(defs).map((d) => render(d)) : []
               for (const m of s.matchAll(/^\s*(\w+)\s*=\s*(\w+)?/gm)) {
                 const n = m[1]
                 labels.push(n)
@@ -124,7 +157,15 @@ export function Editor({ code, change, focus, execution, locate, follow, stops, 
     const v = view.current!
     if (v.state.doc.toString() !== code) {
       external.current = true
-      v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: code } })
+      // Only the part that differs, so that Undo leaves the cursor at the change.
+      const old = v.state.doc.toString()
+      let from = 0, end = old.length, stop = code.length
+      while (from < end && from < stop && old[from] === code[from]) from++
+      while (end > from && stop > from && old[end - 1] === code[stop - 1]) { end--; stop-- }
+      v.dispatch({
+        changes: { from, to: end, insert: code.slice(from, stop) },
+        ...(v.hasFocus ? { selection: { anchor: stop }, scrollIntoView: true } : {}),
+      })
       external.current = false
     }
   }, [code])
@@ -286,6 +327,7 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
   const [q,set]=useState('')
   const [section,choose]=useState('Vše')
   const [guide,showGuide]=useState('')
+  const [mentioned,mention]=useState('')
   const host=useRef<HTMLDivElement>(null)
   const [history,remember]=useState<{section:string,q:string,category:string,id:string,scroll:number}[]>([])
   const [target,focus]=useState<{id:string,scroll?:number}>()
@@ -317,21 +359,20 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
     remember(history.slice(0,-1));choose(h.section);set(h.q);filter(h.category);focus(h)
   }
   const query=norm(q)
-  const words=query.split(/\s+/)
-  function matches(name:string,...content:string[]){
-    if(section!=='Vše'&&section!==name)return false
-    const text=norm(content.join(' '))
-    return words.every(word=>text.includes(word))
+  // Topics about the searched word come first, mere mentions wait behind a button.
+  function pick<T>(name:string,list:T[],score:(e:T)=>number){
+    if(section!=='Vše'&&section!==name)return []
+    return query?list.map(e=>({e,rank:score(e)})).filter(x=>x.rank<9).sort((a,b)=>a.rank-b.rank):list.map(e=>({e,rank:0}))
   }
-  function rank(title:string){
-    const t=norm(title)
-    return t===query?0:t.startsWith(query)?1:t.includes(query)?2:3
-  }
-  const basics=principles.filter(e=>matches('Principy',e.title,e.text,e.group,e.code,e.question))
-  const glossaryEntries=terms.filter(g=>matches('Pojmy',g.title,...g.aliases,g.text)).sort((a,b)=>rank(a.title)-rank(b.title))
-  const components=parts.filter(p=>matches('Součástky',p.title,p.desc,p.category,purpose[p.id],p.imports,...p.pins))
-    .sort((a,b)=>rank(a.title)-rank(b.title))
-  const commands=section==='Vše'||section==='Bloky a příkazy'?searchBlocks(entries.filter(e=>!category||category===e.group),q):[]
+  const foundBasics=pick('Principy',principles,e=>relevance(query,e.title,e.group,[e.text,e.code,e.question].join(' ')))
+  const foundTerms=pick('Pojmy',terms,g=>relevance(query,g.title,g.aliases.join(' '),g.text))
+  const foundParts=pick('Součástky',parts,p=>relevance(query,p.title,p.desc+' '+p.category,[purpose[p.id],p.imports,...p.pins].join(' ')))
+  const foundBlocks=pick('Bloky a příkazy',searchBlocks(entries.filter(e=>!category||category===e.group),q),e=>entryRank(e,query))
+  const everything=[...foundBasics,...foundTerms,...foundParts,...foundBlocks]
+  const mentions=everything.filter(x=>x.rank>=4).length
+  const limit=mentions&&mentions<everything.length&&mentioned!==query?4:9
+  const chosen=<T,>(list:{e:T,rank:number}[])=>list.filter(x=>x.rank<limit).map(x=>x.e)
+  const basics=chosen(foundBasics),glossaryEntries=chosen(foundTerms),components=chosen(foundParts),commands=chosen(foundBlocks)
   const grouped=new Map<string,WikiEntry[]>()
   for(const entry of commands){
     const key=entry.textKey.startsWith('sense_')?entry.textKey:entry.key
@@ -357,7 +398,7 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
     {!basics.length&&!components.length&&!groups.length&&!glossaryList&&<p role="status">Nic jsme nenašli. Zkus kratší výraz nebo vyber Vše.</p>}
     {query&&glossaryList}
     {basics.map((e,i)=><Fragment key={e.id}>
-      {basics[i-1]?.group!==e.group&&<h3>Principy · {e.group}</h3>}
+      {(query?!i:basics[i-1]?.group!==e.group)&&<h3>Principy · {query?basics.length:e.group}</h3>}
       <Topic id={'p:'+e.id} title={<Mark text={e.title}/>}>
         {e.code&&<><pre>{e.code}</pre><button onClick={()=>insert(e.code)}>Vložit ukázku</button></>}
         {e.text.split('\n\n').map((line,i)=><WikiText key={i} text={line}/>)}
@@ -409,5 +450,6 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
         </Fragment>
       })}
     </>}
+    {limit===4&&<button className="wikiMore" onClick={()=>mention(query)}>Ukázat i zmínky v textech · {mentions}</button>}
   </div></WikiSearch.Provider>
 }

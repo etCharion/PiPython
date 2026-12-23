@@ -1104,40 +1104,40 @@ function renderBlock(b: B.Block, missing?: Set<string>): string {
   }
   return result
 }
-const searchKeywords: Record<string, string> = {
+export const searchKeywords: Record<string, string> = {
   module: 'knihovna načti balíček modul',
   import: 'knihovna načti balíček modul z from',
   led: 'Grove relé čerpadlo LR7843 LED dioda žárovka světlo Pin.OUT digitální',
   button: 'PIR pohyb HW-416A tlačítko spínač vypínač dotyk Pin.IN digitální',
   adc: 'Grove Light Sound mikrofon ADC analog potenciometr světlo osvětlení jas fotorezistor mikrofon hlasitost zvuk',
-  pwm: 'čerpadlo LR7843 MOSFET PWM RGB míchání barev zvuk tón hudba bzučák reproduktor piezo jas LED světlo stmívání',
-  tm: 'TM1637 displej čas čísla teplota',
+  pwm: 'čerpadlo LR7843 MOSFET PWM RGB barva míchání barev zvuk tón hudba bzučák reproduktor piezo jas LED světlo stmívání',
+  tm: 'hodiny TM1637 displej čas čísla teplota',
   i2c: 'sběrnice senzor čidlo teplota vlhkost tlak světlo osvětlení vzdálenost',
   bh1750: 'světlo jas lux čidlo senzor',
   sht31: 'teploměr pokoj čidlo senzor',
   bme280: 'barometr počasí teploměr čidlo senzor',
   lis3dh: 'akcelerometr náklon vodováha čidlo senzor',
   vl53l0x: 'dálkoměr překážka čidlo senzor',
-  on: 'rozsviť zapni zapnout blikni LED dioda světlo',
-  off: 'zhasni vypnout LED dioda světlo',
-  toggle: 'změň blikni blikání LED dioda světlo',
+  on: 'svítit svítí rozsviť rozsvítit zapni zapnout blikni blikat LED dioda světlo',
+  off: 'zhasni zhasnout vypni vypnout LED dioda světlo',
+  toggle: 'blikej bliká změň přepni přepnout blikni blikat blikání LED dioda světlo',
   write: 'zapiš výstup LED světlo digitální boolean',
   read: 'tlačítko spínač stav vstup digitální',
   analog: 'ADC potenciometr světlo osvětlení jas fotorezistor mikrofon zvuk hlasitost',
-  value: 'přečti tlačítko spínač vypínač digitální',
-  read_u16: 'měření analog ADC potenciometr světlo osvětlení jas fotorezistor mikrofon zvuk hlasitost',
+  value: 'stisknuto stisknuté stisk přečti tlačítko spínač vypínač digitální',
+  read_u16: 'změř měření analog ADC potenciometr světlo osvětlení jas fotorezistor mikrofon zvuk hlasitost',
   lux: 'světlo osvětlení lux jas',
   temperature: 'teplota teploměr °C',
   air_temperature: 'teplota teploměr °C',
   pressure: 'tlak barometr počasí',
   distance: 'dálkoměr překážka vzdálenost',
-  freq: 'PWM pípni zvuk tón hudba bzučák reproduktor piezo',
+  freq: 'PWM pípni pípat přehrát zvuk tón hudba bzučák reproduktor piezo',
   duty: 'PWM jas světlo LED zvuk hlasitost bzučák reproduktor piezo',
   percent: 'PWM jas světlo LED zvuk hlasitost bzučák procenta',
   asyncLight: 'světlo osvětlení jas lux',
   asyncClimate: 'teplota teploměr vlhkost',
   task: 'paralelní souběžná funkce asyncio',
-  ms: 'počkej čekání sekundy sekundách sleep sleep_ms zpoždění pauza',
+  ms: 'čekej vteřina vteřiny vteřin sekunda milisekundy počkej počkat čekat čekání sekundy sekundách sleep sleep_ms zpoždění pauza',
   accel_x: 'pohyb náklon vodováha zrychlení akcelerometr',
   accel_y: 'pohyb náklon vodováha zrychlení akcelerometr',
   accel_z: 'pohyb náklon vodováha zrychlení akcelerometr',
@@ -1155,52 +1155,84 @@ const searchKeywords: Record<string, string> = {
   try: 'chyba výjimka ošetřit zkus',
   except: 'chyba výjimka zachytit',
   finally: 'chyba výjimka nakonec vždy',
-  ticks: 'časovač stopky časová značka',
+  ticks: 'hodiny časovač stopky časová značka',
   diff: 'časovač stopky doba délka uplynulý čas',
-  forever: 'navždy nekonečná smyčka cyklus',
-  while: 'opakuj podmínka smyčka cyklus',
-  for: 'opakuj smyčka cyklus iterace prvek dvojice trojice seznam rozbal proměnné',
-  range: 'opakuj smyčka cyklus počet rozsah konec od do krok začátek',
+  forever: 'nekonečno nekonečně navždy pořád stále opakovat opakuj nekonečná smyčka cyklus',
+  while: 'dokud opakovat opakuj podmínka smyčka cyklus',
+  for: 'opakovat projdi opakuj smyčka cyklus iterace prvek dvojice trojice seznam rozbal proměnné',
+  range: 'opakovat krát opakuj smyčka cyklus počet rozsah konec od do krok začátek',
   break: 'ukonči zastav přeruš smyčku',
   continue: 'přeskoč další opakování smyčky',
-  set: 'proměnná přiřaď ulož hodnota číslo text',
-  increase: 'přičti přidej zvyš proměnnou',
+  set: 'počítadlo proměnná uložit nastav přiřaď ulož hodnota číslo text',
+  increase: 'počítadlo přičti přičíst zvýšit přidej zvyš proměnnou',
   tuple: 'n-tice dvojice tuple',
   list: 'pole položka kolekce list',
   dict: 'mapa klíč hodnota dvojice kolekce dict',
   servoAngle: 'servo motor závora natoč',
-  def: 'volej zavolej vlastní příkaz definice vytvoř funkci parametry',
+  def: 'volej volat zavolej vlastní příkaz definice vytvoř funkci parametry',
   ret: 'návrat výsledek funkce return',
-  print: 'výpis terminál text zpráva hodnoty oddělovač sep',
+  print: 'výpis vypsat napiš terminál text zpráva hodnoty oddělovač sep',
   comment: 'poznámka komentář popis',
   raw: 'vlastní kód text volný řádek',
+}
+// Everyday words for a block, shared by the palette and the wiki.
+export const everyday: Record<string, string[]> = {
+  binary: ['násobit','vynásobit','krát','dělit','vydělit','děleno','odečíst','odečítat','odčítat','odčítání','sčítat','sčítání','sečíst','plus','mínus','násobení','dělení','mocnina','umocnit','spočítat'],
+  compare: ['porovnat','porovnávat','větší než','menší než','rovná se','rovno','nerovná se','stejné'],
+  sum: ['průměr','sečíst seznam'], len: ['kolik','počet','průměr'],
+  sorted: ['seřadit','setřídit','řazení'], sortList: ['seřadit','setřídit','seřaď','řazení'],
+  appendItem: ['přidat do seznamu','přidat','append'],
+  print: ['napsat','tisk','tisknout','vytisknout','zobrazit text'],
+  ret: ['vrátit hodnotu','vrátit','vrať hodnotu'],
+  break: ['zastavit program','zastavit','ukončit','ukončit smyčku','skončit','stop'], retEmpty: ['ukončit','ukončit funkci'],
+  value: ['zmáčknout','zmáčknuto','stisknout','je stisknuto'], button: ['zmáčknout'], on_press: ['zmáčknout'],
+  freq: ['pípnout','pípnutí','zahrát'], pwm: ['pípnout'],
+  round: ['zaokrouhlit','zaokrouhlení'], int: ['převést na číslo','převést','převod na číslo'], float: ['převést na číslo','převést'], str: ['převést na text','převést'],
+  min: ['minimum','nejmenší'], max: ['maximum','největší'], if: ['jestli','jestliže','pokud','rozhodnout'],
+  increase: ['přičíst','zvýšit'], decrease: ['odečíst','snížit'], multiply: ['vynásobit','násobit'],
+  delItem: ['smazat položku'], removeItem: ['smazat ze seznamu','odebrat'], global: ['vnější proměnná'],
+}
+const spoken=(id:string)=>[searchKeywords[id]||'',...(everyday[id]||[])].join(' ')
+export const plain=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()
+// A search matches beginnings of words, LED is not a part of posledni. Signs match anywhere.
+export function finds(text:string,terms:string[]){
+  return terms.every(term=>{
+    if(!/^[a-z\d]/.test(term))return text.includes(term)
+    for(let i=text.indexOf(term);i>=0;i=text.indexOf(term,i+1))if(i===0||!/[a-z\d]/.test(text[i-1]))return true
+    return false
+  })
 }
 export const starterImports:Record<string,string[]>={'Připojení komponent':['machine','Pin'], 'Čas':['time','sleep_ms']}
 // Imports that a search can offer with one click.
 export const searchImports=['machine.Pin','machine.ADC','machine.PWM','machine.I2C','time.sleep_ms','time.sleep','time.ticks_ms',
-  'time.ticks_diff','time.ticks_us','random.randint','random.choice','random.uniform','math.sqrt']
+  'time.ticks_diff','time.ticks_us','random.randint','random.choice','random.uniform','math.sqrt','tm1637.TM1637',
+  ...Object.values(sensors).map(s=>'pie_i2c.'+s.model),'pie_events.schedule','pie_events.every','pie_events.on_press','pie_events.on_release',
+  ...kitModules.map(name=>'pie_kit.'+name)]
+// How well each offered block matches the search.
+const weights = new WeakMap<object,number>()
 export function palette(group: string, query: string, idx: Index,
   hidden = new Set<string>(), available?: string) {
   if(available!==undefined)available=forPalette(available)
   const items: any[] = []
-  const norm = (s: string) =>
-    s
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
+  const norm = plain
+  let found = 2
   const terms = norm(query).trim().split(/\s+/).filter(Boolean)
-  function include(g: string, s: string, type?: string) {
+  // The last text only mentions the word, for example a help sentence.
+  function include(g: string, s: string, type?: string, mention = '') {
     if (type && hidden.has(type)) return false
     if (!terms.length) return g === group || (!!type && components[type] === group)
     const words = norm(s + ' ' + g)
-    return terms.every(term => words.includes(term))
+    found = finds(words, terms) ? 2 : 3
+    return found === 2 || finds(words + ' ' + norm(mention), terms)
   }
   function push(x: any) {
     if (available !== undefined) {
       const sample = sampleOf(x)
       if (sample && imports(available + '\n' + sample).length) return
     }
-    items.push({ kind: 'block', ...x, gap: 16 })
+    const item = { kind: 'block', ...x, gap: 16 }
+    weights.set(item, found)
+    items.push(item)
   }
   function sampleOf(x:any):string {
     const shape = x.extraState
@@ -1212,7 +1244,7 @@ export function palette(group: string, query: string, idx: Index,
     if (hidden.has(x.id)) continue
     if (x.id === 'def') {
       for (const output of [true, false])
-        if (include('Moje názvy', x.name + ' funkce volání volej zavolej spusť vlastní'))
+        if (include('Moje názvy', x.name + ' funkce volání volat volej zavolej spusť vlastní'))
           push(
             value(
               { op: 'call', name: x.name, args: x.args, color: x.color, output },
@@ -1227,10 +1259,10 @@ export function palette(group: string, query: string, idx: Index,
   for (const [src, g, words] of [
     ['x and y','Podmínky','a zároveň nebo and or spoj podmínky'],
     ['x == 0', 'Podmínky', 'porovnej porovnání rovná se nerovná větší menší je v není v in not in == != < > spojka a nebo and or'],
-    ['x + 1', 'Matematika', 'plus mínus krát děleno sečti odečti vynásob vyděl počítej počet aritmetika součet rozdíl násob dělení mocnina zbytek + - * / // % **'],
+    ['x + 1', 'Matematika', 'plus mínus krát děleno sečti odečti vynásob vyděl počítej počet aritmetika součet rozdíl násob dělení mocnina zbytek modulo + - * / // % **'],
     ['seznam[i]', 'Proměnné a seznamy', 'položka prvek klíč index čtení slovník'],
   ]) {
-    if (include(g, words)) push(value(expression(src).extraState, ['', '']))
+    if (include(g, words + ' ' + (everyday[src === 'x == 0' ? 'compare' : src === 'x + 1' ? 'binary' : ''] || []).join(' '))) push(value(expression(src).extraState, ['', '']))
   }
   function initialName(type: string) {
     const names = matchingNames(idx, type)
@@ -1239,7 +1271,7 @@ export function palette(group: string, query: string, idx: Index,
   function methodBlock(method: string, type: string, g: string, check: string, label: string) {
     const names = matchingNames(idx, type)
     if (available !== undefined && !names.length) return
-    if (!include(g, [label, method, ...names, searchKeywords[method] || ''].join(' '), type)) return
+    if (!include(g, [label, method, ...names, spoken(method)].join(' '), type)) return
     push(value({ op: 'method', name: method, args: [initialName(type)], check, color: colors[type] || groups[g] }))
   }
   methodBlock('value', 'button', sensorGroup, 'Number', 'Přečti stav vstupu')
@@ -1251,9 +1283,9 @@ export function palette(group: string, query: string, idx: Index,
     push(state('import', ['wifi_config', 'SSID, PASSWORD']))
   methodBlock('isconnected', 'wifi_station', 'Wi-Fi', 'Boolean', 'stav připojení je připojena')
   methodBlock('ifconfig', 'wifi_station', 'Wi-Fi', 'String', 'IP adresa')
-  if (include('Matematika', 'náhodný výběr ze seznamu choice'))
+  if (include('Matematika', 'náhodný výběr random vyber ze seznamu choice'))
     push(value({ op: 'choice', name: 'sequence', args: [''], color: groups.Matematika }, ['']))
-  if (include('Matematika', 'náhodný výběr z možností choice')) {
+  if (include('Matematika', 'náhodný výběr random vyber z možností choice')) {
     const choice = value({ op: 'choice', name: 'options', args: [''], color: groups['Matematika'] })
     choice.inputs.a0 = {
       shadow: shadow(''),
@@ -1269,13 +1301,13 @@ export function palette(group: string, query: string, idx: Index,
     if (hidden.has(type) || hidden.has(model) || (available !== undefined && refs(id).some(([, t]) => !matchingNames(idx, t).length))) continue
     const targetNames = refs(id).flatMap(([, type]) => matchingNames(idx, type))
     const methodKeywords = id.startsWith('sense_') ? searchKeywords[id.slice(6)] || '' : ''
-    const words = [d.group, d.title, d.help, d.pattern, searchKeywords[model] || '', methodKeywords, ...targetNames]
+    const words = [d.group, d.title, d.pattern, spoken(model), methodKeywords, ...targetNames]
     if (id === 'device') words.push(...Object.values(sensors).map(s => s.model), 'externí čidlo senzor')
     if (id === 'try') words.push('except finally výjimka chyba')
-    if (id === 'if') words.push('jinak elif else podmínka rozhodnutí')
+    if (id === 'if') words.push('když jestliže jinak elif else podmínka rozhodnutí')
     if (id === 'sec' && (available === undefined || !imports(available + '\nsleep_ms()').length)) continue
     if (['pairs', 'rangeStep', 'print', 'call', 'elif', 'else', 'except', 'finally', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) ||
-      !include(category(id), words.join(' '), component)) continue
+      !include(category(id), words.join(' '), component, d.help)) continue
     const a = d.defaults.map((v, i) => (slot(id, i) ? '' : v))
     for (const [pos, type] of refs(id))
       a[pos] = initialName(type)
@@ -1301,15 +1333,15 @@ export function palette(group: string, query: string, idx: Index,
     } else push(state(id, a))
   }
   if(include('Proměnné a seznamy','prázdný seznam []'))push(state('list',['','']))
-  if (include('Výpis a text', 'vypiš více ' + searchKeywords.print + ' print')) {
+  if (include('Výpis a text', 'vypiš více ' + spoken('print') + ' print')) {
     push(printBlock(['']))
   }
   for(const [name,[groupName,args,pattern,,help]] of Object.entries(expressions))
-    if(include(groupName,[name,...args,pattern,help].join(' ')))push(expressionBlock(name,args.map(()=>'')))
+    if(include(groupName,[name,...args,pattern,spoken(name)].join(' '),undefined,help))push(expressionBlock(name,args.map(()=>'')))
   for (const [name, info] of Object.entries(singleArg)) {
     const group = 'group' in info ? info.group : 'Výpis a text'
-    const keywords = group === 'Výpis a text' ? ' převod převést typ ' : name === 'len' ? ' délka velikost ' : ' '
-    if (include(group, info.label + keywords + info.help))
+    const keywords = group === 'Výpis a text' ? ' převod převést typ ' : name === 'len' ? ' délka velikost ' : name === 'round' ? ' zaokrouhlit ' : ' '
+    if (include(group, info.label + keywords + spoken(name), undefined, info.help))
       push(oneArgBlock(name, ''))
   }
   for (const [name, groupName, args, check] of [
@@ -1323,7 +1355,7 @@ export function palette(group: string, query: string, idx: Index,
   ] as [string, string, string[], string][]) {
     if (include(groupName, name + ' ' + args.join(' ') + ({
       get: ' čtení hodnota klíč výchozí náhradní', not: ' negace opak logika',
-      randint: ' číslo náhoda celé losuj', uniform: ' číslo náhoda desetinné losuj',
+      randint: ' kostka číslo random náhoda celé losuj', uniform: ' číslo random náhoda desetinné losuj',
       ticks_ms: ' čas v ms časovač stopky značka', ticks_diff: ' časovač stopky rozdíl časových značek',
     }[name] || '')))
       push(value({ op: 'builtin', name, args, check, color: groups[groupName] || colors.dict }, args.map(() => '')))
@@ -1334,16 +1366,17 @@ export function palette(group: string, query: string, idx: Index,
       push(value({ op: 'collection', name: id, args, color: colors[id] }, args))
     }
   }
-  if (terms.length) {
-    // A word in help text should never bury the block that bears that name.
-    const rank = item => {
+  const rank = item => {
       const d = defs[item.type.slice(3)]
       const shape = item.extraState
-      const title = norm((d?.title || [shape?.name, ...(shape?.args || [])].join(' ')).replace(/@/g,' ').trim())
+      const title = norm((d?.title || [shape?.name, ...(shape?.args || [])].join(' ')).replace(/@/g,' '))
       if (title === terms.join(' ') || norm(shape?.name || '') === terms.join(' ')) return 0
-      if (terms.every(term => title.includes(term))) return 1
-      return 2
-    }
+      // Names of pins inside a title describe the wiring, not the command.
+      if (finds(title.split(/ gp\b/)[0], terms)) return 1
+      return weights.get(item) ?? 2
+  }
+  if (terms.length) {
+    // A word in help text should never bury the block that bears that name.
     items.sort((a,b) => rank(a)-rank(b))
   } else {
     const order = ['pi_ledOnboard','pi_led', 'pi_button', 'pi_adc', 'pi_pwm', 'pi_tm', 'pi_wifi_station', ...Object.keys(sensors).map(s => 'pi_direct_' + s), 'pi_i2c', 'pi_device', 'pi_print', 'pi_printEnd', 'pi_printEmpty', 'pi_endOnly', 'pi_set', 'pi_increase', 'pi_decrease', 'pi_multiply', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if', 'pi_ms', 'pi_range']
@@ -1358,15 +1391,23 @@ export function palette(group: string, query: string, idx: Index,
         {kind:'button',text:'Proč nic nevidím?',callbackKey:'explain-imports'})
     }
   }
-  if (!items.length && terms.length && available!==undefined && !hidden.size){
-    // The searched block exists, only say what it is waiting for.
-    const waiting=palette('',query,idx).filter(item=>item.type)
-    const lines=[...new Set(waiting.flatMap(item=>imports(available+'\n'+sampleOf(item)).slice(0,1)))]
-    const keys=[...new Set(lines.map(line=>line.replace(/^from (\w+) import (\w+).*/,'$1.$2')))].filter(key=>searchImports.includes(key))
-    const part=waiting.length>0&&waiting.every(item=>refs(item.type.slice(3)).some(([,type])=>!matchingNames(idx,type).length)||item.extraState?.op==='method')
+  // The searched block may exist and only wait for an import or a named part.
+  const missing = item => imports(available+'\n'+sampleOf(item))[0]?.replace(/^from (\w+) import (\w+).*/,'$1.$2') || ''
+  const unnamed = item => refs(item.type.slice(3)).map(([,type])=>type).filter(type=>!matchingNames(idx,type).length)
+  const lacking = item => !!unnamed(item).length || item.extraState?.op==='method' && !item.extraState.args[0]
+  const waiting = terms.length && available!==undefined && !hidden.size ? palette('',query,idx).filter(item=>item.type &&
+    (searchImports.includes(missing(item)) || !missing(item) && lacking(item))) : []
+  // A block that also needs a named part must not hide one that is ready after an import.
+  const offer = item => Math.max(rank(item), lacking(item) ? 2 : 0)
+  const best = Math.min(4,...waiting.map(offer))
+  if (waiting.length && (!items.length || best < 3 && items.every(item=>rank(item) > 2))){
+    waiting.splice(0,waiting.length,...waiting.filter(item=>offer(item)===best))
+    const keys=[...new Set(waiting.map(missing).filter(Boolean))].sort((a,b)=>+a.startsWith('pie_')-+b.startsWith('pie_'))
+    const part=waiting.every(lacking)
+    const collection=part&&waiting.every(item=>unnamed(item).length&&unnamed(item).every(type=>/^(list|dict|tuple)$/.test(type)))
     if(part||keys.length){
-      const pin=part&&!keys.length&&imports(available+'\nPin()').length?['machine.Pin']:keys
-      items.push({kind:'label',text:part?'Nejdřív pojmenuj součástku v nabídce Připojení komponent.':'Blok potřebuje knihovnu.'},
+      const pin=part&&!collection&&!keys.length&&imports(available+'\nPin()').length?['machine.Pin']:keys
+      items.unshift({kind:'label',text:collection?'Nejdřív vytvoř seznam v nabídce Proměnné a seznamy.':part?'Nejdřív pojmenuj součástku v nabídce Připojení komponent.':'Blok potřebuje knihovnu.'},
         ...pin.slice(0,3).map(key=>({kind:'button',text:'+ Přidat import '+key,callbackKey:'add-'+key})),
         {kind:'button',text:'Proč nic nevidím?',callbackKey:'explain-imports'})
     }

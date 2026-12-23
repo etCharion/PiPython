@@ -11,7 +11,9 @@ export function openWiki(id:string){
 export const WikiSearch=createContext('')
 export function Mark({text}:{text:string}){
   const q=normalize(useContext(WikiSearch))
-  const index=q?normalize(text).indexOf(q):-1
+  const source=normalize(text)
+  let index=q?source.indexOf(q):-1
+  while(index>0&&/[a-z\d]/.test(q[0])&&/[a-z\d]/.test(source[index-1]))index=source.indexOf(q,index+1)
   if(index<0)return <>{text}</>
   const start=index+text.length-text.trimStart().length
   return <>{text.slice(0,start)}<mark>{text.slice(start,start+q.length)}</mark>{text.slice(start+q.length)}</>

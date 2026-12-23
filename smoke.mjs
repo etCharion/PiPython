@@ -475,7 +475,9 @@ ${body}
           /\d/,
         )
       console.log(name, 'OK')
-      await click('Zastavit')
+      // This program ends by itself after four seconds.
+      if(name.startsWith('H-můstek'))await page.getByRole('button',{name:'Zastavit',exact:true}).first().click({timeout:1500}).catch(()=>{})
+      else await click('Zastavit')
     }
   }
   if (!process.env.QUICK) {

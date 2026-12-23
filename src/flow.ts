@@ -1,4 +1,4 @@
-import {codeWarnings} from './diagnostics'
+import {codeWarnings, continued} from './diagnostics'
 import { parser } from '@lezer/python'
 import { route, rounded, type Box } from './routes'
 import { kit } from './kit'
@@ -17,7 +17,7 @@ export type Port = 'next' | 'yes' | 'no' | 'functions'
 type Edge = { from: B.BlockSvg; to: B.BlockSvg; port: Port }
 export const captions = { next: 'Pokračovat', yes: 'Ano', no: 'Ne', functions: 'Začátek funkcí' }
 const ports: Port[] = ['next', 'yes', 'no', 'functions']
-type BlockData = Partial<Record<Port, string>> & { area?: number, indentUnit?:string, formatting?:Record<string, {before?:string[], comment?:string, compact?:'if'|'set', original?:[string,string]}> }
+type BlockData = Partial<Record<Port, string>> & { area?: number, indentUnit?:string, prefix?:string, formatting?:Record<string, {before?:string[], comment?:string, compact?:'if'|'set', original?:[string,string]}> }
 function readData(b: B.Block): BlockData {
   try {
     const data = JSON.parse(b.data || '{}')
@@ -27,7 +27,7 @@ function readData(b: B.Block): BlockData {
   }
 }
 export function links(b: B.Block): Partial<Record<Port, string>> {
-  const { area: _, formatting: __, indentUnit: ___, ...targets } = readData(b)
+  const { area: _, formatting: __, indentUnit: ___, prefix: ____, ...targets } = readData(b)
   return targets
 }
 function writeData(b: B.Block, data: BlockData) {
@@ -168,7 +168,14 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
       if(format.compact==='if')text=text.replace(/^if \(/,'if(')
       if(format.comment && /^[ \t]*#[^\r\n]*$/.test(format.comment))text+=format.comment
     }
-    for(const line of ((indents[level] ?? indents[level-1]+'    ')+text).split('\n')){
+    const indent=indents[level] ?? indents[level-1]+'    '
+    const from=readData(b).prefix
+    // Text over several rows follows the block into a deeper or shallower body.
+    if(from!==undefined && from!==indent && part==='statement' && text.includes('\n')){
+      const quoted=continued(from+text).text
+      text=text.split('\n').map((row,i)=>i&&row.trim()&&!quoted.has(i)&&row.startsWith(from)?indent+row.slice(from.length):row).join('\n')
+    }
+    for(const line of (indent+text).split('\n')){
       lines.push(line)
       ids[lines.length]=b.id
     }
@@ -477,7 +484,52 @@ export function readLine(source:string) {
   }
   return {text,comment,compact,original,...match}
 }
-export function restore(w: B.WorkspaceSvg, project: any) {
+// A statement written over several rows stays in one piece. When only its header
+// is broken, the whole statement with its branches does.
+function pieces(code:string){
+  const tree=parser.parse(code),rows=code.split('\n'),found=new Map<number,number>()
+  const {joined}=continued(code,tree)
+  if(!joined.size)return found
+  const offsets=[0]
+  rows.forEach(s=>offsets.push(offsets.at(-1)!+s.length+1))
+  const at=(pos:number)=>{
+    let lo=0,hi=rows.length
+    while(lo+1<hi){const mid=(lo+hi)>>1;if(offsets[mid]<=pos)lo=mid;else hi=mid}
+    return lo
+  }
+  const whole:[number,number][]=[]
+  tree.iterate({enter(n){
+    if(!n.name.endsWith('Statement')&&!['FunctionDefinition','ClassDefinition'].includes(n.name))return
+    const start=at(n.from)
+    if(offsets[start]+rows[start].search(/\S/)!==n.from)return
+    whole.push([start,at(n.from+code.slice(n.from,n.to).trimEnd().length)])
+  }})
+  for(const row of [...joined].sort((a,b)=>a-b)){
+    if([...found].some(([from,to])=>from<row&&row<=to))continue
+    let start=row
+    while(joined.has(start))start--
+    const header=/^\s*(@|(async\s+)?(if|elif|else|for|while|def|class|try|except|finally|with|match|case)\b)/.test(rows[start])
+    const owner=header&&whole.filter(([from,to])=>from<=start&&row<=to).sort((a,b)=>b[0]-a[0])[0]
+    if(owner)found.set(owner[0],owner[1])
+    else{
+      let last=row
+      while(joined.has(last+1))last++
+      found.set(start,last)
+    }
+  }
+  return found
+}
+// The statement at the left margin that contains the row.
+function outermost(code:string,row:number):[number,number]|undefined{
+  const rows=code.split('\n')
+  const at=(pos:number)=>code.slice(0,pos).split('\n').length-1
+  for(let node=parser.parse(code).topNode.firstChild;node;node=node.nextSibling){
+    const from=at(node.from),to=at(node.from+code.slice(node.from,node.to).trimEnd().length)
+    if(from<=row&&row<=to&&/^\S/.test(rows[from]))return [from,to]
+  }
+}
+export function restore(w: B.WorkspaceSvg, project: any, kept=new Map<number,number>()): {main:B.BlockSvg,mapping:Record<number,string>,lost?:boolean} {
+  let lost = false
   let mapping: Record<number, string> = {}
   if (project.layout?.version === 2) {
     try {
@@ -491,6 +543,7 @@ export function restore(w: B.WorkspaceSvg, project: any) {
     } catch {
       /* Older projects can always be rebuilt from their Python. */
     }
+    lost = true
     w.clear()
   }
   const main = w.newBlock('pi_main')
@@ -523,6 +576,13 @@ export function restore(w: B.WorkspaceSvg, project: any) {
     const nested=(entry.inputs as any)?.f1?.block?.extraState
     if(['pi_list','pi_dict','pi_tuple'].includes(entry.type)||nested?.op==='call'&&nested.gaps)multiline.set(start,{entry,last})
   }})
+  const usable=!inspect(project.code).errors.length
+  for(const [start,last] of usable?[...pieces(project.code),...kept]:[]){
+    const known=multiline.get(start)
+    if(known&&known.last===last&&!kept.has(start))continue
+    const text=source.slice(start,last+1).join('\n').trimStart()
+    multiline.set(start,{entry:state('raw',[text]),last})
+  }
   let before:string[]=[]
   function decorate(block:B.Block, part:string, comment='',compact?:'set'|'if',original?:[string,string]) {
     if(!comment&&!before.length&&!compact&&!original)return
@@ -551,7 +611,7 @@ export function restore(w: B.WorkspaceSvg, project: any) {
     }
     let {text,comment,compact,original,id,fields}=multi
       ? {text:s.trim(),comment:'',compact:undefined,original:undefined,...matchLine(s.trim())} : readLine(s)
-    if(leading===indent && kind(prev)==='if' && id==='elif' && !prev.getInput('elseBody')) {
+    if(!multi && leading===indent && kind(prev)==='if' && id==='elif' && !prev.getInput('elseBody')) {
       const form=prev.saveExtraState!()
       const index=form.terms.length
       prev.loadExtraState!({...form, terms:[...form.terms,0]})
@@ -591,7 +651,7 @@ export function restore(w: B.WorkspaceSvg, project: any) {
       (starts.has(i + 1) || /^(else:|elif |except|finally:|#)/.test(text)) &&
       (!defs[id].body || text.endsWith(':'))
     let entry: any = multi?.entry ?? (supported ? state(id, fields) : state('raw', [text]))
-    if (id === 'raw' && funcs.has(text.split('(')[0])) {
+    if (!multi && id === 'raw' && funcs.has(text.split('(')[0])) {
       const call = expression(text)
       if (call?.extraState.op === 'call') {
         call.extraState.output = false
@@ -615,6 +675,7 @@ export function restore(w: B.WorkspaceSvg, project: any) {
       original=undefined
     }
     decorate(b,'statement',comment,compact,original)
+    if (codeOf(b).includes('\n')) b.data=JSON.stringify({...readData(b),prefix:rawChild?prefixes.get(indent)||'':s.match(/^\s*/)![0]})
     if (leading > indent && prev.getInput('body')) {
       const prefix=s.match(/^\s*/)![0]
       const unit=prefix.slice(prefixes.get(indent)?.length || 0)
@@ -633,7 +694,23 @@ export function restore(w: B.WorkspaceSvg, project: any) {
   })
   if(project.code)decorate(main,'end')
   splitMain(main)
-  return { main, mapping }
+  // The blocks must describe the very same program. Whatever they cannot show
+  // stays as text, so that a later edit elsewhere never rewrites it.
+  if(usable && kept.size<20){
+    const result=compile(w,main)
+    const now=result.code.split('\n').slice(result.pre.length)
+    const row=source.findIndex((s,i)=>s.trimEnd()!==(now[i]??'').trimEnd())
+    const problem=row>=0?row:now.slice(source.length).some(s=>s.trim())?source.length-1:-1
+    if(problem>=0){
+      const range=outermost(project.code,problem)
+      const next=range&&!kept.has(range[0])?new Map(kept).set(...range):new Map([[0,source.length-1]])
+      if(!(kept.size===1&&kept.get(0)===source.length-1)){
+        w.clear()
+        return restore(w,{code:project.code},next)
+      }
+    }
+  }
+  return { main, mapping, lost }
 }
 function splitMain(main: B.BlockSvg) {
   if (main.getInput('part0')) return

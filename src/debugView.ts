@@ -11,6 +11,16 @@ export function remapStops(stops:number[],before:Lines,after:Lines) {
   }))]
 }
 
+// An edit keeps the breakpoints on the rows that it did not touch.
+export function moveStops(stops:number[],before:string,after:string) {
+  const old = before.split('\n'), next = after.split('\n')
+  const least = Math.min(old.length,next.length)
+  let head = 0, tail = 0
+  while (head<least && old[head]===next[head]) head++
+  while (tail<least-head && old.at(-1-tail)===next.at(-1-tail)) tail++
+  return stops.flatMap(line=>line<=head || old.length===next.length ? [line] : line>old.length-tail ? [line+next.length-old.length] : [])
+}
+
 export function stoppable(code:string) {
   const {starts} = inspect(code)
   return code.split('\n').flatMap((line,i)=>

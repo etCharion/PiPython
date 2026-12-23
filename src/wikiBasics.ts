@@ -291,14 +291,14 @@ section(advanced,'wifi','Wi-Fi a bezpečné heslo','from network import WLAN\nwi
 ['ip','IP adresa','Adresa zařízení v síti. Po připojení může mít Pico například 192.168.1.25.']])
 
 section(advanced,'knihovny','Knihovny a soubory na Picu','from math import sqrt\nprint(sqrt(9))',
-'Z knihovny math načteš funkci pro druhou odmocninu. Výsledkem je 3.',
+'Z knihovny math načteš funkci pro druhou odmocninu. Výsledkem je 3.0. Tečka a nula znamenají desetinné číslo.',
 'MicroPython má některé nástroje vestavěné. Ovladače dalších součástek mohou vyžadovat soubor na desce. Při hlášení ImportError ověř název i dostupnost souboru.',
 'Kterou část příkazu změníš, když chceš z math načíst jinou funkci?',[
 ['knihovna','Knihovna a modul','Knihovna je sada nástrojů. Třeba modul time obsahuje nástroje pro práci s časem.','modul'],
 ['ovladac','Ovladač','Kód, který umí obsloužit zařízení. Například pro displej TM1637 se na Pico nahrává soubor tm1637.py.']])
 
 section(advanced,'jednotky','Jednotky měření','vzdalenost_mm = 250\nprint(vzdalenost_mm / 10, "cm")',
-'Naměřených 250 mm se vypíše jako 25 cm.',
+'Naměřených 250 mm se vypíše jako 25.0 cm. Dělení / dává vždy desetinné číslo.',
 'Jednotka říká, co číslo znamená. Než porovnáš výsledek s mezí, převeď obě hodnoty do stejné jednotky.',
 'Kolik milimetrů odpovídá 12 cm?',[
 ['teplota','Teplota (°C)','Stupeň Celsia používáš pro teplotu, třeba 22 °C v učebně. Teplota čipu se může lišit.','°C'],

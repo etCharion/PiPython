@@ -1,7 +1,7 @@
 import {wikiText} from './wikiText'
 import * as B from 'blockly/core'
 import {defs,render} from './python'
-import {categories,palette,state,value,codeOf,type Index} from './values'
+import {categories,everyday,finds,palette,plain,searchKeywords,state,value,codeOf,type Index} from './values'
 import {methods} from './sensors'
 import {testCode} from './shapes'
 
@@ -37,30 +37,35 @@ const variants:Record<string,string[]>={
 }
 
 export const blockAliases:Record<string,string[]>={
+  binary:['sečti','součet','výpočet'],formatted:['f-string','fstring'],value:['input','vstup','stisknuto'],read:['input'],
   led:['led','relé','rozsvítit'],on:['led','zapnout'],off:['led','zhasnout'],toggle:['led','přepnout'],
-  ms:['pauza','čekej','počkat','počkej','delay','zpoždění','prodleva','sleep','sleep_ms'],
-  print:['výpis','vypiš','napiš','terminál'],set:['proměnná','přiřazení','uložit'],def:['funkce'],
-  if:['když','rozhodni','jinak','podmínka'],range:['opakování','opakuj','cyklus','smyčka'],
-  forever:['donekonečna','nekonečná smyčka'],tuple:['dvojice','ntice','n-tice'],list:['pole','seznam'],
-  pwm:['jas','stmívání'],button:['tlačítko','stisk'],randint:['náhoda','kostka'],adc:['potenciometr','měření','změření'],
+  ms:['pauza','čekat','čekej','počkat','počkej','delay','zpoždění','prodleva','sleep','sleep_ms'],
+  print:['výpis','vypsat','vypiš','napiš','terminál'],set:['proměnná','přiřazení','uložit'],def:['funkce'],
+  if:['else','elif','když','rozhodni','jinak','podmínka'],range:['opakování','opakovat','opakuj','cyklus','smyčka'],
+  forever:['opakovat','donekonečna','nekonečná smyčka'],tuple:['dvojice','ntice','n-tice'],list:['pole','seznam'],
+  pwm:['jas','stmívání'],button:['tlačítko','stisk','PULL_UP','PULL_DOWN'],randint:['náhoda','kostka','random'],adc:['potenciometr','měření','změření'],
 }
-export const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()
+export const normalize=plain
+// 0 the title itself, 1 its beginning, 2 a word in it, 3 another name, 4 only a mention in the text.
+export function relevance(query:string,title:string,names='',text=''){
+  const q=normalize(query),t=normalize(title),terms=q.split(/\s+/)
+  if(t===q)return 0
+  if(finds(t,terms))return t.startsWith(q)?1:2
+  if(finds(t+' '+normalize(names),terms))return 3
+  return finds([t,normalize(names),normalize(text)].join(' '),terms)?4:9
+}
 export function searchBlocks(entries:WikiEntry[],query:string) {
   const q=normalize(query)
   if(!q)return entries
-  const rank=(e:WikiEntry)=>{
-    if(q==='led') {
-      const i=['led','on','off','toggle'].indexOf(e.id)
-      if(i>=0)return i
-    }
-    const title=normalize(e.title)
-    if(normalize(e.id)===q||blockAliases[e.id]?.some(a=>normalize(a)===q))return 4
-    return title.startsWith(q)?5:title.includes(q)?6:7
+  return entries.map(e=>({e,rank:entryRank(e,q)})).filter(x=>x.rank<9).sort((a,b)=>a.rank-b.rank).map(x=>x.e)
+}
+export function entryRank(e:WikiEntry,query:string){
+  if(query==='led'){
+    const i=['led','on','off','toggle'].indexOf(e.id)
+    if(i>=0)return i/4
   }
-  return entries.filter(e=>{
-    const text=normalize([e.title,e.group,e.search,wikiText(e.textKey)].join(' '))
-    return q.split(/\s+/).every(word=>text.includes(word))
-  }).sort((a,b)=>rank(a)-rank(b))
+  if([...blockAliases[e.id]||[],...everyday[e.id]||[]].some(a=>normalize(a)===query))return e.textKey==='and'?.95:.9
+  return relevance(query,e.title,[e.id,blockAliases[e.id]?.join(' '),defs[e.id]?.pattern,searchKeywords[e.id],...everyday[e.id]||[],e.group].join(' '),e.search+' '+wikiText(e.textKey))
 }
 // Take each distinct block from the actual flyout, including expressions without a Python definition.
 export function wikiBlocks(){

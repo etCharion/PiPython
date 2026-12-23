@@ -14,6 +14,7 @@ const browser=await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({viewport:{width:1024,height:720},serviceWorkers:'block'})
 p.setDefaultTimeout(5000)
 const errors=[]
+p.on('console',m=>m.text().startsWith('ČEKÁNÍ')&&console.log(m.text()))
 p.on('pageerror',e=>errors.push(e.message))
 p.on('dialog',d=>d.accept())
 const button=name=>p.getByRole('button',{name,exact:true}).first()
@@ -147,8 +148,18 @@ async function assemble(){
     check(tab,'Chybí kategorie '+group)
     if(tab.classList.contains('chosen')){tab.click();await frame()}
     tab.click()
-    const options=fly.getWorkspace().getTopBlocks(false)
-    const choice=options.find(b=>match(b,ref))
+    let options=fly.getWorkspace().getTopBlocks(false)
+    let choice=options.find(b=>match(b,ref))
+    // A part named a moment ago is offered only after the redraw as well.
+    const started=performance.now()
+    while(!choice&&performance.now()<limit){
+      await frame()
+      tab.click()
+      if(!fly.isVisible())tab.click()
+      options=fly.getWorkspace().getTopBlocks(false)
+      choice=options.find(b=>match(b,ref))
+    }
+    if(performance.now()-started>5)console.log('ČEKÁNÍ',ref.type,Math.round(performance.now()-started))
     check(choice,group+' · chybí '+ref.type+' '+(ref.shape?.name??'')+' · '+options.map(b=>b.toString()).join(' / '))
     const b=fly.createBlock(choice)
     tab.click()

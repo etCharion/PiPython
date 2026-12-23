@@ -22,7 +22,14 @@ export function traced(code: string) {
     map: number[] = []
   const output: string[] = []
   const branches = new Set<number>()
-  parser.parse(code).iterate({enter(n) {
+  const tree = parser.parse(code)
+  const {within} = scopes(code,tree)
+  // locals() returns the global names in MicroPython, so each function lists its own.
+  const names = (row:number) => {
+    const own = [...within(row)?.names.keys() ?? []].filter(name=>!name.startsWith('_'))
+    return own.length ? '('+own.map(name=>'("'+name+'",lambda:'+name+'),').join('')+')' : 'locals()'
+  }
+  tree.iterate({enter(n) {
     if (n.name === 'elif') branches.add(code.slice(0,n.from).split('\n').length)
   }})
   code.split('\n').forEach((s, i) => {
@@ -31,12 +38,12 @@ export function traced(code: string) {
     const branch = (starts.has(i+1) || branches.has(i+1)) && !s.includes('#') && s.match(/^(\s*)(if|elif)\s+(.+):\s*$/)
     if (branch) {
       const n = i+1
-      output.push(branch[1]+branch[2]+' _step('+n+',locals()) or _pie_test('+n+', ('+branch[3]+')):')
+      output.push(branch[1]+branch[2]+' _step('+n+','+names(i)+') or _pie_test('+n+', ('+branch[3]+')):')
       map.push(n)
       return
     }
     if (loop) {
-      output.push(loop[1] + 'while _step(' + (i+1) + ',locals()) or _pie_test(' + (i+1) + ', (' + loop[2] + ')):')
+      output.push(loop[1] + 'while _step(' + (i+1) + ','+names(i)+') or _pie_test(' + (i+1) + ', (' + loop[2] + ')):')
       map.push(i+1)
       return
     }
@@ -45,7 +52,7 @@ export function traced(code: string) {
       !/^\s*(elif|else|except|finally|case|@|from __future__)\b/.test(s) &&
       !output.at(-1)?.trim().startsWith('@')
     ) {
-      output.push(s.match(/^\s*/)![0] + '_step(' + (i + 1) + ',locals())')
+      output.push(s.match(/^\s*/)![0] + '_step(' + (i + 1) + ','+names(i)+')')
       map.push(i + 1)
     }
     output.push(s)
@@ -549,7 +556,24 @@ export function imports(code: string) {
   if (modules.has('asyncio') && !bound.has('asyncio')) missing.push('import asyncio')
   return missing
 }
-import {syntaxHints,codeWarnings,indentation} from './diagnostics'
+import {syntaxHints,withoutText,codeWarnings,indentation,scopes} from './diagnostics'
+// The same advice as after a run, but before it.
+function absentImports(code:string){
+  const rows=code.split('\n').map(withoutText)
+  const own=(name:string)=>new RegExp('^\\s*(?:class\\s+'+name+'\\b|(?:\\w+\\s*,\\s*)*'+name+'\\s*(?:,\\s*\\w+\\s*)*=(?!=))|\\bfor\\s+'+name+'\\b|\\bdef\\s+\\w+\\([^)]*\\b'+name+'\\b|\\bimport\\b.*\\b'+name+'\\b|\\bas\\s+'+name+'\\b','m').test(rows.join('\n'))
+  const found:string[]=[]
+  const tell=(name:string,line:string,use:string)=>{
+    const at=rows.findIndex(row=>new RegExp('(?<![\\w.])'+name+use).test(row))
+    if(at>=0&&!own(name))found.push('Řádek '+(at+1)+' · Chybí import. Na začátek programu přidej '+line+'.')
+  }
+  for(const line of imports(code)){
+    const names=line.match(/^from \w+ import (?:\w+ as )?(.+)$/)?.[1].split(', ')
+    if(names)tell(names.find(name=>!own(name))||names[0],line,'\\s*\\(')
+    else tell(line.slice(7),line,'\\.\\w')
+  }
+  for(const name of ['machine','time','random','math'])tell(name,'import '+name,'\\.[a-zA-Z]')
+  return found
+}
 export function checks(code: string) {
   const pwm=new Map<number,number>()
   const used = new Set<string>(),
@@ -570,5 +594,6 @@ export function checks(code: string) {
   }
   for (const h of syntaxHints(code)) errors.push('Řádek '+h.line+' · '+h.message)
   for (const w of codeWarnings(code)) errors.push(w.text)
+  if(!errors.length||!inspect(code).errors.length)errors.push(...absentImports(code))
   return [...new Set(errors)]
 }

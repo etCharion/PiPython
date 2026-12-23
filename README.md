@@ -87,9 +87,11 @@ V nabídce projektů otevři **Stmívač · Potenciometr a LED**. Spusť simulac
 4. Spusť ukázku **Barometr · Mez tlaku**. Otevři **Graf**, vyber `tlak` a pohybuj posuvníkem. Graf ukazuje až 90 posledních vzorků vybrané číselné proměnné v pořadí pozorování. Rozestupy neznamenají sekundy. Rychlé změny mezi vzorky se mohou ztratit. Po přirozeném skončení výsledky zůstanou dostupné. Zastavení nebo nové spuštění je vymaže.
 5. Upozornění **Mimo main** tě zavede k odložené skupině. **Zkontroluj bloky** ukáže radu a při chybějících hodnotách vyhledá nedoplněný blok. Dalším kliknutím projdeš další místa.
 
-Chceš zjistit, proč se provedla konkrétní větev? Klikni pravým tlačítkem na první příkaz uvnitř větve a vyber **Přidat bod zastavení**. V Pythonu stačí kliknout do okraje vlevo od čísla řádku. Po spuštění se simulace zastaví **před** označeným příkazem pokaždé, když na něj dojde. Tlačítkem **Krok** ho provedeš, pomocí **Pokračovat** spustíš další běh.
+Bloky jde vkládat i klávesnicí. Napiš hledané slovo do pole **Hledat blok**, šipkami vyber blok a potvrď klávesou Enter. Blok přijde za vybraný příkaz, po Esc na konec programu. V Pythonu klávesa Tab doplní nabízené slovo nebo odsadí řádek, Enter řádek vždy ukončí.
 
-U podmínek uvidíš poslední výsledek **Ano** nebo **Ne**. U přiřazení je aktuální hodnota proměnné. V panelu **Proměnné** rozklikni název seznamu nebo slovníku. Uvidíš indexy nebo klíče a jejich hodnoty. Náhled ukazuje prvních 40 položek až u 12 kolekcí. Body zastavení se ukládají v projektu `.pipython`. Při ruční změně Pythonu se vymažou.
+Chceš zjistit, proč se provedla konkrétní větev? Klikni pravým tlačítkem na první příkaz uvnitř větve a vyber **Přidat bod zastavení**. V Pythonu stačí kliknout na číslo řádku nebo vlevo od něj. Po spuštění se simulace zastaví **před** označeným příkazem pokaždé, když na něj dojde. Tlačítkem **Krok** ho provedeš, pomocí **Pokračovat** spustíš další běh.
+
+U podmínek uvidíš poslední výsledek **Ano** nebo **Ne**. U přiřazení je aktuální hodnota proměnné. V panelu **Proměnné** rozklikni název seznamu nebo slovníku. Uvidíš indexy nebo klíče a jejich hodnoty. Náhled ukazuje prvních 40 položek až u 12 kolekcí. Body zastavení se ukládají v projektu `.pipython`. Při ruční změně Pythonu se posunou se svým řádkem.
 
 Krokování je pomůcka simulátoru. Při jednotlivých krocích přeskočí čekání a při pomalém běhu mění časování. U souběžných úloh se může jako další zvýraznit příkaz jiné úlohy. Změna programu zastaví původní běh. Do souboru .py ani na Pico se sledování nepřidává.
 

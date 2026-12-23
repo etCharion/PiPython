@@ -26,14 +26,32 @@ function localNet(id:string){
  if(id.startsWith('P'))return key==='AGND'?'GND':key||id
  return id.replace(/^[A-E](?=\d)/,'L').replace(/^[F-J](?=\d)/,'R').replace(/^([+−]2?):\d+$/,'$1')
 }
+// Numbers of the pins that the program uses. A pin counted at run time stays unknown.
+export function usedPins(code:string){
+ const text=code.replace(/#.*$/gm,''),pins=new Set<number>()
+ let unknown=false
+ for(const [,kind,first,end] of text.matchAll(/\b(Pin|ADC|PWM)\((?=\s*(?:(?:id|pin)\s*=\s*)?([\w."']+)\s*(.?))/g)){
+   const add=(n:number)=>pins.add(kind==='ADC'&&n<4?n+26:n)
+   if(/^["']/.test(first)||/(^|\.)(Pin|ADC|PWM)$/.test(first)&&end==='(')continue
+   if(end&&!',)'.includes(end)){unknown=true;continue}
+   if(/^\d+$/.test(first)){add(+first);continue}
+   const set=[...text.matchAll(new RegExp('^\\s*'+first.replaceAll('.','\\.')+'\\s*=(?!=)\\s*(.+)','gm'))].map(m=>m[1].trim())
+   for(const v of set)if(/^\d+$/.test(v))add(+v)
+     else if(!/^(machine\.)?Pin\(/.test(v))unknown=true
+   if(!set.length)unknown=true
+ }
+ return {pins,unknown}
+}
 export function analyze(c:Circuit,code:string){
+ const used=usedPins(code)
+ const absent=(pin:number)=>!!code.trim()&&!used.unknown&&!used.pins.has(pin)
  const parent=new Map<string,string>()
  function root(k:string):string{let n=net(k);while(parent.has(n))n=parent.get(n)!;return n}
  for(const {a,b} of c.wires){const x=root(a),y=root(b);if(x!==y)parent.set(x,y)}
  const power=['GND','3V3','VBUS','VSYS',...gp.map(n=>'GP'+n)]
  const errors:string[]=[]
- const used=new Set<string>()
- for(const k of power){if(used.has(root(k)))errors.push('Přímé propojení pinů desky u '+k+' – zkontroluj zkrat.');used.add(root(k))}
+ const taken=new Set<string>()
+ for(const k of power){if(taken.has(root(k)))errors.push('Přímé propojení pinů desky u '+k+' – zkontroluj zkrat.');taken.add(root(k))}
  function find(pin:string){return power.find(k=>root(k)===root(pin))}
  function adjacent(pin:string){return c.parts.filter(p=>p.type==='res'&&p.pins.some(x=>root(x)===root(pin))).map(p=>({p,other:find(p.pins.find(x=>root(x)!==root(pin))||'')}))}
  const supplies=c.parts.filter(p=>p.type==='supply')
@@ -141,14 +159,17 @@ export function analyze(c:Circuit,code:string){
      const label=kinds.rgb[1][i]
      if(find(p.pins[i])||paths[i].length!==1||gpio[i]<0||!(paths[i][0].p.value>0))
        err(label+' potřebuje vlastní sériový rezistor a GPIO.')
-     else if(code.trim()&&!new RegExp('Pin\\(\\s*'+gpio[i]+'\\b').test(code))err(label+' · GP'+gpio[i]+' v programu nenalezen. Doplň definici Pin nebo přepoj vodič podle kódu.')
+     else if(absent(gpio[i]))err(label+' · GP'+gpio[i]+' v programu nenalezen. Doplň definici Pin nebo přepoj vodič podle kódu.')
    }
  }
  if(p.type==='led'&&!paths.some((r,i)=>!find(p.pins[i])&&r.length))err('Přidej sériový rezistor.')
- if(['led','buzz'].includes(p.type)&&!(gpio[0]>=0&&names[1]==='GND'||names[0]==='3V3'&&gpio[1]>=0))err('Dodrž polaritu. Připoj kladný vývod přes odpovídající obvod k GPIO a záporný na GND.')
+ const weak=p.type==='led'&&!transistor?paths.flat().find(r=>r.p.type==='res'&&r.p.value<100):undefined
+ if(weak)err('Rezistor '+weak.p.value+' Ω je příliš malý, LED se může zničit. Zvol 220 až 1000 Ω.')
+ if(['led','buzz'].includes(p.type)&&gpio[0]>=0&&!names[1])err('Záporný vývod není spojený s GND. Doplň vodič na zem.')
+ else if(['led','buzz'].includes(p.type)&&!(gpio[0]>=0&&names[1]==='GND'||names[0]==='3V3'&&gpio[1]>=0))err('Dodrž polaritu. Připoj kladný vývod přes odpovídající obvod k GPIO a záporný na GND.')
  if(p.type==='button'&&!names.some(n=>n==='GND'||n==='3V3'))err('Připoj GND nebo 3V3.')
  if(['pot','ldr'].includes(p.type)&&![26,27,28].includes(pin))err('Použij GP26, GP27 nebo GP28.')
- if(p.type==='pot'&&!(names[0]==='3V3'&&gpio[1]>=0&&names[2]==='GND'))err('Zapoj 3V3, signál a GND.')
+ if(p.type==='pot'&&!(gpio[1]>=0&&(names[0]==='3V3'&&names[2]==='GND'||names[0]==='GND'&&names[2]==='3V3')))err('Zapoj 3V3, signál a GND.')
  const divider=paths.flat().find(r=>r.other===(names.includes('3V3')?'GND':'3V3'))
  if(p.type==='ldr'&&!divider)err('Doplň odporový dělič.')
  if(p.type==='tm'&&(names[0]!=='3V3'||names[1]!=='GND'||gpio[3]<0))err('Zapoj VCC, GND, CLK a DIO.')
@@ -157,9 +178,24 @@ export function analyze(c:Circuit,code:string){
    if(controller(gpio[2],gpio[3])<0)err('Zkontroluj SDA a SCL. Zkus GP4 a GP5 pro I²C 0.')
    if(!sensor.addresses.includes(sensorAddress(p)))err('Neplatná adresa pro '+sensor.model+'.')
  }
- if(!transistor&&!sensor&&p.type!=='res'&&!adapters[p.type]&&p.type!=='rgb'&&pin>=0&&code.trim()&&!new RegExp('Pin\\(\\s*'+pin+'\\b').test(code))err('GP'+pin+' v programu nenalezen. Doplň definici Pin nebo přepoj vodič podle kódu.')
+ if(!transistor&&!sensor&&p.type!=='res'&&!adapters[p.type]&&p.type!=='rgb'&&pin>=0&&absent(pin))err('GP'+pin+' v programu nenalezen. Doplň definici Pin nebo přepoj vodič podle kódu.')
  return {p,pin,reverse,transistor:!!transistor,names,gpio,divider,valid:errors.length===initialErrors,xBus:sensor?controller(gpio[2],gpio[3]):-1}
  })
+ // Pin(BTN, …) with BTN = 14 means Pin(14, …).
+ const direct=code.replace(/\bPin\(\s*([A-Za-z_]\w*)/g,(all,name)=>{
+   const set=[...code.matchAll(new RegExp('^\\s*'+name+'\\s*=(?!=)\\s*(.*)$','gm'))]
+   const n=set.length===1&&set[0][1].match(/^(\d+)\s*(#.*)?$/)?.[1]
+   return n?'Pin('+n:all
+ })
+ for(const {p,pin,names,valid} of links){
+   if(p.type!=='button'||!valid||adjacent(p.pins.find(h=>find(h)==='GP'+pin)||p.pins[0]).length)continue
+   const low=names.includes('GND')
+   const wrong=low?'PULL_DOWN':'PULL_UP'
+   if(new RegExp('\\bPin\\(\\s*'+pin+'\\s*,\\s*Pin\\.IN\\s*,\\s*Pin\\.'+wrong+'\\s*\\)').test(direct))
+     errors.push('Tlačítko na GP'+pin+' vede na '+(low?'GND':'3V3')+', s Pin.'+wrong+' proto čte pořád stejnou hodnotu. Použij '+(low?'Pin.PULL_UP':'Pin.PULL_DOWN')+'.')
+   if(new RegExp('\\bPin\\(\\s*'+pin+'\\s*,\\s*Pin\\.IN\\s*\\)').test(direct))
+     errors.push('Tlačítko na GP'+pin+' potřebuje klidovou hodnotu, jinak na Picu kolísá. Doplň '+(low?'Pin.PULL_UP':'Pin.PULL_DOWN')+', například Pin('+pin+', Pin.IN, '+(low?'Pin.PULL_UP':'Pin.PULL_DOWN')+').')
+ }
  const occupied=new Map<string,typeof links[number]>()
  const buses=[...code.matchAll(/\bI2C\((\d+),\s*sda=Pin\((\d+)\),\s*scl=Pin\((\d+)\)/g)]
  for(const link of links){
@@ -202,7 +238,8 @@ export function inputs(links:ReturnType<typeof analyze>['links']){
  if(p.type==='climate'){values['temp'+pin]=p.value;values['rh'+pin]=p.humidity??55}
  if(p.type==='light'||p.type==='sound')values[pin]=Math.round(65535*p.value/100*(p.type==='sound'?3/3.3:1))
  if(p.type==='button'&&p.value)values[pin]=names.includes('3V3')?1:0
- if(p.type==='pot')values[pin]=Math.round(65535*p.value/100)
+ // Swapped ends only turn the direction around.
+ if(p.type==='pot')values[pin]=Math.round(65535*(names[0]==='GND'?100-p.value:p.value)/100)
  if(p.type==='ldr'&&divider){const r=100000*Math.pow(.001,p.value/100),fixed=divider.p.value;values[pin]=Math.round(65535*(names.includes('3V3')?fixed:r)/(fixed+r))}
  }
  return values

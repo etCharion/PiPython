@@ -1,4 +1,4 @@
-import {syntaxAdvice,syntaxHints,withoutText} from './diagnostics'
+import {times,syntaxAdvice,syntaxHints,withoutText} from './diagnostics'
 import {imports} from './python'
 export type Collection = {kind: string, size: number, rows: [string,string][]}
 export type Frame = {
@@ -60,7 +60,7 @@ function loopHeaders(rows:string[],line:number){
   for(let i=line-2;i>=0&&indent>0;i--){
     const next=rows[i].search(/\S/)
     if(next<0||next>=indent||/^\s*#/.test(rows[i]))continue
-    if(/^\s*while\b/.test(rows[i]))found.push(i+1)
+    if(/^\s*(while\b|for\b.*\brange\()/.test(rows[i]))found.push(i+1)
     indent=next
   }
   return found
@@ -79,7 +79,9 @@ export function failureInfo(raw:string,code:string,pico=false,map:number[]=[],st
   }).join('\n')
   const message=original.split('\n').at(-1)!
   const loops=loopHeaders(rows,line)
+  const range=/TypeError: .*__(lt|gt)__/.test(message)&&!/[<>]/.test(withoutText(rows[line-1]))&&loops.find(n=>/^\s*for\b/.test(rows[n-1]))
   if(loops.includes(step))line=step
+  else if(range)line=range
   else{
     const name=message.match(/NameError: name '(\w+)'/)?.[1]
     const uses=(n:number)=>new RegExp('\\b'+name+'\\b').test(withoutText(rows[n-1]))
@@ -87,7 +89,7 @@ export function failureInfo(raw:string,code:string,pico=false,map:number[]=[],st
   }
   // The editor knows the exact cause of a broken line, the interpreter often
   // notices it later. Both places must show the same advice.
-  const hint=/SyntaxError|IndentationError/.test(message)&&
+  const hint=/SyntaxError|IndentationError|memory access/.test(message)&&
     syntaxHints(code).find(h=>!/^(Pro bloky zvol|Pro každou úroveň|Zkontroluj odsazení)/.test(h.message))
   if(hint)line=hint.line
   const help=hint?hint.message:errorHelp(message,rows[line-1],code,line,pico)||'Přečti poslední řádek původního hlášení a zkontroluj hodnoty vstupů.'
@@ -95,6 +97,25 @@ export function failureInfo(raw:string,code:string,pico=false,map:number[]=[],st
   return {line,help,original,summary:'✖ Chyba'+(pico?' na Picu':'')+(line?' na řádku '+line:'')+(path?' ('+path+')':'')+' · '+help}
 }
 
+// What each library offers. A name outside the list is not a mistake by itself.
+const libraries:Record<string,string[]>={
+  machine:['Pin','PWM','ADC','I2C','SPI','UART','Timer','reset','time_pulse_us'],
+  time:['sleep','sleep_ms','sleep_us','ticks_ms','ticks_us','ticks_diff','ticks_add','time','localtime'],
+  random:['randint','choice','uniform','random','randrange','seed'],
+  math:['sqrt','pi','sin','cos','tan','floor','ceil','radians','degrees','log','pow'],
+  tm1637:['TM1637'],
+}
+// Names of the parts, lists or functions that a row uses without reading a value from them.
+function objectTip(types:string[],source:string,code:string){
+  const text=withoutText(source)
+  const used=(type:string)=>[...code.matchAll(new RegExp(type==='function'?'^\\s*def\\s+(\\w+)':'^\\s*(\\w+)\\s*=(?!=).*\\b'+type+'\\(','gm'))].map(m=>m[1])
+    .find(n=>new RegExp('(?<![\\w.])'+n+'\\b(?!\\s*[.(])').test(text))
+  if(types.includes('ADC')){const n=used('ADC')||'adc';return 'V proměnné '+n+' je celý vstup ADC, ne číslo. Hodnotu přečti pomocí '+n+'.read_u16().'}
+  if(types.includes('Pin')){const n=used('Pin')||'pin';return 'V proměnné '+n+' je celý vývod Pin, ne číslo. Hodnotu přečti pomocí '+n+'.value().'}
+  if(types.includes('PWM')){const n=used('PWM')||'pwm';return 'V proměnné '+n+' je celý výstup PWM, ne číslo. Nastavenou střídu vrátí '+n+'.duty_u16().'}
+  if(types.some(t=>/^(function|closure|generator)$/.test(t))){const n=used('function')||'funkce';return 'Funkce se bez závorek nespustí. Napiš '+n+'().'}
+  return ''
+}
 const builtins=['print','range','len','int','str','float','input','abs','min','max','round','sorted','sum',
   'sleep','sleep_ms','sleep_us','ticks_ms','ticks_diff','randint','choice','Pin','PWM','ADC','I2C']
 const assigned=(code:string)=>new Set([...code.matchAll(/^\s*(\w+)\s*(?:[-+*/%]|\/\/|\*\*)?=(?!=)/gm)].map(m=>m[1]))
@@ -112,11 +133,16 @@ function earlyRead(source:string,code:string,line:number){
 
 // Valid on the board, but missing in the simulation.
 const boardModules=/^(neopixel|dht|rp2|onewire|ds18x20|framebuf|bluetooth|_thread|socket|requests|urequests|ntptime|micropython)$/
-const boardNames=/^(irq|mode|pull|drive|reset|soft_reset|unique_id|lightsleep|deepsleep|RTC|WDT|SDCard|USBDevice|mem32|config|status|localtime|mktime|gmtime|time_ns|ticks_cpu|ticks_add)$/
+const boardNames=/^(irq|mode|pull|drive|reset|soft_reset|unique_id|lightsleep|deepsleep|RTC|WDT|SDCard|USBDevice|mem32|config|status|localtime|mktime|gmtime|time_ns|ticks_cpu|time_pulse_us|freq|run)$/
 const typeNames:Record<string,string>={int:'číslo',float:'desetinné číslo',bool:'pravda nebo nepravda',str:'text',list:'seznam',tuple:'n-tice',dict:'slovník',set:'množina',function:'funkce',closure:'funkce',Pin:'vývod Pin',PWM:'výstup PWM',ADC:'vstup ADC'}
 
+const randomTip='Náhodné číslo dá randint(1, 6). Na začátek programu přidej from random import randint.'
 export function errorHelp(message:string, source = '', code='', line=0, pico=false) {
   source ??= ''
+  if(/^\s*(import|from)\s+datetime\b/.test(source))return 'Knihovnu datetime Pico v základu nemá. Pro čas použij knihovnu time.'
+  const raised=/^\s*raise\b/.test(source)&&message.match(/^\w+:?\s*([^]*)$/)
+  if(raised)return raised[1]?'Program sám ohlásil chybu: '+raised[1].replace(/[.!?]?$/,m=>m||'.'):'Program sám ohlásil chybu příkazem raise.'
+  if(/NameError/.test(message)&&syntaxAdvice(source).startsWith('Poznámka'))return syntaxAdvice(source)
   if(/NameError/.test(message)&&/[„“”‚‘’]/.test(withoutText(source)))return syntaxAdvice(source)
   if(!pico){
     const missing=/AttributeError/.test(message)&&message.match(/attribute '(\w+)'/)?.[1]
@@ -131,6 +157,8 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
       return 'Funkce čte místní proměnnou '+name+' dřív, než jí dá hodnotu. Pokud měníš vnější proměnnou, přidej na začátek funkce blok „globální '+name+'“ (global '+name+').'
     return 'Funkce čte proměnnou '+name+' dřív, než jí dá hodnotu. Přiřazení '+name+' = … přesuň nad tento řádek.'
   }
+  const sign=message.match(/Character out of range: \d+ '([^]*)'/)?.[1]
+  if(sign)return 'Displej neumí znak '+sign+'. Použij číslice, písmena bez háčků a čárek, mezeru nebo pomlčku.'
   // Our own libraries and the simulator already explain the cause in Czech.
   const own=message.match(/^(?:OSError|ValueError|RuntimeError): (.*[ěščřžýáíéúůťďňĚŠČŘŽÝÁÍÉÚŮŤĎŇ].*|.* nenalezen\.)$/)?.[1]
   if(own&&own.includes(' '))return /[.!?]$/.test(own)?own:own+'.'
@@ -144,6 +172,19 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
     const home=plain&&(methods.list.includes(attr)?'k seznamu':methods.str.includes(attr)?'k textu':'')
     if(home)return 'Příkaz '+attr+' patří '+home+(owner?', ale v proměnné '+owner+' je ':'. Před tečkou je ')+plain+'.'
     if(plain&&attr)return (owner?'V proměnné '+owner+' je ':'Před tečkou je ')+plain+' a nezná .'+attr+'. Ověř, zda jsi součástku nepřepsal jinou hodnotou.'
+    const say=(text:string)=>'Příkaz '+attr+' tu není. '+text
+    if(/'time'/.test(message)&&/^(delay|wait|pause|sleepms|cekej)$/i.test(attr))return say('Pauzu udělá time.sleep(1) v sekundách nebo time.sleep_ms(500) v milisekundách.')
+    const name=owner||'hodnota'
+    if(kind==='list'&&/^(add|push|pridej)$/.test(attr))return say('Položku přidej pomocí '+name+'.append(…).')
+    if(/^(list|str)$/.test(kind)&&/^(len\w*|size)$/.test(attr))return say('Délku zjistí len('+name+').')
+    if(kind==='str'&&/^(append|add)$/.test(attr))return say('Texty spoj znaménkem +.')
+    if(kind==='ADC'&&/^(read|value|read_u12|read_uv)$/.test(attr))return say('Měření přečti pomocí '+name+'.read_u16().')
+    if(kind==='PWM'&&/^(duty|value|write|on|off)$/.test(attr))return say('Střídu nastav pomocí '+name+'.duty_u16(0 až 65535).')
+    if(kind==='Pin'&&/^(blink|blikej|blikni|flash)$/.test(attr))return say('Blikání slož ve smyčce z '+name+'.toggle() a čekání, například sleep(0.5).')
+    if(kind==='Pin'&&/^(zapni|rozsvit|rozsviť|vypni|zhasni|write|read|sleep)$/.test(attr))
+      return say(attr==='sleep'?'Pauzu udělá sleep(1) bez jména součástky.':attr==='read'?'Stav přečti pomocí '+name+'.value().':/^(vypni|zhasni)$/.test(attr)?'Napiš '+name+'.off().':'Napiš '+name+'.on().')
+    const library=message.match(/module '(\w+)'/)?.[1]||(/_Machine/.test(message)?'machine':'')
+    if(library&&nearest(attr,libraries[library]||[]))return 'V knihovně '+library+' název '+attr+' není.'+nearest(attr,libraries[library])
     if(kind==='module')return 'Knihovna neobsahuje název '+attr+'. Ověř jeho zápis.'
     const mode=({INPUT:'IN',OUTPUT:'OUT',INPUT_PULLUP:'PULL_UP'} as Record<string,string>)[attr.toUpperCase()]
     if(kind==='Pin'&&mode)return 'Objekt Pin nezná '+attr+'. Napiš Pin.'+mode+'.'
@@ -156,8 +197,15 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
     if(/not in|isn't in/.test(message)&&!/remove/.test(message+source))return 'Hledaná hodnota v seznamu není. Nejdřív to ověř pomocí in.'
     if(/integer/.test(message)||/\bint\(/.test(source)&&/invalid/.test(message))return 'Text nelze převést na celé číslo. Zkus číslice bez jednotek a desetinné čárky.'
     if(/remove/.test(message+source))return 'Hodnota v seznamu chybí. Před odebráním ověř, zda je v něm pomocí in.'
+    if(/format code 'd'/.test(message))return 'Tady patří celé číslo. Desetinné převeď pomocí round(číslo) nebo int(číslo).'
+    if(/Brightness/.test(message))return 'Jas displeje nastav od 0 do 7.'
+    if(/invalid pin/.test(message))return 'Tento vývod Pico nemá. Vyber GP0 až GP22 nebo GP26 až GP28.'
+    if(/freq too/.test(message))return 'Tuto frekvenci PWM neumí. Zvol aspoň 8 Hz, pro pomalé blikání použij sleep.'
+    if(/named pin/.test(message))return 'Číslo vývodu piš bez uvozovek, například Pin(15).'
     if(/ADC/.test(message))return 'Pro vnější analogový vstup použij GP26, GP27 nebo GP28.'
     if(/PWM/.test(message))return 'Střída musí být 0 až 65535. Zkus blok pro střídu v procentech.'
+    if(/\brandint\(/.test(source))return 'První číslo má být menší, například randint(1, 6).'
+    if(/empty sequence/.test(message))return 'Seznam je prázdný. Nejdřív ověř jeho délku pomocí len.'
     return 'Hodnota není přípustná. Zkontroluj rozsah a formát vstupů.'
   }
   if(/OSError.*(ENODEV|EIO|Errno (19|5)\])/.test(message))return 'Zařízení neodpovídá. U I²C ověř 3V3, GND, pořadí SDA a SCL a adresu pomocí scan().'
@@ -166,17 +214,25 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
     const module=message.match(/\b(tm1637|pie_kit|pie_events|pie_i2c|pie_vl53)\b/)?.[1]
     if(module)return 'Na Picu ověř knihovnu '+module+'.py. Při spuštění na Picu potvrď nabídku instalace nebo nahraj soubor ručně.'
     if(/Timer|UART|SPI/.test(message+source))return 'Simulace nepodporuje Timer, UART ani SPI. Použij skutečné Pico nebo odeber nepoužitý import.'
+    const wanted=message.match(/(?:named|name) '?([\w.]+)/)?.[1]||''
+    const from=source.match(/^\s*from\s+(\w+)\s+import/)?.[1]||''
+    if(wanted.includes('.'))return 'Část knihovny načti zápisem from '+wanted.split('.')[0]+' import '+wanted.split('.')[1]+'.'
+    const hint=nearest(wanted,from&&wanted!==from?libraries[from]||[]:Object.keys(libraries))
+    if(hint)return (wanted===from||!from?'Knihovna ':'V knihovně '+from+' název ')+wanted+(wanted===from||!from?' neexistuje.':' není.')+hint
     return 'Knihovna nebo její část chybí. Ověř jméno v importu i soubor na desce.'
   }
   if(/MemoryError/.test(message))return 'Došla paměť. Zkrať seznamy nebo zpracovávej data po částech.'
   if(/recursion|RecursionError/.test(message))return 'Funkce volá sama sebe příliš mnohokrát. Přidej podmínku ukončení.'
   if(/OverflowError/.test(message))return 'Číslo je mimo rozsah. Zmenši vstup nebo počet opakování.'
   if(/KeyboardInterrupt/.test(message))return 'Program byl zastaven.'
+  const quoted=source.match(/\bPin\([^)]*["'](OUT|IN|PULL_UP|PULL_DOWN)["']/)?.[1]
+  if(quoted&&/TypeError/.test(message))return 'Nastavení vývodu piš bez uvozovek, tedy Pin.'+quoted+'.'
   if(/TypeError/.test(message)){
     if(/\bsleep(?:_ms|_us)?\(\s*\d+,\s*\d+\s*\)/.test(source))return 'Pro desetinné číslo použij tečku, například sleep(0.5). Čárka odděluje dva vstupy.'
     const types=message.match(/unsupported types? for \w+: '(\w+)'(?:, '(\w+)')?/)
     if(/NoneType/.test(message))return 'Jedna z hodnot je None, tedy žádná. Funkce bez return vrací None, stejně jako append nebo sort.'
     if(/callable/.test(message)){
+      if(/(?<![.\w])random\s*\(/.test(source)&&!assigned(code).has('random'))return randomTip
       const names=assigned(code), name=[...withoutText(source).matchAll(/\b(\w+)\s*\(/g)].map(m=>m[1]).find(n=>names.has(n))
       return name?name+' není funkce, je v ní uložená hodnota. Zvol pro proměnnou jiné jméno nebo odeber závorky.'
         :'Závorky patří jen za funkci. Zkontroluj, co je před nimi.'
@@ -185,17 +241,45 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
     if(/item assignment|item deletion/.test(message))return 'N-tici ani text nejde měnit po částech. Použij seznam v hranatých závorkách.'
     if(/subscriptable/.test(message))return 'Hranaté závorky patří jen za seznam, n-tici, text nebo slovník.'
     if(/indices must be/.test(message))return 'Položku seznamu vybírej celým číslem. První má číslo 0.'
-    if(/__(gt|lt|ge|le)__/.test(message)&&types?.[1]!==types?.[2])return 'Text a číslo nejde porovnat. Převeď text na číslo pomocí int(text).'
-    if(/convert .*str.* to int/.test(message))return 'Tady patří číslo, ale je zde text. Odeber uvozovky nebo použij int(text).'
+    if(/__(lt|gt)__/.test(message)&&/str/.test(message)&&/^\s*for\b.*\brange\(/.test(source))return 'Funkce range potřebuje číslo, ale je zde text. Odeber uvozovky nebo použij int(text).'
+    if(/(?<![.\w])random\s*\(/.test(source)&&/callable|argument|positional/.test(message))return randomTip
+    const others=[types?.[1]||'',types?.[2]||'']
+    if(types&&others.includes('str')&&/__r?(sub|truediv|floordiv|mul|pow|isub)__/.test(message)&&others.some(t=>/^(int|float)$/.test(t)))
+      return 'S textem nejde počítat. Převeď ho na číslo pomocí int(text), nebo u čísla odeber uvozovky.'
+    if(types&&others.includes('str')&&/add__/.test(message)&&others.some(t=>/^(list|dict|tuple|bool)$/.test(t)))
+      return 'K textu jde přičíst jen text. Hodnotu vypiš za čárkou, například print("Výsledek", hodnota), nebo ji převeď pomocí str(hodnota).'
+    const tip=objectTip(types?[types[1],types[2]||'']:[message.match(/convert (\w+) to/)?.[1]||''],source,code)
+    if(tip)return tip
+    if(/__(gt|lt|ge|le)__/.test(message)&&types&&[types[1],types[2]].some(t=>/^(list|dict|tuple|set)$/.test(t||''))&&types[1]!==types[2])
+      return 'Celou kolekci s hodnotou porovnat nejde. Vyber položku, například body[0], nebo použij délku len(body).'
+    if(/__(gt|lt|ge|le)__/.test(message)&&types?.[1]!==types?.[2]&&[types?.[1],types?.[2]].includes('str'))return 'Text a číslo nejde porovnat. Převeď text na číslo pomocí int(text).'
+    if(/convert .*float.* to int/.test(message))return 'Tady patří celé číslo. Dělení / dává vždy desetinné, použij // nebo int(číslo).'
+    if(/convert .*str.* to (int|float)/.test(message))return 'Tady patří číslo, ale je zde text. Odeber uvozovky nebo použij int(text).'
     const sized=message.match(/object of type '(\w+)' has no len/)
+    if(sized&&/\.(show|scroll)\(/.test(source))return 'Displej tady čeká text. Číslo převeď pomocí str(číslo) nebo použij příkaz number.'
     if(sized)return (typeNames[sized[1]]||'Tato hodnota').replace(/^./,c=>c.toUpperCase())+' nemá délku. Funkce len patří k textu nebo seznamu.'
     if(types?.[2]&&!(types[1]+types[2]).includes('str')&&typeNames[types[1]]&&typeNames[types[2]])
       return 'Tuto operaci nejde provést pro '+typeNames[types[1]].replace('funkce','funkci')+' a '+typeNames[types[2]].replace('funkce','funkci')+'. Zkontroluj, co je v proměnných.'
     if(/argument|positional/.test(message))return 'Porovnej počet a pořadí vstupů volání s definicí funkce.'
+    if(types?.[1]==='str'&&types[2]==='str')return 'Texty jde jen spojit znaménkem +. Pro výpočet je převeď pomocí int(text).'
     if(/str/.test(message)&&/int|concat/.test(message))return 'Text a číslo nelze sečíst přímo. Pro spojení použij str(cislo), pro součet int(text).'
   }
   if(message.includes('NameError')){
     const name=message.match(/name ['"](\w+)['"]/)?.[1]||''
+    if(/^GP\d+$/.test(name))return 'Pro vývod použij samotné číslo, tedy '+name.slice(2)+'.'
+    if(/^(OUT|IN|PULL_UP|PULL_DOWN)$/.test(name))return 'Před '+name+' patří Pin a tečka. Napiš Pin.'+name+'.'
+    if(/^(on|off|toggle|value|read_u16)$/.test(name)){
+      const part=source.match(new RegExp('(\\w+)\\s*,\\s*'+name+'\\b'))?.[1]
+      if(part)return 'Mezi '+part+' a '+name+' patří tečka, tedy '+part+'.'+name+'().'
+    }
+    if(name&&code.split('\n').slice(line).some(row=>new RegExp('^\\s*(async )?def '+name+'\\(').test(row)))
+      return 'Funkce '+name+' vzniká až níž. Přesuň její definici nad první volání.'
+    if(name==='LED'&&/\bPin\(\s*LED\b/.test(source))return 'Vestavěnou LED napiš do uvozovek, tedy Pin("LED", Pin.OUT).'
+    if(name==='random'&&/(?<![.\w])random\s*\(/.test(source))return randomTip
+    if(/^(delay|wait|pause|cekej|pauza)$/i.test(name)&&/\w\s*\(/.test(source))return 'Příkaz '+name+' Python nezná. Pauzu udělá sleep_ms(500) po importu from time import sleep_ms.'
+    if(name&&new RegExp('//\\s*'+name+'\\s*$').test(source))return 'Poznámka začíná znakem #, ne //.'
+    const later=name?code.split('\n').findIndex(row=>new RegExp('^'+name+'\\s*=(?!=)').test(row)):-1
+    if(later>=line&&line>0)return 'Proměnná '+name+' vzniká až na řádku '+(later+1)+'. Přiřazení přesuň nad její první použití.'
     if(name==='___')return 'V bloku zůstalo prázdné bílé políčko. Doplň do něj hodnotu.'
     const missing=name?imports(name+'()'):[]
     if(missing.length)return 'Chybí import. Na začátek programu přidej '+missing[0]+'.'
@@ -216,7 +300,7 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
     if(name&&!/^\s*print\(\s*\w+\s*\)\s*$/.test(source))
       return 'Název '+name+' program ještě nezná. Zkontroluj jeho zápis, nebo ho nejdřív vytvoř přiřazením '+name+' = …'
   }
-  if (/SyntaxError|IndentationError/.test(message) && syntaxAdvice(source))return syntaxAdvice(source)
+  if (/SyntaxError|IndentationError/.test(message) && syntaxAdvice(source))return times(syntaxAdvice(source),source,code)
   if (message.includes('NameError') && /^\s*print\(\s*[a-zA-Z_]\w*\s*\)\s*$/.test(source))
     return 'Text napiš do uvozovek, třeba "Ahoj". U proměnné ověř název a přiřaď jí hodnotu před výpisem.'
   if (message.includes('NameError')) return 'Zkontroluj název a vytvoř proměnnou nebo součástku před prvním použitím.'
