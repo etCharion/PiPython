@@ -48,7 +48,13 @@ const slide = (page, name, value, nth = 0) => page.getByRole('slider', { name: n
 }, String(value))
 const shows = (page, texts) => (async () => { for (const text of texts) await page.locator('.schematic').getByText(text, { exact: true }).first().waitFor({ state: 'attached' }) })()
 const bits = async (page, list) => { for (const n of list) await page.locator('[data-bits="' + n + '"]').first().waitFor({ state: 'attached' }) }
+const speed = async (page, list) => { for (const n of list) await until(page, async () => (await page.locator('.part', { hasText: 'DC motor' }).first().innerText()).includes(n + ' %'), 'Motor neběžel na ' + n + ' %') }
 const goals = {
+  'Tranzistor jako spínač': async p => { await lit(p, 100); await lit(p, 0); await lit(p, 100); await safe(p) },
+  'Relé řízené pohybem': async p => { const rele = p.locator('.part', { hasText: 'Relay' }); await rele.getByText('rozepnuto').waitFor(); await p.getByRole('button', { name: 'Pohyb', exact: true }).click(); await rele.getByText('sepnuto', { exact: true }).waitFor(); await p.getByRole('button', { name: 'Ukončit pohyb' }).click(); await rele.getByText('rozepnuto').waitFor() },
+  'Čerpadlo na chvíli': async p => { await p.locator('.part', { hasText: 'Čerpá' }).first().waitFor(); await done(p); await says(p, 'Hotovo'); await p.locator('.part', { hasText: 'Stojí' }).first().waitFor() },
+  'Rozjezd motoru': async p => { await speed(p, [25, 50, 100, 0]); await done(p) },
+  'Motor tam a zpět': async p => { await speed(p, [100, 0, -100, 0]); await done(p) },
   'Blikající LED na GPIO17': async p => { await lit(p, 100); await lit(p, 0); await lit(p, 100); await safe(p) },
   'Tlačítko a LED': async p => {
     await lit(p, 0)

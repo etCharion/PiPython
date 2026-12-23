@@ -30,7 +30,7 @@ const plans: Record<string, Plan> = {
   switchDC: { ends: ['GP13', 'GND', '+5 V zdroje', '0 V zdroje', '− motoru'], imports: ['PWMOutputDevice', 'DigitalOutputDevice'], extra: drive, make: 'gpower', use: ['gvalue', 'on', 'off'],
     code: 'vykon = PWMOutputDevice(13)\nvykon.value = 0.5\nsleep(2)\nvykon.off()', mistake: 'Výstup GPIO13 připoj na řídicí vstup PWM modulu. Silové svorky patří k externímu zdroji a motoru.' },
   pump: { imports: ['PWMOutputDevice', 'DigitalOutputDevice'], extra: drive, make: 'gout', use: ['on', 'off'], code: 'rele = DigitalOutputDevice(13)\nrele.on()\nsleep(1.5)\nrele.off()' },
-  motor: { imports: ['PWMOutputDevice', 'DigitalOutputDevice'], extra: drive, guide: 'LR7843 na GP13, samostatný jištěný zdroj a ochranná dioda přes motor, katoda na plus. Pro oba směry použij výstupy A01 a A02 můstku. Silové spoje veď mimo pole.',
+  motor: { imports: ['PWMOutputDevice', 'DigitalOutputDevice'], extra: drive, guide: 'Napájej ho ze samostatného jištěného zdroje. Pro jeden směr použij LR7843 na GP13 a ochrannou diodu přes motor, katodu na plus. Pro oba směry připoj motor jen na výstupy A01 a A02 můstku, bez diody přes motor. Silové spoje veď mimo pole.',
     make: 'gpower', use: ['gvalue', 'on', 'off'], code: 'vykon = PWMOutputDevice(13)\nvykon.value = 0.5\nsleep(2)\nvykon.off()' },
   npn: { ends: ['Katoda LED', '1 kΩ → GP26', 'GND'], imports: ['LED', 'DigitalOutputDevice'], make: 'gout', use: ['on', 'off'], code: 'spinac = DigitalOutputDevice(26)\nspinac.on()\nsleep(1)\nspinac.off()' },
   bridgeDC: { ends: ['GP5', 'GP6', '+5 V zdroje', 'GND a 0 V zdroje', '+ motoru', '− motoru'], imports: ['DigitalOutputDevice', 'PWMOutputDevice'], make: 'gout', use: ['on', 'off'],

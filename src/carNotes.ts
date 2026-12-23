@@ -336,8 +336,8 @@ export const carNotes:Record<number,Chapter[]>={
       'V Připojení komponent zvol „přehrávač zvuku“ a pojmenuj ho hudba.',
     ],why:'Přehrávač ovládá reproduktor auta. Umí tóny, krátké zvuky i celé skladby.'},
     {start:'melodie =',title:'Zapiš noty do seznamu',steps:[
-      'Do Počátečních proměnných vlož přiřazení melodie.',
-      'Vpravo dej z nabídky Proměnné a seznamy hodnotu „seznam“ a tlačítkem + přidej osm políček.',
+      'Do Počátečních proměnných vlož z nabídky Proměnné a seznamy blok „seznam“ a vlevo napiš melodie.',
+      'Tlačítkem + přidej políčka, ať jich je osm.',
       'Postupně napiš noty "C4", "D4", "E4", "C4" a stejnou čtveřici ještě jednou.',
     ],why:'Písmeno je název noty, číslo oktáva. Seznam drží noty v pořadí, v jakém zazní. Poznáš začátek písničky Bratře Kubo?'},
     {start:'hudba.tempo',title:'Nastav tempo',steps:[

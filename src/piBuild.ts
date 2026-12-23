@@ -20,7 +20,7 @@ export function build(draw: (tools: { module: (type: string, start: number, ...w
     part(type, kinds[type][2], ...wires.map((_, i) => 'E' + (start + i)))
     wires.forEach((from, i) => {
       const name = kinds[type][1][i]
-      if (from) wire(from, 'A' + (start + i), name === 'GND' || name === '−' ? black : /^(VCC|\+|\+?5V|3V3)$/.test(name) ? red : i % 2 ? green : blue)
+      if (from) wire(from, 'A' + (start + i), name === 'GND' || name === '−' ? black : /^(VCC|VM|\+|\+?5V|3V3)$/.test(name) ? red : i % 2 ? green : blue)
     })
   }
   draw({ wire, part, module, led(gpio, column) {

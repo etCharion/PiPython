@@ -2,6 +2,7 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest'
 import {setPlatform} from './platform'
 import {carChoices,carExample,carSamples,firstCar} from './carProjects'
 import {piSamples} from './piProjects'
+import {piPowerSamples} from './piPowerProjects'
 import {carForms,carGlossary,carPrincipleBlocks,carPrinciples,carPrincipleUse} from './carBasics'
 import {carNotes,padNotes} from './carNotes'
 import {basics} from './carWiki'
@@ -26,9 +27,11 @@ describe('Výuka pro PiCar-X',()=>{
   it('nabízí každou ukázku právě jednou a od lehčích k těžším tématům',()=>{
     expect(carChoices.map(c=>c.index).sort((a,b)=>a-b)).toEqual(carSamples.map((_,i)=>i))
     // Projects with their own wiring keep the notes next to the circuit.
-    const wired=piSamples.map((_,i)=>firstCar+i)
+    const wired=[...piSamples.map((_,i)=>firstCar+i),...piPowerSamples.map(s=>carSamples.indexOf(s))]
+    // Published projects remember their position.
+    expect(carSamples.slice(56,59).map(s=>s.name)).toEqual(['Dvě páčky','Plyn a kříž pro kameru',piPowerSamples[0].name])
     expect(Object.keys(carNotes).map(Number)).toEqual(carSamples.map((_,i)=>i).filter(i=>i<firstCar))
-    expect(Object.keys(padNotes)).toEqual(carSamples.slice(firstCar+piSamples.length).map(s=>s.name))
+    expect(Object.keys(padNotes)).toEqual(carSamples.slice(firstCar+piSamples.length).filter(s=>!s.circuit).map(s=>s.name))
     expect(carChoices.filter(c=>c.wiring).map(c=>c.index).sort((a,b)=>a-b)).toEqual(wired)
     // The label tells the projects with the car from those with a circuit.
     expect(carChoices.filter(c=>c.tags.includes('PiCar-X')).map(c=>c.index).sort((a,b)=>a-b)).toEqual(carSamples.map((_,i)=>i).filter(i=>!wired.includes(i)))
@@ -43,7 +46,7 @@ describe('Výuka pro PiCar-X',()=>{
     expect(project).toMatchObject({platform:'picar',lesson:index,name})
     expect(course.real.length).toBeGreaterThan(40)
     expect(course.terms.length).toBeGreaterThanOrEqual(3)
-    expect(hardware.length>0).toBe(index>=firstCar&&index<firstCar+piSamples.length)
+    expect(hardware.length>0).toBe(!!carSamples[index].circuit)
     expect(hardware.every(h=>remaining(h,project.circuit).length===0)).toBe(true)
     if(hardware.length)expect(hardware.some(h=>remaining(h,{parts:[],wires:[]}).length)).toBe(true)
     expect(JSON.stringify(hardware)).not.toMatch(/\(pin |\bGP\d|VBUS/)
@@ -81,10 +84,10 @@ describe('Výuka pro PiCar-X',()=>{
   it('pokyny jmenují bloky tak, jak je student vidí',()=>{
     const titles=Object.values(carById).map(c=>c.title.replace(/@/g,'…').replace(/\s+/g,' ')).join(' | ')
     const shown=(phrase:string)=>phrase.split(/\s*…\s*/).filter(Boolean).every(part=>titles.includes(part))
-    const general=/^(vypiš|čekej|pokud|opakuj stále|pro … v|dokud platí|jinak|\+ větev|zvyš|sniž|definuj|vrať|ukonči|seznam|slovník|je v|nebo|a zároveň|omez|ze seznamu|rozděl na slova)/
+    const general=/^(vypiš|čekej|pokud|opakuj stále|pro … v|dokud platí|jinak|\+ větev|zvyš|sniž|definuj|vrať|zkus \(try\)$|vždy nakonec \(finally\)$|ukonči|seznam|slovník|je v|nebo|a zároveň|omez|ze seznamu|rozděl na slova)/
     const results=/^(tvář|barva|značka|QR kód) · /
     const places=/^(hlas|zapni|vypni|výstup|spusť|ukaž obraz|spusť kameru|poslech v jazyce|model hlasu|při události|po odpovědi|AI … s klíčem|jeď prosím|ahoj auto|auto stop)/
-    const unknown=[...Object.values(carNotes),...Object.values(padNotes),...piSamples.map(s=>s.notes)].flatMap(list=>list.flatMap(c=>c.steps.flatMap(quoted))).filter(q=>!shown(q)&&!general.test(q)&&!results.test(q)&&!places.test(q))
+    const unknown=[...Object.values(carNotes),...Object.values(padNotes),...[...piSamples,...piPowerSamples].map(s=>s.notes)].flatMap(list=>list.flatMap(c=>c.steps.flatMap(quoted))).filter(q=>!shown(q)&&!general.test(q)&&!results.test(q)&&!places.test(q))
     expect(unknown).toEqual([])
   })
   it('restart mění jen vybranou část a místnost vrátí do původní podoby',()=>{

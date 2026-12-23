@@ -15,7 +15,7 @@ Výukové IDE pro MicroPython a Raspberry Pi Pico W / WH. Studenti pracují v č
 
 | Oblast | Kód | Při změnách hlídej |
 | --- | --- | --- |
-| Projekty a Výuka auta | src/carProjects.ts, src/carNotes.ts, src/carBasics.ts, src/piProjects.ts, src/piKitProjects.ts, src/piBuild.ts, carlessons.mjs | Nové projekty jen na konec seznamu, uložený projekt si pamatuje pozici |
+| Projekty a Výuka auta | src/carProjects.ts, src/carNotes.ts, src/carBasics.ts, src/piProjects.ts, src/piKitProjects.ts, src/piPowerProjects.ts, src/piBuild.ts, carlessons.mjs | Nové projekty jen na úplný konec carSamples, tedy do piPowerProjects.ts nebo za něj. Uložený projekt si pamatuje pozici |
 | Návody na přípravu | src/guides.ts, src/guides.test.ts | Klíče, soubory a knihovny pro skutečnou desku. Projekt, který potřebuje něco připravit, musí najít svůj návod podle kódu |
 | Klíče pro AI v Raspberry Pi | src/secretFile.ts, src/CarSecrets.tsx, src/carLink.ts | Klíč jde jen jako vstup pomocného programu, nikdy do projektu, účtu, main.py ani výpisu. Musí fungovat i se starší službou v autě |
 | Stav projektu a režimy | src/main.tsx | Nový projekt, import, export, upozornění na neuložené změny, spuštění |

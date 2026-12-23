@@ -3,6 +3,7 @@ import {setPlatform} from './platform'
 import {analyze,inputs,net} from './model'
 import {piGpio,piHeader,piParts} from './piBoard'
 import {piSamples} from './piProjects'
+import {piPowerSamples} from './piPowerProjects'
 import {partInfo,partPrograms} from './piRegistry'
 import {gpioUses} from './gpio'
 import {checks,imports,inspect} from './python'
@@ -27,7 +28,7 @@ describe('Vývody Raspberry Pi 4',()=>{
     expect(wirePath('P2','A1')).toBe(wirePath('A1','P2'))
     expect(wirePath('P2','A1')).toMatch(/^M60 34 Q70 34 70 58/)
   })
-  it.each(piSamples.map(s=>[s.name,s] as const))('ukázka %s je zapojená a bez chyb',(_,s)=>{
+  it.each([...piSamples,...piPowerSamples].map(s=>[s.name,s] as const))('ukázka %s je zapojená a bez chyb',(_,s)=>{
     const {errors,links}=analyze(s.circuit,s.code)
     expect(errors).toEqual([])
     expect(links.every(l=>l.valid)).toBe(true)

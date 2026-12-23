@@ -1,5 +1,6 @@
 import { black, blue, build, button, first, green, red, type PiSample } from './piBuild'
 import { piKitSamples } from './piKitProjects'
+import { piPowerSamples } from './piPowerProjects'
 export type { PiSample }
 const pins: PiSample[] = [
   { name: 'Blikající LED na GPIO17', goal: 'Nech LED blikat každou půlsekundu', level: 0, wiring: 1, about: ['Vývody GPIO'], terms: 'import gpio dioda rezistor smycka',
@@ -184,6 +185,6 @@ while True:
 // The wires between the holes stand here, build() connects only the pins of the board.
 const gate = pins.at(-1)!.circuit
 gate.wires.push({ a: 'A27', b: 'B9', color: red }, { a: 'B28', b: 'B10', color: black })
-// Saved projects remember the position, new ones belong to the end.
+// Saved projects remember the position and the car projects follow after these. New ones belong to the end of carSamples.
 export const piSamples: PiSample[] = [...pins, ...piKitSamples]
-export const piNotes = (name: string) => piSamples.find(s => s.name === name)?.notes
+export const piNotes = (name: string) => [...piSamples, ...piPowerSamples].find(s => s.name === name)?.notes

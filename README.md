@@ -245,7 +245,7 @@ Otázky programu, řeč pro auto a odpovědi za umělou inteligenci se píšou d
 - **Celá obrazovka** Plocha vyplní monitor i telefon a jde ji tam i upravovat. Prvky se vrátí do klidu po puštění, při ztrátě okna, odpojení gamepadu a při úpravách. Plyn a volant s volbou **Po puštění zůstane, kde je** se po puštění nevrací, v ostatních případech ano.
 - **Telefon** Po připojení auta ukáže obrázek telefonu QR kód. Telefon s Androidem ve stejné síti otevře jen ovladač, program změnit nemůže. Na iPhonu spojení nejspíš zablokuje prohlížeč. Aplikace SunFounder Controller funguje dál, zná ale jen jména A až Q.
 
-**Výuka** má 58 projektů. Na nepájivém poli jich staví obvod 28, od blikající LED přes displeje a čidla po světelný theremin. Dalších 30 má štítek **PiCar-X** a učí jízdu, čidla, sledování čáry, kameru, zvuk, řeč, umělou inteligenci a dálkové ovládání. Lekce vede po krocích, kontroluje program a na konci radí, na co dát pozor na skutečném zařízení. **Restart výukového projektu** vrátí i místnost. Principy a pojmy pro auto a Raspberry Pi najdeš v Nápovědě.
+**Výuka** má 63 projektů. Na nepájivém poli jich staví obvod 33, od blikající LED přes displeje, čidla a relé po motor s můstkem. Dalších 30 má štítek **PiCar-X** a učí jízdu, čidla, sledování čáry, kameru, zvuk, řeč, umělou inteligenci a dálkové ovládání. Lekce vede po krocích, kontroluje program a na konci radí, na co dát pozor na skutečném zařízení. **Restart výukového projektu** vrátí i místnost. Principy a pojmy pro auto a Raspberry Pi najdeš v Nápovědě.
 
 Program z editoru používá knihovny gpiozero a SunFounder a na Raspberry Pi běží beze změny. Simulace má vlastní zjednodušenou náhradu těchto knihoven, pohyb auta je jen přibližný.
 

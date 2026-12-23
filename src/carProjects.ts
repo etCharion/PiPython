@@ -3,6 +3,7 @@ import type { World } from './carWorld'
 import { emptySetup, type CarSetup } from './carSetup'
 import { levels } from './ProjectChoices'
 import { piSamples } from './piProjects'
+import { piPowerSamples } from './piPowerProjects'
 import { layoutPad, layouts } from './padLayouts'
 import type { Circuit } from './model'
 type Sample = { name: string, goal: string, level: number, about: string[], terms: string, real: string, code: string, world?: Partial<World>, setup?: Partial<CarSetup>, circuit?: Circuit, wiring?: number }
@@ -494,11 +495,13 @@ asistent.run()` },
   ...piSamples,
   { name: 'Dvě páčky', goal: 'Levou páčkou řiď auto, pravou otáčej kameru', level: 2, about: ['Dálkové ovládání', 'Kamera'], terms: 'prvek joystick index servo', real: 'V záložce Ovladač otevři obrázkem telefonu QR kód a naskenuj ho. Telefon i auto musí být ve stejné síti. První jízdu zkus s autem na podložce, kola ve vzduchu.', ...driven('dve') },
   { name: 'Plyn a kříž pro kameru', goal: 'Řiď auto plynem a volantem, kamerou otáčej po krocích', level: 2, about: ['Dálkové ovládání', 'Kamera'], terms: 'prvek promenna vetev hranice', real: 'Místo telefonu můžeš k počítači připojit gamepad. Spouště ovládají plyn, levá páčka volant a křížek kameru. Zkus to nejdřív s autem na podložce.', ...driven('plyn') },
+  ...piPowerSamples,
 ]
 // The first project of this mode. Raspberry Pi stands before the car.
 export const firstCar = carSamples.indexOf(piSamples[0])
 // Teaching order. The pins of the Raspberry Pi come first. Driving comes first, then sensors, sound and keys, the camera, speech and AI.
-const order = [...piSamples.map((_, i) => i).sort((a, b) => piSamples[a].level - piSamples[b].level).map(i => firstCar + i), 10, 0, 11, 12, 13, 14, 15, 16, 1, 17, 4, 20, 26, 2, 3, 21, 5, 6, 18, 19, 22, 25, 7, 8, 24, 9, firstCar + piSamples.length, firstCar + piSamples.length + 1, 23, 27]
+const wired = carSamples.flatMap((s, i) => s.circuit ? [i] : []).sort((a, b) => carSamples[a].level - carSamples[b].level)
+const order = [...wired, 10, 0, 11, 12, 13, 14, 15, 16, 1, 17, 4, 20, 26, 2, 3, 21, 5, 6, 18, 19, 22, 25, 7, 8, 24, 9, firstCar + piSamples.length, firstCar + piSamples.length + 1, 23, 27]
 export const carChoices = order.map(index => {
   const { name, goal, level, about, wiring = 0, circuit } = carSamples[index]
   return { index, name, goal, level: levels[level], program: level + 1, wiring, tags: [levels[level], ...(circuit ? [] : ['PiCar-X']), ...about], parts: circuit?.parts.map(p => p.type) || [] }
