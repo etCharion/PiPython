@@ -14,7 +14,7 @@ export const notes: Record<number, Chapter[]> = {
     ], why:"Nula v Pin(0) označuje GPIO. Pin.OUT znamená, že Pico bude na vývodu nastavovat napětí."},
     {start:"while True", title:"Rozsviť a zhasni", steps:[
       "Do části Program · main vlož ze Smyček „opakuj stále“.",
-      "Dovnitř vlož z Ovládání komponent „zapni“ a vyber majak.",
+      "Dovnitř vlož z Ovládání „zapni“ a vyber majak.",
       "Pod něj připoj z Času „čekej 500 ms“, tedy půl sekundy.",
       "Potom přidej „vypni majak“ a znovu „čekej 500 ms“.",
       "Spusť simulaci a ověř, že se světlo každou půlsekundu změní.",
@@ -34,15 +34,15 @@ export const notes: Record<number, Chapter[]> = {
     ], why:"Definice uloží postup pro pozdější použití. Parametr delka dostane číslo při zavolání funkce."},
     {start:"for i", title:"Vytvoř tři záblesky", steps:[
       "Dovnitř definice vlož ze Smyček „pro … v rozsahu“. Do prvního pole napiš i, do druhého 3.",
-      "Do smyčky vlož z Ovládání komponent „zapni“ pro led a z Času „čekej … ms“.",
+      "Do smyčky vlož z Ovládání „zapni“ pro led a z Času „čekej … ms“.",
       "Klikni na čekací blok. Z Moje názvy přetáhni delka do jeho pole pro počet milisekund.",
       "Připoj „vypni“ pro led a čekání 150 ms.",
       "Za smyčku, stále uvnitř funkce, vlož další čekání 300 ms.",
     ], why:"Čítač i postupně nabude hodnot 0, 1, 2. Po posledním záblesku tak bude mezera 450 ms."},
     {start:"while True", title:"Odvysílej SOS", steps:[
       "Do main vlož ze Smyček „opakuj stále“. Dovnitř dej z Podmínek „pokud“ s porovnáním ==.",
-      "Vlevo vlož z nabídky Čtení komponent hodnotu s koncovkou .value(), vyber start a vpravo napiš 0.",
-      "Dovnitř podmínky připoj z Moje názvy třikrát příkaz pismeno se vstupy 150, 450 a 150.",
+      "Vlevo vlož z nabídky Čtení hodnotu s koncovkou .value(), vyber start a vpravo napiš 0.",
+      "Dovnitř podmínky připoj z Moje funkce třikrát příkaz pismeno se vstupy 150, 450 a 150.",
       "Pod třetí volání připoj z Času čekání 600 ms.",
       "Pod celý blok „pokud“, uvnitř smyčky, přidej čekání 20 ms.",
     ], why:"Délka 150 ms dá tři tečky pro S, 450 ms tři čárky pro O a 150 ms opět S.", tryIt:"Podrž tlačítko. Kdy program přečte jeho stav znovu?", answer:"Až po celém signálu SOS a pauze. Dokud funkce bliká, na tlačítko se program nedívá."},
@@ -61,13 +61,13 @@ export const notes: Record<number, Chapter[]> = {
     {start:"while True", title:"Hoď kostkou", steps:[
       "Do main vlož „opakuj stále“ a dovnitř „pokud“.",
       "Z Podmínek do něj vlož ==.",
-      "Vlevo vlož z nabídky Čtení komponent hodnotu s koncovkou .value(), vyber start a vpravo napiš 0.",
+      "Vlevo vlož z nabídky Čtení hodnotu s koncovkou .value(), vyber start a vpravo napiš 0.",
       "Do podmínky připoj z Matematiky „náhodně od“ s názvem hod a mezemi 1 a 6.",
     ], why:"Při stisku se na vstupu objeví nula. Teprve tehdy se vylosuje jeden společný výsledek pro všech šest světel."},
     {start:"if hod >= 1", title:"Rozhodni o první LED", steps:[
       "Pod losování připoj z Podmínek další „pokud“. Na něm klikni na + u slova „větev“ a vyber Jinak.",
       "Do podmínky vlož porovnání == a přepni ho na >=. Vlevo přetáhni hod z Moje názvy, vpravo napiš 1.",
-      "Do první větve vlož z Ovládání komponent „zapni“ pro led_1.",
+      "Do první větve vlož z Ovládání „zapni“ pro led_1.",
       "Do Jinak vlož „vypni“ pro led_1.",
     ], why:"Každý hod je alespoň 1, proto první LED vždy svítí."},
     {start:"if hod >= 2", title:"Přidej druhou LED", steps:[
@@ -81,11 +81,11 @@ export const notes: Record<number, Chapter[]> = {
       "V obou větvích vždy vyber LED se stejným číslem jako mez.",
     ], why:"Při hodu 4 se rozsvítí první čtyři LED.", tryIt:"Co udělá pátá a šestá?", answer:"Obě zhasnou. Čtyřka je menší než 5 i 6, proto obě podmínky vyberou větev Jinak."},
     {start:"print(hod)", title:"Porovnej světla s číslem", steps:[
-      "Pod poslední podmínku připoj z nabídky Výpis a text „vypiš“ s hodnotou hod.",
+      "Pod poslední podmínku připoj z nabídky Vstup a výpis textu „vypiš“ s hodnotou hod.",
     ], why:"Výpis patří ještě dovnitř kontroly stisku.", tryIt:"Kolik LED má svítit, když terminál vypíše 3?", answer:"První tři. Pokud svítí jiné, zkontroluj pořadí vývodů GP0 až GP5."},
     {start:"while start", title:"Počkej na uvolnění", steps:[
       "Ještě uvnitř „pokud“ pod výpis vlož ze Smyček „dokud platí“.",
-      "Z Podmínek přetáhni ==. Vlevo vlož z nabídky Čtení komponent hodnotu s koncovkou .value() pro start a vpravo napiš 0.",
+      "Z Podmínek přetáhni ==. Vlevo vlož z nabídky Čtení hodnotu s koncovkou .value() pro start a vpravo napiš 0.",
       "Dovnitř smyčky „dokud platí“ vlož z Času „čekej 20 ms“.",
       "Za tuto smyčku, stále uvnitř „pokud“, připoj čekání 30 ms na ustálení kontaktů po uvolnění.",
       "Posledních 20 ms patří do vnější smyčky mimo podmínku.",
@@ -110,19 +110,19 @@ export const notes: Record<number, Chapter[]> = {
     ], why:"Dolní mez přičteš v dalším kroku."},
     {start:"return int", title:"Vrať celé číslo", steps:[
       "Na konec funkce vlož z nabídky Funkce „vrať“.",
-      "Do něj přetáhni z nabídky Výpis a text „int · na celé číslo“ a dovnitř z Matematiky součet dolni + posun.",
+      "Do něj přetáhni z nabídky Vstup a výpis textu „int · na celé číslo“ a dovnitř z Matematiky součet dolni + posun.",
     ], why:"Převod int odstraní desetinnou část a return předá celé číslo zpět. Uprostřed rozsahu 200 až 2000 vychází přibližně 1100."},
     {start:"while True", title:"Změř obě napětí", steps:[
-      "Do main přetáhni ze Smyček „opakuj stále“ a dovnitř dvakrát „… = měření …“ z Čtení komponent.",
+      "Do main přetáhni ze Smyček „opakuj stále“ a dovnitř dvakrát „… = měření …“ z Čtení.",
       "Do jas ulož měření ze svetlo a do sila z uroven.",
-      "Pod ně vlož dvě přiřazení z nabídky Proměnné a seznamy. Vpravo do obou přetáhni z Moje názvy volání prepocet ve tvaru hodnoty.",
+      "Pod ně vlož dvě přiřazení z nabídky Proměnné a seznamy. Vpravo do obou přetáhni z Moje funkce volání prepocet ve tvaru hodnoty.",
       "První výsledek nazvi vyska. Do polí volání vlož postupně jas z Moje názvy, 200 a 2000.",
       "Druhý výsledek nazvi hlasitost. Do volání vlož sila z Moje názvy, 0 a 32768.",
     ], why:"Každé čidlo měří něco jiného. První hodnota určí výšku tónu, druhá ovlivní jeho hlasitost."},
     {start:"zvuk.freq", title:"Rozezvuč bzučák", steps:[
-      "Dál ve smyčce vlož z Ovládání komponent „frekvence“ pro zvuk. Do pole před Hz přetáhni vyska z Moje názvy.",
+      "Dál ve smyčce vlož z Ovládání „frekvence“ pro zvuk. Do pole před Hz přetáhni vyska z Moje názvy.",
       "Připoj „střída“ se stupnicí 0–65535 pro zvuk. Vlož hlasitost z Moje názvy.",
-      "Z nabídky Výpis a text připoj „vypiš“ s hodnotou vyska.",
+      "Z nabídky Vstup a výpis textu připoj „vypiš“ s hodnotou vyska.",
       "Z Času připoj čekání 100 ms.",
     ], why:"Příkaz freq nastaví počet cyklů za sekundu. Střída duty_u16 zde mění dobu zapnutí od nuly do zhruba poloviny cyklu.", tryIt:"Měň vždy jen jeden vstup. Změnou prvního fotorezistoru na GP27 se má změnit číslo v terminálu. Druhý na GP26 mění střídu."},
   ],
@@ -140,7 +140,7 @@ export const notes: Record<number, Chapter[]> = {
     ], why:"Vyšší číslo znamená vyšší tón. Zůstanou prázdné hranaté závorky []."},
     {start:"def ton", title:"Nauč bzučák zahrát jeden tón", steps:[
       "Z nabídky Funkce přidej do části Funkce „definuj“. Napiš ton a do parametrů zadej frekvence, delka.",
-      "Dovnitř vlož z Ovládání komponent „frekvence“ pro zvuk. Klikni na blok a z Moje názvy přetáhni frekvence před Hz.",
+      "Dovnitř vlož z Ovládání „frekvence“ pro zvuk. Klikni na blok a z Moje názvy přetáhni frekvence před Hz.",
       "Připoj „střída“ se stupnicí 0–65535 pro zvuk a nastav 32768.",
       "Z Času vlož „čekej … ms“. Klikni na něj a z Moje názvy vlož delka.",
       "Přidej další „střída“ pro zvuk s hodnotou 0. Na konec funkce vlož čekání 25 ms.",
@@ -155,7 +155,7 @@ export const notes: Record<number, Chapter[]> = {
     {start:"for frekvence", title:"Přečti seznam od začátku", steps:[
       "Pod všech jedenáct přidání připoj ze Smyček „pro … v …“. Přes + přidej druhou proměnnou.",
       "Zadej frekvence a delka. Za „v“ vlož melodie z Moje názvy.",
-      "Do těla přetáhni z Moje názvy příkaz ton. Vyber tvar, který se připojuje pod jiné příkazy.",
+      "Do těla přetáhni z Moje funkce příkaz ton. Vyber tvar, který se připojuje pod jiné příkazy.",
       "Z Moje názvy přetáhni do prvního pole frekvence a do druhého delka.",
     ], why:"Smyčka každou dvojici rozdělí do těchto dvou jmen. Po posledním tónu program skončí.", tryIt:"Zkus změnit délku posledního E4 z 1200 na 150 ms. Změní se i jeho výška?", answer:"Ne. Tón bude kratší, ale jeho frekvence zůstane 330 Hz."},
   ],
@@ -168,11 +168,11 @@ export const notes: Record<number, Chapter[]> = {
     {start:"displej =", title:"Nastav vodiče a jas", steps:[
       "Z Připojení komponent vlož blok „displej CLK … DIO …“ a dej mu jméno displej.",
       "Do CLK napiš 16 a do DIO napiš 17.",
-      "Do main vlož z nabídky Displej „Jas 0–7“, vyber displej a nastav 5.",
+      "Do main vlož z nabídky Displeje „Jas 0–7“, vyber displej a nastav 5.",
     ], why:"CLK na GP16 udává rytmus přenosu a DIO na GP17 nese data. V závorkách určují jména clk a dio, který vývod plní kterou úlohu."},
     {start:"for i", title:"Ukaž číslice", steps:[
       "Pod nastavení jasu přidej ze Smyček „pro … v rozsahu“. Do prvního pole napiš i a do druhého 10.",
-      "Dovnitř vlož z nabídky Displej „Číslo“ pro displej. Z Moje názvy přetáhni i mezi závorky.",
+      "Dovnitř vlož z nabídky Displeje „Číslo“ pro displej. Z Moje názvy přetáhni i mezi závorky.",
       "Pod výpis číslice, stále ve smyčce, připoj z Času čekání 400 ms.",
     ], why:"Horní mez se vynechá. Bez čekání by číslice proběhly příliš rychle."},
     {start:"displej.scroll", title:"Nech projet pozdrav", steps:[
@@ -201,7 +201,7 @@ export const notes: Record<number, Chapter[]> = {
     {start:"if doba", title:"Přepni až po půl sekundě", steps:[
       "Ještě ve smyčce vlož z Podmínek „pokud“ a do něj porovnání.",
       "Uprostřed přepni == na >=, vlevo vlož doba a vpravo napiš 500.",
-      "Dovnitř dej z Ovládání komponent „přepni led“ a pod něj z Času znovu „zacatek = čas v ms“.",
+      "Dovnitř dej z Ovládání „přepni led“ a pod něj z Času znovu „zacatek = čas v ms“.",
     ], why:"Nová značka zahájí další interval. Smyčka mezitím může dělat i jinou práci.", tryIt:"V simulaci změň mez na 250. Kolikrát za sekundu se LED přepne a kolikrát se rozsvítí?", answer:"Přepne se čtyřikrát a rozsvítí dvakrát. Každé druhé přepnutí ji zhasne."},
   ],
   8: [
@@ -229,7 +229,7 @@ export const notes: Record<number, Chapter[]> = {
     {start:"if doba", title:"Omez čekání na deset sekund", steps:[
       "Uvnitř smyčky pod měření přidej z Podmínek „pokud“ s porovnáním doba >= 10000.",
       "Dovnitř podmínky vlož z Wi-Fi „odpoj Wi-Fi“ pro wifi.",
-      "Pod něj přidej z nabídky Výpis a text „vypiš“ s textem \"Čas pro připojení vypršel\".",
+      "Pod něj přidej z nabídky Vstup a výpis textu „vypiš“ s textem \"Čas pro připojení vypršel\".",
       "Pod výpis, stále uvnitř podmínky, připoj ze Smyček „ukonči smyčku (break)“.",
       "Z Času přidej „čekej 100 ms“ do smyčky až pod celou podmínku.",
     ], why:"Příkaz break ukončí smyčku, takže program přeskočí čekání a pokračuje rovnou za smyčkou."},
@@ -258,18 +258,18 @@ export const notes: Record<number, Chapter[]> = {
       "Ve druhém nastav svetlo, BH1750 a 0x23.",
     ], why:"Podle adresy čidlo pozná, komu Pico posílá dotaz."},
     {start:"adresy =", title:"Ověř obě adresy", steps:[
-      "Do Počátečních proměnných vlož z Čtení komponent „Najdi adresy“ a vyber sbernice.",
+      "Do Počátečních proměnných vlož z Čtení „Najdi adresy“ a vyber sbernice.",
       "Výsledek pojmenuj adresy.",
-      "Do Program · main dej z nabídky Výpis a text „vypiš“ s hodnotou adresy z Moje názvy.",
+      "Do Program · main dej z nabídky Vstup a výpis textu „vypiš“ s hodnotou adresy z Moje názvy.",
     ], why:"Předpona 0x ve vzoru značí šestnáctkový zápis.", tryIt:"V terminálu čekej desítková čísla 35 pro světlo a 68 pro klima."},
     {start:"while True", title:"Přečti tři veličiny", steps:[
       "Pod výpis adres vlož ze Smyček „opakuj stále“.",
-      "Dovnitř dej z Čtení komponent tři příkazy se jménem vlevo.",
+      "Dovnitř dej z Čtení tři příkazy se jménem vlevo.",
       "Z klima přečti Teplotu do teplota a Vlhkost do vlhkost.",
       "Ze svetlo přečti Osvětlenost do luxy.",
     ], why:"Ve smyčce pokaždé načteš čerstvé hodnoty. Měření před smyčkou by se už neaktualizovalo."},
     {start:"print(teplota", title:"Zapiš jeden řádek počasí", steps:[
-      "Ve smyčce pod měření vlož z nabídky Výpis a text „vypiš“. Přes + vytvoř celkem šest polí pro hodnoty.",
+      "Ve smyčce pod měření vlož z nabídky Vstup a výpis textu „vypiš“. Přes + vytvoř celkem šest polí pro hodnoty.",
       "Z Moje názvy přetáhni do prvního pole teplota, do třetího vlhkost a do pátého luxy.",
       "Do druhého napiš \"°C\", do čtvrtého \"%\" a do šestého \"lx\". Oddělovač ponech.",
       "Z Času přidej čekání 500 ms.",
@@ -292,12 +292,12 @@ export const notes: Record<number, Chapter[]> = {
     ], why:"Osvětlenost měří vstup svetlo, LED řídí výstup lampa."},
     {start:"while True", title:"Změř a vypiš světlo", steps:[
       "Do main vlož ze Smyček „opakuj stále“.",
-      "Dovnitř přidej z Čtení komponent „… = Osvětlenost (lx) z …“.",
+      "Dovnitř přidej z Čtení „… = Osvětlenost (lx) z …“.",
       "Vlevo napiš luxy a vpravo vyber svetlo.",
-      "Z nabídky Výpis a text připoj „vypiš“, vlož luxy z Moje názvy a přes + přidej text \"lx\".",
+      "Z nabídky Vstup a výpis textu připoj „vypiš“, vlož luxy z Moje názvy a přes + přidej text \"lx\".",
     ], why:"Uložením měření zajistíš, že lampa reaguje na stejné číslo, které vidíš v terminálu."},
     {start:"lampa.value", title:"Zapni ve tmě", steps:[
-      "Ve smyčce pod výpis přidej z Ovládání komponent „nastav lampa na“.",
+      "Ve smyčce pod výpis přidej z Ovládání „nastav lampa na“.",
       "Do vstupu vlož z Podmínek porovnání, uprostřed přepni == na <.",
       "Vlevo použij luxy, vpravo 200.",
       "Přidej z Času čekání 200 ms.",
@@ -322,11 +322,11 @@ export const notes: Record<number, Chapter[]> = {
     {start:"async def mereni", title:"Vytvoř úlohu měření", steps:[
       "Z nabídky Události a úlohy vlož do části Funkce blok „úloha“ se jménem mereni.",
       "Dovnitř vlož „… = počkej na lx z …“ pro svetlo a výsledek nazvi luxy.",
-      "Pod něj připoj z nabídky Výpis a text „vypiš“ s hodnotou luxy z Moje názvy a přes + přidej text \"lx\".",
+      "Pod něj připoj z nabídky Vstup a výpis textu „vypiš“ s hodnotou luxy z Moje názvy a přes + přidej text \"lx\".",
     ], why:"Slovo await dovolí během čekání zachytit stisk."},
     {start:"async def stisk", title:"Rozděl stisk a uvolnění", steps:[
       "Ve Funkcích přidej pod mereni dvě další samostatné úlohy.",
-      "Do úlohy stisk vlož z Ovládání komponent „zapni lampa“ a výpis textu \"Stisk\".",
+      "Do úlohy stisk vlož z Ovládání „zapni lampa“ a výpis textu \"Stisk\".",
       "Do úlohy uvolneni vlož „vypni lampa“ a výpis \"Uvolnění\".",
       "Žádnou nevkládej dovnitř jiné.",
     ], why:"Každá úloha má vlastní tělo."},
@@ -359,18 +359,18 @@ export const notes: Record<number, Chapter[]> = {
     ], why:"Frekvenci 100 kHz nastaví blok sám."},
     {start:"while True", title:"Změř tři veličiny", steps:[
       "Do main vlož ze Smyček „opakuj stále“.",
-      "Dovnitř přetáhni z Čtení komponent tři příkazy se jménem vlevo. Vpravo vždy vyber barometr.",
+      "Dovnitř přetáhni z Čtení tři příkazy se jménem vlevo. Vpravo vždy vyber barometr.",
       "Pro „Tlak (hPa)“ napiš vlevo tlak.",
       "Pro „Teplota BME280 (°C)“ napiš teplota.",
       "Pro „Vlhkost BME280 (%)“ napiš vlhkost.",
     ], why:"Jediný modul měří tři různé veličiny. Když každou pojmenuješ zvlášť, můžeš všechny tři hodnoty vypsat najednou."},
     {start:"print(tlak", title:"Vypiš čísla s jednotkami", steps:[
-      "Pod měření ve smyčce vlož z nabídky Výpis a text „vypiš“. Přes + vytvoř celkem šest polí pro hodnoty.",
+      "Pod měření ve smyčce vlož z nabídky Vstup a výpis textu „vypiš“. Přes + vytvoř celkem šest polí pro hodnoty.",
       "Z Moje názvy vlož do prvního pole tlak, do třetího teplota a do pátého vlhkost.",
       "Do druhého napiš \"hPa\", do čtvrtého \"°C\" a do šestého \"%\". Oddělovač ponech.",
     ], why:"Bez uvozovek by Python považoval hPa za název proměnné."},
     {start:"led.value", title:"Rozpoznej nízký tlak", steps:[
-      "Do smyčky pod výpis vlož z Ovládání komponent „nastav led na“.",
+      "Do smyčky pod výpis vlož z Ovládání „nastav led na“.",
       "Z Podmínek do něj vlož porovnání, uprostřed přepni == na <.",
       "Vlevo přetáhni tlak z Moje názvy, vpravo napiš 1000.",
       "Z Času připoj čekání 300 ms.",
@@ -389,9 +389,9 @@ export const notes: Record<number, Chapter[]> = {
     ], why:"Hodiny 100 kHz nastaví blok sám."},
     {start:"while True", title:"Přečti osy", steps:[
       "Do main vlož ze Smyček „opakuj stále“.",
-      "Dovnitř dej tři příkazy z Čtení komponent pro Zrychlení X, Y a Z z čidla naklon.",
+      "Dovnitř dej tři příkazy z Čtení pro Zrychlení X, Y a Z z čidla naklon.",
       "Vlevo napiš postupně x, y a z.",
-      "Z nabídky Výpis a text připoj „vypiš“ a přes + vytvoř celkem čtyři pole pro x, y, z a text \"g\".",
+      "Z nabídky Vstup a výpis textu připoj „vypiš“ a přes + vytvoř celkem čtyři pole pro x, y, z a text \"g\".",
     ], why:"Jednotka g odpovídá přibližně tíhovému zrychlení na Zemi. V klidu správnou stranou nahoru očekávej přibližně 0, 0 a 1."},
     {start:"rovne_x =", title:"Povol malou odchylku", steps:[
       "Ve smyčce pod výpis vlož z nabídky Proměnné a seznamy přiřazení rovne_x.",
@@ -407,7 +407,7 @@ export const notes: Record<number, Chapter[]> = {
     {start:"nahoru =", title:"Rozliš rub a líc", steps:[
       "Ve smyčce přidej další přiřazení s názvem nahoru. Do pravého pole vlož z Podmínek porovnání a zvol >.",
       "Vlevo vlož z Moje názvy hodnotu z a vpravo napiš 0.9.",
-      "Z Ovládání komponent připoj „nastav led na“ a do něj z Podmínek „a zároveň (and)“.",
+      "Z Ovládání připoj „nastav led na“ a do něj z Podmínek „a zároveň (and)“.",
       "Z Moje názvy přetáhni vlevo vodorovne a vpravo nahoru.",
       "Na konec smyčky vlož z Času čekání 300 ms.",
     ], why:"LED se rozsvítí, jen když deska leží rovně a zároveň lícem nahoru. Stačí, aby jedna podmínka neplatila, a zhasne.", tryIt:"Vyzkoušej v simulaci x = 0, y = 0 a z = 1. Nastav z na −1. Proč by bez posledního testu LED svítila i obráceně?", answer:"Při otočení vzhůru nohama jsou x a y také kolem nuly. Teprve znaménko z prozradí, která strana je nahoře."},
@@ -425,14 +425,14 @@ export const notes: Record<number, Chapter[]> = {
     ], why:"Frekvence 100 kHz je připravená."},
     {start:"while True", title:"Ošetři chybějící údaj", steps:[
       "Do main vlož ze Smyček „opakuj stále“.",
-      "Dovnitř dej z Čtení komponent „Vzdálenost (mm)“ z dalkomer a výsledek nazvi vzdalenost.",
+      "Dovnitř dej z Čtení „Vzdálenost (mm)“ z dalkomer a výsledek nazvi vzdalenost.",
       "Pod měření připoj z Podmínek „pokud“ s porovnáním vzdalenost == 0.",
-      "Do této větve vlož z nabídky Výpis a text „vypiš“ s textem \"Mimo dosah\" a z Ovládání komponent „vypni led“.",
+      "Do této větve vlož z nabídky Vstup a výpis textu „vypiš“ s textem \"Mimo dosah\" a z Ovládání „vypni led“.",
     ], why:"Nula tu označuje neplatné měření."},
     {start:"else:", title:"Rozhodni o překážce", steps:[
       "Na bloku „pokud“ klikni na + u slova „větev“ a zvol Jinak.",
       "Do nové větve dej výpis vzdalenost a přes + přidej \"mm\".",
-      "Pod něj vlož z Ovládání komponent „nastav led na“.",
+      "Pod něj vlož z Ovládání „nastav led na“.",
       "Do vstupu vlož porovnání vzdalenost < 200.",
     ], why:"Světlo se tak rozsvítí pod 200 mm, tedy 20 cm. Kdybys porovnával i neplatnou nulu, vzniklo by falešné varování."},
     {start:"sleep_ms(300)", title:"Ověř obě větve", steps:[
@@ -451,12 +451,12 @@ export const notes: Record<number, Chapter[]> = {
     ], why:"Otáčením měníš napětí na prostředním vývodu. PWM mění střídu, tedy podíl času, po který LED svítí."},
     {start:"while True", title:"Přečti polohu", steps:[
       "Do main vlož ze Smyček „opakuj stále“.",
-      "Dovnitř dej z Čtení komponent příkaz „… = měření …“.",
+      "Dovnitř dej z Čtení příkaz „… = měření …“.",
       "Zvol potenciometr a vlevo napiš poten_hodnota.",
-      "Z nabídky Výpis a text připoj „vypiš“ a vlož poten_hodnota z Moje názvy.",
+      "Z nabídky Vstup a výpis textu připoj „vypiš“ a vlož poten_hodnota z Moje názvy.",
     ], why:"Metoda read_u16 převede napětí na číslo od 0 do 65535. Uprostřed dráhy očekávej v terminálu přibližně 32768."},
     {start:"led.duty_u16", title:"Předej hodnotu LED", steps:[
-      "Ve smyčce pod výpis vlož z Ovládání komponent „střída“ bez znaku %.",
+      "Ve smyčce pod výpis vlož z Ovládání „střída“ bez znaku %.",
       "Vyber led a vlož poten_hodnota.",
       "Z Času přidej čekání 50 ms pro zpomalení výpisu.",
     ], why:"Metoda duty_u16 používá stejný rozsah jako měření, proto jí můžeš číslo předat přímo. Při 32768 je LED zapnutá asi polovinu času.", tryIt:"V simulaci táhni po potenciometru doprava a sleduj rostoucí jas. Zkus do střídy vložit z Matematiky odčítání 65535 − poten_hodnota. Co se obrátí?", answer:"Směr stmívání. Otáčením doprava teď LED zeslábne."},
@@ -472,7 +472,7 @@ export const notes: Record<number, Chapter[]> = {
     ], why:"V jednom pouzdře RGB LED jsou tři světla. Každý ovládá jednu barvu přes vlastní rezistor."},
     {start:"while True", title:"Namíchej teplý odstín", steps:[
       "Do main vlož ze Smyček „opakuj stále“.",
-      "Dovnitř dej z Ovládání komponent třikrát „střída“ bez znaku %.",
+      "Dovnitř dej z Ovládání třikrát „střída“ bez znaku %.",
       "V prvním nastav cervena na 65535, ve druhém zelena na 32768 a ve třetím modra na 0.",
       "Z Času přidej „čekej 1000 ms“, aby směs vydržela sekundu.",
     ], why:"Červená s hodnotou 65535 svítí stále, zelená s 32768 přibližně polovinu času a modrá s nulou vůbec. Jejich světlo se sčítá."},
@@ -484,7 +484,7 @@ export const notes: Record<number, Chapter[]> = {
   ],
   34: [
     {start:"print", title:"Pozdrav Pico", steps:[
-      "Z nabídky Výpis a text přetáhni blok „vypiš“ pod nadpis Program · main. Pusť ho, až zapadne.",
+      "Z nabídky Vstup a výpis textu přetáhni blok „vypiš“ pod nadpis Program · main. Pusť ho, až zapadne.",
       "Klikni do bílého pole za slovem „vypiš“. Napiš \"Ahoj, Pico!\" včetně uvozovek a potvrď klávesou Enter.",
     ], why:"Uvozovky označují text.", tryIt:"Spusť simulaci a najdi zprávu v terminálu."},
     {start:"print", title:"Přidej druhou zprávu", steps:[
@@ -501,7 +501,7 @@ export const notes: Record<number, Chapter[]> = {
       "Do prvního pole napiš body, do druhého 2.",
     ], why:"Znak += přičte dvojku k dosavadní hodnotě a výsledek uloží pod stejným jménem."},
     {start:"print", title:"Přečti výsledek", steps:[
-      "Z nabídky Výpis a text připoj „vypiš“.",
+      "Z nabídky Vstup a výpis textu připoj „vypiš“.",
       "Z Moje názvy vlož body.",
     ], why:"Bez uvozovek vypíšeš hodnotu 5.", tryIt:"Co se vypíše, když místo ní napíšeš \"body\"?", answer:"Vypíše se slovo body. V uvozovkách je text, jméno proměnné se píše bez nich."},
   ],
@@ -509,7 +509,7 @@ export const notes: Record<number, Chapter[]> = {
     {start:"for i", title:"Vypiš deset čísel", steps:[
       "Do Program · main přetáhni ze Smyček „pro … v rozsahu“.",
       "Do prvního pole napiš i, do druhého 10.",
-      "Dovnitř smyčky vlož z nabídky Výpis a text „vypiš“. Z Moje názvy přetáhni i do jeho pole.",
+      "Dovnitř smyčky vlož z nabídky Vstup a výpis textu „vypiš“. Z Moje názvy přetáhni i do jeho pole.",
     ], why:"Čítač začíná nulou a skončí před desítkou."},
     {start:"print(\"Hotovo\")", title:"Označ konec", steps:[
       "Pod celou smyčku připoj „vypiš“ s textem \"Hotovo\".",
@@ -525,11 +525,11 @@ export const notes: Record<number, Chapter[]> = {
       "Do Program · main přetáhni z Podmínek „pokud“.",
       "Ze stejné nabídky přetáhni porovnání == do pole za slovem „pokud“.",
       "V prostřední nabídce změň == na >=. Vlevo přetáhni body z Moje názvy a vpravo napiš 5.",
-      "Dovnitř bloku „pokud“ vlož z nabídky Výpis a text „vypiš“ s textem \"Výhra\".",
+      "Dovnitř bloku „pokud“ vlož z nabídky Vstup a výpis textu „vypiš“ s textem \"Výhra\".",
     ], why:"Rovnost stačí k výhře."},
     {start:"else:", title:"Přidej druhou možnost", steps:[
       "Na stejném bloku „pokud“ klikni na + u slova „větev“ a vyber Jinak.",
-      "Do nového prostoru pod nápisem „jinak“ vlož z nabídky Výpis a text „vypiš“ s textem \"Zkus to znovu\".",
+      "Do nového prostoru pod nápisem „jinak“ vlož z nabídky Vstup a výpis textu „vypiš“ s textem \"Zkus to znovu\".",
     ], why:"Tato větev běží při nesplněné podmínce.", tryIt:"Změň body na 4. Která zpráva se vypíše?", answer:"Vypíše se Zkus to znovu, protože 4 není větší ani rovno 5."},
   ],
   38: [
@@ -543,7 +543,7 @@ export const notes: Record<number, Chapter[]> = {
     ], why:"Řetězec \"LED\" vybere přímo světlo na Pico W, žádný vodič nepotřebuješ."},
     {start:"while True", title:"Střídej světlo a tmu", steps:[
       "Do Program · main vlož ze Smyček „opakuj stále“.",
-      "Dovnitř vlož z Ovládání komponent „zapni“ pro led a z Času „čekej 500 ms“.",
+      "Dovnitř vlož z Ovládání „zapni“ pro led a z Času „čekej 500 ms“.",
       "Připoj „vypni“ pro led a druhé stejné čekání.",
     ], why:"Pauzy umožní změnu vidět.", tryIt:"Spusť simulaci a v Zapojení sleduj světlo na desce. Jak dlouho trvá jedno rozsvícení a zhasnutí?", answer:"Dohromady jednu sekundu, protože program dvakrát čeká 500 ms."},
   ],

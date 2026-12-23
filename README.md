@@ -8,8 +8,8 @@ Pro spuštění online verze použij [návod k Firebase krok za krokem](FIREBASE
 
 1. Zvol **+** pro čistou plochu. Pod logem nebo názvem projektu najdeš ukázky a otevření souboru z PC.
 2. Přetáhni příkaz do příslušné části. Program se vykonává shora dolů přes importy, připojení komponent, počáteční proměnné a definice funkcí až do **Program · main**. Znaménko u nadpisu část sbalí nebo rozbalí. Sbalení nemění běh programu. Kliknutí na blok ukáže jeho Python. Odpojené bloky zůstanou v projektu, ale nevykonají se.
-3. Do bílého pole napiš hodnotu nebo přetáhni výraz. V **Moje názvy** jsou pojmenované objekty. Proměnnou můžeš přetáhnout i na jméno vlevo v přiřazení nebo do prvního pole bloku **zvyš o**. Tlačítko je vstup, pro zjištění jeho stavu použij value(). Výstupní pin lze přepínat pomocí toggle().
-4. V nabídce **Funkce** vytvoř definici funkce, pojmenuj ji a přidej parametry oddělené čárkou. Do jejího těla přetáhni **vrať**. Na konci nabídky **Moje názvy** najdeš volání jako příkaz i jako hodnotu do jiného bloku. Zapoj definici do programu před použitím.
+3. Do bílého pole napiš hodnotu nebo přetáhni výraz. V **Proměnné a seznamy › Moje názvy** jsou pojmenované objekty. Proměnnou můžeš přetáhnout i na jméno vlevo v přiřazení nebo do prvního pole bloku **zvyš o**. Tlačítko je vstup, pro zjištění jeho stavu použij value(). Výstupní pin lze přepínat pomocí toggle().
+4. V nabídce **Funkce** vytvoř definici funkce, pojmenuj ji a přidej parametry oddělené čárkou. Do jejího těla přetáhni **vrať**. V **Moje funkce** pod Funkcemi najdeš volání jako příkaz i jako hodnotu do jiného bloku. Zapoj definici do programu před použitím.
 5. Pro pokračování šipkou klikni na malinové **+** u konce skupiny a vyber první příkaz volné skupiny. Přerušovaná šipka ukazuje návrat z těla smyčky nebo větve. U podmínky lze stejným způsobem zapojit **Ano** a **Ne**. Po větvi následuje společné pokračování. Pro opakování použij smyčku.
 6. V zapojení otevři **＋ Součástka** a vyber dlaždici. Hledej podle označení nebo běžného názvu. Filtr **Jen podle importů** vždy ponechá pasivní součástky. Přetáhni štítek na pole nebo klikni na první otvor. Zelený náhled ukazuje rozteč a popisky všech vývodů. Červený vysvětlí kolizi, přesah nebo spojené vývody. Tlačítko patří mezi E a F. Pravým tlačítkem na poli nebo šipkou ↻ otoč náhled. Tlačítka a pouzdra přes střed pole se obracejí o 180°, ostatní díly po 90°. Esc ruší umístění. Osazenou součástku přesuň tažením za tělo nebo přes ↗ v seznamu. Vodiče zůstávají na původních otvorech. Pravým tlačítkem na těle součástky otevřeš její nastavení. Tlačítko můžeš držet přímo v zapojení. Ikony s postranním pruhem otevírají i zavírají levý a pravý panel.
 
@@ -108,13 +108,13 @@ V ukázce **Jingle Bells** začni prázdným seznamem melodie. V nabídce **Prom
 Seznamy, slovníky a n-tice mají samostatné vstupy pro jednotlivé prvky. Převod zachová mezery a koncové čárky podporovaných kolekcí. Jednoduchá přiřazení jako `barvy = [1,2, 3]` nebo `vysledek = prevod(20, minimum=5)` mohou mít hodnoty rozložené na více řádcích. Při výběru bloku uvnitř funkce se v nabídce jmen zohlední parametry, místní názvy a deklarace global. U složitějšího ručního kódu si před převodem ulož originál.
 
 - Dole v nabídce bloků otevři **trychtýřem** výběr viditelných komponent. Při každém otevření projektu je **oko** zapnuté. Automaticky skryje bloky, kterým v programu chybí importy nebo potřebné pojmenované objekty. Schová i kategorie, ve kterých pak nic nezbude, jen **Připojení komponent** zůstává a v prázdném projektu nabídne první knihovnu. Počítají se i automatické importy. Dalším kliknutím omezení vypneš. Oba filtry platí i při hledání a nemění program ani zapojení.
-- Příkazy najdeš také pod názvem komponenty. Fotorezistor a potenciometr sdílejí **ADC · analog**, stmívání LED i zvuk bzučáku používají **PWM · pulzní řízení**. Na nákresu Pico poznáš zemní piny GND a AGND podle čtvercového rámečku.
+- Kategorie jsou seřazené podle účelu. **Čtení** zjišťuje stav čidel a tlačítek, **Ovládání** působí na okolí. Uvnitř jsou příkazy pod nadpisem součástky, které patří. Společné příkazy, například zapni nebo střída PWM, proto najdeš u LED, motoru i bzučáku. Jakmile součástku zapojíš, nabídka podle vývodu pozná, co na něm je, a ostatní nadpisy skryje. S vypnutým okem se podkategorie rozbalují kliknutím. Na nákresu Pico poznáš zemní piny GND a AGND podle čtvercového rámečku.
 - V **Další Python** vlož `try` a přes **+ větev** přidej `except` pro zachycení chyby nebo `finally` pro úklid po skončení. Můžeš použít obě větve. Pravým tlačítkem na bloku větev odebereš. Její obsah zůstane vedle programu.
 
-- Do hledání zkus zadat „zvuk“, „světlo“, „teplota“ nebo „náklon“. Funguje i zápis bez diakritiky. Přes pravé tlačítko a **Nápověda k bloku** otevřeš vysvětlení s ukázkou v blocích i v Pythonu.
+- Do hledání zkus zadat „zvuk“, „světlo“, „teplota“ nebo „náklon“. Funguje i zápis bez diakritiky, anglicky (`delay`, `turn left`) a jinými slovy pro totéž. Čísla a slova jako „na“ nebo „the“ hledání vynechá. Přes pravé tlačítko a **Nápověda k bloku** otevřeš vysvětlení s ukázkou v blocích i v Pythonu.
 - Importy, připojení komponent a definice funkcí mají vlastní části. Ve **Funkcích** můžeš vedle sebe položit více definic. Fialová šipka označuje začátek volně rozmístěných funkcí. Malinovým **+** u konce první definice propoj další. V ostatních částech polož další skupinu napravo od první a připoj ji šipkou. Samotná poloha neurčuje pořadí příkazů.
 - U **pro prvek v** přidává **+** další jména. Dvě jména použij, když každá položka obsahuje dvojici, například tón a délku. U číselného rozsahu přidá **+** začátek a potom krok.
-- V **Podmínkách** najdeš `True`, `False` i porovnání. Vstup můžeš číst přímo z **Čtení komponent**. Nula v podmínce znamená nepravdu, jednička pravdu. U tlačítka s PULL_UP znamená stisk nulu.
+- V **Podmínkách** najdeš `True`, `False` i porovnání. Vstup můžeš číst přímo z **Čtení**. Nula v podmínce znamená nepravdu, jednička pravdu. U tlačítka s PULL_UP znamená stisk nulu.
 - V bloku **pokud** přidá horní bílé **+** další podmínku. Ve výběru změň „a zároveň“ na „nebo“. Spodní **+ větev** nabízí „jinak pokud“ a „jinak“. Stejné horní **+** najdeš u „dokud platí“.
 - **Proměnné a seznamy** obsahují proměnné, funkce, seznamy a slovníky. Vlož hodnoty do bílých políček, další položku nebo dvojici přidá **+**. V **Matematice** můžeš také náhodně vybrat položku z neprázdného seznamu nebo vlastních možností.
 - Šedá barva v nabídce upozorňuje na chybějící import. Po zapojení příkazu nebo definice součástky se potřebný import doplní v blocích i Pythonu. Po smazání příkazu zůstane. Výběr ADC nebo PWM doplní také Pin. Položky ze stejné knihovny leží v bloku vedle sebe. Přidej je tlačítkem + a jednotlivě odeber pravým tlačítkem. Čtení ADC se při zapnutém oku objeví až po pojmenování analogového vstupu.
@@ -125,7 +125,7 @@ Seznamy, slovníky a n-tice mají samostatné vstupy pro jednotlivé prvky. Pře
 
 - Pravým tlačítkem na bloku vyber číslo položky, dvojice, přidané podmínky nebo větve, kterou chceš odebrat. Vnořené bloky se odloží vedle programu. Zpět vrátí i ručně napsané hodnoty.
 - Změníš-li parametry funkce, klikni pravým tlačítkem na její volání a zvol **Aktualizovat parametry**. Shodné názvy mají přednost před pořadím. Doplň nová bílá políčka.
-- **Proměnné a seznamy** nabízejí čtení slovníku s náhradní hodnotou pro chybějící klíč. Ve **Výpis a text** najdeš také výpis s tlačítkem + a vlastním oddělovačem. Oddělovač se zobrazí od dvou hodnot. V nabídce bílého políčka zvol `" "` a mezi uvozovky napiš text. V **Další Python** najdeš i převod na celé číslo `int`, desetinné číslo `float` a text `str`.
+- **Proměnné a seznamy** nabízejí čtení slovníku s náhradní hodnotou pro chybějící klíč. Ve **Vstup a výpis textu** najdeš také výpis s tlačítkem + a vlastním oddělovačem. Oddělovač se zobrazí od dvou hodnot. V nabídce bílého políčka zvol `" "` a mezi uvozovky napiš text. Najdeš tam i převod na celé číslo `int`, desetinné číslo `float` a text `str`.
 - U čekání přepneš ms a s. Číslo v poli zůstává stejné. V ukázce **Čas bez čekání** bliká LED pomocí časových značek. Pro sestupnou řadu použij záporný krok. Konec rozsahu se nezapočítává.
 - Ukázka **Wi-Fi s limitem** čeká na spojení nejvýš 10 sekund. V simulaci používá cvičnou síť. Na Pico vyžaduje samostatný soubor `wifi_config.py` s proměnnými `SSID` a `PASSWORD`. Tento soubor si připrav pouze na desce. IDE ho nepřenáší ani nepřidává do exportu. U vkládání vlastních bloků vyber ve Wi-Fi import obou názvů a připojení s těmito proměnnými.
 
@@ -161,7 +161,7 @@ Model má společnou katodu na GND. Červená, zelená a modrá používají GP0
 
 ## I²C a senzory
 
-**Pro první měření** najdi v Připojení komponent přímo BH1750, pojmenuj ho třeba `svetlo` a vyber SDA GP4 a SCL GP5. V zapojení použij stejné piny a výchozí adresu 0x23. Do výpisu přetáhni osvětlenost z Čtení komponent a vyber `svetlo`. Přidáš-li na stejné piny SHT31, editor v Pythonu vytvoří jedinou společnou sběrnici. Pro zachování jednoduchých bloků ulož projekt jako `.pipython`. Při načtení samotného Pythonu uvidíš sběrnici samostatně.
+**Pro první měření** najdi v Připojení komponent přímo BH1750, pojmenuj ho třeba `svetlo` a vyber SDA GP4 a SCL GP5. V zapojení použij stejné piny a výchozí adresu 0x23. Do výpisu přetáhni osvětlenost z Čtení a vyber `svetlo`. Přidáš-li na stejné piny SHT31, editor v Pythonu vytvoří jedinou společnou sběrnici. Pro zachování jednoduchých bloků ulož projekt jako `.pipython`. Při načtení samotného Pythonu uvidíš sběrnici samostatně.
 
 **Pro jinou adresu nebo hledání zařízení** nejprve vytvoř pojmenovanou sběrnici. Vyhledej „externí“ a v bloku s adresou zvol jeden z pěti podporovaných modelů. Na stejné piny pak můžeš přidávat také jednoduché bloky. Pokud chceš dvě čidla BH1750, jedno musí být fyzicky nastaveno na druhou adresu.
 
@@ -170,14 +170,14 @@ V ukázce **I²C · Počasí ve třídě** spusť simulaci. V zapojení změň t
 1. V **Připojení komponent** vytvoř sběrnici a pojmenuj ji. Pro I²C 0 použij SDA na GP4 a SCL na GP5. Pro I²C 1 můžeš použít GP2 a GP3. Blok **Najdi adresy** můžeš vložit přímo do výpisu.
 2. V zapojení vyber modul. Usaď ho do čtyř sousedních otvorů, například E8 až E11. K A8 až A11 pak přiveď postupně napájení, zem, SDA a SCL. V ukázkách mají oba moduly společné 3V3, GND a oba signálové vodiče. Na skutečném modulu zkontroluj pořadí podle popisků a použij moduly pro 3,3 V s pull-up rezistory na obou linkách k 3,3 V. Simulace neověřuje elektrické parametry.
 3. Připoj pojmenované čidlo ke sběrnici. Pro SHT31 zvol 0x44 nebo 0x45, pro BH1750 0x23 nebo 0x5C podle skutečného nastavení modulu. Adresa musí být na dané sběrnici jedinečná. Změna v simulátoru nepřenastaví fyzické čidlo.
-4. V **Čtení komponent** přetáhni měření do proměnné, porovnání nebo výpisu. V ukázce **I²C · Automatická lampička** se LED rozsvítí pod 200 lx. Vyzkoušej změnit mez a porovnej výsledek s hodnotou z fotorezistoru.
+4. V **Čtení** přetáhni měření do proměnné, porovnání nebo výpisu. V ukázce **I²C · Automatická lampička** se LED rozsvítí pod 200 lx. Vyzkoušej změnit mez a porovnej výsledek s hodnotou z fotorezistoru.
 5. Na Pico vyžaduje měření [pie_i2c.py](public/pie_i2c.py). IDE při přenosu nabídne instalaci chybějící knihovny. Při samostatném exportu Pythonu přenes na desku i tento soubor. Simulace podporuje scan a měřicí příkazy všech pěti čidel.
 
 Podklady pro ovladač a zapojení jsou [MicroPython I²C](https://docs.micropython.org/en/latest/library/machine.I2C.html), [RP2](https://docs.micropython.org/en/latest/rp2/quickref.html), [SHT3x-DIS](https://sensirion.com/media/documents/213E6A3B/63A5A569/Datasheet_SHT3x_DIS.pdf) a [BH1750FVI](https://www.mouser.com/datasheet/2/348/bh1750fvi-e-186247.pdf).
 
 ### Tři pokusy se senzory
 
-V každé ukázce sleduj terminál a červenou LED. Změň posuvníky za běhu. Ve **Čtení komponent** lze přetáhnout měření přímo do porovnání. V **Ovládání komponent** vyber zápis na výstup. Před hodinou zkontroluj typ čidla a adresu pomocí bloku **Najdi adresy**.
+V každé ukázce sleduj terminál a červenou LED. Změň posuvníky za běhu. Ve **Čtení** lze přetáhnout měření přímo do porovnání. V **Ovládání** vyber zápis na výstup. Před hodinou zkontroluj typ čidla a adresu pomocí bloku **Najdi adresy**.
 
 | Ukázka | Co vyzkoušet |
 | --- | --- |
@@ -197,7 +197,7 @@ Spusť simulaci, stiskni tlačítko v poli nebo **Podržet** v seznamu. Číslo 
 
 Otevři **Události · Měření a tlačítko** a spusť simulaci. Podrž tlačítko v zapojení. LED svítí a terminál dál vypisuje osvětlenost. Pusť tlačítko a sleduj, kolikrát se objevily zprávy o stisku a uvolnění. Zkus ještě změnit osvětlenost a prodloužit interval měření.
 
-1. V kategorii **Události a úlohy** vlož do části Funkce blok **úloha** a pojmenuj ho. Vlož do něj například zapnutí LED. Každá úloha je v Pythonu funkce `async def` bez parametrů.
+1. V kategorii **Další Python › Události a úlohy** vlož do části Funkce blok **úloha** a pojmenuj ho. Vlož do něj například zapnutí LED. Každá úloha je v Pythonu funkce `async def` bez parametrů.
 2. Do hlavního programu vlož **při stisku** nebo **při uvolnění**. Vyber vstup a úlohu. Stisk u PULL_UP odpovídá 0, u PULL_DOWN 1. Knihovna pravidelně čte vstup a změnu ověří ještě jednou po 20 ms. Kratší impulzy může přehlédnout.
 3. Pro jednorázovou práci použij **naplánuj úlohu**. Pro měření používej **po … ms opakuj**. Interval běží od dokončení předchozího měření. Dlouhá obsluha události může zmeškat další stisk.
 4. Na konec programu dej jednou **spusť události a úlohy**. Uvnitř úloh používej čekání s `await`, také pro měření SHT31 a BH1750. Při něm mohou pokračovat ostatní úlohy. Jedno čidlo nech měřit vždy jen jednou úlohou. Výpočet bez čekání v nekonečné smyčce zablokuje ostatní.
@@ -223,7 +223,7 @@ Ikona ozubeného kola za přihlášením otevře **Nastavení**. Vybereš v něm
 
 Bloky, Python, krokování, nápověda i ukládání fungují stejně jako u Pica. Vpravo přepínáš mezi záložkami Zapojení, Auto a Ovladač, běžící simulace přitom pokračuje.
 
-**Zapojení** ukazuje všech 40 vývodů Raspberry Pi 4 a nepájivé pole. Součástky ovládají bloky ze skupin Vývody GPIO a Moduly a čidla. Čísla v programu jsou čísla GPIO, tedy `LED(17)` je na vývodu 11. Katalog nabízí stejné součástky jako u Pica. Vývody D0 až D16 desky Robot HAT vedou na stejná GPIO.
+**Zapojení** ukazuje všech 40 vývodů Raspberry Pi 4 a nepájivé pole. Součástky ovládají bloky z kategorií Čtení a Ovládání. Čísla v programu jsou čísla GPIO, tedy `LED(17)` je na vývodu 11. Katalog nabízí stejné součástky jako u Pica. Vývody D0 až D16 desky Robot HAT vedou na stejná GPIO.
 
 **Auto** ukazuje robota. Otevře se samo u programu, který používá knihovny auta a nemá nic na poli:
 

@@ -3,6 +3,8 @@ import {driven} from './extensions'
 import { kit, kitModules } from './kit'
 import * as B from 'blockly/core'
 import { onCar } from './platform'
+import { activeTree, calls, makerTitle, own, partsGroup, places, rankIn, shortName, textGroup, within, type Named, type Place } from './shelves'
+import { blockWords } from './blockWords'
 import { goodName, padNames } from './pad'
 import { carById, carCommands, carGroups, carModules, carValues, familyLabels, engineReady, familyOf, inFamily, makes, secretKeys, type Arg } from './picar'
 import { methods, sensors, sensorGroup, hex, controller, gpioPins } from './sensors'
@@ -17,21 +19,10 @@ export const components: Record<string, string> = {
   button: 'Tlačítko', adc: 'ADC · analog', i2c: 'I²C',
   ...Object.fromEntries(Object.entries(sensors).map(([id, s]) => [id, s.model])),
 }
-export const categories = [
-  ['Importy knihoven', '#52647a'], ['Připojení komponent', groups.Komponenty],
-  ['Výpis a text', groups['Výpis a text']], ['Proměnné a seznamy', groups.Proměnné], ['Funkce', groups.Funkce], ['Moje názvy', groups['Moje názvy']],
-  ['Ovládání komponent', groups.Ovládání], [components.led, '#087759'], [components.pwm, '#8a4c99'], ['Displej', groups.Displej], ...[kit.bar, kit.shift, kit.seven, kit.lcd,...driven.map(([,d])=>d.title)].map(name=>[name,'#267894']), ['Wi-Fi', groups['Wi-Fi']],
-  ['Čtení komponent', '#1165ab'], [components.button, '#1165ab'], [components.adc, '#087c81'],
-  [kit.ranger,'#1165ab'], [kit.climate,'#1165ab'], [components.i2c, '#455d87'], ...Object.values(sensors).map(s => [s.model, s.color]), ['Čas', groups.Čas], ['Smyčky', groups.Smyčky],
-  ['Podmínky', groups.Podmínky], [eventsGroup, groups[eventsGroup]], ['Matematika', groups.Matematika], ['Další Python', groups.Python],
-]
-// The PiCar-X mode keeps the same groups and replaces only those that belong to Pico.
+// Kinds of parts that the student can hide in the menu.
 const carParts: Record<string, string> = Object.fromEntries(Object.values(makes)
   .map(type => ['car_' + type, familyLabels[type][0].toUpperCase() + familyLabels[type].slice(1)]))
-const kept = ['Importy knihoven', 'Připojení komponent', 'Výpis a text', 'Proměnné a seznamy', 'Funkce', 'Moje názvy']
-const carCategories = [...categories.filter(([g]) => kept.includes(g)), ...Object.entries(carGroups),
-  ...categories.filter(([g]) => ['Čas', 'Smyčky', 'Podmínky', 'Matematika', 'Další Python'].includes(g))]
-export const activeCategories = () => onCar() ? carCategories : categories
+export const activeCategories = () => activeTree().flatMap(({ name, color, subs }) => [name, ...subs].map(path => [path, color]))
 export const activeComponents = () => onCar() ? carParts : components
 // Several blocks can create the same kind of part, for example a voice.
 export const partOf = (id: string) => makes[id] ? 'car_' + makes[id] : id
@@ -167,7 +158,8 @@ const isName = (s: string) =>
   !/^(if|else|elif|for|in|while|def|try|except|finally|return|True|False|None|class|and|or|not|import|from|as|break|continue|pass|is|global|del|lambda|yield|raise|with|assert|async|await|nonlocal)$/.test(
     s,
   )
-export type SymbolInfo = { pressed?: string; name: string; id: string; args: string[]; color: string; label: string }
+// The pin and the parts wired to it narrow the menu to commands for that part.
+export type SymbolInfo = { pressed?: string; onboard?: boolean; pin?: number; parts?: string[]; name: string; id: string; args: string[]; color: string; label: string }
 export type Index = Map<string, SymbolInfo>
 const indices = new WeakMap<B.Workspace, Index>()
 export function useExampleNames(workspace:B.Workspace,names:Index){
@@ -190,6 +182,8 @@ function enclosing(b:B.Block){
   for(let parent=b.getSurroundParent();parent;parent=parent.getSurroundParent())
     if(['def','task'].includes(kind(parent)))return parent
 }
+// Names inside functions, they can stand for parts too.
+export const innerNames = (index: Index) => [...localNames.get(index)?.values() || []]
 export function visibleNames(index:Index,b?:B.Block|null):Index{
   if(!b)return index
   const scopes=localNames.get(index)
@@ -252,6 +246,8 @@ export function symbols(w: B.Workspace, active?: Set<string>) {
           id,
           name,
           args,
+          onboard: kind(b) === 'ledOnboard',
+          pin: Number(codeOf(b).match(/\((?:Pin\()?\s*(\d+)\b/)?.[1] ?? NaN),
           pressed: id === 'button' ? (b.getFieldValue('f2') === 'Pin.PULL_DOWN' ? '1' : '0') : undefined,
           label: labels[id] || 'proměnná',
           color: colors[id] || groups['Proměnné'],
@@ -1298,15 +1294,14 @@ export function finds(text:string,terms:string[]){
     return false
   })
 }
-export const starterImports:Record<string,string[]>={'Připojení komponent':['machine','Pin'], 'Čas':['time','sleep_ms']}
+// Without imports the category of parts offers the libraries for the first one.
+const starterImports = () => onCar() ? ['gpiozero.LED', 'picarx.Picarx', 'pie_pi.SHT31'] : ['machine.Pin']
+export const keyImport = 'readchar.readkey', keyGroup = 'Čtení › Tlačítka a klávesnice'
 // Imports that a search can offer with one click.
 export const searchImports=['machine.Pin','machine.ADC','machine.PWM','machine.I2C','time.sleep_ms','time.sleep','time.ticks_ms',
   'time.ticks_diff','time.ticks_us','random.randint','random.choice','random.uniform','math.sqrt','tm1637.TM1637',
   ...Object.values(sensors).map(s=>'pie_i2c.'+s.model),'pie_events.schedule','pie_events.every','pie_events.on_press','pie_events.on_release',
   ...kitModules.map(name=>'pie_kit.'+name)]
-const carStarters: Record<string, string[]> = { 'Připojení komponent': ['gpiozero', 'LED'], 'Vývody GPIO': ['gpiozero', 'LED'], 'Moduly a čidla': ['pie_pi', 'SHT31'], 'Čas': ['time', 'sleep'], Kamera: ['vilib', 'Vilib'], 'Rozpoznávání': ['vilib', 'Vilib'],
-  'Klávesnice': ['readchar', 'readkey'], 'Jízda': ['picarx', 'Picarx'], 'Čidla auta': ['picarx', 'Picarx'], 'Zvuk a hudba': ['picarx.music', 'Music'], 'Řeč': ['picarx.tts', 'Piper'],
-  'Umělá inteligence': ['picarx.llm', 'LLM'], 'Dálkové ovládání': ['sunfounder_controller', 'SunFounderController'], 'Robot HAT': ['robot_hat', 'Pin'] }
 const carSearch = Object.entries(carModules).filter(([name]) => !['json', 'os'].includes(name)).flatMap(([name, members]) => members.map(m => name + '.' + m))
 // The import that a part needs, for example gpiozero.LED for a lamp.
 function partImport(type: string) {
@@ -1314,24 +1309,115 @@ function partImport(type: string) {
   const name = call.split('(')[0]
   return [call, (carModules.pie_pi.includes(name) ? 'pie_pi.' : 'gpiozero.') + name]
 }
-export const activeStarters = () => onCar() ? carStarters : starterImports
 export const activeSearchImports = () => onCar() ? carSearch : searchImports
+// „add to list“ or „wait 1 second“ look for the main words, small words and numbers count only alone.
+const fillers = new Set('a an the to of from in on for with my set add get make jak na do ve v ze z ke k je za se si s o u pro bych chci'.split(' '))
+export function searchTerms(query: string) {
+  const all = plain(query).split(/\s+/).filter(Boolean)
+  const main = all.filter(term => !fillers.has(term) && !/^\d+([.,]\d+)?$/.test(term))
+  return main.length ? main : all
+}
+// The key of a block in the list of words for the search.
+export function wordKey(item: Item): string {
+  const shape = item.extraState
+  if (item.type !== 'pi_value') return item.type.slice(3)
+  return shape.op === 'item' ? 'item' : shape.op !== 'binary' || shape.name === 'and' ? shape.name : shape.check === 'Boolean' ? 'compare' : 'binary'
+}
 // How well each offered block matches the search.
 const weights = new WeakMap<object,number>()
+// Matches only by the beginning of a word, „not“ in „note“ or „rele“ in „release“.
+const partial = new WeakSet<object>()
+// Choices inside a block, for example nod among the gestures. Pins and numbers say nothing.
+const choiceWords = (id: string) => (carById[id]?.args || []).flatMap(arg => Array.isArray(arg) ? arg.flat() : [])
+  .filter(text => !/^["'\W]*(?:[a-z]{0,4}\d|[a-z]$)/i.test(text)).join(' ')
+// The parts that a block of the menu commands, for example led or a car.
+function partsOf(id: string) {
+  return refs(id).flatMap(([, type]) => type.replace(/^#/, '').replace('buttonInput', 'button').split('|'))
+}
+const componentOf = (type: string) => onCar() ? 'car_' + type : type
+type Item = { type: string, extraState?: any }
+/** Where the menu offers a block. With names only places for parts of the program remain. */
+export function placesOf(item: Item, raw: string, names?: Named[], hidden = new Set<string>()): Place[] {
+  const hides = (type: string) => hidden.has(componentOf(type))
+  const shape = item.type === 'pi_value' ? item.extraState : undefined, id = item.type.slice(3)
+  if (shape?.op === 'symbol') return places('', [], 'Proměnné a seznamy › ' + own)
+  if (shape?.op === 'call') return places('', [], 'Funkce › ' + calls)
+  if (raw === partsGroup) {
+    const { title, order } = makerTitle(makes[id] || ({ ledOnboard: 'led', chipADC: 'adc' }[id] || id.replace(/^direct_/, '')))
+    return [{ path: partsGroup, title, order }]
+  }
+  // The file with a network name is an import first, the station only makes it useful.
+  if (id === 'import' && raw !== 'Importy knihoven')
+    return [{ path: 'Importy knihoven', title: '', order: 0 }, ...places(id, ['wifi_station'], raw, names, hides).filter(place => place.order >= 0)]
+  if (!shape) return places(id, partsOf(id), raw, names, hides)
+  if (shape.op === 'car') return places(shape.name, partsOf(shape.name), raw, names, hides)
+  if (shape.op === 'method') return places(shape.name, [methods[shape.name]?.type || ({ value: 'button', read_u16: 'adc' }[shape.name] || 'wifi_station')], raw, names, hides)
+  const condition = shape.op === 'boolean' || shape.name === 'not' || shape.op === 'binary' && shape.check === 'Boolean'
+  return places(condition ? 'condition' : shape.op, [], raw)
+}
+// The name that a command controls, for example the lamp in „zapni lampa“.
+export function commandTarget(b: B.Block) {
+  const shape = kind(b) === 'value' ? (b as any).shape : undefined
+  const pos = shape?.op === 'method' ? 0 : refs(shape ? shape.name || '' : kind(b))[0]?.[0]
+  return pos === undefined ? '' : b.getFieldValue('f' + pos) || ''
+}
+export const namedParts = (idx: Index): Named[] => [...idx.values()].map(item => ({ id: item.id, type: makes[item.id] || item.id, parts: item.parts }))
+const commandOf = (item: Item) => item.type === 'pi_value' ? item.extraState?.name : item.type.slice(3)
+// The blocks of a category under headings that name the part they belong to.
+function arrange(items: any[], group: string, idx: Index, hidden: Set<string>, available?: string) {
+  const names = available === undefined ? undefined : namedParts(idx).filter(item => !hidden.has(componentOf(item.type)))
+  const paths = activeCategories().map(([path]) => path)
+  const placed = items.flatMap((item, n) => placesOf(item, item.raw, names, hidden).filter(place => within(place.path, group))
+    .map(place => ({ item, place, key: [paths.indexOf(place.path), place.order, rankIn(place.order, commandOf(item)), n] })))
+  placed.sort((a, b) => a.key.map((v, i) => v - b.key[i]).find(Boolean) || 0)
+  let last = ''
+  return placed.flatMap(({ item, place }) => {
+    const area = place.path === group ? '' : shortName(place.path)
+    const heading = [place.title.startsWith(area) ? '' : area, place.title].filter(Boolean).join(' · ')
+    const label = heading && heading !== last ? [{ kind: 'label', text: heading, 'web-class': 'partHeading' }] : []
+    last = heading || last
+    return [...label, { ...structuredClone(item), path: place.path }]
+  })
+}
+function browse(group: string, idx: Index, hidden: Set<string>, available?: string) {
+  if (available !== undefined) available = forPalette(available)
+  const items = arrange(allBlocks(idx, hidden, available), group, idx, hidden, available)
+  const absent = !items.length && available !== undefined && group === partsGroup
+    ? starterImports().filter(key => imports(available + '\n' + key.split('.').at(-1) + '()').length) : []
+  if (absent.length)
+    items.push({kind:'label',text:'Bloky potřebují knihovnu.'},
+      ...absent.map(key=>({kind:'button',text:'+ Přidat import '+key,callbackKey:'add-'+key})),
+      {kind:'button',text:'Proč nic nevidím?',callbackKey:'explain-imports'})
+  if (onCar() && group === textGroup && available !== undefined && !/\breadchar\b/.test(available))
+    items.push({kind:'label',text:'Pro čtení kláves bez Enteru:'},{kind:'button',text:'+ Přidat import '+keyImport,callbackKey:'add-'+keyImport})
+  if (!items.length)
+    items.push({kind:'label',text:available !== undefined || hidden.size ? 'Zkontroluj importy, názvy a filtry.' : 'Pojmenuj proměnnou, součástku nebo funkci.'})
+  return items
+}
+const everything = '*'
+// The library stays the same until imports or names change, so categories share one copy.
+let library: { key: string, items: any[] } | undefined
+function allBlocks(idx: Index, hidden: Set<string>, available?: string) {
+  const key = JSON.stringify([onCar(), available, [...hidden], [...idx.values()].map(({ parts, ...item }) => item)])
+  if (library?.key !== key) library = { key, items: palette(everything, '', idx, hidden, available) }
+  return library.items
+}
 export function palette(group: string, query: string, idx: Index,
-  hidden = new Set<string>(), available?: string) {
+  hidden = new Set<string>(), available?: string): any[] {
+  if (group !== everything && !query.trim()) return browse(group, idx, hidden, available)
   if(available!==undefined)available=forPalette(available)
   const items: any[] = []
   const norm = plain
-  let found = 2
-  const terms = norm(query).trim().split(/\s+/).filter(Boolean)
+  let raw = '', direct = '', loose = ''
+  const terms = searchTerms(query)
   // The last text only mentions the word, for example a help sentence.
   function include(g: string, s: string, type?: string, mention = '') {
+    raw = g
     if (type && hidden.has(type)) return false
-    if (!terms.length) return g === group || (!!type && activeComponents()[type] === group)
-    const words = norm(s + ' ' + g)
-    found = finds(words, terms) ? 2 : 3
-    return found === 2 || finds(words + ' ' + norm(mention), terms)
+    if (!terms.length) return true
+    direct = norm(s)
+    loose = norm(mention)
+    return true
   }
   // The file with keys for AI waits on the car, the block may be used before its import.
   const lacks = (sample: string) => imports(available + '\n' + sample).filter(line => !line.startsWith('from secret '))
@@ -1340,8 +1426,18 @@ export function palette(group: string, query: string, idx: Index,
       const sample = sampleOf(x)
       if (sample && lacks(sample).length) return
     }
-    const item = { kind: 'block', ...x, gap: 16 }
-    weights.set(item, found)
+    const item = { kind: 'block', ...x, gap: 16, raw }
+    if (terms.length) {
+      // Its own words first, then other words for the same thing, the category with the part and a mention in the help last.
+      const texts = [direct, norm([blockWords[wordKey(item)] || '', sampleOf(item), choiceWords(wordKey(item))].join(' ')),
+        norm([raw, ...placesOf(item, raw).map(place => place.path + ' ' + place.title.split(' · ')[0])].join(' ')), loose]
+      const level = texts.findIndex((_, i) => finds(texts.slice(0, i + 1).join(' '), terms))
+      if (level < 0) return
+      // One more letter is only another case of a longer word, soubor and souboru.
+      const near = texts.slice(0, level + 1).join(' ').split(/[^a-z\d]+/).flatMap(word => word.length > 5 ? [word, word.slice(0, -1)] : [word]), exact = new Set(near)
+      weights.set(item, 2 + level)
+      if (!terms.every(term => exact.has(term))) partial.add(item)
+    }
     items.push(item)
   }
   function sampleOf(x:any):string {
@@ -1415,22 +1511,21 @@ export function palette(group: string, query: string, idx: Index,
     push(choice)
   }
   for (const [id, d] of Object.entries(defs)) {
-    const type = refs(id)[0]?.[1]?.replace('buttonInput', 'button')
     if (sensors[id] || id === 'module'||id==='legacyWifi' || !usable(id) || carById[id]?.alt || !engineReady(carById[id], available)) continue
     const car = carById[id]
     const model = car ? partOf(id) : id==='ledOnboard' ? 'led' : id==='chipADC' ? 'adc' : id.replace(/^direct_/, '')
-    const family = car && type ? 'car_' + type.slice(1).split('|')[0] : type
-    const component = activeComponents()[model] ? model : activeComponents()[family] ? family : undefined
-    if (hidden.has(family) || hidden.has(model) || (available !== undefined && refs(id).some(([, t]) => !matchingNames(idx, t).length))) continue
+    const families = partsOf(id).map(componentOf)
+    const component = activeComponents()[model] ? model : families.find(family => activeComponents()[family] && !hidden.has(family))
+    if (families.length && families.every(family => hidden.has(family)) || hidden.has(model) || (available !== undefined && refs(id).some(([, t]) => !matchingNames(idx, t).length))) continue
     const targetNames = refs(id).flatMap(([, type]) => matchingNames(idx, type))
     const methodKeywords = id.startsWith('sense_') ? searchKeywords[id.slice(6)] || '' : ''
-    const words = [d.group, d.title, d.pattern, spoken(model), methodKeywords, car?.words || '', ...targetNames]
+    const words = [d.title, d.pattern, spoken(model), methodKeywords, car?.words || '', ...targetNames]
     if (id === 'device') words.push(...Object.values(sensors).map(s => s.model), 'externí čidlo senzor')
     if (id === 'try') words.push('except finally výjimka chyba')
     if (id === 'if') words.push('když jestliže jinak elif else podmínka rozhodnutí')
     if (id === 'sec' && !onCar() && (available === undefined || !imports(available + '\nsleep_ms()').length)) continue
     if (['pairs', 'rangeStep', 'print', 'call', 'elif', 'else', 'except', 'finally', 'tm_numbers', 'tm_scroll', 'tm_write'].includes(id) ||
-      !include(category(id), words.join(' '), component, d.help) && !(car?.also && include(car.also, words.join(' '), undefined, d.help))) continue
+      !include(category(id), words.join(' '), component, d.help)) continue
     const a = id === 'import' ? [...importDefaults()] : d.defaults.map((v, i) => car ? sampleValue(id, i) : slot(id, i) ? '' : v)
     for (const [pos, type] of refs(id))
       a[pos] = initialName(type)
@@ -1500,40 +1595,40 @@ export function palette(group: string, query: string, idx: Index,
       const d = defs[item.type.slice(3)]
       const shape = item.extraState
       const title = norm((d?.title || (shape?.op === 'car' && carById[shape.name].title) || [shape?.name, ...(shape?.args || [])].join(' ')).replace(/@/g,' '))
-      if (title === terms.join(' ') || norm(shape?.name || '') === terms.join(' ')) return 0
+      if ([title, norm(shape?.name || ''), norm(wordKey(item)).replace(/^car_g?/, '')].includes(terms.join(' '))) return 0
       // Names of pins inside a title describe the wiring, not the command.
       if (finds(title.split(/ gp\b/)[0], terms)) return 1
       return weights.get(item) ?? 2
   }
+  const order = ['pi_ledOnboard','pi_led', 'pi_button', 'pi_adc', 'pi_pwm', 'pi_tm', 'pi_wifi_station', ...Object.keys(sensors).map(s => 'pi_direct_' + s), 'pi_i2c', 'pi_device', 'pi_print', 'pi_printEnd', 'pi_printEmpty', 'pi_endOnly', 'pi_set', 'pi_increase', 'pi_decrease', 'pi_multiply', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if', 'pi_ms', 'pi_sec', 'pi_range']
   if (terms.length) {
     // A word in help text should never bury the block that bears that name.
-    items.sort((a,b) => rank(a)-rank(b))
+    // The same thing under another whole word is as good as its own word, a mere beginning is weaker.
+    const sorting = item => { const n = rank(item); return (n > 2 ? n - (order.includes(item.type) ? 1 : .9) : n) + (n && partial.has(item) ? 1.4 : 0) }
+    // Among equal results own functions and calculations go first, then the everyday blocks, plain values last.
+    const common = item => ['call','binary'].includes(item.extraState?.op) ? -1 : order.includes(item.type) ? order.indexOf(item.type) : order.length + (item.type === 'pi_value' ? 1 : 0)
+    items.sort((a,b) => sorting(a)-sorting(b) || common(a)-common(b))
   } else {
-    const order = ['pi_ledOnboard','pi_led', 'pi_button', 'pi_adc', 'pi_pwm', 'pi_tm', 'pi_wifi_station', ...Object.keys(sensors).map(s => 'pi_direct_' + s), 'pi_i2c', 'pi_device', 'pi_print', 'pi_printEnd', 'pi_printEmpty', 'pi_endOnly', 'pi_set', 'pi_increase', 'pi_decrease', 'pi_multiply', 'pi_list', 'pi_dict', 'pi_tuple', 'pi_def', 'pi_ret', 'pi_global', 'pi_if', 'pi_ms', 'pi_range']
     const rank = item => order.includes(item.type) ? order.indexOf(item.type) : order.length
     items.sort((a, b) => rank(a) - rank(b))
+    return items
   }
-  if(!items.length && !terms.length && available!==undefined){
-    const first = activeStarters()[group]
-    if(first && imports(available+'\n'+first[1]+'()'+(first[1]==='Vilib'?'\nVilib.x':'')).length){
-      items.push({kind:'label',text:'Bloky potřebují knihovnu.'},
-        {kind:'button',text:'+ Přidat import '+first.join('.'),callbackKey:'add-'+first.join('.')},
-        {kind:'button',text:'Proč nic nevidím?',callbackKey:'explain-imports'})
-    }
-  }
-  if(onCar() && group==='Klávesnice' && !terms.length && available!==undefined && !/\breadchar\b/.test(available))
-    items.push({kind:'label',text:'Pro čtení kláves bez Enteru:'},{kind:'button',text:'+ Přidat import readchar.readkey',callbackKey:'add-readchar.readkey'})
   // The searched block may exist and only wait for an import or a named part.
-  const missing = item => lacks(sampleOf(item))[0]?.replace(/^from ([\w.]+) import (\w+).*/,'$1.$2') || ''
+  // The part itself first, ADC before the Pin that it takes.
+  const missing = item => {
+    const sample = sampleOf(item), all = lacks(sample).flatMap(line => { const [, module, names] = line.match(/^from ([\w.]+) import (.+)/) || []; return names ? names.split(', ').map(name => module + '.' + name) : [] })
+    const main = sample.match(/ = (\w+)\(/)?.[1]
+    return all.find(key => key.endsWith('.' + main)) || all[0] || ''
+  }
   const unnamed = item => refs(item.extraState?.op === 'car' ? item.extraState.name : item.type.slice(3)).map(([,type])=>type).filter(type=>!matchingNames(idx,type).length)
   const lacking = item => !!unnamed(item).length || item.extraState?.op==='method' && !item.extraState.args[0]
   const waiting = terms.length && available!==undefined && !hidden.size ? palette('',query,idx).filter(item=>item.type &&
     (activeSearchImports().includes(missing(item)) || !missing(item) && lacking(item))) : []
   // A block that also needs a named part must not hide one that is ready after an import.
   const offer = item => Math.max(rank(item), lacking(item) ? 2 : 0)
-  const best = Math.min(4,...waiting.map(offer))
-  if (waiting.length && (!items.length || best < 3 && items.every(item=>rank(item) > 2))){
-    waiting.splice(0,waiting.length,...waiting.filter(item=>offer(item)===best))
+  const best = Math.min(5,...waiting.map(offer))
+  if (waiting.length && (!items.length || best < 4 && items.every(item=>rank(item) > 2 && Math.floor(rank(item)) > Math.floor(best)))){
+    waiting.splice(0,waiting.length,...waiting.filter(item=>Math.floor(offer(item))===Math.floor(best)))
     const keys=[...new Set(waiting.map(missing).filter(Boolean))].sort((a,b)=>+a.startsWith('pie_')-+b.startsWith('pie_'))
     const part=waiting.every(lacking)
     const collection=part&&waiting.every(item=>unnamed(item).length&&unnamed(item).every(type=>/^(list|dict|tuple)$/.test(type)))
@@ -1554,6 +1649,13 @@ export function palette(group: string, query: string, idx: Index,
         : 'Pojmenuj proměnnou, součástku nebo funkci.',
     })
   return items
+}
+// Categories worth opening with the current imports and names, together with the categories above them.
+export function filledCategories(idx: Index, hidden: Set<string>, available?: string) {
+  if (available !== undefined) available = forPalette(available)
+  const names = available === undefined ? undefined : namedParts(idx).filter(item => !hidden.has(componentOf(item.type)))
+  const paths = allBlocks(idx, hidden, available).flatMap(item => placesOf(item, item.raw, names, hidden)).map(place => place.path)
+  return new Set([partsGroup, ...activeCategories().map(([path]) => path).filter(path => paths.some(p => within(p, path)))])
 }
 export function adjustField(b: B.Block, e: any, w: B.WorkspaceSvg) {
   const id = kind(b)

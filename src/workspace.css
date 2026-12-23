@@ -267,6 +267,9 @@ footer pre {
 .palette button {white-space:normal;line-height:1.15;padding:6px 5px}
 .palette button.subgroup {padding-left:18px;font-size:12px;color:#674c5b}
 .palette button i {flex-shrink:0}
+.palette button.subgroup i {width:6px;height:6px}
+.palette .fold {margin-left:auto;color:#674c5b}
+.partHeading .blocklyFlyoutLabelText {font-size:13px;font-weight:700;fill:#674c5b}
 .palette {display:flex;flex-direction:column;overflow:visible;padding-bottom:0}
 .paletteList {flex:1;overflow:auto}
 .paletteFilters,.componentPicker>div {display:flex;justify-content:space-between;align-items:center;gap:4px}

@@ -140,7 +140,7 @@ const examples: Record<string,string> = {
   callValue: 'Když funkce vrací **výsledek**, vlož její volání do výpočtu nebo výpisu. Například `print(dvakrat(4))` vypíše 8, pokud funkce obsahuje `return 2 * x`. Bez `return` dostaneš `None`.',
   and: 'Spoj dvě **podmínky**. Pro `svetlo < 10 and pohyb` musí platit obě. Pro `svetlo < 10 or pohyb` stačí jedna. Druhá podmínka se vyhodnotí jen tehdy, když první nerozhodla.',
   options: 'Když možnosti znáš předem, vlož je přímo do bloku. Pro **losování odpovědi** zkus `choice(["ano", "ne"])`. Pokud seznam průběžně doplňuješ, použij místo toho [[b:choice|výběr z pojmenovaného seznamu]].',
-  call: 'Vyber funkci v **Moje názvy**. Pro akci, například přehrání tónu, použij příkaz. Pro výpočet vlož volání jako hodnotu do jiného bloku a ve funkci výsledek vrať pomocí `return`.',
+  call: 'Vyber funkci v **Moje funkce**. Pro akci, například přehrání tónu, použij příkaz. Pro výpočet vlož volání jako hodnotu do jiného bloku a ve funkci výsledek vrať pomocí `return`.',
   ret: 'Použij pro **předání výsledku** volajícímu. S `return x * 2` lze výsledek uložit nebo dál počítat. `print(x * 2)` jej jen ukáže. Po návratu se další řádky téže funkce přeskočí.',
   global: 'Když chceš ve funkci měnit **proměnnou vytvořenou mimo funkci**, dej před změnu `global stav`. Pro samotné čtení jména to obvykle nepotřebuješ. Často je přehlednější hodnotu předat parametrem a novou vrátit.',
   rand: 'Pro **jeden hod kostkou** ulož `randint(1, 6)` do proměnné a používej ji při výpisu i rozsvěcení LED. Dvě samostatná losování mohou dát různé výsledky.',

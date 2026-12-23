@@ -52,7 +52,7 @@ describe('Události a úlohy', () => {
     add('vstup = Pin(1, Pin.IN, Pin.PULL_UP)')
     const task = add('async def pozdrav():')
     add('await async_sleep_ms(20)',task)
-    const options = palette(eventsGroup,'',symbols(w))
+    const options = palette('Další Python › Události a úlohy','',symbols(w))
     const press = options.find(x => x.type === 'pi_on_press')
     expect(press.fields).toMatchObject({f0:'vstup', f1:'pozdrav', f2:'0'})
     add('on_press(vstup, pozdrav, 0)')

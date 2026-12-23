@@ -177,7 +177,7 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
             {!complete(step-offset)&&<small>Jiné řešení může být také správné.</small>}
             {chapter.code.trimStart().startsWith('finally:')&&<p>Doplň větev finally do stejného bloku try z předchozího kroku.</p>}
             {chapter.code.trimStart().startsWith('else:')&&<p>Doplň větev Jinak do stejné podmínky z předchozího kroku.</p>}
-            <LessonBlocks code={code} start={chapter.start} end={chapter.end}/>
+            <LessonBlocks code={code} circuit={circuit} start={chapter.start} end={chapter.end}/>
             <h4>Python · od řádku {chapter.start}</h4>
             <pre>{chapter.code}</pre>
           </>}

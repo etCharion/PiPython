@@ -7,13 +7,15 @@ import * as B from 'blockly/core'
 import * as cs from 'blockly/msg/cs'
 import { useEffect, useRef, useState } from 'react'
 import { methods, sensors } from './sensors'
-import { defs, eventsGroup, imports, matchLine, render } from './python'
-import { activeSearchImports, activeStarters, named, state, activeComponents, partOf, symbols, visibleNames, activeCategories, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
+import { defs, imports, matchLine, render } from './python'
+import { activeSearchImports, filledCategories, named, state, activeComponents, symbols, visibleNames, keyGroup, keyImport, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
+import { activeTree, shortName, within } from './shelves'
+import { wireParts } from './wiredParts'
 import { areaOf, compile, syncImports, join, links, captions, paint, refreshNames, restore, type Port, restrictedSection, outletSection, edges } from './flow'
 import { setSection, removalOptions, restoreSlots, updateArguments } from './shapes'
 B.setLocale(cs as any)
 initBlocks()
-type Tools = { release: ()=>void; choose: (step:number)=>void; insert: ()=>void; find: (missing:boolean)=>void; open: (s: string, q: string) => void; connect: (p: Port) => void; cancel: () => void }
+type Tools = { survey: ()=>Set<string>; rewire: ()=>void; release: ()=>void; choose: (step:number)=>void; insert: ()=>void; find: (missing:boolean)=>void; open: (s: string, q: string) => void; connect: (p: Port) => void; cancel: () => void }
 function reveal(b: B.BlockSvg) {
   const w = b.workspace
   const main = w.getBlocksByType('pi_main',false)[0] as B.BlockSvg
@@ -38,10 +40,11 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
   const [group, setGroup] = useState(''),
     [query, setQuery] = useState('')
   const [helpInfo, showHelp] = useState<ReturnType<typeof describeBlock> | null>(null)
-  const components = activeComponents(), categories = activeCategories()
+  const components = activeComponents(), tree = activeTree()
   const [filters, setFilters] = useState({ hidden: new Set<string>(), auto: true })
   const [choosing, choose] = useState(false)
-  const [active, setActive] = useState(new Set<string>())
+  const [unfolded, unfold] = useState(new Set<string>())
+  const [filled, setFilled] = useState(new Set<string>())
   const filterRef = useRef(filters)
   useEffect(()=>{
     const initial={...filterRef.current,auto:true}
@@ -52,9 +55,8 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
   function applyFilters(next: typeof filters) {
     filterRef.current = next
     setFilters(next)
-    const components = activeComponents()
-    const type = Object.keys(components).find(id => components[id] === group)
-    tools.current?.open(type && (next.hidden.has(type) || next.auto && !active.has(type)) ? '' : group, query)
+    const filled = tools.current?.survey()
+    tools.current?.open(filled?.has(group) ? group : '', query)
   }
   const [compact, compactSet] = useState(false)
   const [option, setOption] = useState('')
@@ -160,6 +162,23 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
     let issueBlocks: {block:string,text:string}[] = []
     let findIndex = 0
     let needsHelp: B.Block | null = null
+    // The names of an enclosing function depend on the chosen block.
+    let surveyed = '', filledNow = new Set<string>()
+    const survey = () => {
+      const {hidden,auto} = filterRef.current
+      const names = visibleNames(auto ? activeNames : refreshNames(w),current)
+      const inputs = JSON.stringify([auto,available,[...names],[...hidden]])
+      if (inputs !== surveyed) {
+        surveyed = inputs
+        filledNow = filledCategories(names,hidden,auto ? available : undefined)
+        setFilled(filledNow)
+      }
+      return filledNow
+    }
+    const rewire = () => {
+      wireParts(activeNames,latest.current.project.circuit)
+      survey()
+    }
     const required = (b: B.Block) => {
       const id = kind(b)
       const def=defs[b.getFieldValue('unit') || id]
@@ -246,6 +265,7 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
       if (pressed) { deferred = b; return }
       current = b
       pick(b)
+      survey()
       if (!b) {
         latest.current.select(undefined)
         return
@@ -288,7 +308,7 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
       }
       refreshNames(w)
       activeNames = symbols(w, result.visited)
-      setActive(new Set([...activeNames.values()].map(item => partOf(item.id))))
+      rewire()
       if (save) {
         areas.draw()
         latest.current.change(result.code, {
@@ -392,21 +412,22 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
     w.registerButtonCallback('explain-imports',()=>openWiki('p:bloky'))
     const asked={query:'',group:''}
     let picked=-1
-    const starters=activeStarters()
     for(const key of activeSearchImports()){
       const member=key.split('.').at(-1)!, module=key.slice(0,-member.length-1)
-      const category=()=>Object.keys(starters).filter(name=>starters[name].join('.')===key).find(name=>name===asked.group)||Object.keys(starters).find(name=>starters[name].join('.')===key)||''
       w.registerButtonCallback('add-'+module+'.'+member,()=>{
         B.Events.setGroup(true)
         try {
           syncImports(w,main,'from '+module+' import '+member)
           generate()
-          tools.current?.open(asked.query?'':category(),asked.query)
+          // Reading a key belongs elsewhere than the question in the terminal.
+          tools.current?.open(asked.group&&key===keyImport?keyGroup:asked.group,asked.query)
         } finally { B.Events.setGroup(false) }
       })
     }
     const offered=()=>(fly.isVisible() ? fly.getWorkspace().getTopBlocks(true) : []) as B.BlockSvg[]
     tools.current = {
+      survey,
+      rewire,
       release: () => {
         place(null)
         B.common.getSelected()?.unselect()
@@ -716,6 +737,7 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
       if(failure && !b.isDisposed())b.setWarningText(null,'execution')
     }
   }, [line,tracing,failure,follow,locate,visible,version])
+  useEffect(()=>tools.current?.rewire(),[project.circuit])
   useEffect(()=>{
     const w=workspace.current
     if (w && visible) drawDebug(w,mapping.current,project.code,trace,project.breakpoints || [])
@@ -763,27 +785,36 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
         <span className="srOnly" id="paletteKeys">Šipkami vyber blok, klávesou Enter ho vlož za vybraný příkaz. Escape výběr zruší a další blok přijde na konec programu.</span>
         <span className="srOnly" role="status">{option}</span>
         <div className="paletteList">
-        {categories.filter(([g]) => {
-          const type = Object.keys(components).find(id => components[id] === g)
-          return !type || (!filters.hidden.has(type) && (!filters.auto || active.has(type)))
-        }).map(([g, color]) => (
+        {tree.filter(({name}) => filled.has(name)).flatMap(({name, color, subs}) => {
+          const inner = subs.filter(path => filled.has(path)), folds = !filters.auto && !!inner.length
+          const open = !folds || unfolded.has(name) || within(group, name) && group !== name
+          return [name, ...open ? inner : []].map(path => (
           <button
-            key={g}
-            title={g===eventsGroup?'Pokročilé · souběžné úlohy a reakce na události':undefined}
-            className={(['Moje názvy', ...Object.values(components)].includes(g) ? 'subgroup ' : '') + (group === g ? 'chosen' : '')}
+            key={path}
+            data-path={path}
+            title={path === name ? undefined : path}
+            aria-expanded={folds && path === name ? open : undefined}
+            className={(path === name ? '' : 'subgroup ') + (group === path ? 'chosen' : '')}
             onClick={e => {
-              tools.current?.open(group === g ? '' : g, '')
+              if (folds && path === name) unfold(old => {
+                const next = new Set(old)
+                if (group === path) next.delete(name)
+                else next.add(name)
+                return next
+              })
+              tools.current?.open(group === path ? '' : path, '')
               // From the keyboard continue straight to choosing a block.
-              if (!e.detail && group !== g) {
+              if (!e.detail && group !== path) {
                 e.currentTarget.closest('.palette')!.querySelector('input')!.focus()
                 tools.current?.choose(1)
               }
             }}
           >
             <i style={{ background: color }} />
-            {g}
-          </button>
-        ))}
+            {shortName(path)}
+            {folds && path === name && <span className="fold" aria-hidden="true">{open ? '▾' : '▸'}</span>}
+          </button>))
+        })}
         </div>
         <div className="paletteFilters">
           <button title="Viditelnost komponent" aria-label="Viditelnost komponent" aria-expanded={choosing}

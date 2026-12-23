@@ -52,7 +52,7 @@ section(programming,'program','Co je program','print("Start")\nprint("Cíl")',
 
 section(programming,'bloky','Jak číst bloky a Python','from time import sleep_ms\nprint("Start")\nsleep_ms(500)\nprint("Cíl")',
 'Mezi výpisy je půlsekundová pauza. Ve Vedle sebe porovnej každý blok s řádkem Pythonu.',
-'Čti části plochy v pořadí Importy knihoven, Připojení komponent, Počáteční proměnné, Funkce a Program · main. Příprava proběhne před hlavní částí. Odložené bloky mimo cestu se nespustí. Je skupina prázdná? **Jen dostupné bloky** skrývá příkazy bez potřebné knihovny nebo pojmenované součástky. V Času klikni na **+ Přidat import time.sleep_ms**. V Připojení komponent zvol **+ Přidat import machine.Pin** a pojmenuj výstup. Pak ho najdeš také v Ovládání komponent.',
+'Čti části plochy v pořadí Importy knihoven, Připojení komponent, Počáteční proměnné, Funkce a Program · main. Příprava proběhne před hlavní částí. Odložené bloky mimo cestu se nespustí. Je skupina prázdná? **Jen dostupné bloky** skrývá příkazy bez potřebné knihovny nebo pojmenované součástky. V Připojení komponent zvol **+ Přidat import machine.Pin** a pojmenuj výstup. Příkazy pro něj pak najdeš v Ovládání. Čekání vyhledej slovem **čekej** a klikni na **+ Přidat import time.sleep_ms**. Kategorie Čas se objeví sama.',
 'Kolik milisekund musíš zadat pro dvě sekundy?',[
 ['main','main','Začátek hlavní části programu v blocích. Připoj pod něj třeba výpis.'],
 ['blok','Blok','Díl programu, který přesouváš myší. Blok výpisu přijme do políčka třeba číslo.'],

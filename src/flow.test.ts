@@ -104,7 +104,7 @@ describe('Úprava vstupů', () => {
   it('po změně parametrů přenese hodnoty podle jmen a odloží zrušený blok', () => {
     const {w, block, append} = scene()
     block('def prevod(a, b, c):')
-    const entry = palette('Moje názvy', '', symbols(w))[0]
+    const entry = palette('Funkce › Moje funkce', '', symbols(w))[0]
     entry.inputs.a0 = state('print', ['10']).inputs.a0
     entry.inputs.a1 = state('print', ['foo(x)']).inputs.a0
     entry.inputs.a2 = state('print', ['20']).inputs.a0
@@ -124,9 +124,9 @@ describe('Úprava vstupů', () => {
   })
   it('vytvoří všechny bloky z nabídky včetně vícenásobného výpisu', () => {
     const {w,append} = scene()
-    for (const g of ['Matematika','Čas','Proměnné a seznamy','Výpis a text','Podmínky','Displej','Smyčky','Ovládání komponent']) {
-      const blocks = palette(g, '', symbols(w)).map(x => codeOf(append(x)))
-      if (g === 'Výpis a text') expect(blocks).toContain('print(___)')
+    for (const g of ['Matematika','Čas','Proměnné a seznamy','Vstup a výpis textu','Podmínky','Ovládání › Displeje','Smyčky','Ovládání']) {
+      const blocks = palette(g, '', symbols(w)).filter(x => x.type).map(x => codeOf(append(x)))
+      if (g === 'Vstup a výpis textu') expect(blocks).toContain('print(___)')
       if (g === 'Matematika') expect(blocks).toContain('uniform(___, ___)')
       if (g === 'Proměnné a seznamy') expect(blocks).toContain('(___).get(___, ___)')
     }
@@ -231,9 +231,8 @@ describe('vnořené výrazy', () => {
     const idx = symbols(w)
     expect(idx.get('ceny')?.id).toBe('dict')
     expect(idx.get('x')?.id).toBe('set')
-    const items = palette('Moje názvy', '', idx)
-    expect(items.map(x => x.extraState.name)).toEqual(['x', 'hodnoty', 'ceny', 'prevod', 'prevod'])
-    const calls = items.slice(-2)
+    expect(palette('Proměnné a seznamy › Moje názvy', '', idx).map(x => x.extraState.name)).toEqual(['x', 'hodnoty', 'ceny'])
+    const calls = palette('Funkce › Moje funkce', '', idx)
     expect(calls.map((x) => x.extraState.output)).toEqual([true, false])
   })
   it('vypíše uživatelský název místo výchozího', () => {
@@ -251,8 +250,8 @@ describe('Skládání programu', () => {
     expect(conditions.filter(x => x.type !== 'pi_value').map(x => x.type)).toEqual(['pi_if'])
     expect(conditions.filter(x => x.extraState?.op === 'boolean').map(x => x.extraState.name)).toEqual(['True', 'False'])
     expect(conditions.some(x => x.extraState?.op === 'method')).toBe(false)
-    expect(find('Čtení komponent').filter(x => x.extraState?.op === 'method').map(x => x.extraState.name))
-      .toEqual(['value', 'read_u16', 'scan', 'temperature', 'humidity', 'lux', 'pressure', 'air_temperature', 'air_humidity', 'accel_x', 'accel_y', 'accel_z', 'distance'])
+    expect([...new Set(find('Čtení').filter(x => x.extraState?.op === 'method').map(x => x.extraState.name))].sort())
+      .toEqual(['value', 'read_u16', 'scan', 'temperature', 'humidity', 'lux', 'pressure', 'air_temperature', 'air_humidity', 'accel_x', 'accel_y', 'accel_z', 'distance'].sort())
   })
   it('přijme digitální hodnotu v podmínce a zachová větve po obnově', () => {
     const { main, build, then, append, w, block } = scene()

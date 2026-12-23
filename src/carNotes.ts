@@ -97,7 +97,7 @@ export const carNotes:Record<number,Chapter[]>={
     {start:'print(',title:'Čekej na klávesu',steps:[
       'Do main vlož „vypiš“ s nápovědou "W vpřed, S vzad, A vlevo, D vpravo, K konec".',
       'Pod výpis připoj „opakuj stále“ a do něj přiřazení klavesa.',
-      'Vpravo vlož z Klávesnice „malá písmena“ a do jeho políčka „stisknutá klávesa“.',
+      'Vpravo vlož z nabídky Vstup a výpis textu „malá písmena“ a do jeho políčka „stisknutá klávesa“.',
     ],why:'Program na tomto řádku počká, dokud něco nestiskneš. Díky převodu na malá písmena funguje w i W.'},
     {start:'if klavesa == "w"',title:'Každé klávese dej pohyb',steps:[
       'Vlož „pokud“ s porovnáním klavesa == "w". Text piš i s uvozovkami.',
@@ -130,7 +130,7 @@ export const carNotes:Record<number,Chapter[]>={
     {start:'uhel +=',title:'Otáčej kameru za ní',steps:[
       'Do podmínky přidej „zvyš uhel o“. Vpravo z Matematiky vlož dělení, nahoru rozdíl x − 320 a dolů číslo 60.',
       'Pod něj vlož přiřazení uhel s blokem „omez“ z Matematiky. Meze jsou −90 a 90.',
-      'Připoj z Jízdy „otoč kameru do strany na“ s hodnotou uhel.',
+      'Připoj z nabídky Natočení kamery „otoč kameru do strany na“ s hodnotou uhel.',
       'Mimo podmínku, ale ve smyčce, přidej čekání 0.05 sekundy.',
     ],why:'Čím dál je tvář od středu, tím větší krok kamera udělá. Dělení 60 pohyb zjemní, aby kamera tvář nepřejížděla.',
     tryIt:'Co se stane, když dělíš číslem 10?',answer:'Kroky budou šestkrát větší. Kamera tvář přejede a začne kmitat ze strany na stranu.'},
@@ -164,13 +164,13 @@ export const carNotes:Record<number,Chapter[]>={
     {start:'from picarx',title:'Připrav auto, hlas a sluch',steps:[
       'Vlož importy Picarx z picarx, sleep z time, Vosk z picarx.stt a EdgeTTS z picarx.tts.',
       'V Připojení komponent vytvoř auto a pod něj „hlas“ typu EdgeTTS se jménem hlas.',
-      'Přidej z nabídky Řeč „mluv hlasem“ s volbou Vlasta, čeština a bez internetu Kasandra, čeština.',
+      'Přidej z nabídky Mluvení „mluv hlasem“ s volbou Vlasta, čeština a bez internetu Kasandra, čeština.',
       'Pod něj vlož z Připojení komponent „poslech v jazyce“ čeština a pojmenuj ho sluch.',
     ],why:'EdgeTTS mění text na řeč, Vosk naopak řeč na text. Vlasta mluví ze serveru firmy Microsoft a potřebuje internet. Když vypadne, větu řekne Kasandra přímo v autě.'},
     {start:'hlas.say("Poslouchám',title:'Vyslechni povel',steps:[
-      'Do main vlož z nabídky Řeč „řekni“ s textem "Poslouchám tvé povely".',
+      'Do main vlož z nabídky Mluvení „řekni“ s textem "Poslouchám tvé povely".',
       'Pod něj připoj „opakuj stále“ a do něj přiřazení povel.',
-      'Vpravo vlož z nabídky Řeč „vyslechni větu“ a vyber sluch.',
+      'Vpravo vlož z nabídky Poslech „vyslechni větu“ a vyber sluch.',
       'Přidej „vypiš“ s hodnotou povel.',
     ],why:'Program počká, dokud nedomluvíš, a vrátí větu malými písmeny. Výpis ukáže, jestli ti auto rozumělo správně.'},
     {start:'if "vpřed"',title:'Hledej slovo ve větě',steps:[
@@ -192,18 +192,18 @@ export const carNotes:Record<number,Chapter[]>={
       'Pod ni vytvoř „hlas“ typu EdgeTTS se jménem hlas.',
     ],why:'Vibe je umělá inteligence francouzské firmy Mistral. Třída LLM se s ní spojí podle adresy a klíče. Klíč je tajný a do programu se píše jen jeho jméno. Skutečná hodnota leží v souboru secret.py v autě. Simulace klíč nepotřebuje.'},
     {start:'hlas.set_voice',title:'Nastav hlas a chování',steps:[
-      'Do main vlož z nabídky Řeč „mluv hlasem“ s volbou Vlasta, čeština a bez internetu Kasandra, čeština.',
+      'Do main vlož z nabídky Mluvení „mluv hlasem“ s volbou Vlasta, čeština a bez internetu Kasandra, čeština.',
       'Z nabídky Umělá inteligence připoj „pokyny pro AI“ s textem "Jsi malé auto. Odpovídej česky a krátce."',
     ],why:'Pokyny platí pro celý rozhovor. Bez nich by model odpovídal dlouze, což se při čtení nahlas špatně poslouchá.'},
     {start:'while True',title:'Ptej se, dokud chceš',steps:[
       'Vlož „opakuj stále“ a do něj přiřazení otazka.',
-      'Vpravo dej z Klávesnice „zeptej se v Terminálu“ s textem "Zeptej se: ".',
+      'Vpravo dej z nabídky Vstup a výpis textu „zeptej se v Terminálu“ s textem "Zeptej se: ".',
       'Přidej „pokud“ s porovnáním otazka == "konec" a dovnitř „ukonči smyčku (break)“.',
     ],why:'Příkaz input počká, až otázku potvrdíš klávesou Enter. Slovo konec se k AI vůbec nepošle.'},
     {start:'odpoved =',title:'Pošli otázku a přečti odpověď',steps:[
       'Ve smyčce pod podmínkou vlož přiřazení odpoved.',
       'Vpravo dej z nabídky Umělá inteligence „odpověď … na otázku“ s hodnotou otazka.',
-      'Připoj „vypiš“ a z nabídky Řeč „řekni“, do obou vlož odpoved.',
+      'Připoj „vypiš“ a z nabídky Mluvení „řekni“, do obou vlož odpoved.',
     ],why:'Odpověď je obyčejný text uložený v proměnné. Můžeš ji proto vypsat i přečíst, aniž by ses AI ptal dvakrát.',
     tryIt:'V panelu Auto přidej vlastní odpověď na slovo „barva“ a zeptej se na ni. Je to skutečná AI?',answer:'Není. Simulace odpovídá podle připravených pravidel. Skutečný model se ozve až z auta s klíčem.'},
   ],
@@ -213,12 +213,12 @@ export const carNotes:Record<number,Chapter[]>={
       'V Připojení komponent vytvoř auto a pod něj „dálkový ovladač“ se jménem ovladac.',
     ],why:'Ovladač je plocha s páčkami a tlačítky. V simulaci ji máš v záložce Ovladač, skutečné auto s ní řídíš z telefonu.'},
     {start:'ovladac.set_name',title:'Spusť spojení',steps:[
-      'Do main vlož z nabídky Dálkové ovládání „název auta“ s textem "PiCar-X".',
-      'Z nabídky Jízda připoj „spusť“ a vyber ovladac.',
+      'Do main vlož z nabídky Wi-Fi a ovladač „název auta“ s textem "PiCar-X".',
+      'Z nabídky Wi-Fi a ovladač připoj „spusť“ a vyber ovladac.',
     ],why:'Pod tímto názvem auto uvidíš v aplikaci v telefonu. Dokud ovladač nespustíš, nikdo se k programu nepřipojí.'},
     {start:'while True',title:'Čti joystick',steps:[
       'Vlož „opakuj stále“ a do něj přiřazení paka.',
-      'Vpravo dej z nabídky Dálkové ovládání „stav prvku“ a vyber K.',
+      'Vpravo dej z nabídky Hodnoty z ovladače „stav prvku“ a vyber K.',
       'Přidej „pokud“ a do podmínky vlož jen paka z Moje názvy.',
     ],why:'Páčka má jméno K. V záložce Ovladač ji tlačítkem Upravit přejmenuješ a program se změní s ní. Před připojením je v proměnné None a podmínka neplatí. Program se tak nepokusí číst polohu, která ještě neexistuje.'},
     {start:'auto.set_dir_servo_angle(paka',title:'Převeď páčku na jízdu',steps:[
@@ -239,7 +239,7 @@ export const carNotes:Record<number,Chapter[]>={
       'Vpravo vlož z Čidel auta „napětí baterie ve V“.',
     ],why:'Proměnná je pojmenovaná paměť. Naměřené číslo si v ní uložíš a později použiješ podle jména.'},
     {start:'print("Ahoj',title:'Pozdrav',steps:[
-      'Do části Program · main vlož z nabídky Výpis a text blok „vypiš“.',
+      'Do části Program · main vlož z nabídky Vstup a výpis textu blok „vypiš“.',
       'Do políčka napiš "Ahoj, auto!" i s uvozovkami.',
     ],why:'Uvozovky říkají, že jde o text. Bez nich by Python hledal proměnnou s tímto jménem.'},
     {start:'print("Baterie"',title:'Ukaž výsledek',steps:[
@@ -314,7 +314,7 @@ export const carNotes:Record<number,Chapter[]>={
     {start:'def ano',title:'Nauč auto přikývnout',steps:[
       'Do části Funkce vlož „definuj“, napiš ano a parametry nech prázdné.',
       'Dovnitř dej „pro … v rozsahu“ se jménem i a číslem 2.',
-      'Do smyčky vlož z Jízdy „nakloň kameru na“ 20, čekání 0.3 sekundy, náklon −10 a znovu čekání 0.3.',
+      'Do smyčky vlož z nabídky Natočení kamery „nakloň kameru na“ 20, čekání 0.3 sekundy, náklon −10 a znovu čekání 0.3.',
       'Pod smyčku, stále ve funkci, připoj náklon 0.',
     ],why:'Funkce dá postupu jméno. Samotná definice ještě nic neprovede, auto se zatím nepohne.'},
     {start:'def ne',title:'Nauč ho zavrtět hlavou',steps:[
@@ -323,7 +323,7 @@ export const carNotes:Record<number,Chapter[]>={
       'Po smyčce vrať otočení na 0.',
     ],why:'Obě funkce mají stejnou stavbu. Liší se jen servem a úhly.'},
     {start:'ano()',title:'Zavolej obě funkce',steps:[
-      'Do main přetáhni z Moje názvy příkaz ano.',
+      'Do main přetáhni z Moje funkce příkaz ano.',
       'Připoj čekání 1 sekundu a pod něj příkaz ne.',
     ],why:'Teprve volání provede příkazy uvnitř funkce. Hlavní program má jen tři řádky a hned je jasné, co auto dělá.',
     tryIt:'Jak auto přikývne třikrát za sebou, aniž bys měnil funkci?',answer:'Vlož volání ano do smyčky pro tři opakování.'},
@@ -339,7 +339,7 @@ export const carNotes:Record<number,Chapter[]>={
       'Postupně napiš noty "C4", "D4", "E4", "C4" a stejnou čtveřici ještě jednou.',
     ],why:'Písmeno je název noty, číslo oktáva. Seznam drží noty v pořadí, v jakém zazní. Poznáš začátek písničky Bratře Kubo?'},
     {start:'hudba.tempo',title:'Nastav tempo',steps:[
-      'Do main vlož z nabídky Zvuk a hudba „tempo … dob za minutu“ s číslem 120.',
+      'Do main vlož z nabídky Zvuky a hudba „tempo … dob za minutu“ s číslem 120.',
     ],why:'Při 120 dobách za minutu trvá jedna čtvrťová nota půl sekundy. Celá melodie tak zabere čtyři sekundy.'},
     {start:'for nota',title:'Zahraj notu po notě',steps:[
       'Připoj ze Smyček „pro … v …“, napiš nota a vpravo vlož melodie z Moje názvy.',
@@ -520,7 +520,7 @@ export const carNotes:Record<number,Chapter[]>={
     ],why:'Smyčka se opakuje, dokud kamera kód nepřečte. Potom proměnná obsahuje celou větu s povely.'},
     {start:'for povel',title:'Proveď celý plán',steps:[
       'Pod smyčku vlož „pro … v …“ se jménem povel.',
-      'Vpravo dej z nabídky Výpis a text „rozděl na slova“ s hodnotou text.',
+      'Vpravo dej z nabídky Vstup a výpis textu „rozděl na slova“ s hodnotou text.',
       'Dovnitř vlož „vypiš“ s hodnotou povel a příkaz proved, do kterého dáš také povel.',
     ],why:'Rozdělením věty podle mezer vznikne seznam slov. Smyčka je předá funkci jedno po druhém.',
     tryIt:'V panelu Auto vyber QR kód a přepiš jeho text na „vlevo vlevo vlevo vlevo“. Musíš změnit program?',answer:'Nemusíš. Trasa je uložená v kódu, program ji jen čte. Auto teď objede skoro celé kolečko vlevo.'},
@@ -545,7 +545,7 @@ export const carNotes:Record<number,Chapter[]>={
     {start:'hlas.set_voice',title:'Zahaj hru',steps:[
       'Do main vlož „mluv hlasem“ s volbou Vlasta, čeština a bez internetu Kasandra, čeština.',
       'Připoj „spusť kameru“ s volbami ne a ne a „ukaž obraz“ na webu.',
-      'Z Moje názvy přidej příkaz zadej.',
+      'Z Moje funkce přidej příkaz zadej.',
     ],why:'Kamera musí běžet dřív, než dostane první barvu k hledání.'},
     {start:'while body',title:'Řiď auto',steps:[
       'Vlož „dokud platí“ s porovnáním body < 3 a dovnitř přiřazení klavesa jako v projektu Řiď auto klávesnicí.',
@@ -591,12 +591,12 @@ export const carNotes:Record<number,Chapter[]>={
     ],why:'LED je malé světlo přímo na desce Robot HAT. Výstup na ni posílá zapnuto, nebo vypnuto.'},
     {start:'def blikej',title:'Popiš blikání',steps:[
       'Do části Funkce vlož „definuj“ se jménem blikej bez parametrů a dovnitř „opakuj stále“.',
-      'Do smyčky dej z nabídky Robot HAT „zapni“ svetlo a čekání 0.2 sekundy.',
+      'Do smyčky dej z nabídky LED a výstupy „zapni“ svetlo a čekání 0.2 sekundy.',
       'Přidej „vypni“ svetlo a další čekání 0.2 sekundy.',
     ],why:'Funkce nikdy neskončí. Kdybys ji zavolal obyčejně, na jízdu by už nedošlo.'},
     {start:'Thread',title:'Spusť blikání souběžně',steps:[
       'Do main vlož z nabídky Funkce „spusť souběžně funkci“.',
-      'Do políčka přetáhni blikej z Moje názvy, bez závorek.',
+      'V jeho políčku vyber funkci blikej.',
     ],why:'Funkce poběží ve vlastním vlákně a hlavní program hned pokračuje. Vlákno skončí spolu s programem.'},
     {start:'for i',title:'Jezdi tam a zpět',steps:[
       'Pod souběžné spuštění dej „pro … v rozsahu“ se jménem i a číslem 3.',
@@ -640,16 +640,16 @@ export const carNotes:Record<number,Chapter[]>={
     ],why:'Asistent sám poslouchá, ptá se AI a odpověď přečte. Ty mu určíš jméno, probouzecí větu a pokyny.'},
     {start:'def slysel',title:'Přidej reakce pohybem',steps:[
       'Do části Funkce vlož „definuj“ se jménem slysel a parametrem text. Dovnitř dej „vypiš“ s textem "Slyším" a hodnotou text.',
-      'Připoj z Jízdy „přidej pohyb“ a vyber přemýšlej.',
+      'Připoj z nabídky Gesta „přidej pohyb“ a vyber přemýšlej.',
       'Druhou funkci pojmenuj odpovedel, dej jí parametr text a pohyb přikývni.',
     ],why:'Pohyb se jen zařadí do fronty a předvede se na pozadí. Asistent na něj nemusí čekat.'},
     {start:'hlas.set_voice',title:'Propoj funkce s asistentem',steps:[
       'Do main vlož „mluv hlasem“ s volbou Vlasta, čeština a bez internetu Kasandra, čeština.',
-      'Z nabídky Umělá inteligence přidej „při události“, vyber vyslechnutá věta a vlož slysel z Moje názvy.',
+      'Z nabídky Umělá inteligence přidej „při události“, vyber vyslechnutá věta a funkci slysel.',
       'Druhou událost nastav na „po odpovědi“ a vlož odpovedel.',
     ],why:'Funkce zadáváš bez závorek. Nespouštíš je, jen říkáš asistentovi, kterou má v dané chvíli zavolat.'},
     {start:'pohyby.start',title:'Spusť rozhovor',steps:[
-      'Z nabídky Jízda připoj „spusť“ a vyber pohyby.',
+      'Z nabídky Gesta připoj „spusť“ a vyber pohyby.',
       'Na konec dej z nabídky Umělá inteligence „spusť asistenta“.',
     ],why:'Asistent běží, dokud program nezastavíš. Příkazy pod ním by se neprovedly, proto je poslední.',
     tryIt:'V simulaci nejdřív napiš „ahoj auto“ a potom otázku. Proč asistent čeká na oslovení?',answer:'Jinak by reagoval na každou větu v místnosti a posílal by ji na internet. Probouzecí věta chrání soukromí i peníze.'},
@@ -665,8 +665,8 @@ export const padNotes:Record<string,Chapter[]>={
     ],why:'Program čte prvky podle jména. Jméno pod páčkou v záložce Ovladač a text v bloku musí být stejné.'},
     {start:'Vilib.camera_start',title:'Spusť kameru a spojení',steps:[
       'Do main vlož „spusť kameru“ s volbami ne a ne a „ukaž obraz“ na monitoru auta ne, na webu ano.',
-      'Z nabídky Dálkové ovládání přidej „název auta“ s textem "PiCar-X".',
-      'Z nabídky Jízda připoj „spusť“ a vyber ovladac.',
+      'Z nabídky Wi-Fi a ovladač přidej „název auta“ s textem "PiCar-X".',
+      'Z nabídky Wi-Fi a ovladač připoj „spusť“ a vyber ovladac.',
     ],why:'Obraz se posílá zvlášť, proto ho musíš zapnout pro web. Teprve potom ho ukáže dlaždice Kamera na ovladači.'},
     {start:'while True',title:'Přečti obě páčky',steps:[
       'Vlož „opakuj stále“ a do něj přiřazení jizda. Vpravo dej „stav prvku“ a vyber jizda.',
@@ -696,7 +696,7 @@ export const padNotes:Record<string,Chapter[]>={
     ],why:'Proměnné si pamatují, kam se kamera právě dívá. Kříž pohled jen posouvá, sám žádný úhel nezná.'},
     {start:'Vilib.camera_start',title:'Spusť kameru a spojení',steps:[
       'Do main vlož „spusť kameru“ s volbami ne a ne a „ukaž obraz“ na monitoru auta ne, na webu ano.',
-      'Přidej „název auta“ s textem "PiCar-X" a z nabídky Jízda „spusť“ pro ovladac.',
+      'Přidej „název auta“ s textem "PiCar-X" a z nabídky Wi-Fi a ovladač „spusť“ pro ovladac.',
     ],why:'Kamera i ovladač se spouštějí jednou, ještě před smyčkou. Uvnitř smyčky by se zapínaly stále znovu.'},
     {start:'while True',title:'Jeď plynem a volantem',steps:[
       'Vlož „opakuj stále“ a do něj přiřazení pohled. Vpravo dej „stav prvku“ a vyber pohled.',

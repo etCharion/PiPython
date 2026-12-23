@@ -336,7 +336,7 @@ add(
   'definuj @ ( @ )',
   'def @(@):',
   ['moje_funkce', ' '],
-  'Vlastní funkce. Parametry odděl čárkou. Její volání najdeš v nabídce Moje názvy.',
+  'Vlastní funkce. Parametry odděl čárkou. Její volání najdeš v nabídce Moje funkce.',
 )
 defs.def.regex = /^def (\w+)\((.*)\):$/
 add('ret', 'Funkce', 'vrať @', 'return @', ['vysledek'], 'Vrátí hodnotu volajícímu.')

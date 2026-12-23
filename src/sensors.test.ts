@@ -46,8 +46,8 @@ describe('Sběrnice I²C', () => {
       const b = B.serialization.blocks.append(state(id,fields),w)
       expect(codeOf(b)).toBe(line.trim())
     }
-    const items = palette(sensorGroup,'',symbols(w))
-    expect(items.filter(x => x.extraState?.op === 'method')).toHaveLength(13)
+    const items = palette('Čtení','',symbols(w)).filter(x=>x.type)
+    expect(new Set(items.filter(x => x.extraState?.op === 'method').map(x => x.extraState.name)).size).toBe(13)
     for (const item of items) expect(codeOf(B.serialization.blocks.append(item,w))).toBeTruthy()
     w.dispose()
   })

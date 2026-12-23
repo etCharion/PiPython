@@ -150,7 +150,7 @@ async function assemble(){
   async function take(group,ref,socket){
     check(ref.type!=='pi_raw','Návod požaduje textový blok')
     // A category of a newly named part appears after the next redraw.
-    const find=()=>[...document.querySelectorAll('.paletteList button')].find(t=>t.textContent.trim()===group)
+    const find=()=>[...document.querySelectorAll('.paletteList button')].find(t=>t.dataset.path===group)
     const limit=performance.now()+2000
     while(!find()&&performance.now()<limit)await frame()
     const tab=find()

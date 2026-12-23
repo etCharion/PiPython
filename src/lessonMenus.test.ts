@@ -6,7 +6,8 @@ import {setPlatform,type Platform} from './platform'
 import {lesson} from './lesson'
 import {restore} from './flow'
 import {setPadNames} from './pad'
-import {activeCategories,activeComponents,adjustField,changeImportMembers,importMembers,initBlocks,palette,symbols,useExampleNames,visibleNames} from './values'
+import {activeTree} from './shelves'
+import {adjustField,changeImportMembers,importMembers,initBlocks,palette,symbols,useExampleNames,visibleNames} from './values'
 
 initBlocks()
 
@@ -53,10 +54,7 @@ it.each(lessons)('$mode · $name · volby z rozbalovacích nabídek bez vlastní
         if(menus.length){
           if(previousContext!==context){
             previousContext=context
-            flyout=activeCategories().flatMap(([group])=>{
-              const type=Object.keys(activeComponents()).find(key=>activeComponents()[key]===group)
-              return type&&!active.has(type)?[]:palette(group,'',names,new Set(),imports.join('\n'))
-            })
+            flyout=activeTree().flatMap(({name})=>palette(name,'',names,new Set(),imports.join('\n'))).filter(item=>item.type)
           }
           const shape=block.saveExtraState?.()
           const option=flyout.find(item=>{

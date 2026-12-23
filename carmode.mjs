@@ -195,11 +195,12 @@ async function interfaceCheck() {
   // Bez knihoven auta je první pohled na piny, auto je vedle.
   await page.locator('[data-hole=P40]').waitFor({ state: 'attached' })
   await tab(page, 'Auto')
-  assert.equal(await page.locator('.palette').getByText('Ovládání komponent').count(), 0, 'Skupina Pica zůstala v nabídce')
-  await page.locator('.palette').getByText('Jízda', { exact: true }).click()
-  // Prázdný projekt nejdřív nabídne potřebný import, stejně jako u Pica.
-  await page.locator('.blocklyFlyoutButton', { hasText: 'Přidat import picarx.Picarx' }).click()
+  assert.equal(await page.locator('.palette').getByText('Výstupy', { exact: true }).count(), 0, 'Skupina Pica zůstala v nabídce')
+  // Prázdný projekt neukazuje kategorie bez bloků a nejdřív nabídne potřebný import.
+  for (const name of ['Ovládání', 'Jízda', 'Kamera', 'Moje názvy'])
+    assert.equal(await page.locator('.paletteList').getByText(name, { exact: true }).count(), 0, name)
   await page.locator('.palette').getByText('Připojení komponent', { exact: true }).click()
+  await page.locator('.blocklyFlyoutButton', { hasText: 'Přidat import picarx.Picarx' }).click()
   await page.locator('.blocklyFlyout .blocklyDraggable', { hasText: 'auto PiCar-X' }).first().waitFor()
   await page.keyboard.press('Escape')
   // Změna místnosti se dá vrátit a přežije uložení i otevření projektu.

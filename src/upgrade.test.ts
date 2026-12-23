@@ -52,9 +52,9 @@ it('při zapnutém oku rozliší import ADC, definovaný vstup a odloženou defi
   const w=new B.Workspace() as B.WorkspaceSvg
   const {main}=restore(w,{code:'from machine import Pin, ADC\nknoflik = ADC(Pin(26))'})
   const visible=(group:string)=>palette(group,'',symbols(w,compile(w,main).visited),new Set(),'from machine import Pin, ADC').map(b=>b.type)
-  expect(visible('Čtení komponent')).toContain('pi_analog')
+  expect(visible('Čtení')).toContain('pi_analog')
   main.getInput('part1')!.connection!.disconnect()
-  expect(visible('Čtení komponent')).not.toContain('pi_analog')
+  expect(visible('Čtení')).not.toContain('pi_analog')
   expect(visible('Připojení komponent')).toContain('pi_adc')
   w.dispose()
 })

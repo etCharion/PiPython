@@ -300,14 +300,14 @@ function picture(entry:WikiEntry){
 }
 function relatedPrinciple(entry:WikiEntry){
   const group=entry.group
-  if(group==='Výpis a text')return 'p:vypis'
+  if(group==='Vstup a výpis textu')return 'p:vypis'
   if(group==='Proměnné a seznamy')return ['set','increase','decrease','multiply'].includes(entry.id)?'p:promenna':'p:kolekce'
   if(group==='Matematika')return 'p:typy'
   if(group==='Podmínky')return 'p:podminka'
   if(group==='Smyčky')return 'p:smycky'
   if(group==='Čas')return 'p:cas'
-  if(group==='Funkce'||group==='Moje názvy')return 'p:funkce'
-  if(group==='Wi-Fi')return 'p:wifi'
+  if(group==='Funkce'||group.startsWith('Funkce › ')||group==='Proměnné a seznamy › Moje názvy')return 'p:funkce'
+  if(group==='Ovládání › Wi-Fi')return 'p:wifi'
   if(group==='Importy knihoven')return 'p:knihovny'
   if(['try','catchAs','catchType'].includes(entry.id))return 'p:chyby'
   return 'p:bloky'

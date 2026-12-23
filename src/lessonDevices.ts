@@ -18,7 +18,7 @@ export const devices: Record<number, Chapter[]> = {
       "Vlevo napiš pocet a vpravo 11.",
     ], why:"Smyčka začíná nulou a skončí před 11. Potřebuješ totiž jedenáct stavů včetně zhasnutého sloupce."},
     {start:"sloupec.level", title:"Zobraz hladinu", steps:[
-      "Do vnitřní smyčky vlož z nabídky LED sloupec blok „rozsvítit políček“.",
+      "Do vnitřní smyčky vlož z nabídky Ovládání blok „rozsvítit políček“.",
       "Vyber sloupec a do bílého pole přetáhni pocet z Moje názvy.",
       "Hned pod blok, stále dovnitř, přidej z Času „čekej 300 ms“.",
     ], why:"Ovladač rozsvítí tolik políček, kolik udává číslo ve smyčce. Nula celý sloupec zhasne.", tryIt:"V simulaci bude každých 300 ms svítit o jedno políčko víc. Po desátém všechna zhasnou a cyklus začne znovu."},
@@ -38,9 +38,9 @@ export const devices: Record<number, Chapter[]> = {
       "Dovnitř vlož „pro … v rozsahu“, napiš cislo a horní mez 256.",
     ], why:"Každý z osmi bitů má dvě možnosti, celkem tedy 256 kombinací. Po 255 začneš znovu nulou."},
     {start:"registr.write_byte", title:"Odešli a vypiš číslo", steps:[
-      "Do vnitřní smyčky vlož z nabídky Posuvný registr 74HC595 příkaz „zapiš osm bitů“.",
+      "Do vnitřní smyčky vlož z nabídky Výstupy příkaz „zapiš osm bitů“.",
       "Vyber registr.",
-      "Pod něj vlož z nabídky Výpis a text blok „vypiš“ s tlačítkem +.",
+      "Pod něj vlož z nabídky Vstup a výpis textu blok „vypiš“ s tlačítkem +.",
       "Do obou přetáhni cislo z Moje názvy.",
     ], why:"Registr i terminál dostanou stejnou hodnotu. Na políčkách registru v simulaci uvidíš její dvojkový zápis, v terminálu desítkový. Na skutečném poli připoj k výstupům LED s rezistory."},
     {start:"sleep_ms(", title:"Porovnej bity s číslem", steps:[
@@ -63,7 +63,7 @@ export const devices: Record<number, Chapter[]> = {
       "Dovnitř vlož „pro … v rozsahu“, proměnnou pojmenuj krok a zadej mez 10.",
     ], why:"Proměnná bude růst od 0 do 9. Pro odpočet proto její hodnotu odečteš od devíti."},
     {start:"displej.digit", title:"Sestav výpočet číslice", steps:[
-      "Do vnitřní smyčky vlož z nabídky Sedmisegmentový displej blok „číslice“ a vyber displej.",
+      "Do vnitřní smyčky vlož z nabídky Displeje blok „číslice“ a vyber displej.",
       "Do jeho pole vlož z Matematiky blok se dvěma vstupy, změň + na −, vlevo napiš 9 a vpravo vlož krok z Moje názvy.",
       "Pod číslici přidej z Času „čekej 500 ms“.",
     ], why:"Čítač roste od 0 do 9. Když ho odečteš od devíti, displej ukáže postupně číslice od 9 do 0."},
@@ -86,12 +86,12 @@ export const devices: Record<number, Chapter[]> = {
     ], why:"Na skutečné desce musí signál z pětivoltového čidla zvuku projít děličem, který je už zahrnutý v modelu."},
     {start:"while True", title:"Opakuj dvojici měření", steps:[
       "Do části Program · main vlož ze Smyček „opakuj stále“.",
-      "Dovnitř vlož z Čtení komponent dvakrát blok „… = měření …“.",
+      "Dovnitř vlož z Čtení dvakrát blok „… = měření …“.",
       "V prvním vlevo napiš jas a vpravo vyber svetlo.",
       "Ve druhém napiš signal a vyber zvuk. read_u16 vrací vzorek od 0 do 65535.",
     ], why:"Pro luxy nebo decibely bys potřeboval další přepočet a kalibraci."},
     {start:"print(", title:"Sleduj oba sloupce", steps:[
-      "Ve smyčce pokračuj blokem „vypiš“ s tlačítkem + z nabídky Výpis a text.",
+      "Ve smyčce pokračuj blokem „vypiš“ s tlačítkem + z nabídky Vstup a výpis textu.",
       "Přes + přidej druhé pole a z Moje názvy vlož jas a signal.",
       "Oddělovač ponech.",
       "Na konec smyčky přidej z Času čekání 100 ms.",
@@ -109,11 +109,11 @@ export const devices: Record<number, Chapter[]> = {
     ], why:"Vnitřní odpor drží vstup u nuly, pokud ho nic jiného neřídí."},
     {start:"while True", title:"Čti stav čidla", steps:[
       "Do části Program · main vlož ze Smyček „opakuj stále“.",
-      "Dovnitř přetáhni z Čtení komponent „… = přečti …“.",
+      "Dovnitř přetáhni z Čtení „… = přečti …“.",
       "Vlevo napiš stav a vpravo vyber pohyb.",
     ], why:"Prázdné závorky u value() říkají, že stav pouze zjišťuješ."},
     {start:"rele.value", title:"Předej stav relé", steps:[
-      "Ve smyčce pokračuj z Ovládání komponent blokem „nastav … na …“.",
+      "Ve smyčce pokračuj z Ovládání blokem „nastav … na …“.",
       "Vyber rele a do bílého pole přetáhni stav z Moje názvy.",
       "Na konec vlož z Času „čekej 100 ms“.",
     ], why:"Čidlo při pohybu vrací jedničku. Předáš ji relé, které sepne, při nule se zase rozepne.", tryIt:"V simulaci klikni na pohybové čidlo. Při detekci se relé sepne, dalším kliknutím se uvolní."},
@@ -136,11 +136,11 @@ export const devices: Record<number, Chapter[]> = {
       "Hned za měření vlož z Podmínek „pokud“.",
       "Do jeho pole vlož ze stejné nabídky porovnání ==.",
       "Vlevo přetáhni vzdalenost z Moje názvy a vpravo napiš 0.",
-      "Dovnitř vlož z nabídky Výpis a text „vypiš“ s tlačítkem + a napiš \"Bez odezvy\" včetně uvozovek.",
+      "Dovnitř vlož z nabídky Vstup a výpis textu „vypiš“ s tlačítkem + a napiš \"Bez odezvy\" včetně uvozovek.",
     ], why:"Nula v tomto modelu znamená, že měření selhalo."},
     {start:"else:", title:"Vypiš platný údaj", steps:[
       "Na bloku „pokud“ klikni na + u slova „větev“ a zvol Jinak.",
-      "Do nové větve vlož z nabídky Výpis a text „vypiš“ s tlačítkem +. Kliknutím na + přidej druhé pole.",
+      "Do nové větve vlož z nabídky Vstup a výpis textu „vypiš“ s tlačítkem +. Kliknutím na + přidej druhé pole.",
       "Do prvního vlož vzdalenost z Moje názvy, do druhého napiš \"cm\".",
       "Ponech mezeru jako oddělovač.",
     ], why:"Do této větve se dostane jen platné měření. Jednotka cm pomůže odlišit vzdálenost od doby čekání."},
@@ -165,7 +165,7 @@ export const devices: Record<number, Chapter[]> = {
       "Přidej „Grove teplota GP“, napiš klima a nastav GP 2 a DHT 11.",
     ], why:"Čidlo má svůj vlastní vodič a číslo 11 určuje model."},
     {start:"panel.backlight", title:"Namíchej podsvícení", steps:[
-      "Do Program · main vlož z nabídky Grove LCD RGB blok „podsvícení“.",
+      "Do Program · main vlož z nabídky Displeje blok „podsvícení“.",
       "Vyber panel, zadej R 80, G 220 a B 180.",
     ], why:"Nejvíce přidáváš zelené. Tento blok ponech před smyčkou, protože barvu stačí nastavit jednou."},
     {start:"while True", title:"Změř obě veličiny najednou", steps:[
@@ -182,7 +182,7 @@ export const devices: Record<number, Chapter[]> = {
       "Do smyčky vlož z nabídky Proměnné a seznamy přiřazení „… = …“.",
       "Vlevo napiš prvni_radek.",
       "Vpravo vlož z Matematiky blok +.",
-      "Vlevo napiš \"Teplota \" včetně mezery a uvozovek. Vpravo vlož z nabídky Výpis a text „str · na text“ s hodnotou teplota z Moje názvy.",
+      "Vlevo napiš \"Teplota \" včetně mezery a uvozovek. Vpravo vlož z nabídky Vstup a výpis textu „str · na text“ s hodnotou teplota.",
       "Pod první přiřazení připoj druhé se stejnými vnořenými bloky. Použij jméno druhy_radek, text \"Vlhkost \" a hodnotu vlhkost.",
     ], why:"Znak + spojí oba texty."},
     {start:"panel.line(1", title:"Rozděl údaje na řádky", steps:[
@@ -199,16 +199,16 @@ export const devices: Record<number, Chapter[]> = {
     ], why:"Čerpadlo má běžet jen jednou po omezenou dobu. V simulaci budeš sledovat stav spínače."},
     {start:"motor =", title:"Začni vypnutým čerpadlem", steps:[
       "Z Připojení komponent přetáhni „výstup GP“, vlevo napiš motor a vpravo vyber 2.",
-      "Do Program · main vlož z Ovládání komponent „vypni“ a vyber motor, aby byl výstup na začátku v nule.",
+      "Do Program · main vlož z Ovládání „vypni“ a vyber motor, aby byl výstup na začátku v nule.",
     ], why:"Vývod řídí spínací modul, napájení čerpadla zajišťuje samostatný zdroj."},
     {start:"try:", title:"Spusť jeden impulz", steps:[
       "Za „vypni“ připoj z Další Python blok „zkus (try)“.",
-      "Dovnitř vlož z Ovládání komponent „zapni motor“ a pod něj z Času „čekej 1500 ms“.",
+      "Dovnitř vlož z Ovládání „zapni motor“ a pod něj z Času „čekej 1500 ms“.",
       "Před spuštěním ještě přidej vypnutí v dalším kroku.",
     ], why:"Během čekání zůstává řídicí výstup zapnutý jednu a půl sekundy."},
     {start:"finally:", title:"Vypni po skončení", steps:[
       "Na bloku „zkus (try)“ klikni na + u slova „větev“ a vyber „vždy nakonec (finally)“.",
-      "Do nové větve přetáhni z Ovládání komponent „vypni“ a vyber motor.",
+      "Do nové větve přetáhni z Ovládání „vypni“ a vyber motor.",
     ], why:"Python ji provede při běžném odchodu z try i při výjimce. Při tvrdém resetu se na to spoléhat nelze.", tryIt:"Spusť simulaci. Čerpadlo se na 1,5 sekundy zapne a pak se zastaví. Pro druhý pokus spusť program znovu."},
   ],
   25: [
@@ -220,7 +220,7 @@ export const devices: Record<number, Chapter[]> = {
     ], why:"PWM rychle střídá zapnutí a vypnutí. Podíl času v zapnutém stavu se nazývá střída."},
     {start:"motor =", title:"Nastav tempo pulzů", steps:[
       "Do Připojení komponent vlož „PWM na GP“, vlevo napiš motor a nastav 2.",
-      "Do Program · main přidej z Ovládání komponent „frekvence … Hz“, vyber motor a napiš 1000.",
+      "Do Program · main přidej z Ovládání „frekvence … Hz“, vyber motor a napiš 1000.",
     ], why:"Za sekundu proběhne tisíc period, každá tedy trvá jednu milisekundu."},
     {start:"try:", title:"Projdi čtyři stupně", steps:[
       "Pod frekvenci připoj z Další Python blok „zkus (try)“. Dovnitř vlož ze Smyček „pro … v …“ pro průchod seznamem.",
@@ -230,13 +230,13 @@ export const devices: Record<number, Chapter[]> = {
       "Vyplň postupně 16384, 32768, 65535 a 0.",
     ], why:"Smyčka přečte hodnoty ve zvoleném pořadí. Poslední nula vypne výstup."},
     {start:"motor.duty_u16(vykon)", title:"Podrž každé nastavení", steps:[
-      "Do „pro“ přetáhni z Ovládání komponent blok „střída … (0–65535)“, vyber motor a vlož vykon z Moje názvy.",
+      "Do „pro“ přetáhni z Ovládání blok „střída … (0–65535)“, vyber motor a vlož vykon z Moje názvy.",
       "Z Času připoj pod něj „čekej 1200 ms“.",
       "Před spuštěním ještě přidej poslední větev.",
     ], why:"Při rozsahu 0 až 65535 dostaneš přibližně 25 %, 50 %, 100 % a 0 %."},
     {start:"finally:", title:"Ukonči řízení nulou", steps:[
       "Na bloku „zkus (try)“ klikni na + u slova „větev“ a vyber „vždy nakonec (finally)“.",
-      "Do nové větve mimo smyčku vlož z Ovládání komponent „střída … (0–65535)“. Vyber motor a zadej 0.",
+      "Do nové větve mimo smyčku vlož z Ovládání „střída … (0–65535)“. Vyber motor a zadej 0.",
     ], why:"Při odchodu z try se tak pulzy vypnou i při výjimce. Skutečné otáčky závisejí také na zatížení motoru.", tryIt:"V simulaci sleduj značku na rotoru. Po dvou zvýšeních rychlosti se zastaví."},
   ],
   26: [
@@ -248,7 +248,7 @@ export const devices: Record<number, Chapter[]> = {
     ], why:"Servo určuje polohu ramene podle délky opakovaného pulzu."},
     {start:"rameno =", title:"Nastav periodu", steps:[
       "Do Připojení komponent vlož „PWM na GP“, napiš rameno a vyber 2.",
-      "Do Program · main připoj z Ovládání komponent „frekvence … Hz“, vyber rameno a nastav 50.",
+      "Do Program · main připoj z Ovládání „frekvence … Hz“, vyber rameno a nastav 50.",
     ], why:"Jeden cyklus tedy trvá 1000 ÷ 50 = 20 ms. Tuto dobu potřebujeme pro přepočet úhlu."},
     {start:"while True", title:"Naplánuj pohyb", steps:[
       "Za nastavení frekvence připoj ze Smyček „opakuj stále“.",
@@ -257,7 +257,7 @@ export const devices: Record<number, Chapter[]> = {
       "Na seznamu třikrát klikni na + a vyplň 0, 90, 180 a 90.",
     ], why:"Smyčka uloží postupně každý z úhlů do uhel."},
     {start:"rameno.duty_u16", title:"Převeď úhel na pulz", steps:[
-      "Do „pro“ vlož z Ovládání komponent „úhel serva“, vyber rameno a přetáhni uhel z Moje názvy.",
+      "Do „pro“ vlož z Ovládání „úhel serva“, vyber rameno a přetáhni uhel z Moje názvy.",
       "Celý výpočet v Pythonu vytvoří tento jediný blok.",
     ], why:"Pro 0° použije 1 ms z 20 ms, tedy přibližně 3277 z 65535. S každým stupněm přidá asi 18,2 a výsledek zaokrouhlí."},
     {start:"sleep_ms(", title:"Pozoruj čtyři polohy", steps:[
@@ -273,12 +273,12 @@ export const devices: Record<number, Chapter[]> = {
     {start:"vpred =", title:"Začni v klidu", steps:[
       "Z Připojení komponent vlož dvakrát „výstup GP“.",
       "První pojmenuj vpred a vyber 2, druhý zpet a vyber 3.",
-      "Do Program · main přetáhni z Ovládání komponent dvakrát „vypni“.",
+      "Do Program · main přetáhni z Ovládání dvakrát „vypni“.",
       "V prvním vyber vpred, ve druhém zpet.",
     ], why:"Při obou nulách se motor může volně dotočit."},
     {start:"try:", title:"Rozjeď a přeruš pohon", steps:[
       "Pod obě vypnutí vlož z Další Python blok „zkus (try)“.",
-      "Dovnitř poskládej z Ovládání komponent a Času „zapni vpred“, „čekej 1500 ms“, „vypni vpred“ a „čekej 1000 ms“.",
+      "Dovnitř poskládej z Ovládání a Času „zapni vpred“, „čekej 1500 ms“, „vypni vpred“ a „čekej 1000 ms“.",
     ], why:"Poslední pauza dá motoru čas zpomalit. Čekání samo o sobě žádný výstup nevypíná."},
     {start:"zpet.on", title:"Změň směr", steps:[
       "Pod poslední pauzu uvnitř try přidej „zapni“, tentokrát vyber zpet.",
@@ -301,7 +301,7 @@ export const devices: Record<number, Chapter[]> = {
     ], why:"Na pořadí záleží, protože ovladač aktivuje jednotlivé cívky postupně."},
     {start:"while True", title:"Otoč o čtvrt otáčky", steps:[
       "Do části Program · main vlož ze Smyček „opakuj stále“.",
-      "Dovnitř přetáhni z Ovládání komponent „půlkroky“, vyber krok a vyplň 1024 a 3.",
+      "Dovnitř přetáhni z Ovládání „půlkroky“, vyber krok a vyplň 1024 a 3.",
       "Z Času přidej „čekej 500 ms“ pro pauzu po celém pohybu.",
     ], why:"Model používá 4096 půlkroků na otáčku, čtvrtina je tedy 1024. Druhé číslo 3 udává čekání v ms na půlkrok."},
     {start:"krok.move_steps(-", title:"Vrať se zpět", steps:[
@@ -323,7 +323,7 @@ export const devices: Record<number, Chapter[]> = {
     ], why:"Jeden omezuje proud do báze B, druhý proud LED. Když do báze teče dostatečný proud, tranzistor otevře cestu proudu přes LED z kolektoru C do emitoru E."},
     {start:"while True", title:"Střídej oba stavy", steps:[
       "Do části Program · main vlož ze Smyček „opakuj stále“.",
-      "Dovnitř přetáhni z Ovládání komponent „přepni“ a vyber baze.",
+      "Dovnitř přetáhni z Ovládání „přepni“ a vyber baze.",
       "Pod něj vlož z Času „čekej 500 ms“.",
     ], why:"Blok změní 0 na 1 nebo 1 na 0.", tryIt:"V simulaci má LED půl sekundy svítit a půl sekundy být zhasnutá. Změň čekání na 250 ms. Kolikrát za sekundu se LED rozsvítí?", answer:"Dvakrát. Jedno rozsvícení a zhasnutí teď trvá půl sekundy."},
   ],
@@ -344,12 +344,12 @@ export const devices: Record<number, Chapter[]> = {
     ], why:"Vnitřní odpor drží uvolněné tlačítko v jedničce. Stisk spojí vstup se zemí a přečteš nulu."},
     {start:"while True", title:"Ulož tři hodnoty", steps:[
       "Do části Program · main vlož ze Smyček „opakuj stále“.",
-      "Z Čtení komponent vlož dovnitř dvakrát „… = měření …“.",
+      "Z Čtení vlož dovnitř dvakrát „… = měření …“.",
       "Vlevo napiš poloha_x a poloha_y, vpravo postupně vyber osa_x a osa_y.",
       "Pod ně připoj ze stejné nabídky „… = přečti …“, napiš stav_tlacitka a vyber stisk.",
     ], why:"Obě čísla jsou od 0 do 65535."},
     {start:"print(", title:"Čti výpis zleva doprava", steps:[
-      "Pod čtení tlačítka ve smyčce přidej z nabídky Výpis a text „vypiš“ s tlačítkem +.",
+      "Pod čtení tlačítka ve smyčce přidej z nabídky Vstup a výpis textu „vypiš“ s tlačítkem +.",
       "Dvakrát stiskni + a z Moje názvy vlož postupně poloha_x, poloha_y a stav_tlacitka.",
       "Oddělovač ponech.",
       "Na konci smyčky přidej z Času čekání 250 ms.",
@@ -370,7 +370,7 @@ export const devices: Record<number, Chapter[]> = {
       "Dovnitř vlož „pro … v rozsahu“, napiš i a nastav 8.",
     ], why:"Pozice se číslují od nuly, takže i nabývá hodnot 0 až 7. Po poslední LED se běh vrátí na první."},
     {start:"pasek.paint(i, 20", title:"Rozsviť jednu LED", steps:[
-      "Do „pro“ přetáhni z Ovládání komponent blok „LED … R … G … B …“.",
+      "Do „pro“ přetáhni z Ovládání blok „LED … R … G … B …“.",
       "Vyber pasek.",
       "Za LED vlož i z Moje názvy.",
       "Červenou R nastav na 20, zelenou G na 0 a modrou B na 60.",
@@ -393,13 +393,13 @@ export const devices: Record<number, Chapter[]> = {
     ], why:"Stisk spojí jeden řádek s jedním sloupcem. Osm vývodů tak stačí na šestnáct kláves."},
     {start:"while True", title:"Zjisti stisknutý znak", steps:[
       "Do části Program · main vlož ze Smyček „opakuj stále“.",
-      "Dovnitř vlož z Ovládání komponent „… = klávesa z …“.",
+      "Dovnitř vlož z Čtení „… = klávesa z …“.",
       "Vlevo napiš znak a vpravo vyber matice.",
     ], why:"Ovladač postupně kontroluje řádky. Pokud žádnou klávesu nenajde, vrátí prázdný text."},
     {start:"if znak", title:"Vypiš jen neprázdný text", steps:[
       "Pod čtení připoj z Podmínek „pokud“.",
       "Do podmínky vlož znak z Moje názvy.",
-      "Dovnitř větve přetáhni z nabídky Výpis a text „vypiš“ s tlačítkem + a vlož do něj znovu znak.",
+      "Dovnitř větve přetáhni z nabídky Vstup a výpis textu „vypiš“ s tlačítkem + a vlož do něj znovu znak.",
     ], why:"Prázdný text znamená Ne, každý neprázdný text znamená Ano. Proto se vypíše i klávesa „0“."},
     {start:"sleep_ms(", title:"Počkej před další kontrolou", steps:[
       "Z Času připoj „čekej 150 ms“ pod celou podmínku, ale ještě do smyčky.",

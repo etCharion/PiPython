@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import * as B from 'blockly/core'
 import { inspect, matchLine } from './python'
 import { removalOptions } from './shapes'
-import { categories, codeOf, initBlocks, palette, state, symbols } from './values'
+import { activeCategories, codeOf, initBlocks, palette, state, symbols } from './values'
 
 initBlocks()
 
@@ -23,16 +23,16 @@ it('filtruje stejné příkazy v podkategoriích, hlavních skupinách a vyhled�
   const idx = symbols(w)
   const types = (g, q = '', hidden = new Set<string>(), available?: string) =>
     palette(g, q, idx, hidden, available).map(x => x.type)
-  for (const g of ['LED · výstup', 'Ovládání komponent']) {
+  for (const g of ['Ovládání › LED', 'Ovládání']) {
     expect(types(g, '', new Set(), 'from machine import Pin')).toContain('pi_toggle')
     expect(types(g, '', new Set(['led']))).not.toContain('pi_toggle')
   }
   expect(types('', 'toggle', new Set(['led']))).not.toContain('pi_toggle')
   expect(types('Čas', '', new Set(), '')).not.toContain('pi_ms')
   expect(types('Čas', '', new Set(), 'from time import sleep_ms')).toContain('pi_ms')
-  expect(types('Čtení komponent', '', new Set(), 'from machine import ADC')).not.toContain('pi_analog')
-  expect(types('BME280')).toContain('pi_sense_pressure')
-  expect(types('BME280')).not.toContain('pi_sense_lux')
+  expect(types('Čtení', '', new Set(), 'from machine import ADC')).not.toContain('pi_analog')
+  expect(types('Čtení › Prostředí')).toContain('pi_sense_pressure')
+  expect(types('Čtení › Vzdálenost a pohyb')).not.toContain('pi_sense_lux')
   expect(types('', 'finally')).toEqual(['pi_try'])
   w.dispose()
 })
@@ -88,7 +88,7 @@ describe('Paleta bez předpokládaných součástek', () => {
     fromPython('start = Pin(1, Pin.IN, Pin.PULL_UP)')
     fromPython('kontrolka = Pin(2, Pin.OUT)')
     fromPython('podsviceni = Pin(3, Pin.OUT)')
-    const entry = palette('Ovládání komponent', '', symbols(w)).find(block => block.type === 'pi_toggle')
+    const entry = palette('Ovládání', '', symbols(w)).find(block => block.type === 'pi_toggle')
     const command = append(entry)
     const field = command.getField('f0') as B.FieldDropdown
     expect(field.getValue()).toBe('')
@@ -96,7 +96,7 @@ describe('Paleta bez předpokládaných součástek', () => {
     const missing = new Set<string>()
     expect(codeOf(command, missing)).toBe('___.toggle()')
     expect(missing.has(command.id)).toBe(true)
-    const read = append(palette('Čtení komponent', '', symbols(w)).find(block => block.extraState?.name === 'read_u16'))
+    const read = append(palette('Čtení', '', symbols(w)).find(block => block.extraState?.name === 'read_u16'))
     expect(codeOf(read)).toBe('___.read_u16()')
     w.dispose()
   })
@@ -104,7 +104,7 @@ describe('Paleta bez předpokládaných součástek', () => {
 
 it('pro každý blok nabídne vysvětlení a syntakticky platný příklad Pythonu',()=>{
   const {w,append} = scene()
-  for (const [group] of categories) {
+  for (const [group] of activeCategories()) {
     for (const data of palette(group, '', new Map())) {
       if (!data.type) continue
       const info = describeBlock(append(data))
@@ -149,7 +149,7 @@ describe('Výpis a převody', () => {
   })
   it.each(['int', 'str', 'float'])('najde %s v nabídce a načte z Pythonu', name => {
     const {w, fromPython, append} = scene()
-    const item = palette('Výpis a text', '', symbols(w)).find(x => x.extraState?.name === name)
+    const item = palette('Vstup a výpis textu', '', symbols(w)).find(x => x.extraState?.name === name)
     expect(codeOf(append(item))).toBe(name + '(___)')
     const block = fromPython('x = ' + name + '(v)')
     expect(block.getInputTargetBlock('f1')?.saveExtraState?.()).toMatchObject({op:'builtin', name})

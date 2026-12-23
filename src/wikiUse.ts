@@ -43,49 +43,45 @@ export const principleBlocks:Record<string,string>={
   podminka:'Do políčka za Pokud patří test. Příkazy pro splněnou podmínku vlož dovnitř, příkazy pro opačný případ do větve Jinak. Větev přidáš tlačítkem +.',
   smycky:'Opakuje se vše, co je uvnitř bloku smyčky. Příkaz připojený pod ním počká, až opakování skončí.',
   kolekce:'Bloky Seznam, N-tice a Slovník mají políčko pro každou položku a tlačítkem + přidáš další. Jednu hodnotu z nich přečte blok s hranatými závorkami.',
-  funkce:'Definice patří do části Funkce a její příkazy vlož dovnitř. Volání najdeš v nabídce Moje názvy. Blok Vrať předá výsledek.',
+  funkce:'Definice patří do části Funkce a její příkazy vlož dovnitř. Volání najdeš v nabídce Moje funkce. Blok Vrať předá výsledek.',
   chyby:'Hodnotu vkládej z nabídky Moje názvy, překlep ve jménu pak nevznikne.',
   knihovny:'Importy mají v blocích vlastní část úplně nahoře. Teprve po importu se v nabídce objeví bloky, které knihovnu potřebují.',
 }
 
+const speech='Mluvený povel je přirozený a nechá volné ruce. Na převodu řeči na text a zpět stojí hlasoví asistenti a pomůcky pro nevidomé.'
 const groupUse:Record<string,string>={
   'Importy knihoven':principleUse.knihovny,
   'Připojení komponent':'Program musí vědět, co je k desce připojené a kde. Tady součástce dáš jméno a vybereš její vývody. Díky jménu pak píšeš srozumitelné příkazy a při přepojení změníš číslo vývodu jen jednou.',
-  'Výpis a text':'Text je nejběžnější způsob, jak program mluví s člověkem. Zprávy, jména, hledání i hesla jsou texty, které je potřeba skládat, dělit a převádět.',
+  'Vstup a výpis textu':'Text je nejběžnější způsob, jak program mluví s člověkem. Zprávy, jména, hledání i hesla jsou texty, které je potřeba skládat, dělit a převádět.',
   'Proměnné a seznamy':'Program si potřebuje pamatovat údaje a měnit je. Jednu hodnotu uložíš do proměnné, celou řadu měření nebo jmen do seznamu či slovníku.',
   Funkce:principleUse.funkce,
-  'Moje názvy':'Tady je vše, co jsi v programu pojmenoval. Hodnotu nebo postup připravíš jednou a pak je používáš podle jména, kdekoli se hodí.',
-  'Ovládání komponent':'Těmito příkazy program působí na skutečný svět. Rozsvítí světlo, pohne motorem nebo zahraje tón. Z výpočtu se tak stane viditelný výsledek.',
-  Displej:'Displej ukáže výsledek i bez počítače. Hodí se pro hodiny, teploměr, počítadlo nebo časovač.',
-  'Wi-Fi':principleUse.wifi,
-  'Čtení komponent':'Čidla jsou smysly zařízení. Jejich hodnoty může program ukázat, uložit nebo se podle nich rozhodnout, například rozsvítit při setmění.',
-  Tlačítko:'Zařízení má reagovat ve chvíli, kdy ho člověk použije. Událost spustí reakci sama, takže nemusíš tlačítko ve smyčce stále kontrolovat.',
+  'Proměnné a seznamy › Moje názvy':'Tady je vše, co jsi v programu pojmenoval. Hodnotu nebo postup připravíš jednou a pak je používáš podle jména, kdekoli se hodí.',
+  Ovládání:'Těmito příkazy program působí na skutečný svět. Rozsvítí světlo, pohne motorem nebo zahraje tón. Z výpočtu se tak stane viditelný výsledek.',
+  'Ovládání › Displeje':'Displej ukáže výsledek i bez počítače. Každý druh se hodí na něco jiného, číslice na čas a měření, řádky textu na zprávy a kreslicí plocha na obrázky.',
+  'Ovládání › Wi-Fi':principleUse.wifi,
+  Čtení:'Čidla jsou smysly zařízení. Jejich hodnoty může program ukázat, uložit nebo se podle nich rozhodnout, například rozsvítit při setmění.',
+  'Čtení › Tlačítka a klávesnice':'Díky tlačítku nebo klávesnici může člověk do běžícího programu zasáhnout, vybrat možnost nebo řídit auto.',
   Čas:principleUse.cas,
   Smyčky:principleUse.smycky,
   Podmínky:principleUse.podminka,
-  'Události a úlohy':principleUse.ulohy,
+  'Další Python › Události a úlohy':principleUse.ulohy,
   Matematika:'Naměřená čísla je potřeba přepočítat, zaokrouhlit nebo porovnat. Počítání se hodí pro skóre, průměry i převody jednotek a náhoda oživí hry a losování.',
   'Další Python':'Tady najdeš nástroje, které program zpřehlední nebo ho ochrání před pádem.',
-  'Vývody GPIO':'Přes tyto vývody počítač ovládá skutečný svět. Rozsvítí světlo, zahraje tón, natočí servo nebo pozná stisk tlačítka. Stejně pracují domácí spotřebiče i řízení výtahu.',
-  'Moduly a čidla':'Hotový modul ušetří spoustu práce. Čidlo změří teplotu, světlo nebo vzdálenost a displej výsledek hned ukáže, takže zařízení funguje i bez počítače.',
-  Jízda:'Pohyb je to, čím se robot liší od počítače na stole. Z několika jednoduchých příkazů složíš trasu, objíždění překážek i parkování.',
-  'Čidla auta':'Bez čidel by auto jelo poslepu. Díky nim pozná překážku, čáru nebo okraj stolu a může samo změnit směr. Stejně pracují robotické vysavače.',
+  'Ovládání › Jízda':'Pohyb je to, čím se robot liší od počítače na stole. Z několika jednoduchých příkazů složíš trasu, objíždění překážek i parkování.',
+  'Čtení › Čidla auta':'Bez čidel by auto jelo poslepu. Díky nim pozná překážku, čáru nebo okraj stolu a může samo změnit směr. Stejně pracují robotické vysavače.',
   Kamera:'Obraz řekne o okolí víc než jedno číslo z čidla. Kamera poslouží k záznamu jízdy i jako základ pro rozpoznávání.',
-  Rozpoznávání:'Kamera vidí jen barevné body. Rozpoznávání v nich najde barvu, tvář nebo značku, takže se podle nich může program rozhodnout. Podobně se orientují samořídicí auta.',
-  'Zvuk a hudba':'Zvuk upozorní člověka i tehdy, když se nedívá. Hodí se pro varování, odezvu na povel nebo pro zábavu.',
-  Řeč:'Mluvený povel je přirozený a nechá volné ruce. Na převodu řeči na text a zpět stojí hlasoví asistenti a pomůcky pro nevidomé.',
+  'Kamera › Rozpoznávání':'Kamera vidí jen barevné body. Rozpoznávání v nich najde barvu, tvář nebo značku, takže se podle nich může program rozhodnout. Podobně se orientují samořídicí auta.',
+  'Zvuk a řeč':'Zvuk upozorní člověka i tehdy, když se nedívá. Hodí se pro varování, odezvu na povel nebo pro zábavu.',
+  'Zvuk a řeč › Poslech':speech,
+  'Zvuk a řeč › Mluvení':speech,
   'Umělá inteligence':'Obyčejný program odpoví jen na to, s čím jsi počítal. Jazykový model si poradí i s volně položenou otázkou. Může se ale mýlit, proto jeho odpovědi ověřuj.',
-  Klávesnice:'Díky klávesnici může člověk do běžícího programu zasáhnout, vybrat možnost nebo řídit auto.',
-  'Dálkové ovládání':'Někdy má rozhodovat člověk na dálku. Stejný princip mají drony, hračky i roboti na místech, kam se lidé nedostanou.',
-  'Robot HAT':'Přes desku Robot HAT připojíš k autu vlastní čidla, světla a motory. Robota tak můžeš rozšířit o něco, co z výroby neumí.',
-  Soubory:'Proměnné po skončení programu zmizí. Soubor údaje uchová, takže se k nim vrátíš příště nebo je zpracuješ v jiném programu.',
+  'Ovládání › Wi-Fi a ovladač':'Někdy má rozhodovat člověk na dálku. Stejný princip mají drony, hračky i roboti na místech, kam se lidé nedostanou.',
+  'Další Python › Soubory':'Proměnné po skončení programu zmizí. Soubor údaje uchová, takže se k nim vrátíš příště nebo je zpracuješ v jiném programu.',
 }
-const display='Displej ukáže výsledek i bez počítače. Každý druh se hodí na něco jiného, číslice na čas a měření, řádky textu na zprávy a kreslicí plocha na obrázky.'
-for(const name of ['Sedmisegmentový displej','OLED SSD1306','Grove LCD RGB'])groupUse[name]=display
-groupUse['LED sloupec']='Délku svítícího sloupce přečteš rychleji než číslo. Proto ho najdeš u ukazatelů baterie, hlasitosti nebo hladiny.'
-groupUse['Posuvný registr 74HC595']='Deska má omezený počet vývodů. Registr z několika málo udělá osm výstupů, takže můžeš ovládat více světel nebo číslic.'
-groupUse.SHT31=groupUse.BH1750='Měření může chvíli trvat. Úloha na výsledek počká a ostatní části programu mezitím pracují dál.'
-
+const bar='Délku svítícího sloupce přečteš rychleji než číslo. Proto ho najdeš u ukazatelů baterie, hlasitosti nebo hladiny.'
+const register='Deska má omezený počet vývodů. Registr z několika málo udělá osm výstupů, takže můžeš ovládat více světel nebo číslic.'
+const asyncRead='Měření může chvíli trvat. Úloha na výsledek počká a ostatní části programu mezitím pracují dál.'
+const reaction='Zařízení má reagovat ve chvíli, kdy ho člověk použije. Událost spustí reakci sama, takže nemusíš tlačítko ve smyčce stále kontrolovat.'
 const errors='Některé chyby nejsou v programu, ale v okolí. Člověk napíše slovo místo čísla nebo se odpojí čidlo. Ošetřená chyba program nezastaví, místo toho nabídne náhradní postup. Bez toho by aplikace při každém překlepu spadla.'
 const list='Údajů bývá hodně a předem nevíš kolik. Seznam je drží pohromadě a ve správném pořadí. Můžeš ho projít smyčkou, seřadit nebo doplnit. Hodí se pro měření, jména hráčů i skladby v playlistu.'
 const dict='Ve slovníku hledáš podle jména, ne podle pořadí. Funguje jako telefonní seznam. Hodí se pro body podle hráčů, ceny podle zboží nebo barvy podle názvu.'
@@ -118,6 +114,8 @@ const blockUse:Record<string,string>={
   retEmpty:'Někdy je hned na začátku jasné, že není co dělat. Předčasný odchod z funkce ušetří zbytečné kroky a zjednoduší podmínky.',
   global:'Funkce si své proměnné drží pro sebe, aby nepokazila zbytek programu. Když má přesto změnit společný údaj, třeba skóre, musí to výslovně říct.',
   ms:waiting,us:waiting,
+  level:bar,bars:bar,car_glevel:bar,sendByte:register,car_gbyte:register,asyncClimate:asyncRead,asyncLight:asyncRead,
+  on_press:reaction,on_release:reaction,
   binary:'Počítač původně vznikl kvůli počítání. Sčítání a násobení využiješ u skóre, průměrů i převodu jednotek a zbytek po dělení prozradí třeba sudé číslo.',
   choice:random,options:random,rand:random,randint:random,uniform:random,
   map:'Čidla vracejí čísla v rozsahu, který člověku nic neříká. Přepočet je převede na procenta, stupně nebo počet světel.',
@@ -128,4 +126,4 @@ const blockUse:Record<string,string>={
   comment:principleUse.komentare,
   raw:'Bloky nemohou pokrýt celý Python. Tento blok ti dovolí použít i příkaz, který vlastní blok nemá, a nemusíš přitom opustit blokový program.',
 }
-export const useOf=(entry:Pick<WikiEntry,'textKey'|'group'>)=>blockUse[entry.textKey]||groupUse[entry.group]||''
+export const useOf=(entry:Pick<WikiEntry,'textKey'|'group'>)=>blockUse[entry.textKey]||groupUse[entry.group]||groupUse[entry.group.split(' › ')[0]]||''

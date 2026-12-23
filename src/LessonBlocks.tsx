@@ -4,12 +4,15 @@ import {restore} from './flow'
 import {sections} from './shapes'
 import {wikiBlocks} from './wikiBlocks'
 import {platform} from './platform'
+import {commandTarget,namedParts,placesOf,symbols,visibleNames,type Index} from './values'
+import {wireParts} from './wiredParts'
+import type {Circuit} from './model'
 import './tutorial.css'
 
 const catalogs:Record<string,ReturnType<typeof wikiBlocks>>={}
-function menu(block:B.Block){
+function menu(block:B.Block,names:Index){
   const shape=block.saveExtraState?.() as any
-  if(block.type==='pi_value'&&['symbol','call'].includes(shape.op))return 'Moje názvy'
+  if(block.type==='pi_value'&&['symbol','call'].includes(shape.op))return placesOf({type:block.type,extraState:shape},'')[0].path
   const catalog=catalogs[platform()]??=wikiBlocks()
   const item=catalog.find(e=>{
     if(e.data.type!==block.type)return false
@@ -18,7 +21,10 @@ function menu(block:B.Block){
     return shape.op===sample.op&&(shape.op==='binary'?shape.check===sample.check:shape.name===sample.name)
   })
   if(!item)throw Error('Chybí nabídka pro '+block.type)
-  return item.group
+  // The same command serves more parts, the named one decides.
+  const target=visibleNames(names,block).get(commandTarget(block))
+  if(!target)return item.group
+  return placesOf(item.data,item.group,namedParts(new Map([[target.name,target]])))[0].path
 }
 
 function describe(block:B.Block):string{
@@ -31,19 +37,21 @@ function describe(block:B.Block):string{
   }).filter(Boolean).join(' ')
 }
 
-function ingredients(block:B.Block,depth=0):{group:string,title:string,depth:number}[]{
+function ingredients(block:B.Block,names:Index,depth=0):{group:string,title:string,depth:number}[]{
   return block.inputList.flatMap(input=>{
     const child=input.type===B.inputs.inputTypes.VALUE&&block.getInputTargetBlock(input.name)
     if(!child||child.isShadow())return []
-    return [{group:menu(child),title:describe(child),depth},...ingredients(child,depth+1)]
+    return [{group:menu(child,names),title:describe(child),depth},...ingredients(child,names,depth+1)]
   })
 }
 
 // Parse the complete example so local names and calls retain their real block types.
-export function fragments(code:string,start:number,end:number){
+export function fragments(code:string,start:number,end:number,circuit?:Circuit){
   const w=new B.Workspace() as B.WorkspaceSvg
   try{
     const {main,mapping}=restore(w,{code})
+    const names=symbols(w)
+    wireParts(names,circuit)
     const ids=new Set(Object.entries<string>(mapping).filter(([n])=>+n>=start&&+n<=end).map(([,id])=>id))
     const order=[...new Set(Object.values<string>(mapping))]
     const earlier=new Set(Object.entries(mapping).filter(([n])=>+n<start).map(([,id])=>id))
@@ -62,7 +70,7 @@ export function fragments(code:string,start:number,end:number){
       const where=earlier.has(id)?'Doplň větev na bloku č. '+number+' přes + větev → '+option+'. Nový blok nepřidávej.':
         parent===main?'Začni v části '+sections[Number(socket!.slice(4))]:
         socket?'Vlož do '+branch+' příkazu č. '+target:'Připoj pod příkaz č. '+target
-      return {id,number,where,group:menu(b),title:describe(b),values:earlier.has(id)?[]:ingredients(b)}
+      return {id,number,where,group:menu(b,names),title:describe(b),values:earlier.has(id)?[]:ingredients(b,names)}
     })
     for(const id of ids){
       const block=w.getBlockById(id as string)!
@@ -146,8 +154,8 @@ export function BlockPicture({items,scale=1}:{items:Piece[],scale?:number}){
   return <div className="lessonBlocks" ref={host} role="img" aria-label="Vzorové bloky"/>
 }
 
-export function LessonBlocks({code,start,end}:{code:string,start:number,end:number}){
-  const items=useMemo(()=>fragments(code,start,end),[code,start,end])
+export function LessonBlocks({code,start,end,circuit}:{code:string,start:number,end:number,circuit?:Circuit}){
+  const items=useMemo(()=>fragments(code,start,end,circuit),[code,start,end,circuit])
   return <>
     <details className="lessonGuide">
       <summary>Kde najdu bloky a kam je připojím?</summary>

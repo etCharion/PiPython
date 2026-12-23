@@ -63,7 +63,7 @@ it.each(lessons)('$mode · $name · každý krok je dostupný jen s dosavadními
       built.set(id,block)
       // Select the inserted statement to expose parameters of its enclosing function.
       const local=visibleNames(names,block)
-      const symbolsHere=palette('Moje názvy','',local,new Set(),available)
+      const symbolsHere=[...palette('Proměnné a seznamy › Moje názvy','',local,new Set(),available),...palette('Funkce › Moje funkce','',local,new Set(),available)]
       for(const child of block.getDescendants(false)){
         // A prefilled dropdown retains its value even if that name is not yet available.
         for(const row of child.inputList)for(const field of row.fieldRow){

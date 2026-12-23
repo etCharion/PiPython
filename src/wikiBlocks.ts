@@ -3,7 +3,9 @@ import * as B from 'blockly/core'
 import {defs,render} from './python'
 import {onCar} from './platform'
 import {carById} from './picar'
-import {activeCategories,everyday,finds,palette,plain,searchKeywords,state,value,codeOf,type Index} from './values'
+import {activeTree} from './shelves'
+import {blockWords} from './blockWords'
+import {placesOf,wordKey,everyday,finds,palette,plain,searchKeywords,state,value,codeOf,type Index} from './values'
 import {methods} from './sensors'
 import {testCode} from './shapes'
 
@@ -72,7 +74,7 @@ export function entryRank(e:WikiEntry,query:string){
 // Take each distinct block from the actual flyout, including expressions without a Python definition.
 export function wikiBlocks(){
   const entries=new Map<string,WikiEntry>()
-  for(const [group] of activeCategories())for(const item of palette(group,'',sampleNames)){
+  for(const item of activeTree().flatMap(({name})=>palette(name,'',sampleNames))){
     if(!item.type)continue
     const expr=item.type==='pi_value'
     const shape=item.extraState
@@ -83,11 +85,8 @@ export function wikiBlocks(){
     const output=expr&&shape.output!==false
     const wifi=id==='import'&&item.fields.f0==='wifi_config'
     const key=[item.type,op,name,output,wifi].join('/')
-    const seen=entries.get(key)
-    if(seen){
-      if(seen.group==='Displej'&&group!==seen.group)seen.group=group
-      continue
-    }
+    if(entries.has(key))continue
+    const group=placesOf(item,item.raw)[0].path
     const d=!expr?defs[id]:undefined
     const fields=wifi?['wifi_config','SSID, PASSWORD']:id==='wifi_connect'?['wifi','SSID','PASSWORD']:d?.defaults
     const input=name==='and'?['True','False']:args[name]||args[id]||[]
@@ -100,7 +99,7 @@ export function wikiBlocks(){
     const clean=label.replace(/^…\s*(?:=\s*)?/,'').trim()||name||id
     const title=clean.charAt(0).toUpperCase()+clean.slice(1)+(op==='collection'||op==='call'||id==='tuple'||id==='list'||id==='dict'?(output?' · hodnota':' · příkaz'):expr&&op==='method'?' · hodnota':'')
     const related=variants[id]||[]
-    const search=[name,id,blockAliases[id]?.join(' '),d?.pattern,d?.help,method?.help,d&&render(d,fields),...related,shape?.args?.join(' '),
+    const search=[blockWords[wordKey(item)],name,id,blockAliases[id]?.join(' '),d?.pattern,d?.help,method?.help,d&&render(d,fields),...related,shape?.args?.join(' '),
       id==='tuple'?'dvojice trojice tuple':'',id==='compare'?'== != > < >= <= and or in not in je v není v':'',
       id==='binary'?'+ - * / // % **':'',id==='ms'?'sleep sekundy':''].join(' ')
     entries.set(key,{key,id,title,data,group,output,search,related,help:d?.help||method?.help||(op==='car'?carById[name].help:''),

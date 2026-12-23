@@ -34,11 +34,12 @@ it('prázdná paleta nabízí vložení konkrétního importu a zpřístupní bl
   const w=new B.Workspace() as B.WorkspaceSvg
   try{
     const {main}=restore(w,{code:''})
-    for(const [group,member,first] of [['Připojení komponent','machine.Pin','pi_ledOnboard'],['Čas','time.sleep_ms','pi_ms']]){
-      const entries=()=>palette(group,'',symbols(w),new Set(),compile(w,main).code)
+    // The category of time is hidden without its import, the search still offers it.
+    for(const [group,query,member,first] of [['Připojení komponent','','machine.Pin','pi_ledOnboard'],['Čas','čekej','time.sleep_ms','pi_ms']]){
+      const entries=()=>palette(query?'':group,query,symbols(w),new Set(),compile(w,main).code)
       expect(entries().some(b=>b.callbackKey==='add-'+member),group+JSON.stringify(entries().map(b=>b.type))).toBe(true)
       syncImports(w,main,'from '+member.replace('.',' import '))
-      expect(entries()[0].type).toBe(first)
+      expect(entries().find(x=>x.type).type).toBe(first)
     }
     expect(w.getBlocksByType('pi_import',false)).toHaveLength(2)
     const empty=palette('','prázdný seznam',symbols(w)).find(x=>x.type==='pi_list'&&x.extraState.args.length===0)
@@ -60,6 +61,6 @@ it('vestavěná LED funguje jako digitální výstup a ADC čipu jako analogový
     const names=symbols(w,result.visited)
     expect(names.get('led')?.id).toBe('led')
     expect(names.get('cip')?.id).toBe('adc')
-    expect(palette('LED · výstup','',names,new Set(),code).some(x=>x.type==='pi_toggle'&&x.fields.f0==='led')).toBe(true)
+    expect(palette('Ovládání › LED','',names,new Set(),code).some(x=>x.type==='pi_toggle'&&x.fields.f0==='led')).toBe(true)
   }finally{w.dispose()}
 })

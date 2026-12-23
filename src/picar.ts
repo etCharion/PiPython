@@ -6,7 +6,7 @@ export type Option = [string, string]
 export type Arg = '=' | 'Number' | 'Any' | 'Boolean' | 'List' | 'Function' | 'Pad' | `#${string}` | Option[]
 export type Command = {
   id: string, group: string, title: string, pattern: string, args: Arg[], defaults: string[], help: string
-  words?: string, output?: 'Number' | 'String' | 'Boolean' | 'List' | 'Any', makes?: string, also?: string, alt?: boolean, only?: string[], limits?: Record<number,[number,number]>
+  words?: string, output?: 'Number' | 'String' | 'Boolean' | 'List' | 'Any', makes?: string, alt?: boolean, only?: string[], limits?: Record<number,[number,number]>
 }
 export const carGroups: Record<string, string> = {
   [gpioGroup]: '#267894',
@@ -118,7 +118,7 @@ define('forward', 'Jízda', '@ jeď vpřed rychlostí @', '@.forward(@)', ['#car
   'Rozjede auto dopředu. Rychlost 0 až 100. Auto jede, dokud nedostane další příkaz.', { words: 'jet dopředu rovně pohyb forward', limits: { 1: [0, 100] } })
 define('backward', 'Jízda', '@ jeď vzad rychlostí @', '@.backward(@)', ['#car', 'Number'], ['auto', '30'],
   'Rozjede auto dozadu. Rychlost 0 až 100.', { words: 'jet dozadu couvat zpátky backward', limits: { 1: [0, 100] } })
-define('stop', 'Jízda', '@ zastav', '@.stop()', ['#car|flow|gtone'], ['auto'], 'Zastaví oba motory. U fronty pohybů ukončí její vykonávání, u bzučáku umlčí tón.', { also: gpioGroup, words: 'stop stůj brzda' })
+define('stop', 'Jízda', '@ zastav', '@.stop()', ['#car|flow|gtone'], ['auto'], 'Zastaví oba motory. U fronty pohybů ukončí její vykonávání, u bzučáku umlčí tón.', { words: 'stop stůj brzda' })
 define('steer', 'Jízda', '@ natoč kola na @ °', '@.set_dir_servo_angle(@)', ['#car', 'Number'], ['auto', '0'],
   'Řízení od −30 do 30 stupňů. Záporné číslo zatáčí vlevo, kladné vpravo, 0 jede rovně.', { words: 'zatoč zatáčet řízení směr doleva doprava', limits: { 1: [-30, 30] } })
 define('pan', 'Jízda', '@ otoč kameru do strany na @ °', '@.set_cam_pan_angle(@)', ['#car', 'Number'], ['auto', '0'],
@@ -290,10 +290,10 @@ define('mapping', 'Dálkové ovládání', 'přepočítej @ z rozsahu @ až @ na
 define('ip', 'Dálkové ovládání', 'IP adresa auta', 'get_ip()', [], [], 'Vrátí adresu auta v síti jako text.', { output: 'String', words: 'síť wifi' })
 
 // Robot HAT
-define('on', gpioGroup, 'zapni @', '@.on()', ['#gled|gout|gpwm|grgb|gbuzzer|gbar|gseven|out|led|buzzer'], ['led'], 'Zapne LED, výstup nebo bzučák.', { also: 'Robot HAT', words: 'svítit rozsviť LED' })
-define('off', gpioGroup, 'vypni @', '@.off()', ['#gled|gout|gpwm|grgb|gbuzzer|gbar|gseven|out|led|buzzer'], ['led'], 'Vypne LED, výstup nebo bzučák.', { also: 'Robot HAT', words: 'zhasni LED' })
+define('on', gpioGroup, 'zapni @', '@.on()', ['#gled|gout|gpwm|grgb|gbuzzer|gbar|gseven|out|led|buzzer'], ['led'], 'Zapne LED, výstup nebo bzučák.', { words: 'svítit rozsviť LED' })
+define('off', gpioGroup, 'vypni @', '@.off()', ['#gled|gout|gpwm|grgb|gbuzzer|gbar|gseven|out|led|buzzer'], ['led'], 'Vypne LED, výstup nebo bzučák.', { words: 'zhasni LED' })
 define('blink', 'Robot HAT', '@ blikej @ × po @ s pauza @ s', '@.blink(times=@, delay=@, pause=@)', ['#led', 'Number', 'Number', 'Number'], ['dioda', '2', '0.1', '0.5'], 'Bliká na pozadí, dokud LED nezapneš, nevypneš nebo neskončí program.', { words: 'LED blikání svítit' })
-define('toggle', gpioGroup, 'přepni @', '@.toggle()', ['#gled|gout|gpwm|grgb|gbuzzer|gbar|led'], ['led'], 'Rozsvícenou LED zhasne a zhasnutou rozsvítí. Stejně přepne i výstup.', { also: 'Robot HAT', words: 'LED přepínat' })
+define('toggle', gpioGroup, 'přepni @', '@.toggle()', ['#gled|gout|gpwm|grgb|gbuzzer|gbar|led'], ['led'], 'Rozsvícenou LED zhasne a zhasnutou rozsvítí. Stejně přepne i výstup.', { words: 'LED přepínat' })
 define('write', 'Robot HAT', 'nastav @ na @', '@.value(@)', ['#out', 'Boolean'], ['vystup', '1'], 'Zapíše na výstup 0 nebo 1.', { words: 'zapiš výstup' })
 define('value', 'Robot HAT', '@ stav vstupu', '@.value()', ['#in|out'], ['vstup'], 'Přečte 0 nebo 1.', { output: 'Number', words: 'tlačítko stisk přečti' })
 define('read', 'Robot HAT', '@ přečti čidlo', '@.read()', ['#adc|sonar'], ['mereni'], 'Analogový vstup vrací 0 až 4095, ultrazvuk vzdálenost v cm.', { output: 'Number', words: 'měření analog vzdálenost' })

@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest'
 import * as B from 'blockly/core'
-import {initBlocks,codeOf,kind,symbols,visibleNames,palette,categories,state} from './values'
+import {initBlocks,codeOf,kind,symbols,visibleNames,palette,activeCategories,state} from './values'
 import {compile,restore} from './flow'
 import {choices} from './ProjectChoices'
 import {example,titles} from './model'
@@ -31,7 +31,7 @@ it.each(choices)('$name · lze sestavit z palety bez řádků Pythonu v políčk
     expect(result.code).toBe(code)
     const names=symbols(w,result.visited)
     const imports=code.split('\n').filter(l=>l.startsWith('from ')).join('\n')
-    const offered=new Set(categories.flatMap(([group])=>palette(group,'',names,new Set(),imports))
+    const offered=new Set(activeCategories().flatMap(([group])=>palette(group,'',names,new Set(),imports))
       .filter(item=>item.type).map(item=>variant(item.type,item.extraState)))
     for(const block of w.getAllBlocks(false)){
       if(block===main)continue
@@ -45,7 +45,7 @@ it.each(choices)('$name · lze sestavit z palety bez řádků Pythonu v políčk
       expect(kind(block)).not.toBe('raw')
       if(shape?.op==='symbol'){
         const local=visibleNames(names,block)
-        const symbolsInPalette=palette('Moje názvy','',local,new Set(),imports)
+        const symbolsInPalette=palette('Proměnné a seznamy › Moje názvy','',local,new Set(),imports)
         expect(symbolsInPalette.some(item=>item.extraState?.op==='symbol'&&item.extraState.name===shape.name),codeOf(block)).toBe(true)
       }else expect(offered.has(tag),tag+' · '+codeOf(block)).toBe(true)
       if(['read','analog','write','on','off','toggle','appendItem','duty','servoAngle','freq'].includes(kind(block))){
