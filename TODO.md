@@ -1,11 +1,13 @@
 # Projektový seznam úkolů
 
-## Přehlednější nabídka bloků a hledání • hotovo lokálně, nezávisle zkontrolováno, nenasazeno
+## Přehlednější nabídka bloků a hledání • nasazeno
 
 - **Uspořádání** Kategorie Čtení, Ovládání a další mají podkategorie podle účelu a v nich nadpisy podle součástky. Na Picu je LED zvlášť od výstupů. Tabulka je v [shelves.ts](src/shelves.ts), příkaz se zařadí ke každé součástce, která mu rozumí.
 - **Zapojení** Podle vývodu se pozná, co na něm je. Program se servem proto neukazuje bzučák. Bez zapojení zůstanou všechny možnosti. Kód je v [wiredParts.ts](src/wiredParts.ts).
 - **Skrývání** Zapnuté oko skryje kategorie bez použitelných bloků, vždy zůstává Připojení komponent.
 - **Hledání** Každý blok má v [blockWords.ts](src/blockWords.ts) anglické názvy, synonyma a příbuzná slova. Přesná shoda s názvem zůstává nahoře.
+- **Nasazení, 24. 12. 2026** Verze 2675f32 je na webu, běh PiPython Pages 51464045633 prošel. Na veřejné adrese prošly smoke, journey a carmode v Chromu na Windows. Fyzická deska se nezkoušela.
+- **Omezení** V prázdném projektu zůstávají Události a úlohy (Pico) a Soubory (auto), jejich bloky fungují i bez importu.
 - **Další krok** Texty návodů, wiki a README opakují názvy kategorií a bloků ručně. Nahradit je odkazy, které se doplní z jedné tabulky, a testem hlídat neplatné. Usnadní to přejmenování i případný další jazyk. Navrhl uživatel 24. 12. 2026, dělat samostatně.
 - **Návody** Průvodce, texty návodů, wiki a README používají nové názvy. Testy jsou v [paletteFilter.test.ts](src/paletteFilter.test.ts).
 
