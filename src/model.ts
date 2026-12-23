@@ -1,5 +1,5 @@
 import {onCar,type Platform} from './platform'
-import {boardText,partFits,piGpio,piHeader} from './piBoard'
+import {analogParts,boardText,channelPin,partFits,piGpio,piHeader,spiPins} from './piBoard'
 import {gpioPinsUsed,gpioUses} from './gpio'
 import type {CarSetup} from './carSetup'
 import {extensions, commonGround} from './extensions'
@@ -60,6 +60,17 @@ export function analyze(c:Circuit,code:string){
  const taken=new Set<string>()
  for(const k of power){if(taken.has(root(k)))errors.push('Přímé propojení pinů desky u '+k+' – zkontroluj zkrat.');taken.add(root(k))}
  function find(pin:string){return power.find(k=>root(k)===root(pin))}
+ // A Raspberry Pi measures voltage only through the converter.
+ const chip=onCar()?c.parts.find(p=>p.type==='mcp3008'):undefined
+ function channel(pin:string){
+   const i=chip?chip.pins.slice(0,8).findIndex(h=>root(h)===root(pin)):-1
+   return i<0?undefined:'GP'+(channelPin+i)
+ }
+ const analogPin=(n:number)=>onCar()?n>=channelPin:[26,27,28].includes(n)
+ const analogHelp=!onCar()?'Použij GP26, GP27 nebo GP28.':chip?'Signál připoj na kanál CH0 až CH7 převodníku MCP3008.':
+   'Raspberry Pi 4 nemá analogové vstupy. Přidej převodník MCP3008 a signál připoj na jeho kanál CH0 až CH7.'
+ const busOf=(sda:number,scl:number)=>onCar()?sda===2&&scl===3?1:-1:controller(sda,scl)
+ const busHelp=onCar()?'Raspberry Pi má I²C na GP2 a GP3. Připoj SDA na GP2 a SCL na GP3.':'Pro I²C 0 připoj SDA na GP4 a SCL na GP5.'
  function adjacent(pin:string){return c.parts.filter(p=>p.type==='res'&&p.pins.some(x=>root(x)===root(pin))).map(p=>({p,other:find(p.pins.find(x=>root(x)!==root(pin))||'')}))}
  const supplies=c.parts.filter(p=>p.type==='supply')
  const switches=c.parts.filter(p=>p.type==='switchDC')
@@ -77,7 +88,8 @@ export function analyze(c:Circuit,code:string){
  const initialErrors=errors.length
  const sensor=sensors[p.type]
  const paths=p.pins.map(adjacent)
- const names=p.pins.map((x,i)=>find(x)||(sensor||adapters[p.type]&&!['bar','seven'].includes(p.type)?undefined:paths[i][0]?.other))
+ const analog=onCar()&&analogParts.includes(p.type)
+ const names=p.pins.map((x,i)=>find(x)||(analog&&channel(x))||(sensor||adapters[p.type]&&!['bar','seven'].includes(p.type)?undefined:paths[i][0]?.other))
  const transistor=p.type==='led'&&c.parts.find(t=>t.type==='npn'&&same(t.pins[0],p.pins[1])&&find(t.pins[2])==='GND')
  if(transistor)names[1]=base(transistor.pins[1])
  const gpio=names.map(n=>n?.startsWith('GP')?Number(n.slice(2)):-1)
@@ -85,11 +97,11 @@ export function analyze(c:Circuit,code:string){
  let reverse=-1
  const err=(s:string)=>errors.push((p.label||kinds[p.type][0])+' '+p.id+' · '+s)
  if(!partFits(p.type)){
-   err('K Raspberry Pi 4 tuto součástku aplikace připojit neumí. Desce chybí analogové vstupy nebo ovladač. Použij ji v projektu pro Pico.')
+   err(onCar()?'K Raspberry Pi 4 tuto součástku aplikace připojit neumí. Použij ji v projektu pro Pico.':'Tato součástka patří k Raspberry Pi 4. Pico má analogové vstupy vlastní.')
    return {p,pin,reverse,transistor:false,names,gpio,divider:undefined,valid:false,xBus:-1}
  }
  if(!dip.includes(p.type)&&new Set(p.pins.map(root)).size!==p.pins.length)err('Vývody jsou ve stejné vodivé řadě.')
- if(p.type!=='res'&&p.type!=='npn'&&!passive.includes(p.type)&&pin<0)err('Chybí signál GPIO.')
+ if(p.type!=='res'&&p.type!=='npn'&&!passive.includes(p.type)&&!analog&&pin<0)err('Chybí signál GPIO.')
  if(extensions[p.type]&&p.type!=='motor'){
    const [a,b,g]=p.pins
    const signals=(indices:number[])=>{
@@ -103,6 +115,7 @@ export function analyze(c:Circuit,code:string){
      signals(Array.from({length:i},(_,j)=>j))
    }
    if(p.type==='strip'&&names[3]!=='3V3')err('Převodník vyžaduje 3V3.')
+   if(p.type==='strip'&&onCar()&&gpio[0]!==spiPins.din)err('Data pásku posílá Raspberry Pi jen z GP10 (SPI MOSI).')
    if(p.type==='bridgeDC'&&(!isolated(p.pins.slice(4))||p.pins.slice(4).some(h=>source&&same(h,source[0]))||!c.parts.some(m=>m.type==='motor'&&bridge(m.pins[0],m.pins[1])===p)))err('Výstupy A01 a A02 patří pouze na motor.')
    if(p.type==='npn'){
      if(find(a)||find(b)||!base(b)||find(g)!=='GND'||!c.parts.some(d=>d.type==='led'&&same(d.pins[1],a)))err('C na katodu, B přes 1 kΩ na GPIO a E na zem.')
@@ -112,10 +125,11 @@ export function analyze(c:Circuit,code:string){
      if(names[0]!=='3V3'||names[1]!=='GND')err('Připoj 3V3 a GND.')
      if(p.type==='stick'){
        signals([2,3,4])
-       if(gpio.slice(2,4).some(i=>![26,27,28].includes(i)))err('Osy patří na GP26 až GP28.')
+       if(gpio.slice(2,4).some(i=>!analogPin(i)))err(onCar()?analogHelp:'Osy patří na GP26 až GP28.')
+       if(onCar()&&analogPin(gpio[4]))err('Tlačítko SW připoj na GPIO, ne na převodník.')
      }else{
        signals([2,3])
-       if(controller(gpio[2],gpio[3])<0)err('Pro I²C 0 připoj SDA na GP4 a SCL na GP5.')
+       if(busOf(gpio[2],gpio[3])<0)err(busHelp)
      }
    }
    if(p.type==='keypad')signals([0,1,2,3,4,5,6,7])
@@ -148,19 +162,27 @@ export function analyze(c:Circuit,code:string){
      else pin=Number(find(sw.pins[0])!.slice(2))
      if(!c.parts.some(d=>d.type==='flyback'&&same(d.pins[0],b)&&same(d.pins[1],a)))err('Doplň správně orientovanou ochrannou diodu motoru.')
    }
+ }else if(p.type==='mcp3008'){
+   const labels=kinds.mcp3008[1]
+   labels.forEach((label,i)=>{
+     const wanted=['VDD','VREF'].includes(label)?'3V3':['AGND','DGND'].includes(label)?'GND':i>=8?'GP'+spiPins[label.toLowerCase() as keyof typeof spiPins]:''
+     if(wanted&&names[i]!==wanted)err(label+' patří na '+wanted+'.')
+     if(!wanted&&names[i]==='VBUS')err(label+' snese nejvýš 3,3 V.')
+   })
+   if(p!==chip)err('Program počítá s jedním převodníkem. Druhý odeber.')
  }else if(adapters[p.type]){
    const labels=kinds[p.type][1]
    labels.forEach((label,i)=>{
      const supply=label==='5V'?'VBUS':['VCC','3V3','/MR'].includes(label)?'3V3':['GND','/OE'].includes(label)?'GND':''
      if(supply&&names[i]!==supply)err(label+' patří na '+supply+'.')
-     if(['SIG','OUT','PWM','CLK','LAT','DS'].includes(label)&&gpio[i]<0)err(label+' připoj na GPIO.')
+     if(['SIG','OUT','PWM','CLK','LAT','DS'].includes(label)&&!analog&&gpio[i]<0)err(label+' připoj na GPIO.')
      if(label==='NC'&&(names[i]||c.wires.some(w=>[w.a,w.b].some(h=>root(h)===root(p.pins[i])))))err('NC nech volný.')
      if(label.startsWith('Q')&&names[i])err('Výstup '+label+' nepřipojuj přímo na napájení ani GPIO.')
    })
    if(p.type==='shift'&&new Set(p.pins.map((h,i)=>labels[i].startsWith('Q')?root(h):i)).size!==16)err('Nespojuj výstupy registru dohromady.')
    if(p.type==='shift'&&new Set(shiftPins.map(i=>gpio[i])).size!==3)err('Použij tři různé GPIO.')
-   if(p.type==='lcd'&&controller(gpio[2],gpio[3])<0)err('Pro I²C 0 připoj SDA na GP4 a SCL na GP5.')
-   if(['light','sound'].includes(p.type)&&![26,27,28].includes(pin))err('Použij GP26, GP27 nebo GP28.')
+   if(p.type==='lcd'&&busOf(gpio[2],gpio[3])<0)err(busHelp)
+   if(['light','sound'].includes(p.type)&&!analogPin(pin))err(analogHelp)
  }
  if(p.type==='rgb'){
    if(find(p.pins[1])!=='GND')err('Společnou katodu připoj na GND.')
@@ -179,19 +201,21 @@ export function analyze(c:Circuit,code:string){
  if(['led','buzz'].includes(p.type)&&gpio[0]>=0&&!names[1])err('Záporný vývod není spojený s GND. Doplň vodič na zem.')
  else if(['led','buzz'].includes(p.type)&&!(gpio[0]>=0&&names[1]==='GND'||names[0]==='3V3'&&gpio[1]>=0))err('Dodrž polaritu. Připoj kladný vývod přes odpovídající obvod k GPIO a záporný na GND.')
  if(p.type==='button'&&!names.some(n=>n==='GND'||n==='3V3'))err('Připoj GND nebo 3V3.')
- if(['pot','ldr'].includes(p.type)&&![26,27,28].includes(pin))err('Použij GP26, GP27 nebo GP28.')
+ if(['pot','ldr'].includes(p.type)&&!analogPin(pin))err(analogHelp)
  if(p.type==='pot'&&!(gpio[1]>=0&&(names[0]==='3V3'&&names[2]==='GND'||names[0]==='GND'&&names[2]==='3V3')))err('Zapoj 3V3, signál a GND.')
  const divider=paths.flat().find(r=>r.other===(names.includes('3V3')?'GND':'3V3'))
  if(p.type==='ldr'&&!divider)err('Doplň odporový dělič.')
  if(p.type==='tm'&&(names[0]!=='3V3'||names[1]!=='GND'||gpio[3]<0))err('Zapoj VCC, GND, CLK a DIO.')
  if(sensor){
    if(names[0]!=='3V3'||names[1]!=='GND')err('VCC patří na 3V3 a GND na zem.')
-   if(controller(gpio[2],gpio[3])<0)err('Zkontroluj SDA a SCL. Zkus GP4 a GP5 pro I²C 0.')
+   if(busOf(gpio[2],gpio[3])<0)err(onCar()?busHelp:'Zkontroluj SDA a SCL. Zkus GP4 a GP5 pro I²C 0.')
    if(!sensor.addresses.includes(sensorAddress(p)))err('Neplatná adresa pro '+sensor.model+'.')
  }
  if(!transistor&&!sensor&&p.type!=='res'&&!adapters[p.type]&&p.type!=='rgb'&&pin>=0&&absent(pin))err('GP'+pin+' v programu nenalezen. Doplň definici Pin nebo přepoj vodič podle kódu.')
- return {p,pin,reverse,transistor:!!transistor,names,gpio,divider,valid:errors.length===initialErrors,xBus:sensor?controller(gpio[2],gpio[3]):-1}
+ return {p,pin,reverse,transistor:!!transistor,names,gpio,divider,valid:errors.length===initialErrors,xBus:sensor?busOf(gpio[2],gpio[3]):-1}
  })
+ // Without a working converter the program gets no measurement.
+ if(links.some(l=>l.p===chip&&!l.valid))for(const l of links)if(analogParts.includes(l.p.type))l.valid=false
  // Pin(BTN, …) with BTN = 14 means Pin(14, …).
  const direct=code.replace(/\bPin\(\s*([A-Za-z_]\w*)/g,(all,name)=>{
    const set=[...code.matchAll(new RegExp('^\\s*'+name+'\\s*=(?!=)\\s*(.*)$','gm'))]

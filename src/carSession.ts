@@ -1,6 +1,7 @@
 import type { Pose, Seen } from './carWorld'
 import { reply } from './carReply'
-import { idle, readSetup, usedRegions, widgetOf, type CarSetup } from './carSetup'
+import { readSetup, type CarSetup } from './carSetup'
+import { keyOf } from './pad'
 
 export type Part = { kind: string, value: any, extra?: any }
 export type CarState = {
@@ -9,8 +10,11 @@ export type CarState = {
   read: { distance?: boolean, gray?: boolean, battery?: boolean }, sensed: { distance: number, gray: number[] }
 }
 export type Ask = { id: number, kind: 'input' | 'listen' | 'llm', prompt?: string, lang?: string, messages?: { role: string, content: string }[], view?: Seen[] | null }
-type View = { state: CarState | null, ask: Ask | null, hearing: boolean, keys: boolean, photos: { path: string, seen: Seen[] }[], videos: string[], controls: Record<string, any>, inputs: Record<string, any>, muted: boolean, held: string[], sent: string[] }
-const fresh = () => ({ state: null, ask: null, hearing: false, keys: false, held: [], sent: [], photos: [], videos: [], controls: {}, inputs: {} })
+type View = { state: CarState | null, ask: Ask | null, hearing: boolean, keys: boolean, photos: { path: string, seen: Seen[] }[], videos: string[], controls: Record<string, any>, inputs: Record<string, any>, muted: boolean, held: string[], sent: string[]
+  // Where the program runs, and what it has sent to the controller.
+  place: '' | 'sim' | 'car', shown: Record<string, any> }
+const fresh = () => ({ state: null, ask: null, hearing: false, keys: false, held: [], sent: [], photos: [], videos: [], controls: {}, inputs: {}, place: '' as const, shown: {} })
+const names = (values: Record<string, any>) => Object.fromEntries(Object.entries(values || {}).filter(([k]) => k !== 'name').map(([k, v]) => [keyOf(k), v]))
 const special: Record<string, string> = { Enter: '\r', Backspace: '\x7f', Escape: '\x1b', ArrowUp: '\x1b[A', ArrowDown: '\x1b[B', ArrowRight: '\x1b[C', ArrowLeft: '\x1b[D' }
 
 // Connects the running program with the panel, the keyboard and the sound of the computer.
@@ -32,7 +36,7 @@ export class CarSession {
   subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f) } }
   read = () => this.view
   private set(next: Partial<View>) { this.view = { ...this.view, ...next }; this.listeners.forEach(f => f()) }
-  start(code: string, setup: CarSetup, audio: AudioContext, post: (message: any) => void, log: (text: string) => void) {
+  start(setup: CarSetup, audio: AudioContext, post: (message: any) => void, log: (text: string) => void, first: { controls: Record<string, any>, inputs: Record<string, any> }) {
     this.silence()
     this.post = post
     this.log = log
@@ -42,20 +46,21 @@ export class CarSession {
     this.master = audio.createGain()
     this.master.connect(audio.destination)
     this.master.gain.value = this.view.muted ? 0 : .3
-    const controls = Object.fromEntries(usedRegions(code).read.map(r => [r, idle(widgetOf(setup, r))]))
-    this.set({ ...fresh(), controls })
+    this.set({ ...fresh(), ...first, place: 'sim' })
     window.addEventListener('keydown', this.press, true)
     this.watch(true)
-    return controls
   }
-  // A program on the real car reads the keyboard of this computer in the same way.
-  listen(send: ((text: string) => void) | null) {
+  // A program on the real car reads the keyboard and the controller of this computer in the same way.
+  listen(link: { key?: (text: string) => void, remote: (values: Record<string, any>) => void } | null, controls: Record<string, any> = {}, quiet = false) {
     window.removeEventListener('keydown', this.press, true)
-    this.watch(!!send)
-    this.post = send ? m => { if (m.key) send(m.key) } : () => {}
-    if (send) window.addEventListener('keydown', this.press, true)
-    this.set({ ...fresh(), keys: !!send })
+    this.watch(!!link?.key)
+    this.post = link ? m => { if (m.key) link.key?.(m.key); if (m.remote) link.remote(m.remote) } : () => {}
+    if (link?.key) window.addEventListener('keydown', this.press, true)
+    this.set({ ...fresh(), keys: !!link?.key, controls, place: link ? 'car' : '' })
+    if (link && !quiet) link.remote(controls)
   }
+  // Values that the program on the real car sends to the controller.
+  show(values: Record<string, any>) { this.set({ shown: names(values) }) }
   update(setup: CarSetup) { this.setup = setup; this.post({ world: setup.world }) }
   // The last position stays visible after the program ends, clear returns the car to the start.
   stop(clear: boolean) {
@@ -63,7 +68,7 @@ export class CarSession {
     this.post = () => {}
     window.removeEventListener('keydown', this.press, true)
     this.watch(false)
-    this.set(clear ? fresh() : { ask: null, hearing: false, keys: false, held: [] })
+    this.set(clear ? fresh() : { ask: null, hearing: false, keys: false, held: [], place: '' })
   }
   pause(on: boolean) {
     if (!this.audio || !this.master) return
@@ -76,10 +81,10 @@ export class CarSession {
     if (muted) window.speechSynthesis?.cancel()
   }
   forget() { this.config = {}; this.set({}) }
-  key(text: string) {
+  key(text: string, repeat = false) {
     if (!this.view.keys) return
     this.set({ sent: [...this.view.sent, text].slice(-6) })
-    this.post({ key: text })
+    this.post({ key: text, repeat })
   }
   hold(text: string, on: boolean) {
     const others = this.view.held.filter(k => k !== text)
@@ -94,22 +99,28 @@ export class CarSession {
   }
   private release = (e: KeyboardEvent) => { if (this.view.held.length) this.set({ held: this.view.held.filter(k => k !== (special[e.key] || e.key.toLowerCase())) }) }
   private leave = (e: Event) => { if (e.target === window && this.view.held.length) this.set({ held: [] }) }
+  // Chrome reports :focus-visible also for a button chosen with the mouse, so the way to it is remembered here.
+  tabbed = false
   private press = (e: KeyboardEvent) => {
     const at = e.target as Element | null
     const stop = e.ctrlKey && e.key.toLowerCase() === 'c' && !String(window.getSelection() || '')
     if (!this.view.keys || this.view.ask || e.altKey || e.metaKey || e.ctrlKey && !stop || at?.closest?.('input,textarea,select,[contenteditable],dialog,.modal')) return
+    // Whoever arranges tiles or walks over the buttons with the keyboard needs the keys for that.
+    if (!stop && (at?.closest?.('.arranging') || this.tabbed && [' ', 'Enter'].includes(e.key) && at?.matches?.('button') && !at.closest('.keyPicture'))) return
     const text = stop ? '\x03' : special[e.key] || (e.key.length === 1 ? e.key : '')
     if (!text) return
     e.preventDefault()
     e.stopImmediatePropagation()
     const down = text.toLowerCase() === text || text.length > 1 ? text : text.toLowerCase()
     if (text !== '\x03' && !this.view.held.includes(down)) this.set({ held: [...this.view.held, down] })
-    this.key(text)
+    this.key(text, e.repeat)
   }
   control(region: string, value: any) {
     this.set({ controls: { ...this.view.controls, [region]: value } })
     this.post({ remote: { [region]: value } })
   }
+  // Another screen has sent the value to the program, here it only shows.
+  moved(region: string, value: any) { this.set({ controls: { ...this.view.controls, [region]: value } }) }
   input(pin: string, value: any) {
     this.set({ inputs: { ...this.view.inputs, [pin]: value } })
     this.post({ inputs: { [pin]: value } })
@@ -128,7 +139,7 @@ export class CarSession {
     this.post({ reply: { id: ask.id, answer: text } })
   }
   message(kind: string, data: any) {
-    if (kind === 'car') this.set({ state: data })
+    if (kind === 'car') this.set({ state: data, shown: names(data.remote.shown) })
     else if (kind === 'keys') {
       if (data && !this.view.keys) {
         (document.activeElement as HTMLElement | null)?.blur?.()
@@ -246,3 +257,7 @@ export class CarSession {
   }
 }
 export const carSession = new CarSession()
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', e => { if (e.key === 'Tab') carSession.tabbed = true }, true)
+  window.addEventListener('pointerdown', () => { carSession.tabbed = false }, true)
+}

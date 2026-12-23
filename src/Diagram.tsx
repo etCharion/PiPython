@@ -3,6 +3,7 @@ import {analyze,kinds,type Circuit} from './model'
 import {connections,rowLabel} from './connections'
 import {wireEndpoint} from './wiring'
 import {boardText} from './piBoard'
+import {onCar} from './platform'
 import {branches} from './branches'
 import './diagram.css'
 
@@ -79,7 +80,7 @@ export function Diagram({tutorial,circuit,analysis,initial,close}:Props){
             <rect x={x(i)-29} y="14" width="58" height="48" rx="6" fill={n.color}/>
             <g fill="white" textAnchor="middle">
               <text x={x(i)} y="34" fontSize={n.title.length>6?9:13} fontWeight="bold">{boardText(n.title)}</text>
-              <text x={x(i)} y="51" fontSize="11">{n.pins.length>1?n.pins.length+' pinů':n.pins.length?boardText('Pico ')+n.pins[0]:(n.free?'volný':'uzel')}</text>
+              <text x={x(i)} y="51" fontSize="11">{n.pins.length>1?n.pins.length+' pinů':n.pins.length?(onCar()?'vývod ':'Pico ')+n.pins[0].replace(onCar()?/^P/:/^$/,''):(n.free?'volný':'uzel')}</text>
             </g>
             <path d={'M'+x(i)+' 62V'+bottom[i]} stroke={n.color} strokeWidth={selected===n?4:2}/>
             <path d={'M'+x(i)+' 62V'+bottom[i]} stroke="transparent" strokeWidth="16"/>

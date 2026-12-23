@@ -67,6 +67,7 @@ const groupUse:Record<string,string>={
   Matematika:'Naměřená čísla je potřeba přepočítat, zaokrouhlit nebo porovnat. Počítání se hodí pro skóre, průměry i převody jednotek a náhoda oživí hry a losování.',
   'Další Python':'Tady najdeš nástroje, které program zpřehlední nebo ho ochrání před pádem.',
   'Vývody GPIO':'Přes tyto vývody počítač ovládá skutečný svět. Rozsvítí světlo, zahraje tón, natočí servo nebo pozná stisk tlačítka. Stejně pracují domácí spotřebiče i řízení výtahu.',
+  'Moduly a čidla':'Hotový modul ušetří spoustu práce. Čidlo změří teplotu, světlo nebo vzdálenost a displej výsledek hned ukáže, takže zařízení funguje i bez počítače.',
   Jízda:'Pohyb je to, čím se robot liší od počítače na stole. Z několika jednoduchých příkazů složíš trasu, objíždění překážek i parkování.',
   'Čidla auta':'Bez čidel by auto jelo poslepu. Díky nim pozná překážku, čáru nebo okraj stolu a může samo změnit směr. Stejně pracují robotické vysavače.',
   Kamera:'Obraz řekne o okolí víc než jedno číslo z čidla. Kamera poslouží k záznamu jízdy i jako základ pro rozpoznávání.',

@@ -49,6 +49,7 @@ const programs = {
     await page.keyboard.press('Enter')
   }],
   ai: ['from picarx.llm import OpenAI\nfrom secret import OPENAI_API_KEY\nai = OpenAI(api_key=OPENAI_API_KEY, model="gpt-4o")\nai.set_instructions("Krátce. Na konec napiš ACTIONS: a zvol akci.")\nprint(ai.prompt("Zatancuj"))\nfor cast in ai.prompt("Ahoj", stream=True):\n    print(cast, end="", flush=True)', ['Simulovaná odpověď na „Zatancuj“', 'ACTIONS: twist body', 'ACTIONS: wave hands', '✓']],
+  vibe: ['from picarx.llm import LLM\nfrom secret import MISTRAL_API_KEY\nfrom vilib import Vilib\nai = LLM(base_url="https://api.mistral.ai/v1", api_key=MISTRAL_API_KEY, model="mistral-small-latest")\nai.set_instructions("Krátce.")\nprint(ai.prompt("Ahoj"))\nVilib.camera_start(vflip=False, hflip=False)\nVilib.take_photo("a", "/home/pi/Pictures")\nprint(ai.prompt("Co vidíš?", image_path="/home/pi/Pictures/a.jpg"))', ['Simulovaná odpověď na „Ahoj“', 'Na snímku', '✓']],
   asistent: ['from picarx.llm import OpenAI\nfrom picarx.voice_assistant import VoiceAssistant\nai = OpenAI(api_key="x", model="gpt-4o")\ndef slysel(text):\n    print("SLYSEL", text)\ndef konec(text):\n    asistent.running = False\nasistent = VoiceAssistant(ai, name="Pie", stt_language="cs", wake_word=["ahoj auto"], welcome="Dobrý den", instructions="Krátce", with_image=True)\nasistent.on_heard = slysel\nasistent.after_think = konec\nasistent.run()', ['SLYSEL kolik je hodin', '✓'], async page => {
     await page.getByLabel('Auto čeká na oslovení').fill('ahoj auto')
     await page.keyboard.press('Enter')
@@ -57,9 +58,8 @@ const programs = {
   }],
   pohyby: ['from picarx import Picarx\nfrom picarx.preset_actions import ActionFlow, shake_head\nauto = Picarx()\npohyby = ActionFlow(auto)\npohyby.start()\npohyby.add_action("nod")\npohyby.add_action("honking")\npohyby.wait_actions_done()\npohyby.stop()\nshake_head(auto)\nprint("hotovo")', ['♪ car-double-horn.wav', 'hotovo', '✓']],
   ovladač: ['from picarx import Picarx\nfrom sunfounder_controller import SunFounderController\nfrom time import sleep\nauto = Picarx()\novladac = SunFounderController()\novladac.start()\nwhile True:\n    paka = ovladac.get("K")\n    if paka[1] > 50:\n        print("jedu", paka[0] > 0)\n        break\n    ovladac.set("D", 7)\n    sleep(0.05)', ['jedu True', '✓'], async page => {
-    const stick = page.locator('.joystick')
-    await page.locator('.remote output', { hasText: '7' }).waitFor()
-    await stick.scrollIntoViewIfNeeded()
+    const stick = page.locator('[data-tile=K]').getByRole('slider')
+    await page.locator('[data-tile=D]').getByText('7', { exact: true }).waitFor()
     const b = await stick.boundingBox()
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
     await page.mouse.down()
@@ -120,7 +120,8 @@ async function pinsCheck() {
   await openProject(page, 'prazdny', 'from gpiozero import LED\nfrom time import sleep\nled = LED(17)\nled.on()\nsleep(1)')
   const hole = id => page.locator('[data-hole="' + id + '"]')
   await page.locator('.pickPart').click()
-  assert.equal(await page.locator('[data-kind=pot]').count(), 0, 'Raspberry Pi nemá analogový vstup')
+  assert.equal(await page.locator('[data-kind=pot]').count(), 1, 'Potenciometr je v katalogu')
+  assert.equal(await page.locator('[data-kind=mcp3008]').count(), 1, 'Převodník pro analogové díly je v katalogu')
   await page.locator('[data-kind=res]').click()
   await hole('C6').click()
   await page.locator('[data-part=res]').waitFor()

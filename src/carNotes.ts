@@ -188,10 +188,10 @@ export const carNotes:Record<number,Chapter[]>={
   ],
   8:[
     {start:'from picarx',title:'Připrav AI, hlas a klíč',steps:[
-      'Vlož importy OpenAI z picarx.llm, Piper z picarx.tts a OPENAI_API_KEY ze secret.',
-      'V Připojení komponent vyber „AI … s klíčem … model“ a pojmenuj ji ai. Model zadej "gpt-4o-mini".',
+      'Vlož importy LLM z picarx.llm, Piper z picarx.tts a MISTRAL_API_KEY ze secret.',
+      'V Připojení komponent vyber „AI Vibe od Mistralu“ a pojmenuj ji ai. Model nech Mistral Small.',
       'Pod ni vytvoř „hlas“ typu Piper se jménem hlas.',
-    ],why:'Klíč je tajný a do programu se píše jen jeho jméno. Skutečná hodnota leží v souboru secret.py v autě. Simulace klíč nepotřebuje.'},
+    ],why:'Vibe je umělá inteligence francouzské firmy Mistral. Třída LLM se s ní spojí podle adresy a klíče. Klíč je tajný a do programu se píše jen jeho jméno. Skutečná hodnota leží v souboru secret.py v autě. Simulace klíč nepotřebuje.'},
     {start:'hlas.set_model',title:'Nastav hlas a chování',steps:[
       'Do main vlož z nabídky Řeč „model hlasu“ s textem "cs_CZ-jirka-medium".',
       'Z nabídky Umělá inteligence připoj „pokyny pro AI“ s textem "Jsi malé auto. Odpovídej česky a krátce."',
@@ -212,16 +212,16 @@ export const carNotes:Record<number,Chapter[]>={
     {start:'from picarx',title:'Připrav auto a ovladač',steps:[
       'Vlož importy Picarx z picarx, sleep z time a SunFounderController ze sunfounder_controller.',
       'V Připojení komponent vytvoř auto a pod něj „dálkový ovladač“ se jménem ovladac.',
-    ],why:'Ovladač je aplikace v telefonu. Program s ní mluví přes síť, v simulaci ji nahrazuje panel Auto.'},
+    ],why:'Ovladač je plocha s páčkami a tlačítky. V simulaci ji máš v záložce Ovladač, skutečné auto s ní řídíš z telefonu.'},
     {start:'ovladac.set_name',title:'Spusť spojení',steps:[
       'Do main vlož z nabídky Dálkové ovládání „název auta“ s textem "PiCar-X".',
       'Z nabídky Jízda připoj „spusť“ a vyber ovladac.',
-    ],why:'Pod tímto názvem najdeš auto v telefonu. Dokud ovladač nespustíš, telefon se nepřipojí.'},
+    ],why:'Pod tímto názvem auto uvidíš v aplikaci v telefonu. Dokud ovladač nespustíš, nikdo se k programu nepřipojí.'},
     {start:'while True',title:'Čti joystick',steps:[
       'Vlož „opakuj stále“ a do něj přiřazení paka.',
       'Vpravo dej z nabídky Dálkové ovládání „stav prvku“ a vyber K.',
       'Přidej „pokud“ a do podmínky vlož jen paka z Moje názvy.',
-    ],why:'Před připojením telefonu je v proměnné None a podmínka neplatí. Program se tak nepokusí číst polohu, která ještě neexistuje.'},
+    ],why:'Páčka má jméno K. V záložce Ovladač ji tlačítkem Upravit přejmenuješ a program se změní s ní. Před připojením je v proměnné None a podmínka neplatí. Program se tak nepokusí číst polohu, která ještě neexistuje.'},
     {start:'auto.set_dir_servo_angle(paka',title:'Převeď páčku na jízdu',steps:[
       'Do podmínky vlož natočení kol. Do pole dej z Matematiky násobení položky paka s číslem 0 a čísla 0.3.',
       'Pod něj připoj jízdu vpřed a vlož do ní položku paka s číslem 1.',
@@ -230,7 +230,7 @@ export const carNotes:Record<number,Chapter[]>={
       'Pod podmínku, stále ve smyčce, vlož „ukaž v prvku … hodnotu“ a vyber D.',
       'Do hodnoty dej z Čidel auta „vzdálenost překážky v cm“.',
       'Připoj čekání 0.05 sekundy.',
-    ],why:'Spojení funguje oběma směry. Řidič na telefonu vidí, jak daleko je překážka, i když na auto sám nevidí.',
+    ],why:'Spojení funguje oběma směry. Řidič na ovladači vidí, jak daleko je překážka, i když na auto sám nevidí.',
     tryIt:'Proč auto couvá, když joystick stáhneš dolů?',answer:'Druhé číslo je pak záporné. Příkaz jeď vpřed se zápornou rychlostí otočí motory opačně.'},
   ],
   10:[
@@ -563,9 +563,9 @@ export const carNotes:Record<number,Chapter[]>={
   ],
   24:[
     {start:'from picarx',title:'Připrav AI, hlas a kameru',steps:[
-      'Vlož importy OpenAI z picarx.llm, Piper z picarx.tts a OPENAI_API_KEY ze secret.',
+      'Vlož importy LLM z picarx.llm, Piper z picarx.tts a MISTRAL_API_KEY ze secret.',
       'Přidej sleep z time a Vilib z vilib.',
-      'V Připojení komponent vytvoř „AI … s klíčem … model“ se jménem ai a modelem "gpt-4o-mini".',
+      'V Připojení komponent vytvoř „AI Vibe od Mistralu“ se jménem ai a modelem Mistral Small.',
       'Pod ni dej „hlas“ typu Piper se jménem hlas.',
     ],why:'Ne každý jazykový model umí pracovat s obrázkem. Zvolený model to zvládne.'},
     {start:'hlas.set_model',title:'Nastav hlas a úkol',steps:[
@@ -630,12 +630,12 @@ export const carNotes:Record<number,Chapter[]>={
   ],
   27:[
     {start:'from picarx',title:'Připrav importy',steps:[
-      'Vlož import Picarx z picarx, OpenAI z picarx.llm a ActionFlow z picarx.preset_actions.',
+      'Vlož import Picarx z picarx, LLM z picarx.llm a ActionFlow z picarx.preset_actions.',
       'Přidej Piper z picarx.tts a VoiceAssistant z picarx.voice_assistant.',
-      'Posledním importem vezmi OPENAI_API_KEY ze secret.',
+      'Posledním importem vezmi MISTRAL_API_KEY ze secret.',
     ],why:'Asistent skládá hotové části. Každý import přinese jednu z nich, od pohybů po jazykový model.'},
     {start:'auto =',title:'Sestav asistenta',steps:[
-      'V Připojení komponent vytvoř auto, „AI … s klíčem … model“ se jménem ai a modelem "gpt-4o-mini" a hlas typu Piper.',
+      'V Připojení komponent vytvoř auto, „AI Vibe od Mistralu“ se jménem ai a modelem Mistral Small a hlas typu Piper.',
       'Přidej „pohyby pro“ auto a pojmenuj je pohyby.',
       'Vlož „hlasový asistent“ se jménem asistent, vyber ai a hlas a zkontroluj ostatní políčka podle vzoru.',
     ],why:'Asistent sám poslouchá, ptá se AI a odpověď přečte. Ty mu určíš jméno, probouzecí větu a pokyny.'},
@@ -654,5 +654,73 @@ export const carNotes:Record<number,Chapter[]>={
       'Na konec dej z nabídky Umělá inteligence „spusť asistenta“.',
     ],why:'Asistent běží, dokud program nezastavíš. Příkazy pod ním by se neprovedly, proto je poslední.',
     tryIt:'V simulaci nejdřív napiš „ahoj auto“ a potom otázku. Proč asistent čeká na oslovení?',answer:'Jinak by reagoval na každou větu v místnosti a posílal by ji na internet. Probouzecí věta chrání soukromí i peníze.'},
+  ],
+}
+// Lessons for the own controller stand behind the projects for the pins, so they are found by name.
+export const padNotes:Record<string,Chapter[]>={
+  'Dvě páčky':[
+    {start:'from picarx',title:'Připrav auto, kameru a ovladač',steps:[
+      'Vlož importy Picarx z picarx, sleep z time, Vilib z vilib a SunFounderController ze sunfounder_controller.',
+      'V Připojení komponent vytvoř auto a pod něj „dálkový ovladač“ se jménem ovladac.',
+      'Otevři záložku Ovladač. Páčky jizda a pohled už na ploše jsou.',
+    ],why:'Program čte prvky podle jména. Jméno pod páčkou v záložce Ovladač a text v bloku musí být stejné.'},
+    {start:'Vilib.camera_start',title:'Spusť kameru a spojení',steps:[
+      'Do main vlož „spusť kameru“ s volbami ne a ne a „ukaž obraz“ na monitoru auta ne, na webu ano.',
+      'Z nabídky Dálkové ovládání přidej „název auta“ s textem "PiCar-X".',
+      'Z nabídky Jízda připoj „spusť“ a vyber ovladac.',
+    ],why:'Obraz se posílá zvlášť, proto ho musíš zapnout pro web. Teprve potom ho ukáže dlaždice Kamera na ovladači.'},
+    {start:'while True',title:'Přečti obě páčky',steps:[
+      'Vlož „opakuj stále“ a do něj přiřazení jizda. Vpravo dej „stav prvku“ a vyber jizda.',
+      'Stejně vytvoř proměnnou pohled z prvku pohled.',
+      'Přidej „pokud“ a do podmínky z Podmínek „a zároveň“ s oběma proměnnými.',
+    ],why:'Každá páčka má vlastní jméno i vlastní proměnnou. Dokud se ovladač nepřipojí, je v obou None a podmínka auto nepustí dál.'},
+    {start:'auto.set_dir_servo_angle',title:'Levá páčka řídí jízdu',steps:[
+      'Do podmínky vlož „natoč kola na“. Do pole dej násobení položky jizda s číslem 0 a čísla 0.3.',
+      'Pod něj připoj „jeď vpřed rychlostí“ a vlož položku jizda s číslem 1.',
+    ],why:'Položka 0 je pohyb do stran, položka 1 nahoru a dolů. Obě mají rozsah −100 až 100, kola se natočí nejvýš o 30 stupňů.'},
+    {start:'auto.set_cam_pan_angle',title:'Pravá páčka otáčí kameru',steps:[
+      'Vlož „otoč kameru do strany na“ a násob položku pohled s číslem 0 číslem 0.9.',
+      'Připoj „nakloň kameru na“ a násob položku pohled s číslem 1 číslem 0.35.',
+    ],why:'Kamera se do strany otočí až o 90 stupňů, dolů jen o 35. Každá osa proto potřebuje jiný převod.',
+    tryIt:'Chceš couvat pomaleji než jet vpřed. Které číslo páčky k tomu potřebuješ?',answer:'Položku jizda s číslem 1. Když je záporná, vynásob ji před jízdou například číslem 0.5.'},
+    {start:'ovladac.set("dalkomer"',title:'Ukaž vzdálenost řidiči',steps:[
+      'Pod podmínku, stále ve smyčce, vlož „ukaž v prvku … hodnotu“ a vyber dalkomer.',
+      'Do hodnoty dej z Čidel auta „vzdálenost překážky v cm“ a připoj čekání 0.05 sekundy.',
+      'Spusť simulaci a tlačítkem v rohu zvětši ovladač na celou obrazovku.',
+    ],why:'Údaj na ploše má také jméno. Na skutečném autě ho naplní jen program, sám ovladač čidla nečte.'},
+  ],
+  'Plyn a kříž pro kameru':[
+    {start:'from picarx',title:'Připrav auto, kameru a ovladač',steps:[
+      'Vlož importy Picarx z picarx, sleep z time, Vilib z vilib a SunFounderController ze sunfounder_controller.',
+      'V Připojení komponent vytvoř auto a „dálkový ovladač“ se jménem ovladac.',
+      'V Počátečních proměnných nastav otoceni a naklon na 0.',
+    ],why:'Proměnné si pamatují, kam se kamera právě dívá. Kříž pohled jen posouvá, sám žádný úhel nezná.'},
+    {start:'Vilib.camera_start',title:'Spusť kameru a spojení',steps:[
+      'Do main vlož „spusť kameru“ s volbami ne a ne a „ukaž obraz“ na monitoru auta ne, na webu ano.',
+      'Přidej „název auta“ s textem "PiCar-X" a z nabídky Jízda „spusť“ pro ovladac.',
+    ],why:'Kamera i ovladač se spouštějí jednou, ještě před smyčkou. Uvnitř smyčky by se zapínaly stále znovu.'},
+    {start:'while True',title:'Jeď plynem a volantem',steps:[
+      'Vlož „opakuj stále“ a do něj přiřazení pohled. Vpravo dej „stav prvku“ a vyber pohled.',
+      'Přidej „pokud“ s proměnnou pohled v podmínce.',
+      'Dovnitř dej „natoč kola na“ s násobením „stav prvku“ volant a čísla 0.3.',
+      'Připoj „jeď vpřed rychlostí“ a vlož do něj „stav prvku“ plyn.',
+    ],why:'Plyn a volant vracejí rovnou číslo, nemusíš z nich vybírat položku. Po puštění se samy vrátí na 0 a auto zastaví.'},
+    {start:'if pohled == "left"',title:'Otáčej kameru po krocích',steps:[
+      'Do stejné podmínky vlož další „pokud“ a porovnej pohled s textem "left".',
+      'Tlačítkem „+ větev“ přidej tři větve pro "right", "forward" a "backward".',
+      'Pro "left" vlož „sniž … o“ pro otoceni s číslem 3, pro "right" ho o 3 zvyš.',
+      'Pro "forward" zvyš naklon o 3, pro "backward" ho o 3 sniž.',
+    ],why:'Kříž vrací text se směrem. Dokud šipku držíš, smyčka přidává další tři stupně, a kamera se proto otáčí plynule.'},
+    {start:'otoceni = min',title:'Hlídej krajní polohy',steps:[
+      'Pod větvení vlož přiřazení otoceni s blokem „omez“ z Matematiky a mezemi −90 a 90.',
+      'Stejně omez naklon mezi −35 a 65.',
+      'Připoj „otoč kameru do strany na“ otoceni a „nakloň kameru na“ naklon.',
+    ],why:'Bez omezení by číslo rostlo dál i ve chvíli, kdy kamera už dál nemůže. Zpátky by se pak dlouho nehýbala.',
+    tryIt:'Co se změní, když místo 3 přičteš 10?',answer:'Kamera se bude otáčet rychleji, ale po větších skocích. Přesně zamířit bude těžší.'},
+    {start:'ovladac.set("dalkomer"',title:'Ukaž vzdálenost řidiči',steps:[
+      'Pod vnější podmínku, stále ve smyčce, vlož „ukaž v prvku … hodnotu“ a vyber dalkomer.',
+      'Do hodnoty dej „vzdálenost překážky v cm“ a připoj čekání 0.05 sekundy.',
+      'V záložce Ovladač zkus Upravit. Prvky přesuň a přidej si vlastní tlačítko.',
+    ],why:'Rozložení patří tobě. Když prvek přejmenuješ, změní se jeho jméno i v programu.'},
   ],
 }

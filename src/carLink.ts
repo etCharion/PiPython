@@ -1,6 +1,8 @@
 // Connection to picar_service.py on the car. Wi-Fi and Bluetooth carry the same messages.
 type Channel = { send: (text: string) => void, close: () => void }
-export type Events = { status: (text: string) => void, running: (on: boolean) => void, out: (text: string) => void, exit: (status: number, stopped: boolean) => void }
+export type Events = { status: (text: string) => void, running: (on: boolean) => void, out: (text: string) => void, exit: (status: number, stopped: boolean) => void
+  // The controller: values that the program shows, phones that joined, and what a phone learns from the car.
+  shown?: (values: Record<string, unknown>) => void, remotes?: (count: number) => void, rested?: () => void, pad?: (pad: unknown) => void, moved?: (values: Record<string, unknown>) => void }
 export const serialPort = '00001101-0000-1000-8000-00805f9b34fb'
 // Only addresses of a local network, so that a typing mistake sends no program elsewhere.
 export function carAddress(text: string) {
@@ -12,13 +14,34 @@ export function carAddress(text: string) {
   if (!local && !inside || +port > 65535) throw Error('Zadej adresu z místní sítě, kterou vypsal terminál Raspberry Pi, například 192.168.1.50.')
   return host + ':' + port
 }
+export function libraryNames(code: string) {
+  if (!/^\s*(from|import)\s+pie_pi\b/m.test(code)) return []
+  return ['pie_pi.py', 'pie_i2c.py', ...(/\bVL53L0X\b/.test(code) ? ['pie_vl53.py'] : [])]
+}
+async function libraries(code: string) {
+  const names = libraryNames(code)
+  if (!names.length) return {}
+  const files = await Promise.all(names.map(async name => {
+    const response = await fetch(new URL(name, document.baseURI))
+    if (!response.ok) throw Error('Knihovnu ' + name + ' se nepodařilo načíst. Obnov stránku a zkus to znovu.')
+    return [name, await response.text()]
+  }))
+  return { files: Object.fromEntries(files) }
+}
 export class CarLink {
   running = false
   ready = false
   simulated = false
   address = ''
+  // The second code opens only the controller. An older service on the car does not have it.
+  remoteCode = ''
+  port = 8767
+  // The code was refused, another try with it makes no sense.
+  refused = false
   private channel: Channel | null = null
   private timer: Worker | null = null
+  // A short helper of the app, its output does not belong to the terminal of the student.
+  private job: { text: string, wait: string, input: string, done: (text: string) => void, fail: (e: Error) => void } | null = null
   private settle: { done: () => void, fail: (e: Error) => void } | null = null
   constructor(private events: Events) {}
   private open(channel: Channel, code: string) {
@@ -27,6 +50,7 @@ export class CarLink {
   }
   private begin() {
     this.close()
+    this.refused = false
     this.events.status('Připojuji…')
     return new Promise<void>((done, fail) => { this.settle = { done, fail } })
   }
@@ -81,24 +105,57 @@ export class CarLink {
     let d: any
     try { d = JSON.parse(text) } catch { return }
     if (d.type === 'ready') {
+      // The second code from the terminal opens only the controller, the application would look connected and do nothing.
+      if (d.role === 'remote' && !this.events.pad) return this.lost('Tohle je kód jen pro ovladač v telefonu. Opiš z terminálu první kód, řádek Kód.')
       this.ready = true
       this.simulated = !!d.simulated
       this.address = d.address || ''
+      this.remoteCode = typeof d.remote === 'string' ? d.remote : ''
+      this.phone = d.role === 'remote'
+      if (d.port) this.port = d.port
       this.events.status('Připojeno')
       // The service stops the program when the browser goes silent.
       // Chrome slows the timers of a hidden tab down, but not those of a worker.
-      const url = URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),1000)'], { type: 'text/javascript' }))
+      const url = URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),300)'], { type: 'text/javascript' }))
       this.timer = new Worker(url)
       URL.revokeObjectURL(url)
       this.timer.onmessage = () => { if (this.ready) this.send({ type: 'ping' }) }
       this.settle?.done()
       this.settle = null
-    } else if (d.type === 'denied') this.lost(d.text)
+      if (d.role === 'remote') { this.events.pad?.(d.pad); this.events.moved?.(d.values || {}); this.turn(!!d.running) }
+    } else if (d.type === 'denied') { this.refused = true; this.lost(d.text) }
+    else if (this.job && ['started', 'out', 'exit', 'error'].includes(d.type)) this.work(d)
     else if (d.type === 'started') { this.running = true; this.events.running(true) }
     else if (d.type === 'out') this.events.out(d.text)
     else if (d.type === 'exit') { this.running = false; this.events.running(false); this.events.exit(d.status, d.stopped) }
+    else if (d.type === 'running') this.turn(!!d.on)
+    else if (d.type === 'shown') this.events.shown?.(d.values || {})
+    else if (d.type === 'remotes') this.events.remotes?.(+d.count || 0)
+    else if (d.type === 'rested') this.events.rested?.()
+    else if (d.type === 'moved') this.events.moved?.(d.values || {})
+    else if (d.type === 'pad') this.events.pad?.(d.pad)
     else if (d.type === 'saved') this.events.out('✓ Uloženo do ' + d.path + '\n')
     else if (d.type === 'error') this.events.out('⚠ ' + d.text + '\n')
+  }
+  private turn(on: boolean) { this.running = on; this.events.running(on) }
+  private work(d: any) {
+    const job = this.job!
+    if (d.type === 'out') {
+      job.text += d.text
+      if (job.wait && job.text.includes(job.wait)) { job.wait = ''; this.input(job.input + '\n'); job.input = '' }
+    } else if (d.type === 'exit') { this.job = null; job.done(job.text) }
+    else if (d.type === 'error') { this.job = null; job.fail(Error(d.text)) }
+  }
+  // Runs a helper program, gives it one line once it asks and returns everything it printed.
+  task(code: string, wait: string, input: string) {
+    return new Promise<string>((done, fail) => {
+      if (this.running) throw Error('Na Raspberry Pi běží program. Nejdřív ho zastav.')
+      if (this.job) throw Error('Počkej na dokončení předchozí úpravy.')
+      this.send({ type: 'run', code })
+      const job = this.job = { text: '', wait, input, done, fail }
+      // The job stays until the service reports its end, a late message must not reach the terminal.
+      setTimeout(() => { if (this.job === job) { fail(Error('Raspberry Pi neodpovědělo včas. Zkus to znovu.')); this.stop() } }, 15000)
+    })
   }
   private lost(reason: string) {
     const settle = this.settle, was = this.ready
@@ -114,6 +171,8 @@ export class CarLink {
     this.timer = null
     if (this.settle) { this.settle.fail(Error('Připojování bylo zrušeno.')); this.settle = null }
     this.ready = false
+    this.job?.fail(Error('Spojení s Raspberry Pi vypadlo.'))
+    this.job = null
     if (this.running) { this.running = false; this.events.running(false) }
     this.events.status('Odpojeno')
     try { channel?.close() } catch {}
@@ -122,8 +181,28 @@ export class CarLink {
     if (!this.channel || !this.ready) throw Error('Nejprve připoj Raspberry Pi.')
     this.channel.send(JSON.stringify(data))
   }
-  run(code: string) { this.send({ type: 'run', code }) }
-  save(name: string, code: string) { this.send({ type: 'save', name, code }) }
+  // Programs with parts that gpiozero does not know take their library along.
+  async run(code: string) {
+    if (this.job) throw Error('Počkej, až se dokončí úprava klíčů.')
+    this.send({ type: 'run', code, ...await libraries(code) })
+  }
+  async save(name: string, code: string) { this.send({ type: 'save', name, code, ...await libraries(code) }) }
   input(text: string) { this.send({ type: 'input', text }) }
   stop() { this.send({ type: 'stop' }) }
+  private phone = false
+  // An older service knows neither tiles nor phones.
+  get controllable() { return this.phone || !!this.remoteCode }
+  // The layout travels ahead, the service needs the resting values when the connection drops.
+  pad(pad: unknown, idle: Record<string, unknown>) { if (this.ready && this.remoteCode) this.send({ type: 'pad', pad, idle }) }
+  private waiting: Record<string, unknown> | null = null
+  private flush = 0
+  // Quick moves of a stick are joined, at most 30 messages per second.
+  remote(values: Record<string, unknown>) {
+    if (!this.controllable) return
+    this.waiting = { ...this.waiting, ...values }
+    if (this.flush) return
+    const go = () => { const next = this.waiting; this.waiting = null; if (next && this.ready) this.send({ type: 'remote', values: next }) }
+    go()
+    this.flush = window.setTimeout(() => { this.flush = 0; go() }, 33)
+  }
 }

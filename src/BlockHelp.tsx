@@ -44,7 +44,7 @@ const samples:Record<string,string> = {
   last:'body = [7, 9]\nprint(body.pop())',
   upper:'print("ahoj".upper())',
   split:'print("a,b".split(","))',
-  words:'print("Ahoj Pico".split())',
+  words:'print("Dobrý den".split())',
   formatted:'body = 7\nprint(f"Body {body}")',
   sorted:'print(sorted([8, 2, 5]))',
   main:'print("Ahoj!")',

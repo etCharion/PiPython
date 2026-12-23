@@ -45,7 +45,17 @@ Implementation Notes
 * MicroPython 1.12
 """
 import time
-from micropython import const
+try:
+    from micropython import const
+    from time import ticks_ms, ticks_diff
+except ImportError:  # CPython on a Raspberry Pi 4
+    const = int
+
+    def ticks_ms():
+        return int(time.monotonic() * 1000)
+
+    def ticks_diff(a, b):
+        return a - b
 
 # Configuration constants:
 _SYSRANGE_START = const(0x00)
@@ -367,11 +377,11 @@ class VL53L0X:
             (0x83, 0x00),
         ):
             self._write_u8(pair[0], pair[1])
-        start = time.ticks_ms()
+        start = ticks_ms()
         while self._read_u8(0x83) == 0x00:
             if (
                 self.io_timeout_ms > 0
-                and time.ticks_diff(time.ticks_ms(), start) >= self.io_timeout_ms
+                and ticks_diff(ticks_ms(), start) >= self.io_timeout_ms
             ):
                 raise RuntimeError("Timeout waiting for VL53L0X!")
         self._write_u8(0x83, 0x01)
@@ -388,11 +398,11 @@ class VL53L0X:
     def _perform_single_ref_calibration(self, vhv_init_byte):
         # based on VL53L0X_perform_single_ref_calibration() from ST API.
         self._write_u8(_SYSRANGE_START, 0x01 | vhv_init_byte & 0xFF)
-        start = time.ticks_ms()
+        start = ticks_ms()
         while (self._read_u8(_RESULT_INTERRUPT_STATUS) & 0x07) == 0:
             if (
                 self.io_timeout_ms > 0
-                and time.ticks_diff(time.ticks_ms(), start) >= self.io_timeout_ms
+                and ticks_diff(ticks_ms(), start) >= self.io_timeout_ms
             ):
                 raise RuntimeError("Timeout waiting for VL53L0X!")
         self._write_u8(_SYSTEM_INTERRUPT_CLEAR, 0x01)
@@ -539,11 +549,11 @@ class VL53L0X:
         """
         # Adapted from readRangeContinuousMillimeters in pololu code at:
         #   https://github.com/pololu/vl53l0x-arduino/blob/master/VL53L0X.cpp
-        start = time.ticks_ms()
+        start = ticks_ms()
         while (self._read_u8(_RESULT_INTERRUPT_STATUS) & 0x07) == 0:
             if (
                 self.io_timeout_ms > 0
-                and time.ticks_diff(time.ticks_ms(), start) >= self.io_timeout_ms
+                and ticks_diff(ticks_ms(), start) >= self.io_timeout_ms
             ):
                 raise RuntimeError("Timeout waiting for VL53L0X!")
         # assumptions: Linearity Corrective Gain is 1000 (default)
@@ -569,11 +579,11 @@ class VL53L0X:
             (_SYSRANGE_START, 0x01),
         ):
             self._write_u8(pair[0], pair[1])
-        start = time.ticks_ms()
+        start = ticks_ms()
         while (self._read_u8(_SYSRANGE_START) & 0x01) > 0:
             if (
                 self.io_timeout_ms > 0
-                and time.ticks_diff(time.ticks_ms(), start) >= self.io_timeout_ms
+                and ticks_diff(ticks_ms(), start) >= self.io_timeout_ms
             ):
                 raise RuntimeError("Timeout waiting for VL53L0X!")
 

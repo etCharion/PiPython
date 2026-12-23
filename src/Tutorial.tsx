@@ -1,4 +1,4 @@
-import {Answer,WikiText,WikiLink} from './wikiLinks'
+import {Answer,GuideLinks,WikiText,WikiLink} from './wikiLinks'
 import {codeStatus,importKey} from './checkLesson'
 import {useState,useMemo} from 'react'
 import {analyze,net,type Circuit,type Project} from './model'
@@ -28,15 +28,19 @@ export function Pinned({lesson,step,go,circuit}:Pick<Props,'lesson'|'step'|'go'>
   </div>
 }
 
+// The key of an AI service is not the key of a dictionary, its texts must not link there.
+const otherKey=(code:string)=>/API_KEY/.test(code)?'g:klic':''
 function Instructions({steps,code,why,tryIt,answer}:Lesson['program'][number]){
   const notes=code.matchAll(/\.append\(\((\w+), (\d+)\)\)/g)
   const melody=Array.from(notes)
+  const skip=otherKey(code)
   return <>
     <h4>Postup</h4>
-    <ol>{steps.map((s,i)=><li key={i}><WikiText inline text={s}/></li>)}</ol>
+    <ol>{steps.map((s,i)=><li key={i}><WikiText inline skip={skip} text={s}/></li>)}</ol>
+    <GuideLinks code={code}/>
     {melody.length>1&&<table><thead><tr><th>Pořadí</th><th>Tón</th><th>Délka v ms</th></tr></thead>
       <tbody>{melody.map(([,tone,ms],i)=><tr key={i}><td>{i+1}</td><td>{tone}</td><td>{ms}</td></tr>)}</tbody></table>}
-    {why&&<><h4>Proč to funguje</h4><WikiText text={why}/></>}
+    {why&&<><h4>Proč to funguje</h4><WikiText skip={skip} text={why}/></>}
     {tryIt&&<><h4>Vyzkoušej</h4><WikiText text={tryIt}/></>}
     {answer&&<Answer text={answer}/>}
   </>
@@ -61,7 +65,7 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
   const missing=imports.filter(l=>!present.has(importKey(l)))
   const offset=hardware.length
   // On a Raspberry Pi a project either drives the car, or has its own wiring.
-  const pi=onCar(),car=pi&&!offset,actions=car?carResets:resets
+  const pi=onCar(),car=pi&&!offset,pad=car&&/\bSunFounderController\s*\(/.test(lesson.project.code),actions=car?carResets:resets
   const last=offset+program.length
   const group=hardware[step],item=activeTarget(group,student.circuit),part=item?.part,wire=item?.wire
   const checks=useMemo(()=>codeStatus(lesson,student.code),[lesson,student.code])
@@ -101,8 +105,8 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
     </div>
     <div className="courseBody" key={step}>
       {first?<><h3>{choice.goal}</h3>
-        <p>Spusť simulaci a prohlédni si výsledek{car?' v panelu Auto':''}. Před vymazáním si ulož vlastní úpravy.</p>
-        {car&&<button onClick={board}>Ukázat auto</button>}
+        <p>Spusť simulaci a prohlédni si výsledek{car?pad?' v záložce Ovladač. Auto řídíš odtud':' v panelu Auto':''}. Před vymazáním si ulož vlastní úpravy.</p>
+        {car&&<button onClick={board}>{pad?'Otevřít ovladač':'Ukázat auto'}</button>}
         {!!offset&&<button disabled={busy} onClick={()=>start('both')}>Postavím vše sám</button>}
         <button disabled={busy} onClick={()=>start('code')}>{car?'Sestavím program sám':'Jen program'}</button>
         <button onClick={()=>go(0)}>Prohlédnu si vzor</button>
@@ -118,6 +122,7 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
           <button onClick={()=>show(true)}>Schéma vzoru</button>
         </>:car?<p>Místnost je připravená. Překážky, karty i auto v ní můžeš přetahovat, přes restart ji vrátíš do původní podoby.</p>:
           <p>Nepotřebuješ další součástky ani vodiče. Začni rovnou programem.</p>}
+        <GuideLinks code={code} whole/>
         <h4>Nové pojmy v tomto projektu</h4>
         <div className="terms">{lesson.terms.map(id=><WikiLink key={id} id={'g:'+id}/>)}</div>
         <h4>Program krok za krokem</h4>
@@ -129,7 +134,7 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
         {checks.map((c,i)=>!complete(i)&&<button key={i} className="chapter" onClick={()=>go(offset+i)}>{i+1}. {c}</button>)}
         <small>Jiné řešení může být také správné.</small><p>Spusť simulaci. Odpovídá výsledek cíli „{choice.goal}“? V režimu Vedle sebe použij Krok. Před každým příkazem zkus říct, co se změní, a porovnej odhad s terminálem a {car?'pohybem auta':'zapojením'}.</p>
         <p>Pokud se výsledek liší, projdi diagram a porovnej {car?'čísla':'čísla GPIO'}, názvy a odsazení s ukázkou.</p>
-        {pi&&<><h4>Na skutečném {car?'autě':'Raspberry Pi'}</h4><WikiText text={lesson.real}/><WikiLink id={car?'p:zkouska':'p:bezpecnost'}/></>}</>:
+        {pi&&<><h4>Na skutečném {car?'autě':'Raspberry Pi'}</h4><WikiText skip={otherKey(code)} text={lesson.real}/><WikiLink id={car?'p:zkouska':'p:bezpecnost'}/></>}<GuideLinks code={code} whole/></>:
         <>
           <select aria-label="Krok výuky" value={step} onChange={e=>go(Number(e.target.value))}>
             <optgroup label="Zapojení">{hardware.map((h,i)=><option value={i} key={i}>{i+1}. {h.title}</option>)}</optgroup>
@@ -148,7 +153,7 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
               const {guide,extra,title}=partInfo(p.type)
               const hint=guide||(!['led','res','rgb','button'].includes(p.type)&&extra)
               return hint&&<p key={p.id}><b>{title} na skutečné desce</b><br/>
-                {p.type==='sound'&&'Nepřipojuj výstup 5 V přímo na GP27. '}
+                {p.type==='sound'&&'Nepřipojuj výstup 5 V přímo na '+(onCar()?'převodník ani na GPIO. ':'GP27. ')}
                 {hint}
               </p>
             })}

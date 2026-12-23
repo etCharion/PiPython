@@ -12,9 +12,11 @@ import argparse
 import asyncio
 import codecs
 import json
+import math
 import os
 import re
 import secrets
+import shutil
 import signal
 import socket
 import sys
@@ -22,11 +24,25 @@ from pathlib import Path
 
 SITE = 'https://etcharion.github.io'
 SPP = '00001101-0000-1000-8000-00805f9b34fb'
-HOME = Path.home() / 'pipython'
-EXAMPLES = Path.home() / 'picar-x' / 'example'  # odtud platí cesty ../sounds a ../musics
+USER = os.environ.get('SUDO_USER', '')  # i přes sudo zůstávají programy a klíče u přihlášeného uživatele
+HOME = Path('~' + USER).expanduser() / 'pipython'
+EXAMPLES = HOME.parent / 'picar-x' / 'example'  # odtud platí cesty ../sounds a ../musics
 LIMIT = 400_000
+LIBRARIES = ('pie_pi.py', 'pie_i2c.py', 'pie_vl53.py')  # soubory, které k programu přikládá aplikace
 SILENCE = 5  # sekund bez zprávy, potom se program zastaví
+REST = 1.2  # sekund bez zprávy, potom se prvky ovladače vrátí do klidu
+CONTROLLER = 8765  # port, na kterém v programu čeká knihovna sunfounder_controller
 POSIX = os.name == 'posix'
+
+
+def store(name, text):
+    HOME.mkdir(exist_ok=True)
+    path = HOME / name
+    path.write_text(text, encoding='utf-8')
+    if USER:
+        for item in (HOME, path):
+            shutil.chown(item, USER)
+    return path
 
 
 class Program:
@@ -47,9 +63,7 @@ class Program:
 
     async def start(self, code):
         await self.stop()
-        HOME.mkdir(exist_ok=True)
-        path = HOME / 'main.py'
-        path.write_text(code, encoding='utf-8')
+        path = store('main.py', code)
         env = {**os.environ, 'PYTHONUNBUFFERED': '1', 'PYTHONIOENCODING': 'utf-8', 'TERM': 'dumb'}
         where = EXAMPLES if EXAMPLES.is_dir() else HOME
         self.stopping = False
@@ -190,31 +204,214 @@ class Program:
             await reader
 
 
+def checked(values):
+    """Hodnoty prvků: číslo, text, ano nebo ne a poloha páčky."""
+    def simple(v):
+        return v is None or isinstance(v, (bool, int, float)) and math.isfinite(v) or isinstance(v, str) and len(v) <= 300
+    if not isinstance(values, dict) or len(values) > 60:
+        raise ValueError('Neplatné hodnoty ovladače.')
+    for name, v in values.items():
+        if not 0 < len(name) <= 31 or not (simple(v) or isinstance(v, list) and len(v) <= 4 and all(map(simple, v))):
+            raise ValueError('Neplatná hodnota ovladače.')
+    return values
+
+
+class Controller:
+    """Předává prvky ovladače programu a vrací hodnoty, které program ukazuje.
+
+    Knihovna sunfounder_controller si po odpojení pamatuje poslední polohu páčky a auto by jelo dál.
+    Proto s ní mluví jen tato služba a při výpadku ovladače pošle klidové hodnoty.
+    """
+
+    def __init__(self, show, port):
+        self.show = show
+        self.port = port
+        self.values = {}
+        self.idle = {}
+        self.pad = None
+        self.changed = asyncio.Event()
+        self.task = None
+
+    def update(self, values):
+        self.values.update(values)
+        self.changed.set()
+
+    def rest(self, names):
+        held = {n: self.idle[n] for n in names if n in self.idle and self.values.get(n) != self.idle[n]}
+        if held:
+            self.update(held)
+        return bool(held)
+
+    def start(self, code):
+        self.stop()
+        self.values = {}
+        if re.search(r'\bsunfounder_controller\b', code):
+            self.task = asyncio.create_task(self.follow())
+
+    def stop(self):
+        if self.task:
+            self.task.cancel()
+        self.task = None
+
+    async def follow(self):
+        try:
+            import websockets
+        except ImportError:
+            return
+        while True:
+            try:
+                async with websockets.connect(f'ws://127.0.0.1:{self.port}', open_timeout=2, max_size=LIMIT) as link:
+                    self.changed.set()
+                    sender = asyncio.create_task(self.send(link))
+                    try:
+                        await self.receive(link)
+                    finally:
+                        sender.cancel()
+            except (OSError, asyncio.TimeoutError, websockets.WebSocketException):
+                pass
+            await asyncio.sleep(0.3)  # program ovladač teprve spouští
+
+    async def send(self, link):
+        while True:
+            await self.changed.wait()
+            self.changed.clear()
+            # Knihovna zapomene vše, co v poslední zprávě chybí, proto jdou všechny hodnoty najednou.
+            await link.send(json.dumps(self.values))
+            await asyncio.sleep(0.02)
+
+    async def receive(self, link):
+        shown, sent = None, 0
+        loop = asyncio.get_running_loop()
+        async for raw in link:  # knihovna posílá stokrát za sekundu totéž
+            if loop.time() - sent < 0.1:
+                continue
+            try:
+                data = {k: v for k, v in json.loads(raw).items() if k not in ('Name', 'Type', 'Check', 'Heart', 'video')}
+            except (ValueError, AttributeError):
+                continue
+            if data != shown:
+                shown, sent = data, loop.time()
+                await self.show(data)
+
+
 class Service:
     def __init__(self, options):
         self.options = options
         self.code = f'{secrets.randbelow(1_000_000):06d}'
+        # Druhý kód otevře jen ovladač, program spustit neumí.
+        self.remote_code = self.code
+        while self.remote_code == self.code:
+            self.remote_code = f'{secrets.randbelow(1_000_000):06d}'
+        self.controller = Controller(self.show, options.controller)
+        self.main = None
+        self.remotes = {}
+        self.program = None
         self.busy = False
-        self.failures = 0
-        self.login = asyncio.Lock()
+        self.failures = {}
+        self.logins = {}
 
-    async def authorize(self, first):
+    async def authorize(self, first, who):
         given = first.get('code') if isinstance(first, dict) else None
-        async with self.login:
-            if isinstance(given, str) and secrets.compare_digest(given.encode(), self.code.encode()):
-                self.failures = 0
-                return True
-            self.failures += 1
-            await asyncio.sleep(min(5, self.failures))  # hádání kódu se rychle zpomalí
-            return False
+        # Každé zařízení čeká samo za sebe, zapomenutý telefon tak nezdržuje ostatní.
+        async with self.logins.setdefault(who, asyncio.Lock()):
+            if isinstance(given, str):
+                if secrets.compare_digest(given.encode(), self.code.encode()):
+                    self.failures.pop(who, None)
+                    return 'main'
+                if secrets.compare_digest(given.encode(), self.remote_code.encode()):
+                    return 'remote'  # počítadlo chyb zůstává, kód ovladače nesmí pomoci s hádáním hlavního
+            self.failures[who] = self.failures.get(who, 0) + 1
+            await asyncio.sleep(min(5, self.failures[who]))  # hádání kódu se rychle zpomalí
+            return ''
 
-    async def serve(self, receive, send):
+    async def show(self, values):
+        await self.tell_all({'type': 'shown', 'values': values}, True)
+
+    async def tell_all(self, message, main=False):
+        for tell in [*([self.main] if main and self.main else []), *self.remotes.values()]:
+            await tell(message)
+
+    async def count(self):
+        if self.main:
+            await self.main({'type': 'remotes', 'count': len(self.remotes)})
+
+    def kept(self, values):
+        """Posuvníky a přepínače, tedy prvky bez klidové hodnoty."""
+        return {k: v for k, v in values.items() if k not in self.controller.idle}
+
+    async def drive(self, state, data, source):
+        values = checked(data['values'])
+        state['names'].update(values)
+        self.controller.update(values)
+        moved = self.kept(values)
+        for tell in [self.main, *self.remotes.values()]:
+            if moved and tell and tell is not source:  # na ostatních obrazovkách se posunou také
+                await tell({'type': 'moved', 'values': moved})
+
+    async def watch(self, state, tell):
+        """Ovladač, který se odmlčel, nesmí nechat auto jet."""
+        loop = asyncio.get_running_loop()
+        while True:
+            await asyncio.sleep(0.2)
+            if loop.time() - state['heard'] > REST and self.controller.rest(state['names']):
+                state['rested'] = True
+
+    async def heard(self, state, tell):
+        state['heard'] = asyncio.get_running_loop().time()
+        if state['rested']:
+            state['rested'] = False
+            await tell({'type': 'rested'})
+
+    async def serve_remote(self, receive, send):
+        """Telefon nebo druhý počítač jako ovladač. Umí jen měnit prvky a zastavit program."""
+        lock = asyncio.Lock()
+        key = object()
+
+        async def tell(message):
+            async with lock:
+                try:
+                    await send(json.dumps(message, ensure_ascii=False))
+                except Exception:
+                    pass  # odpojení řeší příjem zpráv
+
+        if len(self.remotes) >= 4:
+            return await tell({'type': 'denied', 'text': 'K autu jsou připojené už čtyři ovladače.'})
+        state = {'names': set(), 'heard': asyncio.get_running_loop().time(), 'rested': False}
+        await tell({'type': 'ready', 'role': 'remote', 'simulated': self.options.simulate, 'address': address(), 'pad': self.controller.pad, 'values': self.kept(self.controller.values),
+                    'running': bool(self.program and self.program.running)})
+        self.remotes[key] = tell
+        await self.count()
+        watcher = asyncio.create_task(self.watch(state, tell))
+        try:
+            while True:
+                raw = await asyncio.wait_for(receive(), SILENCE)
+                await self.heard(state, tell)
+                try:
+                    data = json.loads(raw)
+                    if data['type'] == 'remote':
+                        await self.drive(state, data, tell)
+                    elif data['type'] == 'stop' and self.program:
+                        await self.program.stop()
+                except (ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError) as error:
+                    await tell({'type': 'error', 'text': f'{type(error).__name__}: {error}'})
+        except asyncio.TimeoutError:
+            pass
+        finally:
+            watcher.cancel()
+            self.controller.rest(state['names'])
+            del self.remotes[key]
+            await self.count()
+
+    async def serve(self, receive, send, who='bluetooth'):
         """Společný průběh pro Wi-Fi i Bluetooth. Funkce receive vrací text, send ho odesílá."""
         try:
             first = json.loads(await asyncio.wait_for(receive(), 10))
-        except (ValueError, asyncio.TimeoutError):
+        except (ValueError, RecursionError, asyncio.TimeoutError):
             return
-        if not await self.authorize(first):
+        role = await self.authorize(first, who)
+        if role == 'remote':
+            return await self.serve_remote(receive, send)
+        if not role:
             await send(json.dumps({'type': 'denied', 'text': 'Kód nesouhlasí. Opiš ho znovu z terminálu na Raspberry Pi.'}))
             return
         if self.busy:
@@ -233,23 +430,41 @@ class Service:
                 except Exception:
                     pass  # odpojení řeší příjem zpráv
 
-        program = Program(self.options, tell)
+        async def report(message):
+            if message['type'] == 'exit':
+                self.controller.stop()
+                await self.tell_all({'type': 'running', 'on': False})
+            await tell(message)
+
+        program = self.program = Program(self.options, report)
+        self.main = tell
+        state = {'names': set(), 'heard': asyncio.get_running_loop().time(), 'rested': False}
+        watcher = asyncio.create_task(self.watch(state, tell))
         print('Připojeno.', flush=True)
         try:
-            await tell({'type': 'ready', 'simulated': self.options.simulate, 'address': address()})
+            await tell({'type': 'ready', 'simulated': self.options.simulate, 'address': address(), 'remote': self.remote_code, 'port': self.options.port})
+            await self.count()
             while True:
                 raw = await asyncio.wait_for(receive(), SILENCE)
+                await self.heard(state, tell)
                 try:
-                    await self.command(program, tell, json.loads(raw))
-                except (ValueError, KeyError, TypeError, AttributeError, OSError) as error:
+                    data = json.loads(raw)
+                    if data['type'] == 'remote':
+                        await self.drive(state, data, tell)
+                    else:
+                        await self.command(program, tell, data)
+                except (ValueError, KeyError, TypeError, AttributeError, OSError, RecursionError, OverflowError) as error:
                     await tell({'type': 'error', 'text': f'{type(error).__name__}: {error}'})
         except asyncio.TimeoutError:
             print('Prohlížeč se odmlčel.', flush=True)
         finally:
             alive = False
+            watcher.cancel()
             try:
                 await program.stop()
             finally:
+                self.controller.stop()
+                self.main = self.program = None
                 self.busy = False
                 print('Odpojeno, program stojí.', flush=True)
 
@@ -258,8 +473,22 @@ class Service:
         if kind == 'ping':
             await tell({'type': 'pong'})
         elif kind == 'run':
-            await program.start(self.source(data))
+            code = self.source(data)
+            self.libraries(data)
+            await program.start(code)
+            self.controller.start(code)
             await tell({'type': 'started'})
+            await self.tell_all({'type': 'running', 'on': True})
+        elif kind == 'pad':
+            # Rozložení ovladače pro telefon a klidové hodnoty jeho prvků.
+            if not isinstance(data['pad'], dict) or len(json.dumps(data['pad'])) > 40_000:
+                raise ValueError('Neplatný ovladač.')
+            idle = checked(data['idle'])
+            # Prvek, který z plochy zmizel, už nikdo nepustí, třeba když je telefon zrovna bez signálu.
+            self.controller.rest([name for name in self.controller.idle if name not in idle])
+            self.controller.idle = idle
+            self.controller.pad = data['pad']
+            await self.tell_all({'type': 'pad', 'pad': data['pad']})
         elif kind == 'stop':
             await program.stop()
         elif kind == 'input':
@@ -269,12 +498,20 @@ class Service:
         elif kind == 'save':
             # Předpona brání tomu, aby projekt zastínil knihovnu, například random.py.
             name = 'projekt_' + (re.sub(r'[^\w-]+', '_', str(data['name'])).strip('_')[:60] or 'program')
-            HOME.mkdir(exist_ok=True)
-            path = HOME / (name + '.py')
-            path.write_text(self.source(data), encoding='utf-8')
+            code = self.source(data)
+            self.libraries(data)
+            path = store(name + '.py', code)
             await tell({'type': 'saved', 'path': str(path)})
         else:
             raise ValueError('Neznámý příkaz.')
+
+    @staticmethod
+    def libraries(data):
+        files = data.get('files') or {}
+        if not isinstance(files, dict) or any(name not in LIBRARIES or not isinstance(text, str) or len(text) > LIMIT for name, text in files.items()):
+            raise ValueError('Neplatná knihovna.')
+        for name, text in files.items():
+            store(name, text)
 
     @staticmethod
     def source(data):
@@ -380,13 +617,13 @@ async def run(options):
 
     async def client(ws, *_):
         try:
-            await service.serve(ws.recv, ws.send)
+            await service.serve(ws.recv, ws.send, (ws.remote_address or ('?',))[0])
         except websockets.ConnectionClosed:
             pass
 
     async with websockets.serve(client, options.host, options.port, origins=[SITE, *options.origin],
                                 max_size=LIMIT * 4, ping_interval=2, ping_timeout=3, close_timeout=1):
-        print(f'Adresa: {address() or "nezjištěna, zkus příkaz hostname -I"}\nKód: {service.code}\nUkončení: Ctrl+C', flush=True)
+        print(f'Adresa: {address() or "nezjištěna, zkus příkaz hostname -I"}\nKód: {service.code}\nKód jen pro ovladač v telefonu: {service.remote_code}\nUkončení: Ctrl+C', flush=True)
         await done.wait()
 
 
@@ -396,6 +633,7 @@ def main():
     parser.add_argument('--simulate', action='store_true', help='nezastavovat kola skutečného auta')
     parser.add_argument('--host', default='0.0.0.0')
     parser.add_argument('--port', type=int, default=8767)  # 8765 používá ovladač SunFounder, 9000 kamera
+    parser.add_argument('--controller', type=int, default=CONTROLLER, help='port knihovny sunfounder_controller v programu')
     parser.add_argument('--origin', action='append', default=[], help='další povolená adresa webu')
     try:
         asyncio.run(run(parser.parse_args()))

@@ -1,25 +1,11 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react'
 import { carSession } from './carSession'
-import { usedRegions, widgetOf, type CarSetup } from './carSetup'
-import { distanceOf, grayOf, itemKinds, lineWidth, paint, room, shades, startPose, trackPoints, type ItemType, type Pose, type Senses, type Side, type World } from './carWorld'
-import { buttonFields, fieldsFor, keyFor, keyLabel, keyText, phrases, readPad, readsKeys, usedKeys, vectorOf, wayOf, type PadState, type Vector, type Way } from './carControls'
+import type { CarSetup } from './carSetup'
+import { distanceOf, grayOf, itemKinds, shades, startPose, type ItemType, type Pose, type Senses, type Side, type World } from './carWorld'
+import { keyLabel, phrases, usedKeys } from './carControls'
 import './carInputs.css'
 
 const useCar = () => useSyncExternalStore(carSession.subscribe, carSession.read)
-export function Joystick({ value, change, label, look = 'joystick' }: { value: Vector, change: (v: Vector) => void, label: string, look?: string }) {
-  const [held, hold] = useState(false)
-  const move = (e: PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect(), limit = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * 100)
-    change([limit((e.clientX - r.left - r.width / 2) / (r.width * .38)), limit(-(e.clientY - r.top - r.height / 2) / (r.height * .38))])
-  }
-  return <div className={look} tabIndex={0} role="slider" aria-label={label} aria-valuenow={value[1]} aria-valuemin={-100} aria-valuemax={100} aria-valuetext={'x ' + value[0] + ', y ' + value[1]}
-    onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); hold(true); move(e) }} onPointerMove={e => held && move(e)}
-    onPointerUp={() => { hold(false); change([0, 0]) }} onPointerCancel={() => { hold(false); change([0, 0]) }}
-    onKeyDown={e => { const d = ({ ArrowUp: [0, 100], ArrowDown: [0, -100], ArrowLeft: [-100, 0], ArrowRight: [100, 0] } as Record<string, Vector>)[e.key]; if (d) { e.preventDefault(); change(d) } }}
-    onKeyUp={() => change([0, 0])} onBlur={() => change([0, 0])}>
-    <i style={{ transform: `translate(${value[0] * .38}px,${-value[1] * .38}px)` }} />
-  </div>
-}
 const crosses: string[][] = [['w', 'a', 's', 'd'], ['i', 'j', 'k', 'l'], ['\x1b[A', '\x1b[D', '\x1b[B', '\x1b[C']]
 const places = ['forward', 'left', 'backward', 'right']
 // The keyboard as a picture. It lights the held keys and marks the keys that the program compares.
@@ -38,106 +24,6 @@ export function KeyPicture({ code }: { code: string }) {
     {used.size > 0 && <p className="inputHint">Tučně orámované klávesy program porovnává.</p>}
   </>
 }
-function Cross({ way, go }: { way: Way, go: (w: Way) => void }) {
-  return <div className="dpad">{([['forward', '↑', 'vpřed'], ['left', '←', 'vlevo'], ['right', '→', 'vpravo'], ['backward', '↓', 'vzad']] as const).map(([id, sign, name]) =>
-    <button key={id} className={id} aria-label={'Směr ' + name} aria-pressed={way === id}
-      onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); go(id) }} onPointerUp={() => go('stop')} onPointerCancel={() => go('stop')}
-      onKeyDown={e => { if ([' ', 'Enter'].includes(e.key) && !e.repeat) go(id) }} onKeyUp={() => go('stop')} onBlur={() => way !== 'stop' && go('stop')}>{sign}</button>)}</div>
-}
-function PadPicture({ pad }: { pad: PadState | null }) {
-  const stick = (x: number, v: Vector) => <><circle cx={x} cy="42" r="15" className="hollow" /><circle cx={x + v[0] * .08} cy={42 - v[1] * .08} r="8" className={v[0] || v[1] ? 'lit' : 'knob'} /></>
-  return <svg className="padPicture" viewBox="0 0 160 90" aria-hidden="true">
-    <path d="M36 12H124Q148 14 154 62Q155 86 140 84Q130 82 118 64H42Q30 82 20 84Q5 86 6 62Q12 14 36 12Z" className="body" />
-    {stick(42, pad?.left || [0, 0])}{stick(88, pad?.right || [0, 0])}
-    {[[126, 50, 'A'], [137, 39, 'B'], [115, 39, 'X'], [126, 28, 'Y']].map(([x, y, name], i) => <g key={name}><circle cx={x} cy={y} r="6.5" className={pad?.buttons[i] ? 'lit' : 'knob'} /><text x={x} y={+y + 3} textAnchor="middle" fontSize="8">{name}</text></g>)}
-  </svg>
-}
-// The room in small, so that the car stays in sight while the student steers.
-function SmallRoom({ world, pose }: { world: World, pose: Pose }) {
-  return <svg className="smallRoom" viewBox={`-4 -4 ${room.w + 8} ${room.h + 8}`} role="img" aria-label="Malý plán místnosti">
-    <rect x="-4" y="-4" width={room.w + 8} height={room.h + 8} fill={world.edge === 'table' ? '#8e98a5' : '#5c4937'} /><rect width={room.w} height={room.h} fill="#fdf6e8" />
-    <polyline points={trackPoints(world.track).map(p => p.join()).join(' ')} fill="none" stroke="#1c1a22" strokeWidth={lineWidth + 1} />
-    {world.items.map(i => { const s = itemKinds[i.type].size, w = i.w ?? s, h = i.h ?? s; return <rect key={i.id} x={i.x - w / 2} y={i.y - h / 2} width={w} height={h} rx="3" fill={i.type === 'wall' ? '#9a7b5f' : paint[i.value || ''] || '#6d8aa8'} /> })}
-    <g transform={`translate(${pose.x} ${pose.y}) rotate(${pose.angle})`}><rect x="-14" y="-10" width="28" height="20" rx="5" fill="#a40d38" /><path d="M2 -6L11 0L2 6Z" fill="white" /></g>
-  </svg>
-}
-// One place for steering. It speaks the language of the program: letters, arrows or fields of the phone.
-export function Drive({ code, setup, active }: { code: string, setup: CarSetup, active: boolean }) {
-  const { keys, controls, sent, state } = useCar()
-  const used = useMemo(() => usedKeys(code), [code]), read = useMemo(() => usedRegions(code).read, [code])
-  const typed = readsKeys(code), remote = read.length > 0, live = keys || active && remote
-  const [stick, setStick] = useState<Vector>([0, 0]), [pad, setPad] = useState<PadState | null>(null)
-  const repeats = useRef<({ key: string, timer: number } | null)[]>([null, null])
-  const release = (slot: number) => {
-    const old = repeats.current[slot]
-    if (!old) return
-    window.clearInterval(old.timer)
-    repeats.current[slot] = null
-    carSession.hold(old.key, false)
-  }
-  // A held direction repeats its key like a real keyboard, only slower, so that the program keeps up.
-  const type = (slot: number, key: string) => {
-    if (repeats.current[slot]?.key === key) return
-    release(slot)
-    if (!key) return
-    carSession.key(key)
-    carSession.hold(key, true)
-    repeats.current[slot] = { key, timer: window.setInterval(() => carSession.key(key), 180) }
-  }
-  const move = (v: Vector, second = false) => {
-    if (!second) setStick(v)
-    if (active) for (const [r, x] of Object.entries(fieldsFor(setup, read, v, second))) carSession.control(r, x)
-    type(+second, keys ? keyFor(used, wayOf(v), second) : '')
-  }
-  const press = (i: number, on: boolean) => {
-    const field = buttonFields(setup, read)[i]
-    if (active && field) {
-      if (widgetOf(setup, field) === 'button') carSession.control(field, on)
-      else if (on) carSession.control(field, !carSession.view.controls[field])
-    }
-    const spare = [...used].filter(k => !['w', 'a', 's', 'd', 'i', 'j', 'k', 'l'].includes(k) && !k.startsWith('\x1b['))[i]
-    if (keys && on && spare) carSession.key(spare)
-  }
-  useEffect(() => { if (!live) { release(0); release(1); setStick([0, 0]) } }, [live])
-  useEffect(() => () => { release(0); release(1) }, [])
-  const act = useRef({ move, press })
-  act.current = { move, press }
-  useEffect(() => {
-    let last: PadState | null = null, timer = 0
-    const poll = () => {
-      const found = [...navigator.getGamepads?.() || []].find(Boolean)
-      const next = found ? readPad(found) : null
-      if (JSON.stringify(next) === JSON.stringify(last)) return
-      const old = last || { left: [0, 0], right: [0, 0], buttons: [] }, now = next || { left: [0, 0] as Vector, right: [0, 0] as Vector, buttons: [] }
-      if (String(old.left) !== String(now.left)) act.current.move(now.left)
-      if (String(old.right) !== String(now.right)) act.current.move(now.right, true)
-      for (const i of [0, 1, 2, 3]) if (!!old.buttons[i] !== !!now.buttons[i]) act.current.press(i, !!now.buttons[i])
-      last = next
-      setPad(next)
-      if (!next) { window.clearInterval(timer); timer = 0 }
-    }
-    const begin = () => { if (!timer) timer = window.setInterval(poll, 40); poll() }
-    window.addEventListener('gamepadconnected', begin)
-    if ([...navigator.getGamepads?.() || []].some(Boolean)) begin()
-    return () => { window.removeEventListener('gamepadconnected', begin); window.clearInterval(timer) }
-  }, [])
-  const widgets = read.map(r => widgetOf(setup, r)), way = wayOf(stick)
-  const got = [...typed ? sent.slice(-4).map(k => 'readkey() → ' + keyText(k)) : [], ...remote && active ? read.map(r => 'get("' + r + '") → ' + (typeof controls[r] === 'boolean' ? controls[r] ? 'True' : 'False' : JSON.stringify(controls[r]))) : []]
-  return <section className={typed || remote ? 'early' : ''} aria-label="Ovládání" data-jump="Ovládání">
-    <h4>Ovládání {live ? '· program poslouchá ovládání' : ''}</h4>
-    <p>{!typed && !remote ? <>Program zatím žádné ovládání nečte. Klávesy přečte blok <b>stisknutá klávesa</b> ze skupiny Klávesnice, joystick a tlačítka blok <b>stav prvku</b> ze skupiny Dálkové ovládání.</>
-      : !live ? 'Spusť simulaci. Kříž, páčka i gamepad pak posílají programu ' + (typed ? 'stejné klávesy jako klávesnice.' : 'stejné hodnoty jako telefon s ovladačem.')
-        : typed ? 'Podržený směr posílá ' + (['forward', 'left', 'backward', 'right'] as Way[]).map(w => keyLabel(keyFor(used, w))).join(', ') + ' stále dokola. Po puštění auto zastaví jen tehdy, když to program umí.' : 'Páčka mění pole telefonu, které program čte.'}</p>
-    <div className={'drivePad' + (live ? '' : ' asleep')}>
-      <figure><SmallRoom world={setup.world} pose={state?.pose || startPose(setup.world)} /><figcaption>Místnost</figcaption></figure>
-      {!widgets.includes('dpad') && <figure><Cross way={way} go={w => live && move(vectorOf[w])} /><figcaption>Směrový kříž</figcaption></figure>}
-      {!widgets.includes('joystick') && <figure><Joystick look="stick" label="Páčka řízení" value={stick} change={v => live && move(v)} /><figcaption>Páčka</figcaption></figure>}
-      <figure><PadPicture pad={pad} /><figcaption>{pad ? 'Gamepad připojen' : 'Gamepad: připoj ho a stiskni na něm tlačítko'}</figcaption></figure>
-    </div>
-    {live && <output className="received" aria-label="Co program dostává">{got.length ? got.map((t, i) => <code key={i}>{t}</code>) : 'Program čeká na první vstup.'}{remote && state?.remote.on === false && ' Ovladač se ještě nespustil.'}</output>}
-  </section>
-}
-
 const near = 122, far = 288
 const toX = (d: number) => near + Math.sqrt(Math.min(400, Math.max(0, d)) / 400) * (far - near)
 const toDistance = (x: number) => Math.round(Math.max(2, Math.min(400, ((x - near) / (far - near)) ** 2 * 400)))

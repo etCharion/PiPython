@@ -3,9 +3,13 @@ import type { World } from './carWorld'
 import { emptySetup, type CarSetup } from './carSetup'
 import { levels } from './ProjectChoices'
 import { piSamples } from './piProjects'
+import { layoutPad, layouts } from './padLayouts'
 import type { Circuit } from './model'
 type Sample = { name: string, goal: string, level: number, about: string[], terms: string, real: string, code: string, world?: Partial<World>, setup?: Partial<CarSetup>, circuit?: Circuit, wiring?: number }
-// A saved project remembers its lesson by the position in this list. Add new samples only at the end.
+// The same program and tiles as the ready layout in the tab of the controller.
+const driven = (id: string) => ({ code: layouts.find(l => l.id === id)!.code, setup: { pad: layoutPad(id) } })
+// A saved project remembers its lesson by the position in this list. Add new samples only at the end,
+// after the first release also the projects for the pins: a new one between them would move the last lessons.
 export const carSamples: Sample[] = [
   { name: 'Rozjeď auto', goal: 'Popojeď vpřed, zatoč a zastav', level: 0, about: ['Jízda'], terms: 'import objekt poradi rizeni', real: 'Auto podlož, ať se kola nedotýkají stolu, a ověř směr jízdy. Teprve potom ho polož na zem a nech mu aspoň metr místa.', code: `from picarx import Picarx
 from time import sleep
@@ -92,7 +96,7 @@ while True:
     sleep(0.3)
     auto.stop()
 auto.stop()` },
-  { name: 'Otoč kameru za tváří', goal: 'Najdi tvář a drž ji uprostřed obrazu', level: 2, about: ['Kamera'], terms: 'detekce souradnice servo slovnik', real: 'Tvář osvětli zepředu. Pokud se kamera od tváře odvrací, zkontroluj její kalibraci a převrácení obrazu.', code: `from picarx import Picarx
+  { name: 'Otoč kameru za tváří', goal: 'Najdi tvář a drž ji uprostřed obrazu', level: 2, about: ['Kamera'], terms: 'detekce souradnice servo slovnik', real: 'Tvář osvětli zepředu. Pokud se kamera od tváře odvrací, zkontroluj [[n:kalibrace|její kalibraci]] a převrácení obrazu.', code: `from picarx import Picarx
 from time import sleep
 from vilib import Vilib
 auto = Picarx()
@@ -143,10 +147,10 @@ while True:
     sleep(1)
     auto.stop()
 hlas.say("Končím")` },
-  { name: 'Povídej si s umělou inteligencí', goal: 'Pošli otázku jazykovému modelu a přečti odpověď', level: 2, about: ['Umělá inteligence'], terms: 'jazykovy klicai smycka text', real: 'Klíč ulož do souboru secret.py v autě. Za dotazy služba účtuje peníze a otázky odesílá na internet, nepiš do nich osobní údaje.', code: `from picarx.llm import OpenAI
+  { name: 'Povídej si s umělou inteligencí', goal: 'Pošli otázku AI Vibe od Mistralu a přečti odpověď', level: 2, about: ['Umělá inteligence'], terms: 'jazykovy klicai smycka text', real: 'Klíč MISTRAL_API_KEY patří do souboru secret.py v autě, postup je v návodu [[n:klic|Klíč pro AI Vibe]]. Za dotazy služba účtuje peníze a otázky odesílá na internet, nepiš do nich osobní údaje.', code: `from picarx.llm import LLM
 from picarx.tts import Piper
-from secret import OPENAI_API_KEY
-ai = OpenAI(api_key=OPENAI_API_KEY, model="gpt-4o-mini")
+from secret import MISTRAL_API_KEY
+ai = LLM(base_url="https://api.mistral.ai/v1", api_key=MISTRAL_API_KEY, model="mistral-small-latest")
 hlas = Piper()
 hlas.set_model("cs_CZ-jirka-medium")
 ai.set_instructions("Jsi malé auto. Odpovídej česky a krátce.")
@@ -157,7 +161,7 @@ while True:
     odpoved = ai.prompt(otazka)
     print(odpoved)
     hlas.say(odpoved)`, setup: { replies: [{ when: 'jak se máš', say: 'Mám nabitou baterii a chci jezdit.' }] } },
-  { name: 'Ovládej auto telefonem', goal: 'Joystick v poli K řídí jízdu a zatáčení', level: 2, about: ['Dálkové ovládání'], terms: 'joystick index podminka smycka', real: 'Telefon i auto musí být ve stejné síti. V aplikaci SunFounder Controller přidej do pole K joystick a do pole D ukazatel.', code: `from picarx import Picarx
+  { name: 'Ovládej auto telefonem', goal: 'Joystick v poli K řídí jízdu a zatáčení', level: 2, about: ['Dálkové ovládání'], terms: 'joystick index podminka smycka', real: 'Telefon i auto musí být ve stejné síti. V aplikaci SunFounder Controller přidej do pole K joystick a do pole D ukazatel. Instalaci popisuje [[n:telefon|návod k ovladači]].', code: `from picarx import Picarx
 from time import sleep
 from sunfounder_controller import SunFounderController
 auto = Picarx()
@@ -225,7 +229,7 @@ def ne():
 ano()
 sleep(1)
 ne()` },
-  { name: 'Zahraj melodii', goal: 'Projdi seznam not a každou zahraj', level: 1, about: ['Zvuk'], terms: 'seznam smycka frekvence tempo', real: 'Když reproduktor mlčí, spusť program přes sudo a zkontroluj hlasitost. Bez práv správce se zesilovač nemusí zapnout.', code: `from picarx.music import Music
+  { name: 'Zahraj melodii', goal: 'Projdi seznam not a každou zahraj', level: 1, about: ['Zvuk'], terms: 'seznam smycka frekvence tempo', real: 'Když reproduktor mlčí, zkontroluj hlasitost a projdi návod [[n:zvuk|Reproduktor, český hlas a mikrofon]]. Zesilovač se zapíná skriptem při instalaci.', code: `from picarx.music import Music
 hudba = Music()
 melodie = ["C4", "D4", "E4", "C4", "C4", "D4", "E4", "C4"]
 hudba.tempo(120)
@@ -283,7 +287,7 @@ while True:
     else:
         auto.forward(10)
     sleep(0.1)`, world: { items: [{ id: 'a', type: 'face', x: 200, y: 100 }] } },
-  { name: 'Poslechni značky', goal: 'Zatoč a zastav podle dopravních značek', level: 2, about: ['Kamera'], terms: 'detekce text vetev porovnani', real: 'Vytiskni karty se značkami z návodu SunFounder a postav je kolmo k autu do výšky kamery.', code: `from picarx import Picarx
+  { name: 'Poslechni značky', goal: 'Zatoč a zastav podle dopravních značek', level: 2, about: ['Kamera'], terms: 'detekce text vetev porovnani', real: 'Vytiskni [[n:karty|karty se značkami]] a postav je kolmo k autu do výšky kamery.', code: `from picarx import Picarx
 from time import sleep
 from vilib import Vilib
 auto = Picarx()
@@ -415,12 +419,12 @@ while body < 3:
         print("Body", body)
         zadej()
 hlas.say("Máš všechny poklady")`, world: { items: [{ id: 'a', type: 'color', x: 220, y: 35, value: 'red' }, { id: 'b', type: 'color', x: 260, y: 110, value: 'green' }, { id: 'c', type: 'color', x: 200, y: 170, value: 'blue' }] } },
-  { name: 'Popiš, co vidíš', goal: 'Vyfoť místnost a nech ji popsat umělou inteligencí', level: 2, about: ['Kamera', 'Umělá inteligence', 'Řeč'], terms: 'snimek jazykovy klicai promenna', real: 'Fotka se odešle poskytovateli služby na internet. Před spuštěním zkontroluj, že na ní nejsou lidé ani soukromé věci.', code: `from picarx.llm import OpenAI
+  { name: 'Popiš, co vidíš', goal: 'Vyfoť místnost a nech ji popsat umělou inteligencí', level: 2, about: ['Kamera', 'Umělá inteligence', 'Řeč'], terms: 'snimek jazykovy klicai promenna', real: 'Fotka se odešle poskytovateli služby na internet. Před spuštěním zkontroluj, že na ní nejsou lidé ani soukromé věci.', code: `from picarx.llm import LLM
 from picarx.tts import Piper
-from secret import OPENAI_API_KEY
+from secret import MISTRAL_API_KEY
 from time import sleep
 from vilib import Vilib
-ai = OpenAI(api_key=OPENAI_API_KEY, model="gpt-4o-mini")
+ai = LLM(base_url="https://api.mistral.ai/v1", api_key=MISTRAL_API_KEY, model="mistral-small-latest")
 hlas = Piper()
 hlas.set_model("cs_CZ-jirka-medium")
 ai.set_instructions("Popiš obrázek jednou krátkou českou větou.")
@@ -466,13 +470,13 @@ auto.stop()
 Vilib.rec_video_stop()
 Vilib.camera_close()` },
   { name: 'Hlasový asistent', goal: 'Povídej si s autem, které na tebe reaguje pohybem', level: 3, about: ['Řeč', 'Umělá inteligence'], terms: 'jazykovy rozpoznavani funkce klicai', real: 'Otázky odcházejí na internet a služba je účtuje. Nech kolem auta místo, pohyby hýbou koly i kamerou.', code: `from picarx import Picarx
-from picarx.llm import OpenAI
+from picarx.llm import LLM
 from picarx.preset_actions import ActionFlow
 from picarx.tts import Piper
 from picarx.voice_assistant import VoiceAssistant
-from secret import OPENAI_API_KEY
+from secret import MISTRAL_API_KEY
 auto = Picarx()
-ai = OpenAI(api_key=OPENAI_API_KEY, model="gpt-4o-mini")
+ai = LLM(base_url="https://api.mistral.ai/v1", api_key=MISTRAL_API_KEY, model="mistral-small-latest")
 hlas = Piper()
 pohyby = ActionFlow(auto)
 asistent = VoiceAssistant(ai, name="Pie", tts=hlas, stt_language="cs", wake_word=["ahoj auto"], welcome="Ahoj, jsem Pie.", instructions="Odpovídej krátce a česky.", with_image=False)
@@ -488,14 +492,16 @@ pohyby.start()
 asistent.run()` },
   // Projects for the pins of the Raspberry Pi, their lessons are in piProjects.ts.
   ...piSamples,
+  { name: 'Dvě páčky', goal: 'Levou páčkou řiď auto, pravou otáčej kameru', level: 2, about: ['Dálkové ovládání', 'Kamera'], terms: 'prvek joystick index servo', real: 'V záložce Ovladač otevři obrázkem telefonu QR kód a naskenuj ho. Telefon i auto musí být ve stejné síti. První jízdu zkus s autem na podložce, kola ve vzduchu.', ...driven('dve') },
+  { name: 'Plyn a kříž pro kameru', goal: 'Řiď auto plynem a volantem, kamerou otáčej po krocích', level: 2, about: ['Dálkové ovládání', 'Kamera'], terms: 'prvek promenna vetev hranice', real: 'Místo telefonu můžeš k počítači připojit gamepad. Spouště ovládají plyn, levá páčka volant a křížek kameru. Zkus to nejdřív s autem na podložce.', ...driven('plyn') },
 ]
 // The first project of this mode. Raspberry Pi stands before the car.
 export const firstCar = carSamples.indexOf(piSamples[0])
 // Teaching order. The pins of the Raspberry Pi come first. Driving comes first, then sensors, sound and keys, the camera, speech and AI.
-const order = [...piSamples.map((_, i) => firstCar + i), 10, 0, 11, 12, 13, 14, 15, 16, 1, 17, 4, 20, 26, 2, 3, 21, 5, 6, 18, 19, 22, 25, 7, 8, 24, 9, 23, 27]
+const order = [...piSamples.map((_, i) => i).sort((a, b) => piSamples[a].level - piSamples[b].level).map(i => firstCar + i), 10, 0, 11, 12, 13, 14, 15, 16, 1, 17, 4, 20, 26, 2, 3, 21, 5, 6, 18, 19, 22, 25, 7, 8, 24, 9, firstCar + piSamples.length, firstCar + piSamples.length + 1, 23, 27]
 export const carChoices = order.map(index => {
   const { name, goal, level, about, wiring = 0, circuit } = carSamples[index]
-  return { index, name, goal, level: levels[level], program: level + 1, wiring, tags: [levels[level], ...about], parts: circuit?.parts.map(p => p.type) || [] }
+  return { index, name, goal, level: levels[level], program: level + 1, wiring, tags: [levels[level], ...(circuit ? [] : ['PiCar-X']), ...about], parts: circuit?.parts.map(p => p.type) || [] }
 })
 export function carExample(index = -1): Project {
   const s = carSamples[index], base = emptySetup()

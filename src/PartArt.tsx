@@ -177,14 +177,14 @@ function Artwork({type, value, level, data, axis=50}: {type: string, value: numb
       <Mark x={53} y={48} size={8}>470µF</Mark>
       <Mark x={76} y={44} fill={ink}>−</Mark>
     </>
-    case 'shift': case 'bar': case 'seven': {
-      const count = type === 'shift' ? 8 : type === 'bar' ? 10 : 5
+    case 'shift': case 'mcp3008': case 'bar': case 'seven': {
+      const count = type === 'shift' || type === 'mcp3008' ? 8 : type === 'bar' ? 10 : 5
       return <>
         {Array.from({length: count}, (_, i) => <path key={i} d={`M${20 + i * 80 / (count - 1)} 9v60`} stroke={metal} strokeWidth="4"/>)}
         <rect x="11" y="16" width="98" height="46" rx="4" fill={type === 'bar' ? '#ebe8d8' : ink} stroke="#5e6871" strokeWidth="2"/>
         {type === 'bar' ? Array.from({length: 10}, (_, i) => <rect key={i} x={16 + i * 9} y="24" width="7" height="30" rx="1" fill={on ? '#ff505a' : '#aa3345'} stroke="#702638" strokeWidth=".6"/>)
           : type === 'seven' ? <g transform="translate(46 17) scale(1.7)"><Digit x={0} y={0} lit={on}/></g>
-          : <><path d="M12 32a7 7 0 0 1 0 14" stroke="#89929a" fill="none"/><Mark x={62} y={43} size={13}>74HC595</Mark><circle cx="20" cy="54" r="2" fill="#9ca5aa"/></>}
+          : <><path d="M12 32a7 7 0 0 1 0 14" stroke="#89929a" fill="none"/><Mark x={62} y={43} size={13}>{type === 'shift' ? '74HC595' : 'MCP3008'}</Mark><circle cx="20" cy="54" r="2" fill="#9ca5aa"/></>}
       </>
     }
     case 'tm': return <Pcb title="TM1637" color="#1e699c">
@@ -223,7 +223,7 @@ function Artwork({type, value, level, data, axis=50}: {type: string, value: numb
       <rect x="24" y="23" width="72" height="33" rx="2" fill={ink} stroke="#60736f" strokeWidth="2"/>
       <rect x="29" y="28" width="62" height="23" rx="1" fill="#77c8ab"/>
       <path d="M32 35h55m-55 9h55" stroke="#4b9b81" strokeWidth="6" strokeDasharray="5 2"/>
-      <Mark x={47} y={39} size={7} fill="#133937">Pico</Mark>
+      <Mark x={47} y={39} size={7} fill="#133937">Ahoj</Mark>
       <path d="M46 62v7m7-7v7m7-7v7m7-7v7m7-7v7" stroke={gold} strokeWidth="3"/>
     </Pcb>
     case 'switchDC': return <Pcb title="LR7843" color="#284e88">

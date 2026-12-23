@@ -82,23 +82,24 @@ topic({id:'recauta',title:'Jak auto mluví a poslouchá',
 
 topic({id:'jazyk',title:'Umělá inteligence v autě',
   use:'Jazykové modely odpovídají na volně položené otázky, shrnují texty a popisují obrázky. Obyčejný program by takovou odpověď musel mít připravenou předem. Je potřeba znát i jejich slabiny, protože si umí věci vymyslet.',
-  blocks:'AI vytvoříš v části Připojení komponent. V nabídce Umělá inteligence jí dáš pokyny a položíš otázku.',
-  code:'from picarx.llm import OpenAI\nfrom secret import OPENAI_API_KEY\nai = OpenAI(api_key=OPENAI_API_KEY, model="gpt-4o-mini")\nai.set_instructions("Odpovídej jednou krátkou větou.")\nprint(ai.prompt("Proč je nebe modré?"))',
+  blocks:'Blok AI Vibe od Mistralu najdeš v části Připojení komponent. V nabídce Umělá inteligence jí dáš pokyny a položíš otázku.',
+  code:'from picarx.llm import LLM\nfrom secret import MISTRAL_API_KEY\nai = LLM(base_url="https://api.mistral.ai/v1", api_key=MISTRAL_API_KEY, model="mistral-small-latest")\nai.set_instructions("Odpovídej jednou krátkou větou.")\nprint(ai.prompt("Proč je nebe modré?"))',
   result:'Program pošle otázku a vypíše odpověď. V simulaci odpovídá jednoduchá náhrada bez internetu.',
-  why:'Model neběží v autě. Otázka odejde na internet ke službě, která podle klíče pozná, kdo ji položil. Model skládá pravděpodobný text, pravdivost si neověřuje. Důležité údaje proto kontroluj jinde.',
-  question:'Proč klíč nepatří přímo do programu?',answer:'Kdo program dostane, mohl by klíč použít na tvůj účet. V souboru secret.py zůstane jen v autě.',
+  why:'Vibe je umělá inteligence francouzské firmy Mistral. Model neběží v autě. Otázka odejde na internet ke službě, která podle klíče pozná, kdo ji položil. Model skládá pravděpodobný text, pravdivost si neověřuje. Důležité údaje proto kontroluj jinde.',
+  question:'Proč klíč nepatří přímo do programu?',answer:'Kdo program dostane, mohl by klíč použít na tvůj účet. V souboru secret.py zůstane jen v autě. Jak ho připravit, popisuje [[n:klic|návod ke klíči]].',
   terms:[
     ['jazykovy','Jazykový model','Program, který z velkého množství textů odvodil, jak na sebe navazují slova. Zkratka je LLM.'],
     ['klicai','Klíč ke službě','Tajný text, podle kterého služba pozná tvůj účet. Zachází se s ním jako s heslem.']]})
 
 topic({id:'ovladani',title:'Ovládání na dálku',
   use:'Drony, záchranářští roboti i vozítka na Marsu dostávají povely od člověka na dálku. Program v nich převádí povely na pohyb a posílá zpět, co stroj naměřil.',
-  blocks:'Ovladač vytvoříš v části Připojení komponent. Čtení a zobrazení hodnot je v nabídce Dálkové ovládání.',
+  blocks:'Ovladač si složíš v záložce Ovladač a blok pro něj je v části Připojení komponent. Čtení a zobrazení hodnot je v nabídce Dálkové ovládání.',
   code:'from sunfounder_controller import SunFounderController\nfrom time import sleep\novladac = SunFounderController()\novladac.start()\nfor i in range(20):\n    print(ovladac.get("K"))\n    sleep(0.5)',
-  result:'Deset sekund se vypisuje poloha joysticku jako dvě čísla od −100 do 100.',
-  why:'Každé pole aplikace v telefonu má písmeno. Program se na jeho hodnotu ptá stále dokola. Dokud se telefon nepřipojí, dostane None.',
+  result:'Deset sekund se vypisuje poloha páčky jako dvě čísla od −100 do 100. Páčkou pohybuj v záložce Ovladač.',
+  why:'Každý prvek ovladače má jméno. Program se na jeho hodnotu ptá stále dokola. Dokud se ovladač nepřipojí, dostane None. Jméno si vymyslíš sám, aplikace SunFounder v telefonu zná jen písmena A až Q.',
   question:'Joystick vrátil `[0, 100]`. Co to znamená?',answer:'Páčka je vodorovně uprostřed a svisle úplně nahoře, tedy plný plyn vpřed.',
   terms:[
+    ['prvek','Prvek ovladače','Páčka, směrový kříž, plyn, tlačítko nebo údaj na ploše Ovladače. Program ho najde podle jména, například `ovladac.get("plyn")`.'],
     ['joystick','Joystick','Páčka se dvěma osami. Program ji čte jako seznam, první číslo je x a druhé y.']]})
 
 topic({id:'soubeh',title:'Dvě činnosti současně',

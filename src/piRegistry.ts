@@ -1,11 +1,12 @@
 import { registry } from './registry'
 import { partBlocks, passiveMistakes } from './wikiParts'
 import { purpose } from './partPurpose'
-import { boardText, piParts } from './piBoard'
+import { boardText, piOnly, piParts } from './piBoard'
+import { sensors } from './sensors'
 import { onCar } from './platform'
 import { guides } from './kit'
 // The same parts connected to a Raspberry Pi 4 and driven by gpiozero.
-type Plan = { ends?: string[], imports?: string[], extra?: string, guide?: string, purpose?: string, make?: string, use?: string[], code?: string, mistake?: string }
+type Plan = { ends?: string[], imports?: string[], kit?: boolean, extra?: string, guide?: string, purpose?: string, make?: string, use?: string[], code?: string, mistake?: string }
 const drive = 'Samostatný jištěný zdroj 5 V, LR7843, motor a ochranná dioda dimenzovaná na jeho proud. Silové spoje veď mimo pole a Raspberry Pi.'
 const plans: Record<string, Plan> = {
   board: {}, res: { ends: ['GP17', 'anoda LED'] }, cap: {}, diode: {}, flyback: { extra: drive }, usb: {}, supply: {},
@@ -35,24 +36,64 @@ const plans: Record<string, Plan> = {
   bridgeDC: { ends: ['GP5', 'GP6', '+5 V zdroje', 'GND a 0 V zdroje', '+ motoru', '− motoru'], imports: ['DigitalOutputDevice', 'PWMOutputDevice'], make: 'gout', use: ['on', 'off'],
     code: 'vpred = DigitalOutputDevice(5)\nvzad = DigitalOutputDevice(6)\nvpred.on()\nsleep(1)\nvpred.off()', mistake: 'Před změnou směru motor zastav. Zkontroluj povolení vstupem nSLEEP.' },
 }
-const withImports = (code: string) => {
+// The converter feeds the parts that give a voltage, the rest of the kit has its own library.
+const chip = 'Převodník MCP3008, protože Raspberry Pi 4 nemá analogové vstupy.', spi = ' Zapni rozhraní SPI v nastavení Raspberry Pi.', i2c = ' Zapni rozhraní I²C v nastavení Raspberry Pi.'
+const measure = { imports: ['MCP3008'], make: 'ganalog', use: ['gread', 'gvolt'] }
+Object.assign(plans, {
+  mcp3008: { ...measure, ends: ['signál 0 až 3,3 V', ...Array(7).fill('volný'), 'GND', 'GP8', 'GP10', 'GP9', 'GP11', 'GND', '3V3', '3V3'], extra: 'Mezi VDD a GND dej kondenzátor 100 nF.' + spi,
+    code: 'mereni = MCP3008(channel=0)\nprint(mereni.value)', mistake: 'Zářez na pouzdru určuje první vývod. Na VDD i VREF patří 3V3, nikdy 5V.' },
+  pot: { ...measure, ends: ['3V3', 'CH0 převodníku', 'GND'], extra: chip + spi, code: 'otoceni = MCP3008(channel=0)\nprint(otoceni.value)', mistake: 'Pro měření použij prostřední vývod. Vede na kanál převodníku, ne přímo na GPIO.' },
+  ldr: { ...measure, ends: ['3V3', 'CH0 převodníku → 10 kΩ → GND'], extra: chip + ' K fotorezistoru patří pevný rezistor 10 kΩ.' + spi, code: 'jas = MCP3008(channel=0)\nprint(jas.value)', mistake: 'Pevný odpor a fotorezistor spoj do děliče a kanál převodníku připoj na jejich spoj.' },
+  light: { ...measure, ends: ['CH0 převodníku', 'volný', '3V3', 'GND'], extra: chip + spi, guide: 'VCC na 3V3 · SIG na CH0 až CH7 převodníku MCP3008 · NC volný · GND na zem. Relativní světlo.', code: 'svetlo = MCP3008(channel=0)\nprint(svetlo.value)', mistake: 'Analogový výstup přiveď na kanál převodníku. Druhý signálový kontakt nech volný.' },
+  sound: { ...measure, ends: ['10 kΩ → CH1 převodníku', 'volný', 'VBUS', 'GND'], extra: chip + ' 10 kΩ a 15 kΩ jako dělič, spodní odpor mezi CH1 a GND.' + spi, guide: 'Napájení 5V · SIG přes dělič 10 kΩ k převodníku a 15 kΩ od převodníku na zem. Model obsahuje oba odpory. Nejde o dB.', code: 'hluk = MCP3008(channel=1)\nprint(hluk.value)', mistake: 'Použij dělič z příkladu zapojení. Výstup modulu může přesáhnout 3,3 V.' },
+  stick: { ...measure, imports: ['MCP3008', 'Button'], ends: ['3V3', 'GND', 'CH0 převodníku', 'CH1 převodníku', 'GP6'], extra: chip + spi, guide: 'Napájení 3,3 V. Osy VRx a VRy na dva kanály převodníku MCP3008, SW na GPIO. Knihovna zapne u Button vnitřní rezistor sama.',
+    code: 'osa_x = MCP3008(channel=0)\nosa_y = MCP3008(channel=1)\npacka = Button(6)\nprint(osa_x.value, osa_y.value, packa.is_pressed)', mistake: 'Osy patří na převodník, tlačítko SW přímo na GPIO. Uprostřed vychází hodnota kolem 0.5.' },
+  bar: { ends: [17, 27, 22, 5, 6, 13, 19, 26, 16, 20].map(n => '1 kΩ → GP' + n).concat(Array(10).fill('GND')), imports: ['LEDBarGraph'], make: 'gbar', use: ['glevel', 'gvalue', 'gsegOn', 'gsegOff', 'off'],
+    code: 'sloupec = LEDBarGraph(17, 27, 22, 5, 6, 13, 19, 26, 16, 20)\nsloupec.lit_count = 5\nsleep(2)', mistake: 'Každý segment potřebuje vlastní rezistor. Vývody piš v pořadí A1 až A10.' },
+  seven: { ends: ['12', '6', '', '5', '13', '27', '17', '', '19', '26'].map(n => n ? '1 kΩ → GP' + n : 'GND'), imports: ['LEDCharDisplay'], make: 'gseven', use: ['gdigit', 'gsegOn', 'gsegOff', 'off'],
+    code: 'cislice = LEDCharDisplay(17, 27, 5, 6, 12, 19, 26, dp=13)\ncislice.value = str(7)\nsleep(2)', mistake: 'Dodrž pořadí a až g a tečku dp. Číslo segmentu není číslo vývodu.' },
+  shift: { kit: true, ends: ['QB', 'QC', 'QD', 'QE', 'QF', 'QG', 'QH', 'GND', 'QH′', '3V3', 'GP27', 'GP22', 'GND', 'GP17', 'QA', '3V3'].map(v => v.startsWith('Q') ? 'výstup · volný' : v), imports: ['Shift595'], make: 'gshift', use: ['gbyte'],
+    code: 'registr = Shift595(data=17, clock=27, latch=22)\nregistr.write_byte(170)', mistake: 'Rozliš hodiny CLK a zápis LAT. Při záměně se výstupy neaktualizují správně.' },
+  tm: { kit: true, ends: ['3V3', 'GND', 'GP23', 'GP24'], imports: ['TM1637'], extra: 'Modul napájej z 3V3, aby na GPIO nešlo 5 V.', make: 'gtm', use: ['gnumber', 'gshow', 'gscroll', 'gscrollDelay', 'gsegments', 'gpair', 'gbright'],
+    code: 'displej = TM1637(clk=23, dio=24)\ndisplej.number(42)', mistake: 'Nezaměň CLK a DIO.' },
+  lcd: { kit: true, ends: ['VBUS', 'GND', 'GP2 přes převodník', 'GP3 přes převodník', '3V3'], imports: ['GroveLCD'], extra: 'Obousměrný převodník úrovní I²C.' + i2c, make: 'glcd', use: ['gline', 'gbacklight'],
+    guide: 'V4.0 · napájení 5V · v modelu je obousměrný převodník I²C. Nízká strana 3V3, SDA na GP2 a SCL na GP3, vysoká 5 V k LCD. Společná zem.', code: 'lcd = GroveLCD()\nlcd.line(1, "Ahoj")', mistake: 'Čísla řádků jsou 1 a 2. Pro datové vodiče použij převodník úrovní.' },
+  oled: { kit: true, ends: ['3V3', 'GND', 'GP2', 'GP3'], imports: ['Oled128'], extra: 'Modul 3,3 V s adresou 0x3C.' + i2c, guide: 'Modul 3,3 V, SDA na GP2 a SCL na GP3. Text do 16 znaků bez háčků na řádek, souřadnice v pixelech.', make: 'goled', use: ['gtext', 'gdot', 'gerase'],
+    code: 'platno = Oled128()\nplatno.draw_text("Ahoj", 0, 0)', mistake: 'Zkontroluj adresu modulu a souřadnice. Levý horní roh má polohu 0, 0.' },
+  ranger: { kit: true, ends: ['GP5', 'volný', '3V3', 'GND'], imports: ['GroveRange'], make: 'granger', use: ['gcm'],
+    code: 'dalkomer = GroveRange(5)\nprint(dalkomer.cm(), "cm")', mistake: 'Před čidlem nech volný prostor. Šikmá plocha může odrážet zvuk stranou.' },
+  climate: { kit: true, ends: ['GP4', 'volný', '3V3', 'GND'], imports: ['GroveDHT'], extra: 'Ověř, zda máš DHT11, nebo DHT22.', make: 'gdht', use: ['gsample', 'gcelsius', 'grelative'],
+    code: 'teplomer = GroveDHT(4, 22)\nteplomer.sample()\nprint(teplomer.celsius(), "°C", teplomer.relative(), "%")', mistake: 'Před čtením teploty vždy proveď měření. Vyber správný typ DHT.' },
+  stepper: { kit: true, ends: ['GP5', 'GP6', 'GP13', 'GP19', '+5 V zdroje', 'GND a 0 V zdroje'], imports: ['Stepper'], make: 'gstepper', use: ['gturn'],
+    code: 'krokac = Stepper(5, 6, 13, 19)\nkrokac.move_steps(1024, 0.002)', mistake: 'Dodrž pořadí vstupů IN1 až IN4. Záměna může způsobit jen chvění.' },
+  strip: { kit: true, ends: ['GP10 přes převodník', '+5 V zdroje', 'GND a 0 V zdroje', '3V3'], imports: ['Strip8'], extra: 'Převodník logiky 3,3 na 5 V a samostatný zdroj pro pásek.' + spi + ' Když barvy neodpovídají, přidej do /boot/firmware/config.txt řádky core_freq=500 a core_freq_min=500.', make: 'gstrip', use: ['gpaint'],
+    guide: 'Model zahrnuje převodník logiky 3,3 → 5 V a sériový rezistor na DIN. Data posílá rozhraní SPI, proto patří na GP10. Ve stejném programu nejde použít MCP3008. Zdroj dimenzuj pro celý pásek. Indexy LED jsou 0 až 7.',
+    code: 'pasek = Strip8()\npasek.paint(0, 255, 0, 0)', mistake: 'Signál veď na DIN prvního pixelu. Číslování začíná nulou.' },
+  keypad: { kit: true, ends: [5, 6, 13, 19, 12, 16, 20, 21].map(n => 'GP' + n), imports: ['Keypad4'], make: 'gkeypad', use: ['gkey'],
+    code: 'klavesnice = Keypad4(5, 6, 13, 19, 12, 16, 20, 21)\nprint(klavesnice.read_key())', mistake: 'Rozliš čtyři řádky a čtyři sloupce. Záměna změní čtený znak.' },
+  ...Object.fromEntries(Object.entries(sensors).map(([id, s]) => [id, { kit: true, ends: ['3V3', 'GND', 'GP2', 'GP3'], imports: [s.model], extra: 'Modul pro 3,3 V. Rezistory na SDA a SCL má Raspberry Pi už na desce.' + i2c,
+    make: 'g' + id, use: s.channels.map(c => 'g' + c.method), code: `cidlo = ${s.model}(address=0x${s.addresses[0].toString(16).toUpperCase()})\nprint(cidlo.${s.channels[0].method}())`,
+    mistake: 'Zkontroluj adresu modulu. Pokud se liší od ukázky, vyber ji v bloku čidla.' }])),
+} satisfies Record<string, Plan>)
+const withImports = (code: string, kit?: boolean) => {
   const names = [...new Set([...code.matchAll(/= ([A-Z]\w*)\(/g)].map(m => m[1]))]
-  return 'from gpiozero import ' + names.join(', ') + '\n' + (code.includes('sleep(') ? 'from time import sleep\n' : '') + code
+  return 'from ' + (kit ? 'pie_pi' : 'gpiozero') + ' import ' + names.join(', ') + '\n' + (code.includes('sleep(') ? 'from time import sleep\n' : '') + code
 }
 export const piRegistry = Object.fromEntries(['board', ...piParts].map(id => {
   const old = registry[id], plan = plans[id], names = plan.imports || []
-  return [id, { ...old, driver: undefined, ends: (plan.ends || old.ends).map(boardText2), needs: names.map(n => 'gpiozero.' + n),
-    imports: names.length ? 'from gpiozero import ' + names[0] : old.imports, extra: boardText2(plan.extra || old.extra || ''), guide: boardText2(plan.guide || old.guide || ''),
-    category: id === 'button' || id === 'pir' ? 'Vstupy a čidla' : old.category }]
+  return [id, { ...old, driver: plan.kit ? 'pie_pi.py' : undefined, ends: (plan.ends || old.ends).map(boardText2), needs: names.map(n => (plan.kit ? 'pie_pi.' : 'gpiozero.') + n),
+    imports: names.length ? 'from ' + (plan.kit ? 'pie_pi' : 'gpiozero') + ' import ' + (id === 'stick' ? names.join(', ') : names[0]) : old.imports, extra: boardText2(plan.extra || old.extra || ''), guide: boardText2(plan.guide || old.guide || ''),
+    category: ['button', 'pir', 'mcp3008'].includes(id) ? 'Vstupy a čidla' : old.category }]
 })) as typeof registry
 // The registry is built before a project chooses the board, so the names change here for good.
 function boardText2(s: string) { return s.replace(/\bGP(\d+)\b/g, 'GPIO$1').replace(/\bVBUS\b/g, '5V').replace(/\bPic(?:o|a|u)(?![\wěščřžýáíéúůťďň])/g, 'Raspberry Pi') }
 export const piPrograms = Object.fromEntries(piParts.filter(id => plans[id].make).map(id => {
   const plan = plans[id], own = (name: string) => 'car_' + name
-  return [id, { make: own(plan.make!), use: plan.use!.map(own), example: withImports(plan.code!), mistake: boardText2(plan.mistake || partBlocks[id]?.mistake || '') }]
+  return [id, { make: own(plan.make!), use: plan.use!.map(own), example: withImports(plan.code!, plan.kit), mistake: boardText2(plan.mistake || partBlocks[id]?.mistake || '') }]
 })) as typeof partBlocks
 // What the catalogue, the guide and the wiki say about a part on the open board.
-export const partList = () => onCar() ? piRegistry : registry
+const picoRegistry = Object.fromEntries(Object.entries(registry).filter(([id]) => !piOnly.includes(id))) as typeof registry
+export const partList = () => onCar() ? piRegistry : picoRegistry
 export const partInfo = (id: string) => partList()[id] || registry[id]
 export const partPrograms = () => onCar() ? piPrograms : partBlocks
 export const partPurpose = (id: string) => onCar() ? boardText(plans[id]?.purpose || purpose[id]) : purpose[id]

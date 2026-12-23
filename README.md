@@ -221,38 +221,68 @@ Použij aktuální desktopový Chrome nebo Edge s WebAssembly JSPI a Web Serial.
 
 Ikona ozubeného kola za přihlášením otevře **Nastavení**. Vybereš v něm Raspberry Pi Pico W, nebo Raspberry Pi 4, ke kterému může patřit auto SunFounder PiCar-X. Změna otevře nový prázdný projekt a prohlížeč si volbu pamatuje. Projekt si režim nese s sebou, soubor pro druhou desku proto aplikaci přepne sám.
 
-Bloky, Python, krokování, nápověda i ukládání fungují stejně jako u Pica. Vpravo přepínáš mezi dvěma pohledy, běžící simulace přitom pokračuje.
+Bloky, Python, krokování, nápověda i ukládání fungují stejně jako u Pica. Vpravo přepínáš mezi záložkami Zapojení, Auto a Ovladač, běžící simulace přitom pokračuje.
 
-**Zapojení** ukazuje všech 40 vývodů Raspberry Pi 4 a nepájivé pole. Součástky ovládají bloky ze skupiny Vývody GPIO a knihovna gpiozero. Čísla v programu jsou čísla GPIO, tedy `LED(17)` je na vývodu 11. Raspberry Pi nemá analogové vstupy, potenciometr proto katalog nenabízí. Vývody D0 až D16 desky Robot HAT vedou na stejná GPIO.
+**Zapojení** ukazuje všech 40 vývodů Raspberry Pi 4 a nepájivé pole. Součástky ovládají bloky ze skupin Vývody GPIO a Moduly a čidla. Čísla v programu jsou čísla GPIO, tedy `LED(17)` je na vývodu 11. Katalog nabízí stejné součástky jako u Pica. Vývody D0 až D16 desky Robot HAT vedou na stejná GPIO.
 
 **Auto** ukazuje robota. Otevře se samo u programu, který používá knihovny auta a nemá nic na poli:
 
 - **Místnost** Přetáhni auto, překážky, barevné karty, tváře, značky, QR kódy, ruku, postavu a předměty. Vyber čáru a okraj stolu. Šipky posouvají vybranou věc, Delete ji odebere.
 - **Kamera** Ukazuje, co auto vidí a co program rozpoznal. Snímky z programu otevřeš tlačítkem pod obrazem.
-- **Ovládání** Směrový kříž, páčka a gamepad připojený k počítači posílají to, co program čte. Programu s `readkey()` posílají klávesy, programu s ovladačem pole telefonu. Pod nimi vidíš, co program dostal.
 - **Senzory** Bez zásahu čidla měří místnost. Ultrazvuku můžeš podstrčit překážku, ruku nebo ztracenou ozvěnu, čidlům čáry vlastní odstíny a kameře kartu, značku, tvář nebo QR kód. Promluvíš do mikrofonu, stiskneš tlačítko USER na Robot HAT a vybiješ baterii. Štítek **program čte** ukazuje, která čidla program používá. Nastavení ultrazvuku, čáry, kamery a baterie se ukládá do projektu.
 - **Klávesnice** Objeví se u programu s `readkey()`. Během simulace piš na klávesnici, nebo klikej na tlačítka. Držené klávesy svítí a klávesy, které program porovnává, mají tučný okraj.
-- **Telefon s ovladačem** Pole A až Q z programu dostanou joystick, směrový kříž, posuvník, plyn, tlačítko, přepínač nebo řeč.
 - **Umělá inteligence** Simulace nevolá žádnou službu a nepotřebuje klíč. Odpovídá podle jednoduchých pravidel, podle tvých připravených odpovědí nebo píšeš odpovědi sám.
 - **Robot HAT** Výstupy, vstupy, serva a další součástky, které program připojil.
 
 Otázky programu, řeč pro auto a odpovědi za umělou inteligenci se píšou do pole pod terminálem. Tlačítko Mluvit použije rozpoznávání řeči prohlížeče, který může nahrávku poslat svému výrobci. Hudba a zvuky jsou náhradní, soubory zůstávají v autě.
 
-**Výuka** má 37 projektů. Devět staví obvod na nepájivém poli od blikající LED po závoru se servem. Dalších 28 učí jízdu, čidla, sledování čáry, kameru, zvuk, řeč, umělou inteligenci a dálkové ovládání. Lekce vede po krocích, kontroluje program a na konci radí, na co dát pozor na skutečném zařízení. **Restart výukového projektu** vrátí i místnost. Principy a pojmy pro auto a Raspberry Pi najdeš v Nápovědě.
+**Ovladač** je plocha, kterou si student složí sám:
+
+- **Rozložení** Hotová plocha s jednou páčkou, dvěma páčkami, plynem a křížem pro kameru nebo s klávesami. K hotovému i vlastnímu ovladači aplikace vloží program. Volba Podle programu ukáže prvky, které program čte.
+- **Upravit** Přidej páčky, kříže, plyn, volant, posuvník, tlačítko, přepínač, větu, kameru, místnost a údaje z čidel. Prvek přetáhni, velikost změň za roh, ostatní mu uhnou. Na klávesnici posouvají šipky, Shift a šipky mění velikost, Delete odebere.
+- **Jména** Prvek pojmenovaný `plyn` čte program příkazem `ovladac.get("plyn")`. Přejmenování změní i program. Místo jména může prvek psát klávesy pro `readkey()`, nebo v simulaci zastoupit tlačítko či potenciometr na vývodu Robot HAT.
+- **Gamepad** Připoj ho k počítači nebo telefonu a stiskni na něm tlačítko. Aplikace připojení i odpojení oznámí, štítek s gamepadem otevře zkoušku všech částí. Tlačítko **Naučit** přiřadí prvku páčku nebo tlačítko, kterým pohneš.
+- **Celá obrazovka** Plocha vyplní monitor i telefon a jde ji tam i upravovat. Prvky se vrátí do klidu po puštění, při ztrátě okna, odpojení gamepadu a při úpravách. Plyn a volant s volbou **Po puštění zůstane, kde je** se po puštění nevrací, v ostatních případech ano.
+- **Telefon** Po připojení auta ukáže obrázek telefonu QR kód. Telefon s Androidem ve stejné síti otevře jen ovladač, program změnit nemůže. Na iPhonu spojení nejspíš zablokuje prohlížeč. Aplikace SunFounder Controller funguje dál, zná ale jen jména A až Q.
+
+**Výuka** má 58 projektů. Na nepájivém poli jich staví obvod 28, od blikající LED přes displeje a čidla po světelný theremin. Dalších 30 má štítek **PiCar-X** a učí jízdu, čidla, sledování čáry, kameru, zvuk, řeč, umělou inteligenci a dálkové ovládání. Lekce vede po krocích, kontroluje program a na konci radí, na co dát pozor na skutečném zařízení. **Restart výukového projektu** vrátí i místnost. Principy a pojmy pro auto a Raspberry Pi najdeš v Nápovědě.
 
 Program z editoru používá knihovny gpiozero a SunFounder a na Raspberry Pi běží beze změny. Simulace má vlastní zjednodušenou náhradu těchto knihoven, pohyb auta je jen přibližný.
+
+### Součástky pro Raspberry Pi 4
+
+- **Analogové díly** Raspberry Pi samo napětí nezměří. Přidej **Převodník MCP3008** a potenciometr, fotorezistor, joystick, Grove Light nebo Grove Sound připoj na jeho kanál CH0 až CH7. V programu použij blok **analogový vstup na kanálu**, měření vychází od 0 do 1. Převodník má pevné místo na GPIO8 až GPIO11 a zapnuté SPI obsadí i GPIO7.
+- **I²C** Čidla SHT31, BH1750, BME280, LIS3DH a VL53L0X, OLED a Grove LCD patří na GPIO2 (SDA) a GPIO3 (SCL). Může jich tam být víc najednou. Adresy připojených modulů vypíše blok **najdi adresy I²C**.
+- **LED pásek** Data jdou z GPIO10. Stejný vývod potřebuje MCP3008, proto se v jednom programu nedají použít oba.
+- **Knihovny** LED sloupec, sedmisegment a převodník ovládá gpiozero. Pro ostatní díly má aplikace vlastní knihovnu [pie_pi.py](public/pie_pi.py), kterou pošle do Raspberry Pi spolu s programem. Program uložený jako `.py` ji potřebuje ve stejné složce, spolu s [pie_i2c.py](public/pie_i2c.py) a u VL53L0X i s [pie_vl53.py](public/pie_vl53.py).
+- **Nastavení desky** Sběrnice jednou zapni příkazy `sudo raspi-config nonint do_i2c 0` a `sudo raspi-config nonint do_spi 0`. Pro pásek WS2812B může být potřeba do `/boot/firmware/config.txt` přidat `core_freq=500` a `core_freq_min=500`, aby se neměnila rychlost SPI.
+
+Tyto díly jsou vyzkoušené jen v simulaci a s náhradními vývody, na skutečném Raspberry Pi zatím ne.
 
 ### Připojení Raspberry Pi
 
 Spojení je připravené, ale na skutečném Raspberry Pi ani autě ho zatím nikdo nevyzkoušel.
 
-1. Knihovna gpiozero už je v Raspberry Pi OS. Pro auto nainstaluj knihovny podle [návodu SunFounder](https://docs.sunfounder.com/projects/picar-x-v20/en/latest/python/python_start/install_all_modules.html).
+1. Knihovna gpiozero už je v Raspberry Pi OS. Pro auto nainstaluj knihovny podle [návodu SunFounder](https://docs.sunfounder.com/projects/picar-x-v20/en/latest/python/install_all_modules.html).
 2. Jednou spusť `sudo apt install python3-websockets python3-dbus python3-gi`, potom `wget https://etcharion.github.io/PiPython/picar_service.py`.
 3. Auto podlož, aby se kola nedotýkala stolu, a spusť `python3 picar_service.py`. Pro Bluetooth přidej `--bluetooth` a počítač předem spáruj.
 4. V aplikaci klikni vpravo nahoře na ikonu desky s tečkou, opiš adresu a kód z terminálu a povol přístup k místní síti.
 5. Zelené tlačítko spustí program na Raspberry Pi. Výpis, vstup i chyby jsou v Terminálu.
 
-Program se po odpojení nebo po 5 sekundách ticha sám zastaví. Kdo zná kód, může v Raspberry Pi spustit libovolný program a spojení není šifrované. Službu používej jen v důvěryhodné síti a po práci ji ukonči pomocí Ctrl+C. Klíče k umělé inteligenci patří do souboru `pipython/secret.py` v autě, do projektu ani repozitáře je nedávej.
+Druhý kód z terminálu patří ovladači v telefonu. Kdo ho zná, může auto řídit a zastavit, jiný program ale nespustí. Když se ovladač odmlčí déle než 1,2 sekundy, služba pošle programu klidové hodnoty. Knihovna SunFounder v běžícím programu poslouchá na portu 8765 bez kódu, ve stejné síti se k ní může připojit i někdo jiný.
+
+Program se po odpojení nebo po 5 sekundách ticha sám zastaví. Kdo zná kód, může v Raspberry Pi spustit libovolný program a spojení není šifrované. Službu používej jen v důvěryhodné síti a po práci ji ukonči pomocí Ctrl+C. Klíče k umělé inteligenci patří do souboru `pipython/secret.py` v autě, do projektu ani repozitáře je nedávej. Se `sudo` používá služba stále složku přihlášeného uživatele.
+
+### AI Vibe od Mistralu
+
+Projekty s umělou inteligencí používají službu [Mistral Vibe](https://mistral.ai/), dříve Le Chat. Blok **AI Vibe od Mistralu** v části Připojení komponent vytvoří obecnou třídu `LLM` z knihovny SunFounder s adresou `https://api.mistral.ai/v1`, další knihovna není potřeba. Mistral Small, Mistral Large i Ministral 8B rozumějí obrázkům z kamery. Ostatní služby v nabídce zůstaly.
+
+1. V [Mistral Studiu](https://console.mistral.ai/api-keys) vytvoř klíč API. Účet potřebuje tarif nebo kredit pro API a vyplatí se nastavit [limit útraty](https://docs.mistral.ai/admin/billing-usage/limits).
+2. V aplikaci otevři **Nastavení › Klíče pro AI**, připoj Raspberry Pi, vlož klíč a zvol **Uložit do Raspberry Pi**. Stačí to jednou.
+
+Klíč se uloží jen do `~/pipython/secret.py`, ostatní řádky souboru zůstanou. Do projektu, účtu ani `main.py` se nedostane. Formulář umí zjistit názvy uložených klíčů a klíč smazat, hodnotu nikdy nevrací. Funguje i se starší verzí služby. Přenos zatím není šifrovaný, šifrovaná volba je v nabídce připravená, ale vypnutá. Když se AI při běhu programu nepřipojí, aplikace upozorní, že klíč může chybět.
+
+Postup pro studenty včetně kontroly a řešení chyb je v aplikaci v **Nápověda › Návody**. Najdeš tam i přípravu Raspberry Pi, zvuku, fotek, karet pro kameru, telefonu, kalibraci, připojení Pica a soubor `wifi_config.py`. Lekce i okno připojení odkazují na návody, které program potřebuje.
 
 ### Zkouška samotného spojení
 
@@ -266,7 +296,7 @@ Před změnami přečti [průvodce pro agenty](AGENTS.md) a [živý seznam úkol
 
 Po sestavení spusť také `node lessons.mjs`. Chrome vymaže obě části každé ukázky, z pokynů ve Výuce sestaví zapojení a podle seznamu a obrázků vybere nové bloky z palety. Pro jejich připojení a nastavení polí používá rozhraní Blockly. Zapojení a vygenerovaný program porovná s původním vzorem. Nabídky ověřují také `src/lessonPalette.test.ts` a `src/lessonMenus.test.ts`. Lekce pro Raspberry Pi a auto sestaví `node lessons.mjs --picar`. Přepínač `--part=1/4` spustí jen čtvrtinu, části mohou běžet současně.
 
-Oddělené knihovny projektů ověří `node library.mjs` s náhradní službou účtu, sestavení ani Javu nepotřebuje. Režim PiCar-X ověří `node carmode.mjs`. Ovládání a senzory auta ověří `node carinputs.mjs`. Po sestavení zkontroluje `node carlessons.mjs`, že každý z 37 projektů splní v simulaci svůj cíl a že Výukou jde projít. Texty lekcí auta jsou v src/carNotes.ts, principy a pojmy v src/carBasics.ts. Služby pro auto vyzkouší bez hardwaru `node carservice.mjs` a `node picar.mjs`, potřebují Python s balíčkem websockets, cestu k němu předej v proměnné `PYTHON`. Příkazy auta popisuje tabulka v src/picar.ts, simulaci tvoří src/carPython.js, src/carRuntime.js a src/carWorld.ts.
+Oddělené knihovny projektů ověří `node library.mjs` s náhradní službou účtu, sestavení ani Javu nepotřebuje. Režim PiCar-X ověří `node carmode.mjs`. Ovládání a senzory auta ověří `node carinputs.mjs`, vlastní ovladač `node pad.mjs`. Součástky pro Raspberry Pi 4 ověří `node pikit.mjs` v simulaci a `python pikit_driver.py` s náhradními vývody. Po sestavení zkontroluje `node carlessons.mjs`, že každý z 58 projektů splní v simulaci svůj cíl a že Výukou jde projít. Texty lekcí auta jsou v src/carNotes.ts, principy a pojmy v src/carBasics.ts. Služby pro auto vyzkouší bez hardwaru `node carservice.mjs` a `node picar.mjs`, potřebují Python s balíčkem websockets, cestu k němu předej v proměnné `PYTHON`. Příkazy auta popisuje tabulka v src/picar.ts, simulaci tvoří src/carPython.js, src/carRuntime.js a src/carWorld.ts.
 
 Katalog bloků je v src/python.ts, model obvodů a projekty v src/model.ts. Přidání nového hardwaru vyžaduje doplnění jeho vývodů, chování v simulátoru, generování kódu a případných knihoven. Správa tříd a samostatné sdílení bloků nejsou součástí aktuální verze.
 

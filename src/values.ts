@@ -3,6 +3,7 @@ import {driven} from './extensions'
 import { kit, kitModules } from './kit'
 import * as B from 'blockly/core'
 import { onCar } from './platform'
+import { goodName, padNames } from './pad'
 import { carById, carCommands, carGroups, carModules, carValues, familyLabels, engineReady, familyOf, inFamily, makes, secretKeys, type Arg } from './picar'
 import { methods, sensors, sensorGroup, hex, controller, gpioPins } from './sensors'
 import { parser } from '@lezer/python'
@@ -105,7 +106,7 @@ const refs = (id: string): [number, string][] => {
 }
 const partColors: Record<string, string> = { car: carGroups['Jízda'], flow: carGroups['Jízda'], music: carGroups['Zvuk a hudba'], tts: carGroups['Řeč'], stt: carGroups['Řeč'],
   llm: carGroups['Umělá inteligence'], assistant: carGroups['Umělá inteligence'], remote: carGroups['Dálkové ovládání'], in: '#1165ab', adc: '#087c81', pwm: '#8a4c99', sonar: '#1165ab', accel: '#1165ab',
-  gled: '#087759', gpwm: '#8a4c99', grgb: '#087759', gbtn: '#1165ab', gpir: '#1165ab', gout: '#267894', gbuzzer: '#a34c3b', gtone: '#a34c3b', gservo: '#267894', out: '#267894', servo: '#267894', motor: '#267894', rgb: '#267894', buzzer: '#267894' }
+  gled: '#087759', gpwm: '#8a4c99', grgb: '#087759', gbtn: '#1165ab', gpir: '#1165ab', gout: '#267894', gbuzzer: '#a34c3b', gtone: '#a34c3b', gservo: '#267894', gadc: '#087c81', granger: '#1165ab', gdht: '#1165ab', gkey: '#1165ab', ...Object.fromEntries(['gbar', 'gseven', 'gshift', 'gtm', 'glcd', 'goled', 'gstep', 'gstrip'].map(id => [id, '#267894'])), ...Object.fromEntries(Object.entries(sensors).map(([id, s]) => ['g' + id, s.color])), out: '#267894', servo: '#267894', motor: '#267894', rgb: '#267894', buzzer: '#267894' }
 const labels = {
   ...Object.fromEntries(Object.entries(makes).map(([id, type]) => [id, familyLabels[type]])),
   ...kit,
@@ -323,6 +324,30 @@ class Choice extends B.FieldDropdown {
     return typeof v === 'string' ? v : null
   }
 }
+// Names of the tiles on the controller. The value is the text in Python, so the program and the controller always match.
+class PadChoice extends B.FieldDropdown {
+  private pending?: string
+  constructor(initial: string, shows: boolean) {
+    super(function (this: B.FieldDropdown) {
+      const current = (this as PadChoice).pending ?? this.getValue() ?? initial
+      const names = [...(shows ? padNames.shown : padNames.read).map(n => '"' + n + '"'), current, ...[...'ABCDEFGHIJKLMNOPQ'].map(n => '"' + n + '"')]
+      return [...[...new Set(names)].map(v => [v.slice(1, -1), v] as [string, string]), ['Vlastní…', '__custom__'] as [string, string]]
+    })
+    this.setValue(initial)
+    this.setValidator(v => {
+      if (v !== '__custom__') return v
+      const name = prompt('Jméno prvku, jak ho má Ovladač', String(this.getValue() || '').slice(1, -1))?.trim()
+      return name && goodName(name) ? '"' + name + '"' : null
+    })
+  }
+  protected doValueUpdate_(v: string) {
+    this.pending = v
+    this.getOptions(false)
+    super.doValueUpdate_(v)
+    this.pending = undefined
+  }
+  protected doClassValidation_(v: string) { return typeof v === 'string' ? v : null }
+}
 class ImportModuleChoice extends Choice {
   protected onItemSelected_(menu: B.Menu, item: B.MenuItem) {
     const block = this.getSourceBlock()!
@@ -494,17 +519,20 @@ export function slot(id: string, i: number) {
     return 'Number'
   return 'Any'
 }
-const socket = (arg: Arg) => typeof arg !== 'string' || arg === '=' || arg === 'Function' || arg.startsWith('#') ? '' : arg === 'List' ? 'Any' : arg
+const socket = (arg: Arg) => typeof arg !== 'string' || arg === '=' || arg === 'Function' || arg === 'Pad' || arg.startsWith('#') ? '' : arg === 'List' ? 'Any' : arg
 // Every fixed part of a car command, the same for a command and for a value.
 function carField(b: B.Block, arg: Arg, initial: string): B.Field {
   if (Array.isArray(arg)) return new B.FieldDropdown(arg)
   if (familyOf(arg)) return new Choice(b, arg, initial)
   if (arg === 'Function') return new Choice(b, 'def', initial)
+  if (arg === 'Pad') return new PadChoice(initial, b.type === 'pi_car_remoteSet')
   return new Suggest(initial)
 }
 // Paths, models and sentences are hard to guess, so they come filled in. Numbers stay for the student.
 const sampleValue = (id: string, i: number) => {
   const {args, defaults} = carById[id]
+  // The first name of the open controller saves the student one choice.
+  if (args[i] === 'Pad') return ((id === 'car_remoteSet' ? padNames.shown : padNames.read)[0] ?? defaults[i].slice(1, -1)).replace(/^|$/g, '"')
   return socket(args[i]) && !(typeof args[i] === 'string' && ['Any', 'List'].includes(args[i] as string) && /^["'[]/.test(defaults[i])) ? '' : defaults[i]
 }
 function carValue(id: string, args = carById[id].args.map((arg, i) => socket(arg) || arg === 'Function' || familyOf(arg) ? '' : carById[id].defaults[i]), depth = 0): any {
@@ -1276,10 +1304,16 @@ export const searchImports=['machine.Pin','machine.ADC','machine.PWM','machine.I
   'time.ticks_diff','time.ticks_us','random.randint','random.choice','random.uniform','math.sqrt','tm1637.TM1637',
   ...Object.values(sensors).map(s=>'pie_i2c.'+s.model),'pie_events.schedule','pie_events.every','pie_events.on_press','pie_events.on_release',
   ...kitModules.map(name=>'pie_kit.'+name)]
-const carStarters: Record<string, string[]> = { 'Připojení komponent': ['gpiozero', 'LED'], 'Vývody GPIO': ['gpiozero', 'LED'], 'Čas': ['time', 'sleep'], Kamera: ['vilib', 'Vilib'], 'Rozpoznávání': ['vilib', 'Vilib'],
+const carStarters: Record<string, string[]> = { 'Připojení komponent': ['gpiozero', 'LED'], 'Vývody GPIO': ['gpiozero', 'LED'], 'Moduly a čidla': ['pie_pi', 'SHT31'], 'Čas': ['time', 'sleep'], Kamera: ['vilib', 'Vilib'], 'Rozpoznávání': ['vilib', 'Vilib'],
   'Klávesnice': ['readchar', 'readkey'], 'Jízda': ['picarx', 'Picarx'], 'Čidla auta': ['picarx', 'Picarx'], 'Zvuk a hudba': ['picarx.music', 'Music'], 'Řeč': ['picarx.tts', 'Piper'],
-  'Umělá inteligence': ['picarx.llm', 'Ollama'], 'Dálkové ovládání': ['sunfounder_controller', 'SunFounderController'], 'Robot HAT': ['robot_hat', 'Pin'] }
+  'Umělá inteligence': ['picarx.llm', 'LLM'], 'Dálkové ovládání': ['sunfounder_controller', 'SunFounderController'], 'Robot HAT': ['robot_hat', 'Pin'] }
 const carSearch = Object.entries(carModules).filter(([name]) => !['json', 'os'].includes(name)).flatMap(([name, members]) => members.map(m => name + '.' + m))
+// The import that a part needs, for example gpiozero.LED for a lamp.
+function partImport(type: string) {
+  const maker = carCommands.find(c => c.makes === type)!, call = render(defs[maker.id]).split(' = ')[1]
+  const name = call.split('(')[0]
+  return [call, (carModules.pie_pi.includes(name) ? 'pie_pi.' : 'gpiozero.') + name]
+}
 export const activeStarters = () => onCar() ? carStarters : starterImports
 export const activeSearchImports = () => onCar() ? carSearch : searchImports
 // How well each offered block matches the search.
@@ -1504,7 +1538,8 @@ export function palette(group: string, query: string, idx: Index,
     const part=waiting.every(lacking)
     const collection=part&&waiting.every(item=>unnamed(item).length&&unnamed(item).every(type=>/^(list|dict|tuple)$/.test(type)))
     if(part||keys.length){
-      const first=onCar()&&waiting.flatMap(unnamed).some(type=>type.startsWith('#g'))?['LED(17)','gpiozero.LED']:onCar()?['Picarx()','picarx.Picarx']:['Pin()','machine.Pin']
+      const kinds=waiting.flatMap(unnamed).filter(type=>type.startsWith('#g')).map(type=>type.slice(1).split('|')[0])
+      const first=onCar()&&kinds.length?partImport(kinds[0]):onCar()?['Picarx()','picarx.Picarx']:['Pin()','machine.Pin']
       const pin=part&&!collection&&!keys.length&&imports(available+'\n'+first[0]).length?[first[1]]:keys
       items.unshift({kind:'label',text:collection?'Nejdřív vytvoř seznam v nabídce Proměnné a seznamy.':part?'Nejdřív pojmenuj součástku v nabídce Připojení komponent.':'Blok potřebuje knihovnu.'},
         ...pin.slice(0,3).map(key=>({kind:'button',text:'+ Přidat import '+key,callbackKey:'add-'+key})),

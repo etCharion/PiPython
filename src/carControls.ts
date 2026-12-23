@@ -1,6 +1,5 @@
-import { widgetOf, type CarSetup } from './carSetup'
+import type { Vector } from './pad'
 // What a control in the hand of the student means for the program: keys for readkey, fields for the phone.
-export type Vector = [number, number]
 export type Way = 'forward' | 'backward' | 'left' | 'right' | 'stop'
 const names: Record<string, string> = { UP: '\x1b[A', DOWN: '\x1b[B', RIGHT: '\x1b[C', LEFT: '\x1b[D', SPACE: ' ', ENTER: '\r', CR: '\r', LF: '\r', ESC: '\x1b', TAB: '\t', BACKSPACE: '\x7f', CTRL_C: '\x03' }
 export const keyLabels: Record<string, string> = { '\x1b[A': '↑', '\x1b[B': '↓', '\x1b[C': '→', '\x1b[D': '←', ' ': 'Mezerník', '\r': 'Enter', '\x1b': 'Esc', '\t': 'Tab', '\x7f': 'Backspace', '\x03': 'Ctrl+C' }
@@ -21,36 +20,6 @@ export function usedKeys(code: string) {
   return found
 }
 export const wayOf = ([x, y]: Vector): Way => Math.max(Math.abs(x), Math.abs(y)) < 35 ? 'stop' : Math.abs(y) >= Math.abs(x) ? y > 0 ? 'forward' : 'backward' : x > 0 ? 'right' : 'left'
-export const vectorOf: Record<Way, Vector> = { forward: [0, 100], backward: [0, -100], left: [-100, 0], right: [100, 0], stop: [0, 0] }
-const arrows: Record<Way, string> = { forward: '\x1b[A', backward: '\x1b[B', left: '\x1b[D', right: '\x1b[C', stop: '' }
-const letters: Record<Way, string> = { forward: 'w', backward: 's', left: 'a', right: 'd', stop: '' }
-const camera: Record<Way, string> = { forward: 'i', backward: 'k', left: 'j', right: 'l', stop: '' }
-// The direction control types the keys that the program knows: letters first, then arrows.
-export function keyFor(used: Set<string>, way: Way, second = false) {
-  if (second) return used.has('i') || used.has('j') ? camera[way] : ''
-  return !used.has('w') && used.has(arrows.forward) ? arrows[way] : letters[way]
-}
-// The fields of the phone that a stick moves. The second stick belongs to the second joystick.
-export function fieldsFor(setup: CarSetup, read: string[], v: Vector, second = false): Record<string, unknown> {
-  const of = (type: string) => read.filter(r => widgetOf(setup, r) === type)
-  const sticks = of('joystick').sort((a, b) => +(b === 'K') - +(a === 'K'))
-  if (second) return sticks[1] ? { [sticks[1]]: v } : {}
-  if (sticks[0]) return { [sticks[0]]: v }
-  const cross = of('dpad')[0], gas = of('throttle')[0]
-  return cross ? { [cross]: wayOf(v) } : gas ? { [gas]: v[1] } : {}
-}
-export const buttonFields = (setup: CarSetup, read: string[]) => read.filter(r => ['button', 'switch'].includes(widgetOf(setup, r)))
-// Sticks of a gamepad never rest exactly in the middle.
-const rest = (v = 0) => Math.abs(v) < .15 ? 0 : Math.round(Math.max(-1, Math.min(1, v)) * 100)
-export type PadState = { left: Vector, right: Vector, buttons: boolean[] }
-export function readPad(pad: Pick<Gamepad, 'axes' | 'buttons'>): PadState {
-  const down = (i: number) => !!pad.buttons[i]?.pressed
-  const cross: Vector = [(+down(15) - +down(14)) * 100, (+down(12) - +down(13)) * 100]
-  return {
-    left: cross[0] || cross[1] ? cross : [rest(pad.axes[0]), rest(-(pad.axes[1] || 0))],
-    right: [rest(pad.axes[2]), rest(-(pad.axes[3] || 0))], buttons: [0, 1, 2, 3].map(down),
-  }
-}
 // Words that the program waits for, offered as ready buttons beside the microphone.
 export function phrases(code: string) {
   if (!/\b(Vosk|STT|VoiceAssistant)\s*\(/.test(plain(code))) return []

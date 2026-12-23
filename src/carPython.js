@@ -1186,7 +1186,7 @@ for _n, _names in (('music', dict(Music=Music)), ('tts', _voices), ('stt', dict(
     del sys.modules['part_' + _n]
 _module('vilib', Vilib=Vilib)
 _module('sunfounder_controller', SunFounderController=SunFounderController)
-_module('secret', **{k:'simulace' for k in ('OPENAI_API_KEY','GEMINI_API_KEY','QWEN_API_KEY','GROK_API_KEY','DEEPSEEK_API_KEY','DOUBAO_API_KEY','API_KEY')})
+_module('secret', **{k:'simulace' for k in ('MISTRAL_API_KEY','OPENAI_API_KEY','GEMINI_API_KEY','QWEN_API_KEY','GROK_API_KEY','DEEPSEEK_API_KEY','DOUBAO_API_KEY','API_KEY')})
 `
 // Files that must exist so that MicroPython creates a module for each library.
 export const carFiles = ['queue', 'os', 're', 'json', 'pydoc', 'picamera2', 'threading', 'readchar', 'utils', 'robot_hat', 'picarx', 'part_music', 'part_tts', 'part_stt', 'part_llm', 'part_voice_assistant', 'part_led', 'part_preset_actions', 'vilib', 'sunfounder_controller', 'secret']

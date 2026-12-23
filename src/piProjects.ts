@@ -1,35 +1,7 @@
-import type { Circuit } from './model'
-import type { Chapter } from './lesson'
-import { piHeader } from './piBoard'
-// Projects for the pins of a Raspberry Pi 4. The wiring uses the numbers of the header, P11 is GPIO17.
-export type PiSample = { name: string, goal: string, level: number, about: string[], terms: string, real: string, code: string, wiring: number, circuit: Circuit, notes: Chapter[] }
-const black = '#344459', red = '#e34d50', blue = '#2683d5', green = '#14a66f'
-function build(draw: (tools: { wire: (a: string, b: string, color?: string) => void, part: (type: string, value: number, ...pins: string[]) => void, led: (gpio: number, column: number) => void }) => void): Circuit {
-  const c: Circuit = { parts: [], wires: [] }, used = new Set<number>()
-  // Every ground wire takes a free pin, as on a real board.
-  const pin = (name: string) => {
-    const all = piHeader.flatMap((n, i) => n === name ? [i + 1] : []), free = all.find(n => !used.has(n)) ?? all[0]
-    if (free === undefined) return name
-    used.add(free)
-    return 'P' + free
-  }
-  const wire = (a: string, b: string, color = a === 'GND' ? black : a === '3V3' || a === 'VBUS' ? red : blue) => { c.wires.push({ a: pin(a), b, color }) }
-  const part = (type: string, value: number, ...pins: string[]) => { c.parts.push({ id: String(c.parts.length + 1), type, pins, value }) }
-  draw({ wire, part, led(gpio, column) {
-    wire('GP' + gpio, 'A' + column)
-    part('res', 330, 'C' + column, 'C' + (column + 2))
-    part('led', 0, 'E' + (column + 2), 'F' + (column + 2))
-    wire('GND', 'J' + (column + 2))
-  } })
-  return c
-}
-const button = (gpio: number, column: number) => (t: Parameters<Parameters<typeof build>[0]>[0]) => {
-  t.wire('GP' + gpio, 'A' + column, green)
-  t.part('button', 0, 'E' + column, 'F' + column)
-  t.wire('GND', 'J' + column)
-}
-const first = 'Před zapojováním Raspberry Pi vypni a odpoj napájení. Vývody desky snesou nejvýš 3,3 V.'
-export const piSamples: PiSample[] = [
+import { black, blue, build, button, first, green, red, type PiSample } from './piBuild'
+import { piKitSamples } from './piKitProjects'
+export type { PiSample }
+const pins: PiSample[] = [
   { name: 'Blikající LED na GPIO17', goal: 'Nech LED blikat každou půlsekundu', level: 0, wiring: 1, about: ['Vývody GPIO'], terms: 'import gpio dioda rezistor smycka',
     real: first + ' GPIO17 je na vývodu 11. Delší nožička LED patří k rezistoru.',
     code: `from gpiozero import LED
@@ -210,6 +182,8 @@ while True:
     ] },
 ]
 // The wires between the holes stand here, build() connects only the pins of the board.
-const gate = piSamples.at(-1)!.circuit
+const gate = pins.at(-1)!.circuit
 gate.wires.push({ a: 'A27', b: 'B9', color: red }, { a: 'B28', b: 'B10', color: black })
+// Saved projects remember the position, new ones belong to the end.
+export const piSamples: PiSample[] = [...pins, ...piKitSamples]
 export const piNotes = (name: string) => piSamples.find(s => s.name === name)?.notes

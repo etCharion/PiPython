@@ -1,4 +1,9 @@
-.carPanel{padding:10px 12px 20px;overflow:auto;display:flex;flex-direction:column;gap:14px;font-size:13px}
+.carPanel{padding:10px 12px 20px;overflow:auto;font-size:13px}
+.carParts{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+/* The enlarged panel puts the room, the camera and the sensors side by side instead of one huge picture. */
+.wide .carPanel{flex:1;min-height:0}
+.wide .carParts{display:block;columns:3 360px;column-gap:18px}
+.wide .carParts>*{break-inside:avoid;margin:0 0 16px}
 .carPanel h4{margin:0 0 6px;color:#790b2d}
 .carPanel h4 em{color:#b00c22;font-style:normal}
 .carPanel p{margin:4px 0 8px;line-height:1.45}
@@ -20,18 +25,6 @@
 .carValues dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}
 .carOff{padding:26px;text-align:center;background:#2c2832;color:#fff;border-radius:10px}
 .carPhotos{margin:7px 0}
-.remote{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.remote>div{border:1px solid #e9dfd4;border-radius:10px;padding:8px;min-width:0}
-.remote span{display:flex;align-items:center;gap:6px;margin-bottom:8px}
-.remote select{min-width:0;flex:1}
-.remote fieldset{border:0;padding:0;margin:0;min-width:0}
-.remote output{font-weight:650;overflow-wrap:anywhere}
-.joystick{width:112px;height:112px;margin:auto;border-radius:50%;background:#f3e7d8;border:2px solid #c9b59d;display:grid;place-items:center;touch-action:none;cursor:grab}
-.joystick i{width:40px;height:40px;margin:0;background:#a40d38}
-.dpad{display:grid;grid-template-areas:". u ." "l . r" ". d .";gap:4px;width:max-content;margin:auto}
-.dpad .forward{grid-area:u}.dpad .left{grid-area:l}.dpad .right{grid-area:r}.dpad .backward{grid-area:d}
-.slide{display:flex;align-items:center;gap:6px}
-.slide input{min-width:0;flex:1}
 .hatPart{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:5px 0;border-top:1px solid #f0e6d9}
 .hatPart i{margin:0}
 .hatPart span{color:#62738c}
@@ -61,6 +54,15 @@
 .carAsk input,#terminal-pane .carAsk input{flex:1;width:auto;margin:0;padding:5px 8px;background:white;color:#30283a;border:1px solid #cdbfb0}
 .carAsk button,#terminal-pane .carAsk button{padding:5px 9px;color:#30283a;background:white;border:1px solid #cdbfb0}
 .carKeyboard{padding:10px 12px;font-size:13px}.carPanel .carKeyboard{padding:0}.carKeyboard h4{margin:0 0 6px}
-.carPanel .early{order:-1}.carPanel>section:first-child{order:-2}
+.carParts .early{order:-1}.carParts>section:first-child{order:-2}
 .carOff{padding:8px;margin:0}
 .carEdit input[type=number],.hatPart input[type=number]{width:62px}
+.carSecrets{margin-top:18px;padding-top:4px;border-top:var(--border)}
+.carSecrets select{display:block;width:100%;margin-top:4px}
+.carSecrets fieldset{border:var(--border);border-radius:8px;margin:10px 0}
+.carSecrets fieldset small{display:block;margin-left:24px;font-weight:400}
+.carSecrets fieldset input{display:inline;width:auto;margin:0 6px 0 0}
+.carSecrets fieldset label:has(:disabled){opacity:.65}
+.carSecrets li{margin:6px 0}
+.carSecrets button.wikiLink{margin:0;padding:0}
+.secretField{-webkit-text-security:disc}

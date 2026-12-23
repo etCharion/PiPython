@@ -25,9 +25,11 @@ async function open(code, width = 1366, height = 768) {
   await page.goto(site)
   await page.locator('input[accept=".pipython,.py"]').setInputFiles({ name: 'zkouska.py', mimeType: 'text/plain', buffer: Buffer.from(code) })
   await page.locator('.project', { hasText: 'zkouska' }).waitFor()
+  await tab(page, 'Auto')
   await page.locator('.sensorDesk').waitFor()
   return page
 }
+const tab = (page, name) => page.locator('aside > nav').getByRole('button', { name, exact: true }).click()
 const terminal = page => page.locator('#terminal-pane pre').innerText()
 async function says(page, text) {
   for (const end = Date.now() + 15000; Date.now() < end; await page.waitForTimeout(60)) if ((await terminal(page)).includes(text)) return
@@ -44,48 +46,52 @@ async function held(page, target, act) {
   await page.mouse.up()
 }
 const jobs = {
-  async 'kříž, páčka, klávesnice a gamepad posílají klávesy'() {
+  async 'klávesnice, kříž a gamepad posílají klávesy'() {
     const page = await open(head + 'from readchar import readkey\nprint("start")\nwhile True:\n    k = readkey()\n    print("mam", k)\n    if k == "w":\n        auto.forward(30)\n    elif k == "s":\n        auto.stop()\n    elif k == "i":\n        auto.set_cam_tilt_angle(20)\n    elif k == "q":\n        break\nauto.stop()\nprint("konec")')
     const lit = key => page.locator('.keyPicture button[aria-pressed=true]', { hasText: key }).waitFor()
     assert.equal(await page.locator('.keyPicture button.used').count(), 4)
     await run(page)
-    await page.getByText('· program poslouchá ovládání').waitFor()
-    const place = () => page.locator('.smallRoom g').last().getAttribute('transform')
-    const before = await place()
-    await held(page, page.getByLabel('Směr vpřed'), async () => {
-      await says(page, 'mam w\nmam w')
-      await lit('W')
-    })
-    assert.notEqual(await place(), before, 'Auto se na malém plánu nehýbe')
-    await held(page, page.getByLabel('Páčka řízení'), async b => {
-      await page.mouse.move(b.x + b.width / 2, b.y + b.height - 4, { steps: 3 })
-      await says(page, 'mam s')
-      await lit('S')
-    })
-    assert.equal(await page.locator('.keyPicture button[aria-pressed=true]').count(), 0, 'Klávesa zůstala stisknutá')
+    await page.getByText('· program poslouchá').waitFor()
     await page.keyboard.down('d')
     await says(page, 'mam d')
     await lit('D')
     await page.keyboard.up('d')
+    assert.equal(await page.locator('.keyPicture button[aria-pressed=true]').count(), 0, 'Klávesa zůstala stisknutá')
+    await page.locator('.carJump').getByRole('button', { name: 'Ovladač' }).click()
+    const place = () => page.locator('.smallCar').getAttribute('transform')
+    const before = await place()
+    await held(page, page.getByLabel('jizda nahoru'), () => says(page, 'mam w\nmam w'))
+    assert.notEqual(await place(), before, 'Auto se na malém plánu nehýbe')
+    await held(page, page.getByLabel('jizda dolů'), () => says(page, 'mam s'))
+    await page.evaluate(() => plug([0, 0, 0, 0]))
+    await page.waitForTimeout(100)
     await page.evaluate(() => plug([-1, 0, 0, 0]))
     await says(page, 'mam a')
-    await page.getByText('Gamepad připojen').waitFor()
-    await page.evaluate(() => plug([0, 0, 0, -1]))
+    await page.locator('.padNews').getByText('je připojený').waitFor()
+    await page.evaluate(() => plug([0, 0, 0, 0], [0]))
     await says(page, 'mam i')
     await page.getByLabel('Co program dostává').getByText('readkey() → "i"').first().waitFor()
-    await page.evaluate(() => plug([0, 0, 0, 0], [0]))
+    await page.evaluate(() => plug([0, 0, 0, 0], [1]))
     await says(page, 'konec')
     await says(page, '✓ Program skončil')
     return page
   },
-  async 'gamepad a kříž mění pole telefonu'() {
+  async 'gamepad a páčka mění pole telefonu'() {
     const page = await open(head + 'from sunfounder_controller import SunFounderController\nfrom time import sleep\no = SunFounderController()\no.start()\nwhile not o.get("A"):\n    x, y = o.get("K")\n    if y:\n        print("paka", x, y)\n    sleep(0.05)\nprint("tlacitko")')
-    assert.equal(await page.getByLabel('Páčka řízení').count(), 0, 'Páčka je dvakrát')
+    await tab(page, 'Ovladač')
     await run(page)
-    await page.getByText('· program poslouchá ovládání').waitFor()
-    await held(page, page.getByLabel('Směr vzad'), () => says(page, 'paka 0 -100'))
+    await page.getByLabel('Co program dostává').getByText('K → [0,0]').waitFor()
+    await held(page, page.locator('[data-tile=K]').getByRole('slider'), async b => {
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height - 3, { steps: 3 })
+      await says(page, 'paka 0 -100')
+    })
+    await page.evaluate(() => plug([0, 0, 0, 0]))
+    await page.waitForTimeout(100)
     await page.evaluate(() => plug([.5, -.6, 0, 0]))
-    await says(page, 'paka 50 60')
+    // Klidová zóna uprostřed ubírá, plná výchylka zůstává 100.
+    await says(page, 'paka 43 55')
+    await page.evaluate(() => plug([1, -1, 0, 0]))
+    await says(page, 'paka 100 100')
     await page.evaluate(() => plug([0, 0, 0, 0], [0]))
     await says(page, 'tlacitko')
     return page
@@ -138,8 +144,7 @@ const jobs = {
   },
   async 'úzké okno a program bez ovládání'() {
     const page = await open(head + 'auto.forward(20)\nauto.stop()', 1024, 720)
-    await page.getByText('Program zatím žádné ovládání nečte.').waitFor()
-    for (const name of ['Ovládání', 'Kamera', 'Senzory', 'Místnost']) {
+    for (const name of ['Kamera', 'Senzory', 'Místnost']) {
       await page.locator('.carJump').getByRole('button', { name }).click()
       await page.waitForTimeout(700)
       assert.ok(await page.evaluate(n => { const a = document.querySelector('[data-jump="' + n + '"]').getBoundingClientRect(), b = document.querySelector('.carPanel').getBoundingClientRect(); return a.top < b.bottom - 40 && a.bottom > b.top + 40 }, name), name + ' není vidět')
@@ -154,7 +159,7 @@ try {
   await Promise.all(Object.entries(jobs).map(async ([name, job], i) => {
     try {
       const page = await job()
-      if (process.env.SHOTS) for (const [n, part] of ['Ovládání', 'Senzory'].entries()) await page.locator('[data-jump="' + part + '"]').screenshot({ path: process.env.SHOTS + '/' + i + '-' + n + '.png' })
+      if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + i + '.png' })
     } catch (e) { failed.push(name + ': ' + e.message) }
   }))
   assert.deepEqual([...failed, ...problems], [])

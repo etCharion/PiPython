@@ -41,7 +41,7 @@ try{
   await p.goto(server.resolvedUrls.local[0])
   await p.locator('.brand').click()
   const names=await p.locator('.modal .exampleTitle').allTextContents()
-  assert.equal(names.length,car?37:38)
+  assert.equal(names.length,car?58:38)
   const failures=[]
   for(const name of names.filter((n,i)=>only?new RegExp(only).test(n):i%parts===part-1)){
     console.log(name)
@@ -121,6 +121,8 @@ async function assemble(){
   const guide=document.querySelector('.lessonGuide')
   const check=(ok,message)=>{if(!ok)throw Error(message)}
   const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  // A busy computer needs more than one frame before the click on the menu reaches the block.
+  const soon=async test=>{for(let i=0;i<120&&!test();i++)await frame()}
   const fields=b=>b.inputList.flatMap(i=>i.fieldRow)
   const plus=(block,key)=>{
     const icon=block.getInput(key)?.fieldRow.find(f=>f instanceof B.FieldImage)
@@ -209,7 +211,7 @@ async function assemble(){
         plus(b,'branch')
         await frame()
         await window.selectBranch('Jinak pokud')
-        await frame()
+        await soon(()=>b.form.terms.length>i)
         check(b.form.terms.length>i,'Nepřibyla větev Jinak pokud')
       }
       while(b.form.terms[i]<count){
@@ -225,7 +227,7 @@ async function assemble(){
         plus(b,'addRange')
         await frame()
         await window.selectBranch(slots(ref).length===3?'Přidat krok':'Přidat začátek')
-        await frame()
+        await soon(()=>slots(b).length>n)
       }else plus(b,'close')
       check(slots(b).length>n,'Nepřibyl vstup '+b.type)
     }
@@ -272,7 +274,7 @@ async function assemble(){
         const item=[...document.querySelectorAll('.blocklyMenuItem')].find(e=>e.textContent.trim()===text)
         check(item,'Chybí volba '+text)
         await window.selectBranch(text)
-        await frame()
+        await soon(()=>block.getInput(key))
         check(block.getInput(key),'Chybí větev '+text)
       }
       await frame()

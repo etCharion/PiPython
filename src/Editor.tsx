@@ -24,6 +24,7 @@ import { onCar } from './platform'
 import {wikiBlocks} from './wikiBlocks'
 import {wikiText} from './wikiText'
 import {WikiPreview} from './WikiPreview'
+import {shownGuides} from './guides'
 import { PartArt } from './PartArt'
 import { partInfo, partList, partPrograms, partPurpose } from './piRegistry'
 import { WiringGuide } from './WiringGuide'
@@ -278,7 +279,7 @@ function ExampleCode({ id, d }) {
   )
 }
 const shownParts=()=>Object.values(partList()).sort((a,b)=>a.title.localeCompare(b.title,'cs'))
-const allSections=['Vše','Principy','Pojmy','Součástky','Bloky a příkazy']
+const allSections=['Vše','Návody','Principy','Pojmy','Součástky','Bloky a příkazy']
 
 function Topic({id,title,children}:{id:string,title:React.ReactNode,children:React.ReactNode}){
   const [shown,toggle]=useState(false)
@@ -384,14 +385,15 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
     return query?list.map(e=>({e,rank:score(e)})).filter(x=>x.rank<9).sort((a,b)=>a.rank-b.rank):list.map(e=>({e,rank:0}))
   }
   const foundBasics=pick('Principy',shownBasics(principles),e=>relevance(query,e.title,e.group,[generalUse(e.id),inBlocks(e.id),e.text,e.code,e.question].join(' ')))
+  const foundGuides=pick('Návody',shownGuides(),g=>relevance(query,g.title,'návod příprava '+g.id,[g.intro,...g.steps.map(s=>s.text+' '+(s.code||'')),g.check,...g.trouble.flat()].join(' ')))
   const foundTerms=pick('Pojmy',[...shownBasics(glossary)].sort((a,b)=>a.title.localeCompare(b.title,'cs')),g=>relevance(query,g.title,g.aliases.join(' '),g.text))
   const foundParts=pick('Součástky',shownParts(),p=>relevance(query,p.title,p.desc+' '+p.category,[partPurpose(p.id),p.imports,...p.pins].join(' ')))
   const foundBlocks=pick('Bloky a příkazy',searchBlocks(entries.filter(e=>!category||category===e.group),q),e=>entryRank(e,query))
-  const everything=[...foundBasics,...foundTerms,...foundParts,...foundBlocks]
+  const everything=[...foundGuides,...foundBasics,...foundTerms,...foundParts,...foundBlocks]
   const mentions=everything.filter(x=>x.rank>=4).length
   const limit=mentions&&mentions<everything.length&&mentioned!==query?4:9
   const chosen=<T,>(list:{e:T,rank:number}[])=>list.filter(x=>x.rank<limit).map(x=>x.e)
-  const basics=chosen(foundBasics),glossaryEntries=chosen(foundTerms),components=chosen(foundParts),commands=chosen(foundBlocks)
+  const howTo=chosen(foundGuides),basics=chosen(foundBasics),glossaryEntries=chosen(foundTerms),components=chosen(foundParts),commands=chosen(foundBlocks)
   const grouped=new Map<string,WikiEntry[]>()
   for(const entry of commands){
     const key=entry.textKey.startsWith('sense_')?entry.textKey:entry.key
@@ -414,7 +416,17 @@ export function Help({insert,source,request,back}:{insert:(s:string)=>void,sourc
       <option value="">Všechny skupiny bloků</option>
       {[...new Set(entries.map(e=>e.group))].map(group=><option key={group}>{group}</option>)}
     </select>}
-    {!basics.length&&!components.length&&!groups.length&&!glossaryList&&<p role="status">Nic jsme nenašli. Zkus kratší výraz nebo vyber Vše.</p>}
+    {!howTo.length&&!basics.length&&!components.length&&!groups.length&&!glossaryList&&<p role="status">Nic jsme nenašli. Zkus kratší výraz nebo vyber Vše.</p>}
+    {!!howTo.length&&<h3>Návody · {howTo.length}</h3>}
+    {howTo.map(g=><Topic key={g.id} id={'n:'+g.id} title={<Mark text={g.title}/>}>
+      <WikiText skip='*' text={g.intro}/>
+      <ol className="guideSteps">{g.steps.map((s,i)=><li key={i}><WikiText inline skip='*' text={s.text}/>
+        {s.code&&<pre>{s.code}</pre>}
+        {s.link&&<div><a href={s.link[1]} target="_blank" rel="noreferrer">{s.link[0]}</a></div>}</li>)}</ol>
+      <WikiText skip='*' text={'**Jak poznáš, že je hotovo** · '+g.check}/>
+      <h4>Když to nejde</h4>
+      {g.trouble.map(([problem,help])=><WikiText key={problem} skip='*' text={'**'+problem+'** · '+help}/>)}
+    </Topic>)}
     {query&&glossaryList}
     {basics.map((e,i)=><Fragment key={e.id}>
       {(query?!i:basics[i-1]?.group!==e.group)&&<h3>Principy · {query?basics.length:e.group}</h3>}

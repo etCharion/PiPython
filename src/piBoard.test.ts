@@ -34,7 +34,8 @@ describe('Vývody Raspberry Pi 4',()=>{
     expect(checks(s.code)).toEqual([])
     const pins=s.circuit.parts.flatMap(p=>p.pins),ends=s.circuit.wires.flatMap(w=>[w.a,w.b])
     expect(new Set([...pins,...ends]).size).toBe(pins.length+ends.length)
-    const used=new Set(gpioUses(s.code).flatMap(u=>u.pins)),wired=new Set(ends.map(net).filter(n=>n.startsWith('GP')).map(n=>+n.slice(2)))
+    // The strip needs only the data wire of its bus. GPIO7 stays with SPI even without a wire.
+    const used=new Set(gpioUses(s.code).flatMap(u=>u.type==='Strip8'?[10]:[...u.pins,...(u.bus||[]).filter(n=>n!==7)])),wired=new Set(ends.map(net).filter(n=>n.startsWith('GP')).map(n=>+n.slice(2)))
     expect(wired).toEqual(used)
   })
   it('příklady součástek jdou spustit a mají správné importy',()=>{

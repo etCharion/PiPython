@@ -4,7 +4,7 @@ import {boardText} from './piBoard'
 import {picoPinName} from './wiring'
 import {choices} from './ProjectChoices'
 import {carChoices,carExample,carSamples} from './carProjects'
-import {carNotes} from './carNotes'
+import {carNotes,padNotes} from './carNotes'
 import {piNotes} from './piProjects'
 import {onCar} from './platform'
 import {notes} from './lessonNotes'
@@ -114,7 +114,7 @@ export function lesson(index?:number){
   const project=(car?carExample:example)(choice.index)
   const {parts,wires}=project.circuit
   const lines=project.code.split('\n')
-  const chapters=car?carNotes[choice.index]||piNotes(choice.name):notes[choice.index]||devices[choice.index]
+  const chapters=car?carNotes[choice.index]||padNotes[choice.name]||piNotes(choice.name):notes[choice.index]||devices[choice.index]
   if(!chapters)return
   let cursor=-1
   const starts=chapters.map(({start:prefix})=>{

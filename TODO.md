@@ -1,5 +1,44 @@
 # Projektový seznam úkolů
 
+## Vlastní ovladač pro PiCar-X • hotovo v pracovní složce, nenasazeno
+
+- **Výsledek** Student si v záložce Ovladač složí plochu z páček, křížů, plynu, tlačítek, kamery a údajů. Program čte prvky podle stejných jmen v simulaci i na autě.
+- **Model** [pad.ts](src/pad.ts) drží mřížku 16 × 9, vkládání, ověření souboru, jména a přiřazení gamepadu. Uložená plocha je v projektu v `car.pad`. Bez ní se ovladač sestaví podle programu v [padLayouts.ts](src/padLayouts.ts), starší projekty se nemění.
+- **Rozhraní** [PadPanel.tsx](src/PadPanel.tsx), [PadTiles.tsx](src/PadTiles.tsx) a [pad.css](src/pad.css). Hodnoty prvků řídí [padDriver.ts](src/padDriver.ts), gamepad [gamepad.ts](src/gamepad.ts).
+- **Auto a telefon** [picar_service.py](public/picar_service.py) předává prvky knihovně sunfounder_controller na port 8765. Knihovna si po odpojení pamatuje poslední polohu páčky, služba proto při odmlčení ovladače pošle klidové hodnoty. Druhý kód otevře jen ovladač, stránku s QR kódem má [PadRemote.tsx](src/PadRemote.tsx).
+- **Výuka** Přibyly projekty Dvě páčky a Plyn a kříž pro kameru.
+- **Audit** Nezávislá kontrola je v [AUDIT-9.md](AUDIT-9.md). Závažné a střední nálezy jsou opravené. Další kontrola všech tří novinek našla 2 závažné chyby: mezerník po kliknutí myší nezastavil auto a poslední věta se po novém startu zopakovala. Obě jsou opravené, stejně jako 5 středních.
+- **Testy, 23. 12. 2026, Windows 11, Google Chrome** Prošlo 2309 testů Vitest, kontrola typů, sestavení, pad.mjs, carinputs.mjs, carmode.mjs, carlessons.mjs s 58 projekty, smoke.mjs, journey.mjs, library.mjs, pikit.mjs a s náhradním autem carservice.mjs a picar.mjs. Lessons.mjs --picar sestavil z palety od nuly všechny lekce auta. Lekce Plyn a kříž pro kameru jednou neprošla na krátkém čekání při souběhu zkoušek, samostatně prošla třikrát. Cloud.mjs jsme nespouštěli.
+- **Omezení** Skutečné auto, telefon ani gamepad nikdo nevyzkoušel, spojení běželo proti službě s náhradou knihovny SunFounder. Stránka na HTTPS nemusí smět otevřít obraz kamery ani spojení v místní síti, iPhone ho nejspíš zablokuje.
+- **Příští krok** Na podloženém autě spustit Dvě páčky, naskenovat QR kód telefonem s Androidem a ověřit, že se kola po vypnutí Wi-Fi v telefonu do dvou sekund zastaví. Potom připojit skutečný gamepad na školním Chromebooku.
+
+## Klíče pro AI z Nastavení • hotovo v pracovní složce, čeká na vydání
+
+- **Formulář** Nastavení v režimu Raspberry Pi 4 nahraje, zjistí a smaže klíče v `secret.py`. Kód je v [CarSecrets.tsx](src/CarSecrets.tsx) a [secretFile.ts](src/secretFile.ts). Bez úpravy Raspberry Pi, pomocný program spustí i dnes nasazená služba.
+- **Varování** Když se AI nepřipojí nebo klíč odmítne, hlášení odkáže na Nastavení a nabídne tlačítko Nahrát klíč.
+- **Testy, 23. 12. 2026, Windows 11, Google Chrome** Prošlo 2167 testů Vitest, kontrola typů, sestavení, smoke.mjs, journey.mjs, carmode.mjs a carlessons.mjs. Carservice.mjs s náhradním autem prošel s novou i s dnes nasazenou verzí služby: uložení, výpis a smazání klíče, zachování ostatních řádků, odmítnutí poškozeného souboru, varování a návrat z připojení do Nastavení.
+- **Omezení** Na skutečném Raspberry Pi to nikdo nevyzkoušel. Přenos není šifrovaný.
+- **Příští krok** Navrhnout šifrovaný přenos. Bude potřebovat novou verzi služby a nejspíš knihovnu pro šifrování, nešifrovaná volba musí zůstat pro neupravené Raspberry Pi.
+
+## AI Vibe od Mistralu a návody na přípravu • hotovo v pracovní složce, čeká na vydání
+
+- **Vibe** Nový blok, import klíče `MISTRAL_API_KEY`, simulace, vyhledávání a kontroly. Aplikace pozná Mistral zadaný do třídy jiné služby, klíč napsaný v projektu a chyby 401, 402 a 429. Tři lekce s umělou inteligencí používají Vibe místo OpenAI.
+- **Návody** Devět postupů je v [guides.ts](src/guides.ts), sedm pro Raspberry Pi a dva pro Pico. Odkazy v lekci a v okně připojení se vybírají podle kódu programu.
+- **Opravy** Odkaz na instalaci knihoven SunFounder vedl na neexistující stránku. Služba spuštěná přes `sudo` hledala klíč i zvuky ve složce správce.
+- **Testy, 23. 12. 2026, Windows 11, Google Chrome** Prošlo 2162 testů Vitest, kontrola typů, sestavení, smoke.mjs, journey.mjs, carmode.mjs, carlessons.mjs včetně prokliků v okně 1024 × 720 a carservice.mjs s náhradním autem. Lessons.mjs sestavil z palety od nuly tři lekce s Vibe a lekci Wi-Fi s limitem. Na plně vytíženém počítači předtím journey.mjs padal na pevných pauzách, po uvolnění prošel celý.
+- **Omezení** Skutečné auto ani klíč Mistralu nikdo nevyzkoušel. Podle dokumentace třída `LLM` vlastní adresu přijímá, podobu chyb a odeslání snímku je potřeba ověřit na autě. Spuštění služby přes `sudo` na Linuxu také neproběhlo.
+- **Příští krok** Vytvořit v autě `secret.py` podle návodu a spustit projekty Povídej si s umělou inteligencí a Popiš, co vidíš.
+
+## Součástky pro Raspberry Pi 4 • hotovo v pracovní složce, nenasazeno
+
+- **Katalog** Raspberry Pi 4 nabízí všechny součástky jako Pico a navíc převodník **MCP3008**. Přibyl potenciometr, fotorezistor, joystick, Grove Light a Sound, LED sloupec, sedmisegment, 74HC595, TM1637, LCD, OLED, čidla SHT31, BH1750, BME280, LIS3DH a VL53L0X, teploměr DHT, krokový motor, LED pásek, klávesnice a ultrazvukový dálkoměr. Popis zapojení je v [README.md](README.md).
+- **Bloky** Nová skupina Moduly a čidla je v [gpio.ts](src/gpio.ts), simulace v [piKitPython.js](src/piKitPython.js), knihovna pro skutečnou desku v [pie_pi.py](public/pie_pi.py). Aplikace ji posílá do Raspberry Pi spolu s programem. Adresy modulů I²C vypíše blok **najdi adresy I²C**.
+- **Projekty** Nové díly mají 19 projektů se zapojením a lekcí v [piKitProjects.ts](src/piKitProjects.ts), většinou podle projektů pro Pico. Všech 28 projektů s autem má štítek **PiCar-X**.
+- **Kontrola** Dvě kola nezávislé kontroly součástek našla 23 chyb a nedostatků, třetí kolo u projektů dalších 9. Všechny jsou opravené. Nejzávažnější byla klávesnice 4 × 4, která by na skutečné desce mohla číst špatný znak.
+- **Testy, 23. 12. 2026, Windows 11, Google Chrome** Na konečném stavu prošlo 2262 testů Vitest, kontrola typů, sestavení, pikit.mjs s 26 zapojeními, carlessons.mjs s cílem každého projektu, lessons.mjs pro obě desky, carmode.mjs, carinputs.mjs, library.mjs, smoke.mjs a journey.mjs. Před přidáním projektů prošly i carservice.mjs a picar.mjs s náhradním autem. Lessons.mjs při souběhu nečekal na přidání větve, je opravený. Ve složce jsou i nevydané změny pro AI Vibe a návody.
+- **Omezení** Nic neběželo na skutečném Raspberry Pi ani se skutečnou součástkou. Knihovnu ověřil jen [pikit_driver.py](pikit_driver.py) s náhradními vývody. LED pásek a MCP3008 nejdou použít v jednom programu, oba potřebují GPIO10. Relé, tranzistor, spínač LR7843, čerpadlo, DC motor a můstek Pi nabízí už dřív, vlastní projekt zatím nemají.
+- **Příští krok** Na skutečném Raspberry Pi 4 zapnout SPI a I²C, zapojit potenciometr přes MCP3008 a jedno čidlo I²C a projít projekty Stmívač s potenciometrem a Počasí ve třídě.
+
 ## Ovládání a senzory v panelu Auto • nasazeno a ověřeno
 
 - **Ovládání** Směrový kříž, páčka a gamepad posílají programu klávesy nebo pole telefonu podle toho, co čte. Malý plán ukazuje jízdu a pod ním je vidět, co program dostal. Kód je v [CarInputs.tsx](src/CarInputs.tsx) a [carControls.ts](src/carControls.ts).

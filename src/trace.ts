@@ -1,7 +1,9 @@
 import {times,syntaxAdvice,syntaxHints,withoutText} from './diagnostics'
 import {imports} from './python'
 import {onCar} from './platform'
-import {carModules} from './picar'
+import {keyWarning,secretPlace} from './secretFile'
+import {carModules,secretKeys,type Command} from './picar'
+import {gpioCommands,homeTip,picoLibraryTip,piKitNames} from './gpio'
 export type Collection = {kind: string, size: number, rows: [string,string][]}
 export type Frame = {
   line: number; vars: string; local: boolean
@@ -116,6 +118,7 @@ function objectTip(types:string[],source:string,code:string){
   if(types.includes('ADC')){const n=used('ADC')||'adc';return 'V proměnné '+n+' je celý vstup ADC, ne číslo. Hodnotu přečti pomocí '+n+(onCar()?'.read().':'.read_u16().')}
   if(types.includes('Pin')){const n=used('Pin')||'pin';return 'V proměnné '+n+' je celý vývod Pin, ne číslo. Hodnotu přečti pomocí '+n+'.value().'}
   if(types.includes('PWM')){const n=used('PWM')||'pwm';return 'V proměnné '+n+' je celý výstup PWM, ne číslo. Nastavenou střídu vrátí '+n+(onCar()?'.pulse_width_percent().':'.duty_u16().')}
+  if(types.includes('MCP3008')){const n=used('MCP3008')||'mereni';return 'V proměnné '+n+' je celý analogový vstup, ne číslo. Měření přečti pomocí '+n+'.value.'}
   if(types.includes('Button')){const n=used('Button')||'tlacitko';return 'V proměnné '+n+' je celé tlačítko, ne číslo. Stav přečti pomocí '+n+'.is_pressed.'}
   if(types.some(t=>/^(PWMLED|LED|PWMOutputDevice)$/.test(t))){const n=used('(?:PWMLED|LED|PWMOutputDevice)')||'led';return 'V proměnné '+n+' je celá součástka, ne číslo. Nastavenou hodnotu přečti pomocí '+n+'.value.'}
   if(types.some(t=>/^(function|closure|generator)$/.test(t))){const n=used('function')||'funkce';return 'Funkce se bez závorek nespustí. Napiš '+n+'().'}
@@ -126,7 +129,10 @@ const led=['on','off','toggle','blink','value','is_lit'],input=['value','is_pres
 const carMethods:Record<string,string[]>={
   LED:led,PWMLED:[...led,'pulse'],RGBLED:['on','off','toggle','blink','pulse','color','value','red','green','blue'],Buzzer:['on','off','toggle','beep','play','freq'],
   DigitalOutputDevice:led,PWMOutputDevice:[...led,'pulse','frequency'],Button:input,MotionSensor:['motion_detected','when_motion','when_no_motion','wait_for_motion','wait_for_no_motion','value'],
-  TonalBuzzer:['play','stop','tone'],AngularServo:['angle','min','mid','max','detach'],
+  TonalBuzzer:['play','stop','tone'],MCP3008:['value','voltage','raw_value'],LEDBarGraph:['on','off','toggle','value','lit_count','leds','source'],LEDCharDisplay:['on','off','value','font'],
+  ...Object.fromEntries(gpioCommands.filter(c=>c.makes&&piKitNames.includes(c.pattern.match(/= (\w+)\(/)?.[1]||'')).map(maker=>[maker.pattern.match(/= (\w+)\(/)![1],
+    gpioCommands.filter(c=>c.args.includes('#'+maker.makes as Command['args'][number])).map(c=>c.pattern.match(/^@\.(\w+)/)![1])])),
+  AngularServo:['angle','min','mid','max','detach'],
   Pin:['on','off','value','high','low','irq','OUT','IN','PULL_UP','PULL_DOWN'],ADC:['read','read_voltage'],PWM:['freq','pulse_width_percent'],Servo:['angle'],
   list:['append','pop','remove','sort','insert','reverse','clear','extend','index','count'],str:['upper','lower','split','strip','replace','join','find'],
   Picarx:['forward','backward','stop','set_dir_servo_angle','set_cam_pan_angle','set_cam_tilt_angle','get_distance','get_grayscale_data','get_line_status','get_cliff_status','reset'],
@@ -161,17 +167,43 @@ export function errorHelp(message:string, source = '', code='', line=0, pico=fal
   if(/NameError/.test(message)&&/[„“”‚‘’]/.test(withoutText(source)))return syntaxAdvice(source)
   if(onCar()){
     // Properties of gpiozero look like the methods of other libraries.
-    const property=/callable/.test(message)&&source.match(/(\w+)\.(value|is_pressed|is_lit|motion_detected|angle|color|is_active)\s*\(\s*([^)]*)\)/)
+    const property=/callable/.test(message)&&source.match(/(\w+)\.(value|voltage|lit_count|is_pressed|is_lit|motion_detected|angle|color|is_active)\s*\(\s*([^)]*)\)/)
     if(property)return property[3]?'Hodnotu tu nastavíš rovnítkem, tedy '+property[1]+'.'+property[2]+' = '+property[3]+'.':'Za '+property[2]+' závorky nepatří. Napiš '+property[1]+'.'+property[2]+'.'
-    if(/api_key/.test(message+source)&&/ValueError/.test(message))return 'AI potřebuje klíč. Použij from secret import OPENAI_API_KEY, na Raspberry Pi ho ulož do souboru secret.py.'
-    const key=/\bsecret\b/.test(source)&&message.match(/can't import name '?(\w+)/)?.[1]
-    if(key)return 'Klíč '+key+' v souboru secret není. Možná jde o překlep, zkus například OPENAI_API_KEY.'
+    if(/api_key/.test(message+source)&&/ValueError/.test(message))return 'AI potřebuje klíč. Použij from secret import MISTRAL_API_KEY, do Raspberry Pi ho nahraješ v '+secretPlace+'.'
+    const key=/\bsecret\b/.test(source)&&message.match(/can(?:'t|not) import name '?(\w+)/)?.[1]
+    if(key)return 'Klíč '+key+' v souboru secret není. '+(pico&&secretKeys.includes(key)?'Nahraj ho do Raspberry Pi v '+secretPlace+'.':'Možná jde o překlep, zkus například MISTRAL_API_KEY.')
+    if(/ImportError|ModuleNotFoundError/.test(message)&&/\bmistralai\b/.test(message+source))return 'Knihovnu mistralai auto nepotřebuje. Vibe připoj blokem AI Vibe od Mistralu, tedy třídou LLM z picarx.llm.'
+    if(/\.(prompt|run)\s*\(/.test(source)){
+      const status=message.match(/\b(401|402|429)\b/)?.[1]||(/invalid api key|unauthorized/i.test(message)?'401':'')
+      if(status==='401')return 'Služba AI klíč odmítla. Může chybět nebo být neplatný. Nahraj ho znovu v '+secretPlace+'.'
+      if(status==='402')return 'Účet u služby AI nemá pro dotazy z programu kredit nebo tarif. Řekni o tom učiteli.'
+      if(status==='429')return 'Služba AI dostala moc dotazů najednou nebo je vyčerpaný limit. Přidej mezi otázky čekání a zkus to za minutu.'
+      if(/ConnectionError|NameResolution|Max retries|ConnectTimeout|ReadTimeout/.test(message))return 'Raspberry Pi se nespojilo se službou AI. Zkontroluj, že je připojené k internetu.'
+      if(pico&&/API_KEY/.test(code)&&!/^(NameError|TypeError|AttributeError|IndexError|KeyError|FileNotFoundError|SyntaxError|IndentationError|KeyboardInterrupt|ZeroDivisionError)/.test(message))return keyWarning
+    }
     if(/can't import name '?(sleep|ticks)_/.test(message))return 'Tento čas umí jen Pico. Tady použij from time import sleep a čekej v sekundách, například sleep(0.5).'
     const missing=message.match(/ImportError: (?:no module named|can't import name)\s*'?([\w.]+)/)?.[1]
+    const picoLibrary=/ImportError|ModuleNotFoundError/.test(message)&&(message+' '+source).match(/\b(pie_kit|pie_i2c|pie_vl53|pie_events)\b/)?.[1]
+    if(picoLibrary&&source.includes(picoLibrary))return picoLibraryTip(picoLibrary)
+    const home=/ImportError/.test(message)&&homeTip(message.match(/import name '?(\w+)/)?.[1]||'',source.match(/^\s*from\s+(\w+)/)?.[1]||'')
+    if(home)return home
+    const unknown=/ImportError/.test(message)&&/^\s*from\s+pie_pi\s+import\b/.test(source)&&message.match(/import name '?(\w+)/)?.[1]
+    if(unknown&&!piKitNames.includes(unknown))return 'V knihovně pie_pi název '+unknown+' není.'+nearest(unknown,piKitNames)
+    if(/GPIO busy/.test(message))return 'Vývod už drží jiný program nebo zapnuté rozhraní. GPIO7 až GPIO11 obsadí SPI, GPIO2 a GPIO3 sběrnice I²C. Vyber jiný vývod.'
+    // The seven segments of gpiozero know only some signs and only texts.
+    const digit=source.match(/(\w+)\.value\s*=\s*(?:str\(\s*\w+\s*\)|[\w.]+|"[^"]*"|'[^']*')\s*(?:#.*)?$/)?.[1]
+    if(digit&&new RegExp('^\\s*'+digit+'\\s*=\\s*LEDCharDisplay\\(','m').test(code)&&/KeyError|has no len|TypeError/.test(message)){
+      const sign=message.match(/KeyError:\s*(.*)/)?.[1].trim().replace(/^['"]|['"]$/g,'')
+      if(sign&&sign.length>1)return 'Sedmisegment ukáže jen jeden znak, '+sign+' se na něj nevejde. Delší číslo ukazuj po číslicích.'
+      return !sign||/^\d$/.test(sign)?'Displej ukazuje text. Číslo převeď pomocí str(), tedy '+digit+'.value = str(číslo).'
+        :'Sedmisegment znak '+sign+' neumí. Zobrazí číslice, mezeru a velká písmena A až J, L, N až U a Y.'
+    }
+    if(/LEDBarGraph value must/.test(message))return 'Hodnota sloupce je od −1 do 1, počet dílků nejvýš tolik, kolik jich sloupec má.'
     if(missing&&/^(machine|network|utime|tm1637)$/.test(missing))return 'Knihovna '+missing+' patří Picu. Tady použij bloky z nabídky, vývody ovládá knihovna gpiozero.'
-    if(missing&&!pico&&!/^(gpiozero|signal|picarx|robot_hat|vilib|time|random|math)$/.test(missing)&&!nearest(missing,Object.keys(carModules)))return 'Simulace nezná '+missing+'. Na skutečném Raspberry Pi to fungovat může, vyzkoušej program tam.'
+    if(missing&&!pico&&!/^(gpiozero|signal|pie_pi|picarx|robot_hat|vilib|time|random|math)$/.test(missing)&&!nearest(missing,Object.keys(carModules)))return 'Simulace nezná '+missing+'. Na skutečném Raspberry Pi to fungovat může, vyzkoušej program tam.'
     const lost=message.match(/ModuleNotFoundError: No module named '([\w.]+)'/)?.[1]
-    if(lost)return lost==='secret'?'Na Raspberry Pi chybí soubor pipython/secret.py s klíčem k umělé inteligenci. Vytvoř ho tam.':'Na Raspberry Pi chybí knihovna '+lost+'. '+(lost==='gpiozero'?'Nainstaluj ji příkazem sudo apt install python3-gpiozero.':/^(picarx|robot_hat|vilib|readchar|sunfounder_controller)/.test(lost)?'Nainstaluj ji podle návodu SunFounder.':'Nainstaluj ji v terminálu.')
+    if(lost==='pie_pi')return 'Služba v Raspberry Pi je starší a knihovnu '+lost+' nepřijala. Stáhni znovu picar_service.py a spusť ji.'
+    if(lost)return lost==='secret'?'Na Raspberry Pi chybí soubor pipython/secret.py s klíčem k umělé inteligenci. Nahraj klíč v '+secretPlace+'.':'Na Raspberry Pi chybí knihovna '+lost+'. '+(lost==='gpiozero'?'Nainstaluj ji příkazem sudo apt install python3-gpiozero.':/^(picarx|robot_hat|vilib|readchar|sunfounder_controller)/.test(lost)?'Nainstaluj ji podle návodu SunFounder.':'Nainstaluj ji v terminálu.')
   }
   if(!pico&&!onCar()){
     const missing=/AttributeError/.test(message)&&message.match(/attribute '(\w+)'/)?.[1]

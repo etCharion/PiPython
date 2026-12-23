@@ -13,7 +13,7 @@ for(const [name,id,args] of [['teplota','set',[]],['dvakrat','def',['x']]] as co
 
 const args:Record<string,string[]>={
   sqrt:['25'],sorted:['[8, 2, 5]'],minus:['4'],min2:['5','8'],max2:['5','8'],clamp:['jas','0','100'],digits:['3.14','1'],
-  index:['body','7'],pop:['body','0'],last:['body'],upper:['"ahoj"'],split:['"a,b"','","'],words:['"Ahoj Pico"'],formatted:['"Body {body}"'],
+  index:['body','7'],pop:['body','0'],last:['body'],upper:['"ahoj"'],split:['"a,b"','","'],words:['"Dobrý den"'],formatted:['"Body {body}"'],
   abs:['-4'],sum:['[1, 2]'],len:['[5, 6]'],min:['[5, 6]'],max:['[5, 6]'],round:['2.7'],
   int:['"42"'],float:['"3.5"'],str:['42'],get:['barvy','"r"','0'],not:['True'],
   randint:['1','6'],uniform:['0','1'],ticks_diff:['zacatek'],binary:['2','3'],compare:['2','3'],

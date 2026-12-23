@@ -55,3 +55,7 @@ button.wikiLink:hover {color:#821032}
 .blockGuide p strong {color:#075e53}
 .lessonBlocks svg.blocklySvg {background:none!important}
 .wiki h4.example {margin:12px 0 4px;font-size:13px;color:#62586c}
+.guideSteps {padding-left:22px}
+.guideSteps li {margin:0 0 12px;line-height:1.6}
+.guideSteps pre {margin:6px 0;white-space:pre-wrap;user-select:all}
+.guideLinks button.wikiLink {margin:4px 0;padding:0}

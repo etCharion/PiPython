@@ -1,5 +1,11 @@
 """b(M)acke the Pi · ovladače I²C pro MicroPython, verze 3."""
-from time import sleep_ms
+try:
+    from time import sleep_ms
+except ImportError:  # Python na Raspberry Pi 4
+    from time import sleep
+
+    def sleep_ms(ms):
+        sleep(ms / 1000)
 
 
 def _word(data, offset):

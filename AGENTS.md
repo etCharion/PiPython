@@ -15,7 +15,9 @@ Výukové IDE pro MicroPython a Raspberry Pi Pico W / WH. Studenti pracují v č
 
 | Oblast | Kód | Při změnách hlídej |
 | --- | --- | --- |
-| Projekty a Výuka auta | src/carProjects.ts, src/carNotes.ts, src/carBasics.ts, src/piProjects.ts, carlessons.mjs | Nové projekty jen na konec seznamu, uložený projekt si pamatuje pozici |
+| Projekty a Výuka auta | src/carProjects.ts, src/carNotes.ts, src/carBasics.ts, src/piProjects.ts, src/piKitProjects.ts, src/piBuild.ts, carlessons.mjs | Nové projekty jen na konec seznamu, uložený projekt si pamatuje pozici |
+| Návody na přípravu | src/guides.ts, src/guides.test.ts | Klíče, soubory a knihovny pro skutečnou desku. Projekt, který potřebuje něco připravit, musí najít svůj návod podle kódu |
+| Klíče pro AI v Raspberry Pi | src/secretFile.ts, src/CarSecrets.tsx, src/carLink.ts | Klíč jde jen jako vstup pomocného programu, nikdy do projektu, účtu, main.py ani výpisu. Musí fungovat i se starší službou v autě |
 | Stav projektu a režimy | src/main.tsx | Nový projekt, import, export, upozornění na neuložené změny, spuštění |
 | Knihovna příkazů | src/python.ts | České popisky, vzor Pythonu, nápověda, automatické importy a diagnostika |
 | Výrazy a jména | src/values.ts | Druhy vstupů, převod výrazů přes Lezer, pojmenované objekty, volání funkcí, výběr importů |
@@ -24,7 +26,8 @@ Výukové IDE pro MicroPython a Raspberry Pi Pico W / WH. Studenti pracují v č
 | Editor a rozložení | src/Editor.tsx, src/style.css, src/workspace.css | CodeMirror, nápověda, panely |
 | Součástky | src/model.ts, src/Board.tsx | Číslování fyzických vývodů a GPIO, řady pole, odporový dělič, nabídka pravým tlačítkem |
 | Simulace | src/sim.worker.js, vite.config.js | WebAssembly JSPI, virtuální machine/time/tm1637, mapování trasování na zdroj |
-| Raspberry Pi 4 | src/piBoard.ts, src/gpio.ts, src/gpioPython.js, src/piRegistry.ts, src/piProjects.ts | Čísla vývodů a GPIO, bloky a simulace gpiozero, obsazené vývody, součástky a ukázky. Vnitřní uzly mají názvy GPn, text pro studenta převádí boardText |
+| Ovladač auta | src/pad.ts, src/padLayouts.ts, src/padDriver.ts, src/gamepad.ts, src/PadPanel.tsx, src/PadTiles.tsx, src/PadRemote.tsx, src/pad.css, pad.mjs | Jméno prvku musí být stejné v ploše i v programu. Prvky se po ztrátě okna, odpojení a úpravách vrací do klidu, gamepad řídí až po návratu do středu. Službu a telefon ověřuje carservice.mjs |
+| Raspberry Pi 4 | src/piBoard.ts, src/gpio.ts, src/gpioPython.js, src/piKitPython.js, src/piRegistry.ts, src/piProjects.ts, src/piKitProjects.ts, public/pie_pi.py, pikit.mjs, pikit_driver.py | Čísla vývodů a GPIO, bloky a simulace gpiozero, obsazené vývody, součástky a ukázky. Vnitřní uzly mají názvy GPn, kanály převodníku MCP3008 GP100 až GP107, text pro studenta převádí boardText. Příkazy v simulaci a v pie_pi.py musí zůstat stejné |
 | Pico | src/device.ts, public/tm1637.py | Raw REPL, časové limity, přenos po částech, kontrola zápisu, licence |
 | Offline režim | sw.template.js, vite.config.js, public/app.webmanifest | Ukládají se statické prostředky. Práce studentů zůstává v paměti do exportu |
 | Testy | src/core.test.ts, src/flow.test.ts, smoke.mjs, journey.mjs | Logika, simulace, obnova souboru, skutečné interakce myší |

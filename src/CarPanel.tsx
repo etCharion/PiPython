@@ -1,38 +1,14 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type KeyboardEvent } from 'react'
-import { distanceOf, grayOf, itemKinds, lineWidth, look, paint, room, startPose, trackPoints, type Item, type ItemType, type Pose, type Seen, type Track, type World } from './carWorld'
-import { regions, usedRegions, widgetNames, widgetOf, type CarSetup, type Widget } from './carSetup'
+import { distanceOf, grayOf, itemKinds, lineWidth, room, startPose, trackPoints, type Item, type ItemType, type Pose, type Track, type World } from './carWorld'
+import { usedRegions, type CarSetup } from './carSetup'
 import { carSession, type CarState, type Part } from './carSession'
-import { Drive, Joystick, KeyPicture, SensorDesk, Tilt } from './CarInputs'
+import { KeyPicture, SensorDesk, Tilt } from './CarInputs'
+import { Scene, Thing, nameOf } from './CarScene'
+import { seenBy } from './PadTiles'
 import { readsKeys } from './carControls'
+import { Icon } from './ToolbarIcon'
 
 const useCar = () => useSyncExternalStore(carSession.subscribe, carSession.read)
-const signs: Record<string, string> = { stop: 'STOP', left: '←', right: '→', forward: '↑' }
-const things: Record<string, string> = { bottle: '🍾', cup: '☕', cat: '🐈', dog: '🐕', chair: '🪑', book: '📕', 'potted plant': '🪴', 'teddy bear': '🧸' }
-const nameOf = (type: ItemType, value?: string) => itemKinds[type].label + (value && type !== 'wall' ? ' · ' + (itemKinds[type].values?.find(([v]) => v === value)?.[1] || value) : '')
-
-// One picture of a thing, the same on the plan and in the camera. The box has 100 × 100 points.
-function Thing({ type, value = '' }: { type: ItemType, value?: string }) {
-  if (type === 'wall') return <rect width="100" height="100" fill="#9a7b5f" stroke="#64482f" strokeWidth="3" />
-  if (type === 'color') return <rect width="100" height="100" rx="6" fill={paint[value]} stroke="#3335" strokeWidth="3" />
-  if (type === 'face') return <><ellipse cx="50" cy="50" rx="42" ry="50" fill="#f0c49c" /><path d="M8 42Q12 0 50 0T92 42Q70 20 8 42" fill="#6a412a" /><circle cx="34" cy="50" r="5" /><circle cx="66" cy="50" r="5" /><path d="M32 72Q50 88 68 72" fill="none" stroke="#8a3b2e" strokeWidth="5" /></>
-  if (type === 'sign') return <><circle cx="50" cy="50" r="49" fill={value === 'stop' ? '#c8202f' : '#1762b8'} stroke="white" strokeWidth="5" /><text x="50" y="52" fill="white" fontSize={value === 'stop' ? 30 : 74} fontWeight="700" textAnchor="middle" dominantBaseline="middle">{signs[value]}</text></>
-  if (type === 'qr') return <><rect width="100" height="100" fill="white" stroke="#222" strokeWidth="3" />{[[10, 10], [66, 10], [10, 66]].map(([x, y]) => <g key={x + '-' + y}><rect x={x} y={y} width="24" height="24" /><rect x={x + 4} y={y + 4} width="16" height="16" fill="white" /><rect x={x + 8} y={y + 8} width="8" height="8" /></g>)}{[...Array(26).keys()].map(i => <rect key={i} x={40 + (i * 37 % 52)} y={12 + (i * 23 % 78)} width="7" height="7" />)}</>
-  if (type === 'hand') return <text x="50" y="58" fontSize="100" textAnchor="middle" dominantBaseline="middle">✋</text>
-  if (type === 'body') return <><circle cx="50" cy="12" r="11" fill="#f0c49c" /><rect x="30" y="25" width="40" height="36" rx="9" fill="#28678a" /><path d="M31 30L15 55M69 30L85 55M41 60L36 98M59 60L64 98" stroke="#28475a" strokeWidth="11" strokeLinecap="round" /></>
-  return <text x="50" y="58" fontSize="92" textAnchor="middle" dominantBaseline="middle">{things[value]}</text>
-}
-export function Scene({ seen, detectors = {}, vflip = false, hflip = false, tilt = 0 }: { seen: Seen[], detectors?: Record<string, any>, vflip?: boolean, hflip?: boolean, tilt?: number }) {
-  const horizon = Math.max(0, Math.min(480, 210 + tilt * 9))
-  const found = (s: Seen) => s.type === 'color' ? detectors.color === s.value : s.type === 'face' ? detectors.face || detectors.objects : s.type === 'sign' ? detectors.traffic : s.type === 'qr' ? detectors.qr && s.w >= 40 : s.type === 'hand' ? detectors.hands : s.type === 'body' ? detectors.pose || detectors.objects : s.type === 'object' && detectors.objects
-  return <svg className="carScene" viewBox="0 0 640 480" role="img" aria-label={'Obraz kamery. ' + (seen.length ? 'Vidí: ' + seen.map(s => nameOf(s.type, s.value)).join(', ') : 'Nic zvláštního nevidí.')}>
-    <rect width="640" height="480" fill="#dfeaf0" />
-    <rect y={vflip ? 0 : horizon} width="640" height={vflip ? 480 - horizon : 480 - horizon} fill="#cdb797" />
-    {[...seen].sort((a, b) => b.distance - a.distance).map((s, i) => <g key={i}>
-      <g transform={`translate(${s.x - s.w / 2} ${s.y - s.h / 2}) scale(${s.w / 100} ${s.h / 100})` + (hflip || vflip ? ` translate(50 50) scale(${hflip ? -1 : 1} ${vflip ? -1 : 1}) translate(-50 -50)` : '')}><Thing type={s.type} value={s.value} /></g>
-      {found(s) && <><rect x={s.x - s.w / 2} y={s.y - s.h / 2} width={s.w} height={s.h} fill="none" stroke="#e8112d" strokeWidth="5" /><text x={s.x - s.w / 2 + 4} y={Math.max(24, s.y - s.h / 2 - 8)} fontSize="22" fontWeight="700" fill="#b00c22" stroke="white" strokeWidth="4" paintOrder="stroke">{nameOf(s.type, s.value)}</text></>}
-    </g>)}
-  </svg>
-}
 function CarShape({ pose }: { pose: Pose }) {
   const wheel = (x: number, y: number, turn = 0) => <rect x="-2.6" y="-1.3" width="5.2" height="2.6" rx=".8" fill="#26242c" transform={`translate(${x} ${y}) rotate(${turn})`} />
   return <>
@@ -95,18 +71,6 @@ function Plan({ world, pose, chosen, choose, change }: { world: World, pose: Pos
     {pose.fallen && <text x="150" y="20" textAnchor="middle" fontSize="11" fontWeight="700" fill="#b00c22">Auto spadlo. Přetáhni ho zpátky.</text>}
   </svg>
 }
-function Control({ type, region, value }: { type: Widget, region: string, value: any }) {
-  const set = (v: any) => carSession.control(region, v)
-  const label = 'Pole ' + region + ', ' + widgetNames[type]
-  const press = (on: any, off: any) => ({ onPointerDown: () => set(on), onPointerUp: () => set(off), onPointerLeave: () => { if (value === on) set(off) },
-    onKeyDown: (e: KeyboardEvent) => { if ([' ', 'Enter'].includes(e.key) && !e.repeat) set(on) }, onKeyUp: () => set(off) })
-  if (type === 'joystick') return <Joystick label={label} value={Array.isArray(value) ? value as [number, number] : [0, 0]} change={set} />
-  if (type === 'slider' || type === 'throttle') return <label className="slide"><input type="range" aria-label={label} min={type === 'slider' ? 0 : -100} max="100" value={+value || 0} onChange={e => set(+e.target.value)} onPointerUp={() => type === 'throttle' && set(0)} /> {+value || 0}</label>
-  if (type === 'switch') return <button aria-pressed={!!value} aria-label={label} onClick={() => set(!value)}>{value ? 'Zapnuto' : 'Vypnuto'}</button>
-  if (type === 'dpad') return <div className="dpad">{[['forward', '↑'], ['left', '←'], ['right', '→'], ['backward', '↓']].map(([v, sign]) => <button key={v} aria-label={label + ', ' + v} className={v} aria-pressed={value === v} {...press(v, 'stop')}>{sign}</button>)}</div>
-  if (type === 'speech') return <input aria-label={label} placeholder="Řekni telefonu…" onKeyDown={e => { if (e.key === 'Enter') { set(e.currentTarget.value); e.currentTarget.value = '' } }} />
-  return <button aria-label={label} aria-pressed={!!value} {...press(true, false)}>Podrž</button>
-}
 const show = (v: unknown) => typeof v === 'number' ? String(Math.round(v * 100) / 100) : typeof v === 'string' ? v : v == null ? '–' : JSON.stringify(v)
 function Hardware({ pin, part, value }: { pin: string, part: Part, value: any }) {
   const set = (v: any) => carSession.input(pin, v)
@@ -133,8 +97,8 @@ export function CarKeys({ code }: { code: string }) {
     <KeyPicture code={code} />
   </section>
 }
-export function CarPanel({ setup, change, code, active }: { setup: CarSetup, change: (next: CarSetup) => void, code: string, active: boolean }) {
-  const { state, photos, videos, controls, inputs, muted } = useCar()
+export function CarPanel({ setup, change, code, active, drive }: { setup: CarSetup, change: (next: CarSetup) => void, code: string, active: boolean, drive: () => void }) {
+  const { state, photos, videos, inputs, muted } = useCar()
   const [chosen, choose] = useState('car')
   const [adding, add] = useState<ItemType>('wall')
   const world = setup.world
@@ -143,9 +107,8 @@ export function CarPanel({ setup, change, code, active }: { setup: CarSetup, cha
   const item = world.items.find(i => i.id === chosen)
   const update = (data: Partial<Item>) => edit({ ...world, items: world.items.map(i => i.id === chosen ? { ...i, ...data } : i) })
   const camera = state?.camera
-  const seen = useMemo(() => look(world, pose).map(s => ({ ...s, x: camera?.hflip ? 640 - s.x : s.x, y: camera?.vflip ? 480 - s.y : s.y })), [world, pose.x, pose.y, pose.angle, pose.pan, pose.tilt, camera?.hflip, camera?.vflip])
+  const seen = useMemo(() => seenBy(world, pose, camera), [world, pose.x, pose.y, pose.angle, pose.pan, pose.tilt, camera?.hflip, camera?.vflip])
   const used = usedRegions(code)
-  const shown = Object.entries(state?.remote.shown || {}).filter(([k]) => regions.includes(k.replace('_region', '')))
   const asksAI = /\.prompt\s*\(|\bVoiceAssistant\s*\(/.test(code)
   const [photo, open] = useState('')
   const parts = Object.entries(state?.parts || {})
@@ -153,7 +116,9 @@ export function CarPanel({ setup, change, code, active }: { setup: CarSetup, cha
   const panel = useRef<HTMLDivElement>(null)
   const jump = (name: string) => panel.current?.querySelector('[data-jump="' + name + '"]')?.scrollIntoView({ behavior: 'smooth' })
   return <div className="carPanel" ref={panel}>
-    <nav className="carJump" aria-label="Části panelu">{['Místnost', 'Ovládání', 'Kamera', 'Senzory'].map(name => <button key={name} onClick={() => jump(name)}>{name}</button>)}</nav>
+    <nav className="carJump" aria-label="Části panelu">{['Místnost', 'Kamera', 'Senzory'].map(name => <button key={name} onClick={() => jump(name)}>{name}</button>)}<div className="spacer" /><button className="toPad" onClick={drive}><Icon name="gamepad" /> Ovladač</button></nav>
+    {(used.read.length > 0 || readsKeys(code)) && <p className="padInvite">{used.read.length > 0 ? 'Program čte ovladač.' : 'Program čte klávesy.'} Páčky, tlačítka i gamepad najdeš v záložce <button onClick={drive}>Ovladač</button></p>}
+    <div className="carParts">
     <section aria-label="Místnost" data-jump="Místnost">
       <Plan world={world} pose={pose} chosen={chosen} choose={choose} change={edit} />
       <div className="carTools">
@@ -192,13 +157,8 @@ export function CarPanel({ setup, change, code, active }: { setup: CarSetup, cha
       {!!(photos.length + videos.length) && <div className="carPhotos">{photos.map(p => <button key={p.path} aria-pressed={photo === p.path} onClick={() => open(photo === p.path ? '' : p.path)}>📷 {p.path.split('/').at(-1)}</button>)}{videos.map(v => <span key={v}>🎞 {v.split('/').at(-1)}</span>)}</div>}
       {photos.filter(p => p.path === photo).map(p => <Scene key={p.path} seen={p.seen} />)}
     </section>
-    <Drive code={code} setup={setup} active={active} />
     <SensorDesk setup={setup} change={change} code={code} active={active} />
     <CarKeys code={code} />
-    {!!(used.read.length || shown.length) && <section className="early" aria-label="Ovládání z telefonu"><h4>Telefon s ovladačem {active ? state?.remote.on ? '· připojený' : '· čeká na spuštění' : ''}</h4>
-      <div className="remote">{used.read.map(r => <div key={r}><span><b>{r}</b><select aria-label={'Prvek v poli ' + r} disabled={active} value={widgetOf(setup, r)} onChange={e => change({ ...setup, widgets: { ...setup.widgets, [r]: e.target.value as Widget } })}>{Object.entries(widgetNames).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></span>
-        <fieldset disabled={!active}><Control type={widgetOf(setup, r)} region={r} value={controls[r]} /></fieldset></div>)}
-        {shown.map(([k, v]) => <div key={k}><span><b>{k.replace('_region', '')}</b> ukazuje</span><output>{show(v)}</output></div>)}</div></section>}
     {asksAI && <section aria-label="Umělá inteligence"><h4>Umělá inteligence</h4>
       <p>Simulace žádnou službu nevolá a nepotřebuje klíč. Odpovídá podle jednoduchých pravidel nebo podle tebe.</p>
       <label><input type="checkbox" checked={setup.manual} onChange={e => change({ ...setup, manual: e.target.checked })} /> Odpovědi píšu sám</label>
@@ -211,6 +171,7 @@ export function CarPanel({ setup, change, code, active }: { setup: CarSetup, cha
     {!!parts.length && <section aria-label="Robot HAT"><h4>Robot HAT</h4>{parts.map(([pin, part]) => <Hardware key={pin} pin={pin} part={part} value={inputs[pin] ?? part.value} />)}</section>}
     {!!Object.keys(carSession.config).length && <p>Auto si pamatuje kalibraci z předchozích spuštění. <button onClick={() => carSession.forget()}>Vynulovat kalibraci</button></p>}
     <label className="carMute"><input type="checkbox" checked={muted} onChange={e => carSession.mute(e.target.checked)} /> Ztlumit zvuk a řeč auta</label>
+    </div>
   </div>
 }
 // The question of a running program stands under the terminal: input(), speech for the car, or an answer of the AI.

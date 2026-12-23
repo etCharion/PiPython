@@ -1,7 +1,9 @@
 import { piHeader } from './piBoard'
+import { piKitSetup } from './piKitPython.js'
 // Stand-in for gpiozero written for the simulation. It keeps the names and the behaviour described
 // in its documentation, the code of the original library is not used.
 export const gpioSetup = `
+import math
 class _GpioPin:
     def __init__(self, n): self.number = n
     def __repr__(self): return 'GPIO' + str(self.number)
@@ -31,7 +33,27 @@ class _Device:
         for n in numbers: _gpio_taken[n] = self
         self._pins = numbers
         self._job = None
+        self._fed = None
         self.closed = False
+    # The value of one part can follow another part or a list, 50 times a second.
+    _driven = False
+    def _values(self):
+        while True: yield self.value
+    values = property(lambda self: self._values())
+    def _follow(self, source):
+        if not self._driven: raise AttributeError("'" + type(self).__name__ + "' object has no attribute 'source'")
+        if self._fed: self._fed[0] = True
+        self._fed = None
+        if source is None: return
+        if isinstance(source, _Device): source = source.values
+        flag = self._fed = [False, source]
+        def work():
+            for v in source:
+                if flag[0] or self.closed: return
+                self.value = v
+                yield 0.02
+        Thread(target=_Lib(work), daemon=True).start()
+    source = property(lambda self: self._fed[1] if self._fed else None, lambda self, s: self._follow(s))
     pin = property(lambda self: _GpioPin(self._pins[0]))
     is_active = property(lambda self: bool(self.value))
     def _halt(self):
@@ -62,6 +84,7 @@ class _Device:
     def __exit__(self, *a): self.close()
     def __repr__(self): return '<gpiozero.' + type(self).__name__ + ' na ' + ', '.join(['GPIO' + str(n) for n in self._pins]) + '>'
 class OutputDevice(_Device):
+    _driven = True
     def __init__(self, pin=None, active_high=True, initial_value=False, pin_factory=None):
         super().__init__(pin)
         self.active_high = active_high
@@ -144,6 +167,7 @@ class PWMOutputDevice(OutputDevice):
 class PWMLED(PWMOutputDevice):
     is_lit = property(lambda self: bool(self.value))
 class RGBLED(_Device):
+    _driven = True
     def __init__(self, red=None, green=None, blue=None, active_high=True, initial_value=(0, 0, 0), pwm=True, pin_factory=None):
         super().__init__(red, green, blue)
         self.active_high = active_high
@@ -291,16 +315,26 @@ class Tone:
         self.frequency = value
     def __repr__(self): return '<Tone ' + str(round(self.frequency, 2)) + ' Hz>'
 class TonalBuzzer(_Device):
+    _driven = True
     def __init__(self, pin=None, initial_value=None, mid_tone=None, octaves=1, pin_factory=None):
         super().__init__(pin)
         mid = Tone(mid_tone or 'A4').frequency
         self._low = mid / 2 ** octaves
         self._high = mid * 2 ** octaves
+        self._mid = mid
+        self._octaves = octaves
         self._tone = None
+        self._put(initial_value)
     min_tone = property(lambda self: Tone(frequency=self._low))
     max_tone = property(lambda self: Tone(frequency=self._high))
     tone = property(lambda self: self._tone, lambda self, t: self.play(t))
-    value = property(lambda self: None if self._tone is None else self._tone.frequency)
+    # From -1 for the lowest tone to 1 for the highest, None is silence.
+    def _get(self): return None if self._tone is None else math.log(self._tone.frequency / self._mid) / math.log(2) / self._octaves
+    def _put(self, v):
+        if v is None: return self.stop()
+        if not -1 <= v <= 1: raise ValueError('Hodnota bzučáku je od -1 do 1.')
+        self.play(Tone(frequency=self._mid * 2 ** (self._octaves * v)))
+    value = property(lambda self: self._get(), lambda self, v: self._put(v))
     is_active = property(lambda self: self._tone is not None)
     def play(self, tone):
         if tone is None: return self.stop()
@@ -313,6 +347,7 @@ class TonalBuzzer(_Device):
         self._tone = None
         bridge.output(self._pins[0], 'duty', 0)
 class Servo(_Device):
+    _driven = True
     def __init__(self, pin=None, initial_value=0, min_pulse_width=0.001, max_pulse_width=0.002, frame_width=0.02, pin_factory=None):
         super().__init__(pin)
         self._low = min_pulse_width
@@ -366,5 +401,5 @@ def _t_pause():
 def _pause(): _run(_t_pause())
 _pie_twins[_pause] = _t_pause
 _module('signal', pause=_pause, SIGINT=2, SIGTERM=15, signal=lambda *a: None)
-`
-export const gpioFiles = ['gpiozero', 'gpiozero_tones', 'signal']
+` + piKitSetup
+export const gpioFiles = ['gpiozero', 'gpiozero_tones', 'signal', 'pie_pi']

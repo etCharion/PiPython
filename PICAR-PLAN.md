@@ -31,14 +31,14 @@ Stav: ☐ chybí, ◐ rozpracováno, ☑ hotovo a otestováno v simulaci. Skute�
 | Python 9 | záznam videa: spustit, pozastavit, pokračovat, ukončit | ☑ | ☑ |
 | Python 11 | jízda s kamerou a snímky | ☑ | ☑ |
 | vilib navíc | `object_detect_switch`, `image_classify_switch`, `hands_detect_switch`, `pose_detect_switch`, `make_qrcode` | ☑ | ☑ |
-| Mobilní ovladač | `SunFounderController`: `get`, `set`, `set_name`, `set_type`, `start` | ☑ | ☑ |
+| Mobilní ovladač | `SunFounderController`: `get`, `set`, `set_name`, `set_type`, `start`, vlastní plocha se jmény v záložce Ovladač | ☑ | ☑ |
 | AI 13 | `Music`: zvuky, hudba, hlasitost, pauza, tóny, tempo | ☑ | ☑ |
 | AI 14, 15 | `Espeak`, `Pico2Wave`, `Piper`, `OpenAI_TTS`, `EdgeTTS` | ☑ | ☑ |
 | AI 16 | `Vosk`: `listen`, `wait_until_heard`, probouzecí slovo | ☑ | ☑ |
 | AI 17, 18, 19 | `Ollama`, `OpenAI`, `Gemini`, `Qwen`, `Grok`, `Deepseek`, `Doubao`, `LLM`, `set_instructions`, `set_welcome`, `set_max_messages`, `prompt` s obrázkem i po částech | ☑ | ☑ |
 | AI 20 | hledání barevných karet s řečí | ☑ | ☑ |
 | AI 21 | `VoiceAssistant`, výrazové pohyby (`ActionFlow`) | ☑ | ☑ |
-| Ezblock Remote | joystick, posuvník, tlačítko, přepínač, D-pad, číslo, graf, video | ☑ | ◐ hodnoty se ukazují jako text, graf ani video v poli ovladače se nekreslí |
+| Ezblock Remote | joystick, posuvník, tlačítko, přepínač, D-pad, číslo, graf, video | ☑ | ◐ číslo, ukazatel a obraz kamery mají vlastní prvek, graf se nekreslí |
 | Panel auta navíc | ruční podněty: vzdálenost, odstíny, věc před kamerou, mikrofon, tlačítko USER, náklon, gamepad počítače | – | ☑ |
 | Ezblock Map | přepočet rozsahu `mapping` | ☑ | ☑ |
 | Soubory | text a JSON do souboru a zpět | ☑ | ☑ |

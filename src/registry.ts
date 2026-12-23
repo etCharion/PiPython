@@ -7,7 +7,7 @@ import { adjustable } from './simulation'
 const descriptions:Record<string,string>={
   ...Object.fromEntries(Object.entries(extensions).map(([id,d])=>[id,d.description])),
   bar:'Ukazatel úrovně',seven:'Číslicový displej',shift:'Rozšíření digitálních výstupů',
-  lcd:'Textový displej',pir:'Pohybový senzor',switchDC:'Spínač motoru',supply:'Napájení modulů',
+  mcp3008:'Osm analogových vstupů',lcd:'Textový displej',pir:'Pohybový senzor',switchDC:'Spínač motoru',supply:'Napájení modulů',
   pump:'Vodní čerpadlo',cap:'Vyhlazení napětí',diode:'Usměrňovací dioda',flyback:'Ochrana při vypnutí motoru',
   usb:'Napájecí adaptér',light:'Světelný senzor',sound:'Zvukový senzor',relay:'Reléový spínač',ranger:'Ultrazvukový dálkoměr',
   climate:'Teploměr a vlhkoměr',rgb:'Tříbarevná dioda',led:'Světelná dioda',button:'Tlačítkový vstup',res:'Omezení proudu',
@@ -15,7 +15,7 @@ const descriptions:Record<string,string>={
   sht31:'Teploměr a vlhkoměr',bme280:'Barometr, teploměr a vlhkoměr',lis3dh:'Senzor náklonu',bh1750:'Měřič osvětlení',vl53l0x:'Laserový dálkoměr'
 }
 const needs:Record<string,string[]> = {
-  board:[],res:[],cap:[],diode:[],flyback:[],supply:[],usb:[],pump:['PWM','Pin'],
+  mcp3008:['gpiozero.MCP3008'],board:[],res:[],cap:[],diode:[],flyback:[],supply:[],usb:[],pump:['PWM','Pin'],
   led:['Pin','PWM'],rgb:['Pin','PWM'],button:['Pin'],pir:['Pin'],relay:['Pin'],switchDC:['Pin','PWM'],
   pot:['ADC'],ldr:['ADC'],light:['ADC'],sound:['ADC'],buzz:['PWM'],tm:['tm1637.TM1637'],
   ...Object.fromEntries(Object.keys(kit).map((id,i)=>[id,['pie_kit.'+kitModules[i]]])),
@@ -43,6 +43,7 @@ export const plans:Record<string,Plan>={
   sound:[['10 kΩ → GP27','volný','VBUS','GND'],adc,'10 kΩ a 15 kΩ jako dělič, spodní odpor mezi GP27 a GND.'],
   relay:[grove,pin],climate:[grove,'','Firmware s modulem dht.'],ranger:[grove,''],
   pir:[['VBUS','GP2 (PULL_DOWN)','GND'],pin],
+  mcp3008:[['signál 0 až 3,3 V',...Array.from({length:7},()=>'volný'),'GND','GP8','GP10','GP9','GP11','GND','3V3','3V3'],'from gpiozero import MCP3008','Zapni rozhraní SPI v nastavení Raspberry Pi. Mezi VDD a GND dej 100 nF.'],
   lcd:[['VBUS','GND','GP4 přes převodník','GP5 přes převodník','3V3'],'','Obousměrný převodník I²C.'],
   bar:[Array.from({length:20},(_,i)=>i<10?'1 kΩ → GP'+i:'GND'),'','10 rezistorů 1 kΩ.'],
   seven:[['4','3','','2','7','1','0','','5','6'].map(i=>i?'1 kΩ → GP'+i:'GND'),'','8 rezistorů 1 kΩ.'],

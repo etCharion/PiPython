@@ -83,7 +83,7 @@ onmessage=async({data:d})=>{
  if(d.step){paused=true;advance=true}
  if(!d.base)return
  try{
- if(d.platform==='picar')car=carRuntime({world:d.world,config:d.config,remote:d.remote,now,send,running:()=>!paused})
+ if(d.platform==='picar')car=carRuntime({world:d.world,config:d.config,remote:d.remote,inputs:d.inputs,now,send,running:()=>!paused})
  const {loadMicroPython}=await import(/* @vite-ignore */ d.base+'micropython.mjs')
  const mp=await loadMicroPython({url:d.base+'micropython.wasm',stdout:x=>{if(car)x=x.replace(/\r+$/,'').split('\r').at(-1);if(prints++<100)send('log',x);else if(prints===101)send('log','Část výpisu byla vynechána. Přidej do smyčky čekání.')},stderr:x=>send('log',x)})
  setInterval(()=>prints=0,500)

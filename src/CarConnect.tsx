@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { CarLink } from './carLink'
+import { GuideLinks } from './wikiLinks'
 const kept = () => { try { return localStorage.getItem('pipython:car') || '' } catch { return '' } }
 export function CarConnect({ link, status, code, run, save }: { link: CarLink, status: string, code: string, run: () => void, save: () => void }) {
   const [address, setAddress] = useState(kept), [secret, setSecret] = useState(''), [failure, fail] = useState('')
@@ -26,13 +27,14 @@ export function CarConnect({ link, status, code, run, save }: { link: CarLink, s
       <button className="primary" disabled={busy}>{busy ? 'Připojuji…' : 'Připojit'}</button> {busy && <button type="button" onClick={() => link.close()}>Zrušit</button>}
       {failure && <p role="alert">⚠ {failure}</p>}
     </form>}
+    <GuideLinks code={code} whole />
     <h4>Příprava Raspberry Pi</h4>
     <ol>
-      <li>Vývody GPIO ovládá knihovna gpiozero, v Raspberry Pi OS už je. Pro auto PiCar-X nainstaluj knihovny podle <a href="https://docs.sunfounder.com/projects/picar-x-v20/en/latest/python/python_start/install_all_modules.html" target="_blank" rel="noreferrer">návodu SunFounder</a>.</li>
+      <li>Vývody GPIO ovládá knihovna gpiozero, v Raspberry Pi OS už je. Pro auto PiCar-X nainstaluj knihovny podle <a href="https://docs.sunfounder.com/projects/picar-x-v20/en/latest/python/install_all_modules.html" target="_blank" rel="noreferrer">návodu SunFounder</a>.</li>
       <li>V terminálu Raspberry Pi jednou spusť <code>sudo apt install python3-websockets python3-dbus python3-gi</code>.</li>
       <li>Stáhni <a href="./picar_service.py" download>picar_service.py</a> do Raspberry Pi a spusť <code>python3 picar_service.py{way === 'bluetooth' ? ' --bluetooth' : ''}</code>.</li>
       <li>Opiš sem adresu a kód. Prohlížeč se zeptá na přístup k místní síti, povol ho.</li>
-      <li>Klíče k umělé inteligenci patří jen do souboru <code>pipython/secret.py</code> na Raspberry Pi.</li>
+      <li>Projekty s umělou inteligencí potřebují klíč. Nahraješ ho jednou v Nastavení v části Klíče pro AI.</li>
     </ol>
     <p>Auto před prvním spuštěním podlož. Po výpadku spojení se program sám zastaví. Kdo zná kód, může v Raspberry Pi spustit cokoli, službu proto po práci ukonči.</p>
   </div>

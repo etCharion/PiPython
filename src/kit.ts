@@ -5,7 +5,7 @@ export const kit = {
   ...Object.fromEntries(driven.map(([id,d])=>[id,d.title])),
 }
 export const kitModules = ['LedBar','SevenSegment','Shift595','GroveRange','GroveDHT','GroveLCD',...driven.map(([,d])=>d.driver!)]
-export const dip = ['bar','seven','shift']
+export const dip = ['bar','seven','shift','mcp3008']
 export function dipPins(start:number, count:number) {
   return Array.from({length:count}, (_,i) => i<count/2 ? 'F'+(start+i) : 'E'+(start+count-i-1))
 }
@@ -15,6 +15,7 @@ export const adapters:Record<string,[string,string[],number]> = {
   bar:[kit.bar, [...Array.from({length:10},(_,i)=>'A'+(i+1)),...Array.from({length:10},(_,i)=>'K'+(10-i))],0],
   seven:[kit.seven,['e','d','GND','c','dp','b','a','GND','f','g'],0],
   shift:[kit.shift,['QB','QC','QD','QE','QF','QG','QH','GND','QH′','/MR','CLK','LAT','/OE','DS','QA','VCC'],0],
+  mcp3008:['Převodník MCP3008',[...Array.from({length:8},(_,i)=>'CH'+i),'DGND','CS','DIN','DOUT','CLK','AGND','VREF','VDD'],0],
   lcd:[kit.lcd+' V4 + převodník',['5V','GND','SDA','SCL','3V3'],0],
   pir:['PIR HW-416A',['5V','OUT','GND'],0],
   switchDC:['MOSFET LR7843',['PWM','GND','DC+','DC−','OUT−'],0],
@@ -36,6 +37,7 @@ export const guides:Record<string,string> = {
   bar:'Přes E/F · A1 až A10 každý přes 1 kΩ na GPIO · K1 až K10 na GND.',
   seven:'Společná katoda · oba GND na zem · každý segment a až g a tečku přes vlastní 1 kΩ na GPIO.',
   shift:'DS data · CLK posun · LAT přenos · /OE na zem · /MR a VCC na 3V3 · u čipu dej 100 nF mezi VCC a GND. Tečky ukazují QH až QA.',
+  mcp3008:'Přes E/F · VDD a VREF na 3V3 · AGND a DGND na zem · CLK na GPIO11, DOUT na GPIO9, DIN na GPIO10, CS na GPIO8 · analogové signály na CH0 až CH7.',
   light:'VCC na 3V3 · SIG na GP26–28 · NC volný · GND na zem. Relativní světlo.',
   sound:'5 V z VBUS · SIG přes dělič 10 kΩ k ADC a 15 kΩ od ADC na zem. Model obsahuje oba odpory. Nejde o dB.',
   relay:'Grove Relay v1.2 · VCC na 3V3 · SIG na digitální výstup · GND na zem. Pouze malé bezpečné napětí, nikdy síť.',

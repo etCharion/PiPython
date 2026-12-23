@@ -918,7 +918,7 @@ export function Board({
           </g>
           {labelledPart && <g className="componentPinLabels" pointerEvents="none">
             {labelledPart.p.pins.map((id, i) => (
-              <PinLabel key={i} id={id} index={i}
+              <PinLabel key={i} id={id} index={i} chip={dip.includes(labelledPart.p.type)}
                 label={boardText(componentPinLabel(labelledPart.p.type, i, labelledPart.names[i]))} />
             ))}
           </g>}
@@ -931,7 +931,7 @@ export function Board({
             </g>}
             {preview.pins.map((id,i) => {
               if (!id) return null
-              return <PinLabel key={i} id={id} index={i} label={componentPinLabel(tool, i)} />
+              return <PinLabel key={i} id={id} index={i} chip={dip.includes(tool)} label={componentPinLabel(tool, i)} />
             })}
           </g>}
           {!active&&tool!=='erase'&&guideTargets&&guideTargets.length>2&&[...new Set(guideTargets)].map(id=>{
@@ -1035,10 +1035,12 @@ export function Board({
     </div>
   )
 }
-function PinLabel({ id, index, label }: { id: string; index: number; label: string }) {
+function PinLabel({ id, index, label, chip }: { id: string; index: number; label: string; chip?: boolean }) {
   const [x, y] = point(id)
   const width = Math.max(14, 6 * label.length + 6)
-  const top = index % 2 && y-boardIndex(id)*pitch < 407 ? 8 : -22
+  // Both rows of a chip have their labels outside of its body, neighbours in two levels.
+  const top = chip ? localHole(id).startsWith('F') ? index % 2 ? 24 : 8 : index % 2 ? -38 : -22
+    : index % 2 && y-boardIndex(id)*pitch < 407 ? 8 : -22
   return <g transform={`translate(${x} ${y})`}>
     <circle r="6" stroke="white" strokeWidth="1.5" />
     <rect x={-width / 2} width={width} y={top} height="15" rx="4" />

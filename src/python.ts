@@ -3,9 +3,9 @@ import { sensors, sensorGroup, hex, methods } from './sensors'
 import { parser } from '@lezer/python'
 import { operand } from './precedence'
 import { onCar } from './platform'
-import { gpioChecks, gpioUses } from './gpio'
+import { gpioChecks, gpioUses, homeTip, picoLibraryTip } from './gpio'
 import { threadTargets, threadTwins } from './threads'
-import { carGroups, carNeeds, carStatements, carById, carValues, classOf, secretKeys, type Command } from './picar'
+import { carGroups, carNeeds, carStatements, carById, carValues, classOf, secretKeys, vibeUrl, type Command } from './picar'
 export function inspect(code: string) {
   const starts = new Set<number>(),
     errors: number[] = []
@@ -445,6 +445,7 @@ export function usable(id: string) {
 const quoted = (v: string) => /^'[^'"\\]*'$/.test(v) ? '"' + v.slice(1, -1) + '"' : v
 function valid(arg: Command['args'][number], v: string) {
   if (Array.isArray(arg)) return arg.some(([, option]) => option === quoted(v))
+  if (arg === 'Pad') return /^"(?!video")[^"'\\\n]{1,31}"$/.test(quoted(v))
   if (arg === '=' || arg === 'Function' || arg.startsWith('#')) return /^[A-Za-z_]\w*$/.test(v)
   if (!v.trim() || v !== v.trim()) return false
   // A comma outside brackets or a named argument belongs to the call, not to its value.
@@ -464,7 +465,7 @@ export function carFields(c: Command, text: string) {
     for (let to = piece ? text.indexOf(piece, from + 1) : text.length; to > from; to = piece ? text.indexOf(piece, to + 1) : -1) {
       const v = text.slice(from, to)
       if (!valid(c.args[k], v)) continue
-      fields[k] = Array.isArray(c.args[k]) ? quoted(v) : v
+      fields[k] = Array.isArray(c.args[k]) || c.args[k] === 'Pad' ? quoted(v) : v
       if (next(k + 1, to + piece.length)) return true
     }
     return false
@@ -681,8 +682,19 @@ export function carChecks(code: string) {
     }
     if (car) for (const m of s.matchAll(/\b(?:Pin|PWM|ADC|Servo)\(["']([DPA]\d+)["']/g))
       if (taken[m[1]]) at(i, 'Vývod ' + m[1] + ' už používá auto (' + taken[m[1]] + '). Vyber jiný.')
-    if (/api_key\s*=\s*(""|'')/.test(s)) at(i, 'Klíč k AI je prázdný. Použij from secret import OPENAI_API_KEY, simulace skutečný klíč nepotřebuje.')
-    if (/api_key\s*=\s*["'](?!ollama)[^"']{12,}["']|\bsk-[\w-]{16,}/.test(s)) at(i, 'Klíč k AI do projektu nepatří. Ulož ho na Raspberry Pi do souboru secret.py a použij from secret import API_KEY.')
+    if (/api_key\s*=\s*(""|'')/.test(s)) at(i, 'Klíč k AI je prázdný. Použij from secret import MISTRAL_API_KEY, simulace skutečný klíč nepotřebuje.')
+    const plainKey = s.match(/^(\w+)\s*=\s*["'](?!ollama)[^"'\s]{12,}["']/)?.[1]
+    if (/(?:api_key|\b\w*API_KEY)\s*=\s*["'](?!ollama)[^"']{12,}["']|\bsk-[\w-]{16,}/.test(s) || plainKey && new RegExp('\\bapi_key\\s*=\\s*' + plainKey + '\\b').test(code)) at(i, 'Klíč k AI do projektu nepatří. Ulož ho na Raspberry Pi do souboru secret.py a použij from secret import MISTRAL_API_KEY.')
+    // These classes have their own address, a second one stops the program on the car.
+    const service = s.match(/\b(OpenAI|Gemini|Qwen|Grok|Deepseek|Doubao)\(/)?.[1]
+    if (service && /\bMISTRAL_API_KEY\b|["'](?:open-)?mi[ns]\w*tral-|api\.mistral\.ai/.test(s)) at(i, service + ' je jiná služba než Mistral. Pro Vibe použij blok AI Vibe od Mistralu, tedy LLM s base_url="' + vibeUrl + '".')
+    else if (service && /\bbase_url\s*=/.test(s)) at(i, service + ' má adresu nastavenou sám. Vlastní base_url patří ke třídě LLM.')
+    const picoLibrary = s.match(/^(?:from|import)\s+(pie_kit|pie_i2c|pie_vl53|pie_events)\b/)?.[1]
+    if (picoLibrary) at(i, picoLibraryTip(picoLibrary))
+    for (const name of s.match(/^from\s+(?:gpiozero|pie_pi)\s+import\s+(.+)/)?.[1].split(',') || []) {
+      const tip = homeTip(name.trim().split(/\s/)[0], s.split(/\s+/)[1])
+      if (tip) at(i, tip)
+    }
     if (/^(from|import)\s+(machine|tm1637|network)\b|\b(sleep|ticks)_(ms|us|diff|add)\b/.test(s)) at(i, 'Tento příkaz patří k Raspberry Pi Pico. Tady použij knihovnu gpiozero a čekání sleep v sekundách.')
   })
   return errors

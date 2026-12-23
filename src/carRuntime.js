@@ -2,10 +2,10 @@ import { detect, distanceOf, grayOf, itemKinds, look, move, readWorld, startPose
 // Lengths of the sounds that the simulation can play, in milliseconds.
 export const soundLength = name => /start-engine/.test(name) ? 2600 : /horn/.test(name) ? 900 : /\.mp3$/i.test(name) ? 30000 : 1000
 // State of the car during one run. The worker calls it from Python, the panel gets its pictures.
-export function carRuntime({ world: source, config = {}, remote, now, send, running }) {
+export function carRuntime({ world: source, config = {}, remote, inputs: wired, now, send, running }) {
   let world = readWorld(source), pose = startPose(world), last = now(), begun = Date.now() - now(), sent = 0, shown = '', fell = false, hit = false, used = false, id = 0
   const camera = { on: false, vflip: false, hflip: false, display: false, fps: false, on_: {}, qr: '', qrShown: false }
-  const parts = {}, inputs = {}, keys = [], heard = [], typed = [], answers = new Map()
+  const parts = {}, inputs = { ...(wired || {}) }, keys = [], heard = [], typed = [], answers = new Map()
   const controls = { ...(remote || {}) }, shownRemote = {}
   let record = null, recordOn = false, mute = true, remoteOn = false
   // Sensors that the program has already read.
@@ -135,7 +135,8 @@ export function carRuntime({ world: source, config = {}, remote, now, send, runn
         // Moving the starting mark puts the car there at once.
         if (JSON.stringify(old) !== JSON.stringify(world.start)) { pose = { ...pose, ...world.start, bumped: false, fallen: false }; fell = false }
       }
-      if (m.key) keys.push(m.key)
+      // A held key must not pile up in front of a slow program, the car would drive on after it is let go.
+      if (m.key && !(m.repeat && keys.includes(m.key))) keys.push(m.key)
       if (m.inputs) for (const [pin, v] of Object.entries(m.inputs)) { inputs[pin] = v; if (parts[pin]) parts[pin].value = v }
       if (m.remote) Object.assign(controls, m.remote)
       if (m.heard) heard.push(m.heard)

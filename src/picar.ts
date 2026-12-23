@@ -1,15 +1,16 @@
-import { gpioCommands, gpioGroup, gpioLabels, gpioNames } from './gpio'
+import { gpioCommands, gpioGroup, gpioLabels, gpioNames, kitGroup, piKitNames } from './gpio'
 // Commands of the PiCar-X car in one table. Blocks, Python, help, imports and checks all read it.
 export type Option = [string, string]
 // '=' defines a name, '#x' picks a named part of that family, a list offers fixed choices,
 // the rest are sockets for values.
-export type Arg = '=' | 'Number' | 'Any' | 'Boolean' | 'List' | 'Function' | `#${string}` | Option[]
+export type Arg = '=' | 'Number' | 'Any' | 'Boolean' | 'List' | 'Function' | 'Pad' | `#${string}` | Option[]
 export type Command = {
   id: string, group: string, title: string, pattern: string, args: Arg[], defaults: string[], help: string
   words?: string, output?: 'Number' | 'String' | 'Boolean' | 'List' | 'Any', makes?: string, also?: string, alt?: boolean, only?: string[], limits?: Record<number,[number,number]>
 }
 export const carGroups: Record<string, string> = {
   [gpioGroup]: '#267894',
+  [kitGroup]: '#1165ab',
   'Jízda': '#087759',
   'Čidla auta': '#1165ab',
   'Kamera': '#14738e',
@@ -29,7 +30,7 @@ const named = (values: Record<string, string>): Option[] => Object.entries(value
 const onOff: Option[] = [['zapni', 'True'], ['vypni', 'False']]
 const yesNo: Option[] = [['ano', 'True'], ['ne', 'False']]
 
-export const secretKeys = ['OPENAI_API_KEY', 'GEMINI_API_KEY', 'QWEN_API_KEY', 'GROK_API_KEY', 'DEEPSEEK_API_KEY', 'DOUBAO_API_KEY', 'API_KEY']
+export const secretKeys = ['MISTRAL_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'QWEN_API_KEY', 'GROK_API_KEY', 'DEEPSEEK_API_KEY', 'DOUBAO_API_KEY', 'API_KEY']
 export const gestures: Record<string, string> = {
   shake_head: 'zavrť hlavou', nod: 'přikývni', wave_hands: 'zamávej', resist: 'vzdoruj', act_cute: 'buď roztomilé',
   rub_hands: 'zamni si ruce', think: 'přemýšlej', keep_think: 'zůstaň zamyšlené', twist_body: 'zakruť se', celebrate: 'oslavuj', depressed: 'buď smutné',
@@ -53,7 +54,7 @@ const digital = [...Array(17).keys()].map(n => 'D' + n)
 const analog = [...Array(8).keys()].map(n => 'A' + n)
 const pulses = [...Array(20).keys()].map(n => 'P' + n)
 const providers = ['OpenAI', 'Gemini', 'Qwen', 'Grok', 'Deepseek', 'Doubao']
-const regions = [...'ABCDEFGHIJKLMNOPQ']
+export const vibeUrl = 'https://api.mistral.ai/v1'
 
 export const carCommands: Command[] = [...gpioCommands]
 const define = (id: string, group: string, title: string, pattern: string, args: Arg[], defaults: string[], help: string, more: Partial<Command> = {}) =>
@@ -70,6 +71,10 @@ define('tts_openai', parts, '@ = hlas OpenAI s klíčem @', '@ = OpenAI_TTS(api_
   'Přirozený hlas z internetu. Klíč ulož na autě do souboru secret.py, do projektu ho nepiš.', { makes: 'tts', words: 'mluvení řeč online' })
 define('stt', parts, '@ = poslech v jazyce @', '@ = Vosk(language=@)', ['=', [['čeština', '"cs"'], ['angličtina', '"en-us"'], ['němčina', '"de"'], ['španělština', '"es"'], ['polština', '"pl"']]], ['sluch', '"cs"'],
   'Rozpoznává řeč z mikrofonu přímo na autě. Jazykový balíček se při prvním použití stáhne.', { makes: 'stt', words: 'mikrofon rozpoznávání řeči' })
+// The library of the car has no class for Mistral, its general LLM takes the address of the service.
+define('vibe', parts, '@ = AI Vibe od Mistralu model @', '@ = LLM(base_url="' + vibeUrl + '", api_key=MISTRAL_API_KEY, model=@)',
+  ['=', [['Mistral Small', '"mistral-small-latest"'], ['Mistral Large', '"mistral-large-latest"'], ['Ministral 8B', '"ministral-8b-latest"']]], ['ai', '"mistral-small-latest"'],
+  'Jazykový model z internetu, rozumí i snímkům z kamery. Small je rychlý a levný, Large nejschopnější. Klíč MISTRAL_API_KEY ulož na autě do souboru secret.py. V simulaci odpovídá náhradní AI bez klíče.', { makes: 'llm', words: 'umělá inteligence chatbot mistral vibe le chat llm' })
 define('llm', parts, '@ = AI @ s klíčem @ model @', '@ = @(api_key=@, model=@)', ['=', plain(...providers), plain(...secretKeys), 'Any'], ['ai', 'OpenAI', 'OPENAI_API_KEY', '"gpt-4o"'],
   'Jazykový model z internetu. Klíč ulož na autě do souboru secret.py. V simulaci odpovídá náhradní AI bez klíče.', { makes: 'llm', words: 'umělá inteligence chatbot gpt' })
 define('ollama', parts, '@ = místní AI Ollama na @ model @', '@ = Ollama(ip=@, model=@)', ['=', 'Any', 'Any'], ['ai', '"localhost"', '"llama3.2:3b"'],
@@ -84,7 +89,7 @@ define('assistant', parts, '@ = hlasový asistent AI @ jméno @ hlas @ jazyk @ p
 define('flow', parts, '@ = pohyby pro @', '@ = ActionFlow(@)', ['=', '#car'], ['pohyby', 'auto'],
   'Fronta hotových pohybů. Auto je předvádí souběžně s dalším programem.', { makes: 'flow', words: 'akce gesta tanec' })
 define('remote', parts, '@ = dálkový ovladač', '@ = SunFounderController()', ['='], ['ovladac'],
-  'Spojí program s ovladačem v telefonu. Prvky mají pole A až Q. V simulaci ovladač najdeš v panelu auta.', { makes: 'remote', words: 'mobil telefon joystick aplikace' })
+  'Spojí program s ovladačem v telefonu. Ovladač si složíš v záložce Ovladač a každý prvek tam pojmenuješ.', { makes: 'remote', words: 'mobil telefon joystick aplikace' })
 define('out', parts, '@ = výstup @', '@ = Pin(@, Pin.OUT)', ['=', texts(...digital, 'LED')], ['vystup', '"D0"'],
   'Digitální výstup na Robot HAT. "LED" je dioda přímo na desce. Vývody D2 až D5 používá auto.', { makes: 'out', words: 'pin LED relé' })
 define('input', parts, '@ = vstup @ s @', '@ = Pin(@, Pin.IN, @)', ['=', texts(...digital, 'USER'), [['PULL_UP', 'Pin.PULL_UP'], ['PULL_DOWN', 'Pin.PULL_DOWN']]], ['vstup', '"D0"', 'Pin.PULL_UP'],
@@ -274,17 +279,17 @@ define('lower', 'Klávesnice', 'malá písmena @', '@.lower()', ['Any'], ['text'
 // Remote control
 define('remoteName', 'Dálkové ovládání', '@ název auta @', '@.set_name(@)', ['#remote', 'Any'], ['ovladac', '"PiCar-X"'], 'Název, pod kterým auto uvidíš v telefonu.', { words: 'mobil' })
 define('remoteType', 'Dálkové ovládání', '@ druh robota @', '@.set_type(@)', ['#remote', [['PiCar-X', '"Picarx"']]], ['ovladac', '"Picarx"'], 'Podle druhu připraví aplikace v telefonu rozložení ovladače.', { words: 'mobil' })
-define('remoteGet', 'Dálkové ovládání', '@ stav prvku @', '@.get(@)', ['#remote', texts(...regions)], ['ovladac', '"K"'], 'Joystick vrací seznam [x, y] od −100 do 100, posuvník číslo, tlačítko a přepínač True nebo False, D-pad text a řeč vyslovenou větu. Před připojením vrací None.', { output: 'Any', words: 'joystick posuvník tlačítko přepínač dpad telefon čti' })
-define('remoteSet', 'Dálkové ovládání', '@ ukaž v prvku @ hodnotu @', '@.set(@, @)', ['#remote', texts(...regions), 'Any'], ['ovladac', '"A"', '0'], 'Pošle hodnotu do číselníku, ukazatele, grafu nebo radaru.', { words: 'zobraz telefon měřič graf' })
+define('remoteGet', 'Dálkové ovládání', '@ stav prvku @', '@.get(@)', ['#remote', 'Pad'], ['ovladac', '"K"'], 'Přečte prvek podle jména, které má v Ovladači. Páčka vrací seznam [x, y] od −100 do 100, plyn, volant a posuvník číslo, tlačítko a přepínač True nebo False, kříž text se směrem. Před připojením vrací None.', { output: 'Any', words: 'joystick posuvník tlačítko přepínač dpad telefon čti' })
+define('remoteSet', 'Dálkové ovládání', '@ ukaž v prvku @ hodnotu @', '@.set(@, @)', ['#remote', 'Pad', 'Any'], ['ovladac', '"A"', '0'], 'Pošle hodnotu do dálkoměru, ukazatele nebo jiného údaje v Ovladači. Prvek vyber podle jména.', { words: 'zobraz telefon měřič graf' })
 define('remoteVideo', 'Dálkové ovládání', '@ ukaž obraz z kamery', '@.set("video", "http://" + get_ip() + ":9000/mjpg")', ['#remote'], ['ovladac'], 'Pošle ovladači adresu obrazu. Kameru spusť a zapni její obraz na webu.', { words: 'video telefon stream' })
 define('mapping', 'Dálkové ovládání', 'přepočítej @ z rozsahu @ až @ na @ až @', 'mapping(@, @, @, @, @)', ['Number', 'Number', 'Number', 'Number', 'Number'], ['0', '-100', '100', '-30', '30'], 'Převede číslo mezi rozsahy. Například joystick −100 až 100 na řízení −30 až 30.', { output: 'Number', words: 'map převod rozsah joystick' })
 define('ip', 'Dálkové ovládání', 'IP adresa auta', 'get_ip()', [], [], 'Vrátí adresu auta v síti jako text.', { output: 'String', words: 'síť wifi' })
 
 // Robot HAT
-define('on', gpioGroup, 'zapni @', '@.on()', ['#gled|gout|gpwm|grgb|gbuzzer|out|led|buzzer'], ['led'], 'Zapne LED, výstup nebo bzučák.', { also: 'Robot HAT', words: 'svítit rozsviť LED' })
-define('off', gpioGroup, 'vypni @', '@.off()', ['#gled|gout|gpwm|grgb|gbuzzer|out|led|buzzer'], ['led'], 'Vypne LED, výstup nebo bzučák.', { also: 'Robot HAT', words: 'zhasni LED' })
+define('on', gpioGroup, 'zapni @', '@.on()', ['#gled|gout|gpwm|grgb|gbuzzer|gbar|gseven|out|led|buzzer'], ['led'], 'Zapne LED, výstup nebo bzučák.', { also: 'Robot HAT', words: 'svítit rozsviť LED' })
+define('off', gpioGroup, 'vypni @', '@.off()', ['#gled|gout|gpwm|grgb|gbuzzer|gbar|gseven|out|led|buzzer'], ['led'], 'Vypne LED, výstup nebo bzučák.', { also: 'Robot HAT', words: 'zhasni LED' })
 define('blink', 'Robot HAT', '@ blikej @ × po @ s pauza @ s', '@.blink(times=@, delay=@, pause=@)', ['#led', 'Number', 'Number', 'Number'], ['dioda', '2', '0.1', '0.5'], 'Bliká na pozadí, dokud LED nezapneš, nevypneš nebo neskončí program.', { words: 'LED blikání svítit' })
-define('toggle', gpioGroup, 'přepni @', '@.toggle()', ['#gled|gout|gpwm|grgb|gbuzzer|led'], ['led'], 'Rozsvícenou LED zhasne a zhasnutou rozsvítí. Stejně přepne i výstup.', { also: 'Robot HAT', words: 'LED přepínat' })
+define('toggle', gpioGroup, 'přepni @', '@.toggle()', ['#gled|gout|gpwm|grgb|gbuzzer|gbar|led'], ['led'], 'Rozsvícenou LED zhasne a zhasnutou rozsvítí. Stejně přepne i výstup.', { also: 'Robot HAT', words: 'LED přepínat' })
 define('write', 'Robot HAT', 'nastav @ na @', '@.value(@)', ['#out', 'Boolean'], ['vystup', '1'], 'Zapíše na výstup 0 nebo 1.', { words: 'zapiš výstup' })
 define('value', 'Robot HAT', '@ stav vstupu', '@.value()', ['#in|out'], ['vstup'], 'Přečte 0 nebo 1.', { output: 'Number', words: 'tlačítko stisk přečti' })
 define('read', 'Robot HAT', '@ přečti čidlo', '@.read()', ['#adc|sonar'], ['mereni'], 'Analogový vstup vrací 0 až 4095, ultrazvuk vzdálenost v cm.', { output: 'Number', words: 'měření analog vzdálenost' })
@@ -339,6 +344,7 @@ export const familyOf = (arg: Arg) => typeof arg === 'string' && arg.startsWith(
 // What each import offers in the block. Several modules may offer the same name, the first one is suggested.
 export const carModules: Record<string, string[]> = {
   gpiozero: gpioNames,
+  pie_pi: piKitNames,
   signal: ['pause'],
   picarx: ['Picarx'],
   'picarx.music': ['Music'],

@@ -5,6 +5,7 @@ import {carChoices} from './carProjects'
 import {setPlatform,type Platform} from './platform'
 import {lesson} from './lesson'
 import {restore} from './flow'
+import {setPadNames} from './pad'
 import {activeCategories,activeComponents,adjustField,changeImportMembers,importMembers,initBlocks,palette,symbols,useExampleNames,visibleNames} from './values'
 
 initBlocks()
@@ -24,13 +25,16 @@ function choose(block:B.Block,field:string,value:string){
 }
 
 const lessons=[...choices.map(c=>({...c,mode:'pico' as Platform})),...carChoices.map(c=>({...c,mode:'picar' as Platform}))]
-afterEach(()=>setPlatform('pico'))
+afterEach(()=>{setPlatform('pico');setPadNames()})
 it.each(lessons)('$mode · $name · volby z rozbalovacích nabídek bez vlastních položek',({index,mode})=>{
   setPlatform(mode)
   const sample=new B.Workspace() as B.WorkspaceSvg
   const blank=new B.Workspace()
   try{
-    const {mapping}=restore(sample,lesson(index)!.project)
+    const {project}=lesson(index)!
+    // The lesson starts with the tiles on the board, so their names are in the menu.
+    setPadNames(project.car?.pad)
+    const {mapping}=restore(sample,project)
     const previous=new Set<string>()
     const imports:string[]=[]
     let previousContext=''

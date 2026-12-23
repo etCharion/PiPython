@@ -33,7 +33,7 @@ header button{height:37px}
 i{border-radius:50%;display:inline-block;width:10px;height:10px;margin-right:9px;flex-shrink:0}
 .work{flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(345px,35vw,605px);gap:10px;min-height:0;padding:10px}
 .left,aside{background:white;border:var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
-.wide .left{display:none}
+.wide>.left{display:none}
 .wide{display:block}
 .wide aside{height:100%}
 .wide .board{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:auto auto 1fr}

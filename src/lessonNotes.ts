@@ -210,7 +210,7 @@ export const notes: Record<number, Chapter[]> = {
       "Druhým blokem načti z wifi_config SSID a pomocí + přidej PASSWORD.",
       "Do projektu skutečné heslo nepiš.",
       "Ve třetím bloku vyber z time nástroj sleep_ms a přes + přidej ticks_ms i ticks_diff.",
-    ], why:"Na desce patří údaje do samostatného wifi_config.py. Simulace má cvičnou síť."},
+    ], why:"Na desce patří údaje do samostatného wifi_config.py, postup je v [[n:wifi|návodu k heslu]]. Simulace má cvičnou síť."},
     {start:"wifi =", title:"Založ stanici", steps:[
       "Do Připojení komponent vlož blok „stanice Wi-Fi“ a pojmenuj ji wifi.",
     ], why:"Stanice se umí připojit k existující síti. Teď se ti zpřístupní její ovládání."},

@@ -25,7 +25,7 @@ async function until(page, test, message, limit = 25000) {
 }
 const says = (page, text) => until(page, async () => (await terminal(page)).includes(text), 'Chybí „' + text + '“')
 // Position and angle of the car on the plan.
-const pose = async page => (await page.locator('.carPlan [aria-label="Auto"]').getAttribute('transform')).match(/-?[\d.]+/g).map(Number)
+const pose = async page => (await page.locator('.carPlan [aria-label="Auto"], .smallCar').first().getAttribute('transform')).match(/-?[\d.]+/g).map(Number)
 const reaches = (page, test, message) => until(page, async () => test(...await pose(page)), message)
 const safe = async page => assert.ok(!/spadlo|Chyba na řádku/.test(await terminal(page)), await terminal(page))
 const done = page => says(page, '✓ Program skončil')
@@ -35,6 +35,19 @@ const lit = (page, level, state = 'attached') => page.locator('[data-part=led][d
 const click = (page, part) => page.locator('[data-part=' + part + '] [data-part-body]').first().click()
 // Waits for all values in the given order, for example the colours of a repeating program.
 const passes = async (page, locator, values) => { for (const v of values) await until(page, async () => await locator.count() && (await locator.first().innerText().catch(() => '')).includes(v), 'Chybí ' + v) }
+// Pulls a control on the tile to its edge and keeps holding it.
+const drag = async (page, name, dx, dy) => {
+  const b = await page.locator('[data-tile=' + name + ']').getByRole('slider').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx * b.width * .48, y + dy * b.height * .48, { steps: 4 })
+}
+const turned = page => until(page, async () => +(await page.locator('.smallCar').getAttribute('data-pan')) !== 0, 'Kamera se neotočila')
+// Moves a slider of a part, also when a step or the mouse would not hit the exact number.
+const slide = (page, name, value, nth = 0) => page.getByRole('slider', { name: new RegExp(name) }).nth(nth).evaluate((input, value) => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+}, String(value))
+const shows = (page, texts) => (async () => { for (const text of texts) await page.locator('.schematic').getByText(text, { exact: true }).first().waitFor({ state: 'attached' }) })()
+const bits = async (page, list) => { for (const n of list) await page.locator('[data-bits="' + n + '"]').first().waitFor({ state: 'attached' }) }
 const goals = {
   'Blikající LED na GPIO17': async p => { await lit(p, 100); await lit(p, 0); await lit(p, 100); await safe(p) },
   'Tlačítko a LED': async p => {
@@ -64,6 +77,25 @@ const goals = {
     const at = n => until(p, async () => Math.abs(await p.locator('[data-part=servo] [data-angle]').getAttribute('data-angle') - n) < 2, 'Servo není v poloze ' + n)
     await at(90); await p.waitForTimeout(1200); await click(p, 'button'); await at(180); await at(90)
   },
+  'Stmívač s potenciometrem': async p => { await says(p, '50 %'); await until(p, async () => { const n = +await p.locator('[data-part=led]').getAttribute('data-led-brightness'); return n > 45 && n < 55 }, 'LED nesvítí napůl'); await slide(p, 'Potenciometr', 100); await says(p, '100 %'); await lit(p, 100) },
+  'Displej s číslicemi': async p => { await shows(p, ['   3', '   8']); await done(p) },
+  'Ukazatel hladiny': async p => bits(p, [1, 1023, 0, 1]),
+  'Binární čítač': async p => { await says(p, '\n5\n'); await safe(p) },
+  'Odpočet na sedmisegmentu': async p => bits(p, [111, 63, 128, 111]),
+  'Světlo a zvuk v místnosti': async p => { await says(p, 'Světlo 60 Zvuk 27'); await slide(p, 'Grove Light', 90); await says(p, 'Světlo 90 Zvuk 27') },
+  'Souřadnice joysticku': async p => { await says(p, '50 50'); await slide(p, 'Osa X', 100); await says(p, '100 50'); await p.getByLabel('Stisk páčky').check(); await says(p, 'Stisk') },
+  'Ultrazvukový metr': async p => { await says(p, '45 cm'); await slide(p, 'Vzdálenost', 0); await says(p, 'Bez odezvy') },
+  'Klima na LCD': async p => shows(p, ['Teplota 22', 'Vlhkost 55']),
+  'Počasí ve třídě': async p => says(p, '[35, 68]\n22 °C'),
+  'Lampička, která se zapne sama': async p => { await says(p, '350 lx'); await lit(p, 0); await slide(p, 'BH1750', 100); await lit(p, 100) },
+  'Hlídač tlaku': async p => { await says(p, '1013 hPa'); await lit(p, 0); await slide(p, 'BME280', 960); await lit(p, 100) },
+  'Elektronická vodováha': async p => { await lit(p, 100); await slide(p, 'LIS3DH', 0.5); await lit(p, 0) },
+  'Parkovací asistent': async p => { await says(p, '450 mm'); await slide(p, 'VL53L0X', 100); await says(p, 'Stop! 100 mm'); await lit(p, 100) },
+  'Otoč motorem o čtvrt otáčky': async p => { const at = async () => +await p.locator('[data-part=stepper] [data-angle]').getAttribute('data-angle'); await until(p, async () => await at() > 900, 'Motor se neotočil'); await until(p, async () => await at() < 100, 'Motor se nevrátil') },
+  'Běžící světlo na pásku': async p => { await p.locator('.schematic circle[fill="#5000a0"]').first().waitFor({ state: 'attached' }); await safe(p) },
+  'Znak z klávesnice': async p => { await p.waitForTimeout(800); await p.locator('.keyMatrix').getByRole('button', { name: '7', exact: true }).click(); await says(p, '\n7\n7') },
+  'Kresba na OLED': async p => { await done(p); await shows(p, ['Ahoj Pi!']) },
+  'Světelný theremin': async p => { await says(p, 'Hz'); await slide(p, 'Fotorezistor', 0, 1); await says(p, 'Ticho') },
   'Ahoj, auto': async p => { await says(p, 'Ahoj, auto!\nBaterie 7.9 V'); await done(p) },
   'Rozjeď auto': async p => { await done(p); const [x, y, a] = await pose(p); assert.ok(x > 85 && y > 105 && a > 30, [x, y, a].join()) },
   'Zrychluj postupně': async p => { await says(p, 'Rychlost 100'); await done(p); assert.ok((await pose(p))[0] > 130) },
@@ -90,15 +122,23 @@ const goals = {
   'Povídej si s umělou inteligencí': async p => { await answer(p, 'Zeptej se:', 'Jak se máš?'); await says(p, '🔊 Mám nabitou baterii'); await answer(p, 'Zeptej se:', 'konec'); await done(p) },
   'Popiš, co vidíš': async p => { await done(p); assert.match(await terminal(p), /🔊 Na snímku vidím/) },
   'Ovládej auto telefonem': async p => {
-    const stick = p.locator('.joystick')
-    await p.locator('.remote output').first().waitFor()
-    await stick.scrollIntoViewIfNeeded()
+    const stick = p.locator('.padStick')
+    await p.locator('.padReceived code').first().waitFor()
     const b = await stick.boundingBox()
     await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
     await p.mouse.down()
     await p.mouse.move(b.x + b.width / 2, b.y + 8, { steps: 4 })
     await reaches(p, x => x > 75, 'Auto neposlechlo joystick')
     await p.mouse.up()
+  },
+  'Dvě páčky': async p => {
+    await drag(p, 'jizda', 0, -1); await reaches(p, x => x > 75, 'Auto neposlechlo levou páčku'); await p.mouse.up()
+    await drag(p, 'pohled', 1, 0); await p.locator('.padReceived').getByText('pohled → [100,0]').waitFor(); await p.waitForTimeout(400); await turned(p); await p.mouse.up()
+  },
+  'Plyn a kříž pro kameru': async p => {
+    await drag(p, 'plyn', 0, -1); await reaches(p, x => x > 75, 'Auto neposlechlo plyn'); await p.mouse.up()
+    const b = await p.getByLabel('pohled vlevo').boundingBox()
+    await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(900); await turned(p); await p.mouse.up()
   },
   'Hledej poklad': async p => { await says(p, '🔊 Najdi '); await press(p, ['w', 's']); await safe(p); assert.match(await terminal(p), /Najdi (červenou|zelenou|modrou)/) },
   'Hlasový asistent': async p => { await answer(p, 'Auto čeká na oslovení', 'ahoj auto'); await answer(p, /Auto poslouchá/, 'Kolik je hodin?'); await says(p, 'Slyším kolik je hodin'); await says(p, '🔊 Simulovaná odpověď') },
@@ -120,6 +160,10 @@ async function course() {
   await page.getByLabel('Součástka').selectOption('button')
   assert.deepEqual((await page.locator('.projectChoices .exampleTitle').allTextContents()).sort(), ['Přepínač s událostí', 'Servo jako závora', 'Tlačítko a LED'].sort())
   await page.getByLabel('Součástka').selectOption('')
+  // Projects with the car carry its label, projects with a circuit do not.
+  await page.getByLabel('Štítek').selectOption('PiCar-X')
+  await page.locator('.projectChoices').getByRole('button', { name: 'Semafor', exact: true }).waitFor({ state: 'detached' })
+  assert.equal(await page.locator('.projectChoices .exampleTitle').count(), 30)
   await page.getByLabel('Štítek').selectOption('Kamera')
   assert.ok(await page.locator('.projectChoices .lesson').count() < names.length)
   await page.locator('.projectChoices').getByRole('button', { name: 'Zastav před zdí', exact: true }).waitFor({ state: 'detached' })
@@ -189,8 +233,41 @@ async function wired() {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Stránka přetéká')
   await page.context().close()
 }
+// Příprava klíče a souborů. Odkaz musí být v úvodu lekce, v kroku s importem i v okně připojení.
+async function prepared() {
+  const page = await open(), body = page.locator('.courseBody')
+  const guide = id => page.locator('details[data-topic="n:' + id + '"][open]')
+  const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Stránka přetéká')
+  await page.locator('.projectChoices').getByRole('button', { name: 'Povídej si s umělou inteligencí', exact: true }).click()
+  await page.locator('aside nav button', { hasText: 'Výuka' }).click()
+  const key = body.locator('.guideLinks').getByRole('button', { name: 'Klíč pro AI Vibe a soubor secret.py' })
+  await key.click()
+  await guide('klic').getByText('Uložit do Raspberry Pi').waitFor()
+  assert.equal(await guide('klic').locator('.guideSteps li').count(), 5)
+  await fits()
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/navod.png' })
+  await page.getByRole('button', { name: '‹ Zpět' }).click()
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/lekce.png' })
+  await page.getByRole('button', { name: 'Začít ›' }).click()
+  await body.getByText('Než to spustíš doopravdy').waitFor()
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/krok.png' })
+  await key.click()
+  await guide('klic').waitFor()
+  await page.getByLabel('Připojit Raspberry Pi').click()
+  const connect = page.locator('.carConnect')
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/pripojeni.png' })
+  await connect.getByRole('button', { name: 'Reproduktor, český hlas a mikrofon' }).click()
+  await connect.waitFor({ state: 'detached' })
+  await guide('zvuk').getByRole('button', { name: 'návod k souborům' }).click()
+  await guide('soubory').waitFor()
+  await page.getByRole('button', { name: 'Návody', exact: true }).click()
+  assert.equal(await page.locator('.wiki details').count(), 7)
+  await page.getByLabel('Hledat ve wiki').fill('secret.py')
+  assert.match(await page.locator('.wiki summary').first().innerText(), /secret\.py/)
+  await page.context().close()
+}
 try {
-  const jobs = [course, wired, ...Object.keys(goals).map(name => () => sample(name))], failed = []
+  const jobs = [course, wired, prepared, ...Object.keys(goals).map(name => () => sample(name))], failed = []
   await Promise.all([...Array(5)].map(async () => { for (let job; job = jobs.shift();) await job().catch(e => failed.push(e.message)) }))
   assert.deepEqual([...failed, ...problems], [])
   console.log('Výuka PiCar-X: vše prošlo')

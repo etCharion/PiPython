@@ -7,11 +7,17 @@ export const piHeader = ['3V3', 'VBUS', 'GP2', 'VBUS', 'GP3', 'GND', 'GP4', 'GP1
 export const piGpio = Array.from({ length: 26 }, (_, i) => i + 2)
 // Digital pins of the Robot HAT are wired to these pins of the Pi.
 export const hatPins: Record<string, number> = { D0: 17, D1: 4, D2: 27, D3: 22, D4: 23, D5: 24, D6: 25, D9: 6, D10: 12, D11: 13, D12: 19, D13: 16, D14: 26, D15: 20, D16: 21, USER: 25, LED: 26 }
-// Parts that a Pi 4 can use without a converter or a driver for MicroPython.
-export const piParts = ['led', 'rgb', 'res', 'button', 'buzz', 'pir', 'relay', 'servo', 'supply', 'switchDC', 'motor', 'pump', 'cap', 'diode', 'flyback', 'usb', 'npn', 'bridgeDC']
-export const partFits = (type: string) => !onCar() || type === 'board' || piParts.includes(type)
+// Analogue parts need the MCP3008 converter, the Pico has one inside.
+export const analogParts = ['pot', 'ldr', 'light', 'sound', 'stick']
+export const piOnly = ['mcp3008']
+export const piParts = ['led', 'rgb', 'res', 'button', 'buzz', 'pir', 'relay', 'servo', 'supply', 'switchDC', 'motor', 'pump', 'cap', 'diode', 'flyback', 'usb', 'npn', 'bridgeDC',
+  ...piOnly, ...analogParts, 'ranger', 'climate', 'sht31', 'bh1750', 'bme280', 'lis3dh', 'vl53l0x', 'tm', 'bar', 'seven', 'shift', 'lcd', 'oled', 'stepper', 'strip', 'keypad']
+export const partFits = (type: string) => type === 'board' || (onCar() ? piParts.includes(type) : !piOnly.includes(type))
+// Channels CH0 to CH7 of the converter have the numbers 100 to 107, so they never meet a GPIO.
+export const channelPin = 100
+export const spiPins = { clk: 11, dout: 9, din: 10, cs: 8 }
 export const boardName = () => onCar() ? 'Raspberry Pi 4' : 'Pico W'
-export const boardText = (s: string) => !onCar() ? s : s.replace(/\bGP(\d+)\b/g, 'GPIO$1').replace(/\bVBUS\b/g, '5V')
+export const boardText = (s: string) => !onCar() ? s : s.replace(/\bGP10([0-7])\b/g, 'CH$1').replace(/\bGP(\d+)\b/g, 'GPIO$1').replace(/\bVBUS\b/g, '5V')
   .replace(/\bPic(?:o W|o|a|u|em)(?![\wěščřžýáíéúůťďň])/g, 'Raspberry Pi')
 const special: Record<number, string> = {
   2: 'I²C SDA', 3: 'I²C SCL', 7: 'SPI CE1', 8: 'SPI CE0', 9: 'SPI MISO', 10: 'SPI MOSI', 11: 'SPI SCLK', 14: 'UART TXD', 15: 'UART RXD',

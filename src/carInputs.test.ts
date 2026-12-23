@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fieldsFor, keyFor, keyText, phrases, readPad, usedKeys, wayOf } from './carControls'
-import { emptySetup, readSetup } from './carSetup'
+import { keyText, phrases, usedKeys, wayOf } from './carControls'
 import { distanceOf, emptyWorld, grayOf, look, readWorld, shades, startPose, type World } from './carWorld'
 import { carRuntime } from './carRuntime.js'
 
@@ -11,29 +10,9 @@ describe('Ovládání auta', () => {
     expect([...usedKeys(code)].sort()).toEqual([' ', '1', '2', 'q', 'w', 'x', 'y'])
     expect(usedKeys('if k == "w":\n    pass').size).toBe(0)
   })
-  it('směr posílá klávesy, kterým program rozumí', () => {
-    expect(keyFor(new Set(['w']), 'left')).toBe('a')
-    expect(keyFor(new Set(['\x1b[A']), 'left')).toBe('\x1b[D')
-    expect(keyFor(new Set(['w', '\x1b[A']), 'forward')).toBe('w')
-    expect(keyFor(new Set(['w']), 'stop')).toBe('')
-    expect(keyFor(new Set(['i']), 'right', true)).toBe('l')
-    expect(keyFor(new Set(['w']), 'right', true)).toBe('')
+  it('pojmenuje klávesy jako program', () => {
     expect([keyText('w'), keyText(' '), keyText('\x1b[A'), keyText('\r'), keyText('\x03')]).toEqual(['"w"', 'key.SPACE', 'key.UP', 'key.ENTER', 'KeyboardInterrupt'])
-  })
-  it('páčka mění pole telefonu podle prvku', () => {
-    const setup = (widgets: Record<string, string>) => readSetup({ widgets })
-    expect(fieldsFor(emptySetup(), ['A', 'K', 'Q'], [10, 80])).toEqual({ K: [10, 80] })
-    expect(fieldsFor(emptySetup(), ['K', 'Q'], [10, 80], true)).toEqual({ Q: [10, 80] })
-    expect(fieldsFor(setup({ A: 'dpad' }), ['A'], [-90, 20])).toEqual({ A: 'left' })
-    expect(fieldsFor(setup({ A: 'throttle' }), ['A'], [0, -60])).toEqual({ A: -60 })
-    expect(fieldsFor(emptySetup(), ['A'], [0, 100])).toEqual({})
-    expect(wayOf([20, -20])).toBe('stop')
-  })
-  it('gamepad má klidovou zónu a křížek má přednost', () => {
-    const buttons = (on: number[]) => [...Array(17).keys()].map(i => ({ pressed: on.includes(i), touched: false, value: 0 }))
-    expect(readPad({ axes: [.05, -.8, 0, 1], buttons: buttons([1]) })).toEqual({ left: [0, 80], right: [0, -100], buttons: [false, true, false, false] })
-    expect(readPad({ axes: [.5, .5, 0, 0], buttons: buttons([14]) }).left).toEqual([-100, 0])
-    expect(readPad({ axes: [], buttons: [] })).toEqual({ left: [0, 0], right: [0, 0], buttons: [false, false, false, false] })
+    expect([wayOf([20, -20]), wayOf([-90, 20]), wayOf([0, -60])]).toEqual(['stop', 'left', 'backward'])
   })
   it('nabídne věty, na které program čeká', () => {
     expect(phrases('sluch = Vosk(language="cs")\nif "vpřed" in text:\n    pass\nelif text == "konec":\n    pass')).toEqual(['vpřed', 'konec'])

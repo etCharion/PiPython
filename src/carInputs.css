@@ -1,4 +1,5 @@
-.carJump{order:-3;position:sticky;top:-10px;z-index:2;display:flex;flex-wrap:wrap;gap:6px;margin:-10px -12px 0;padding:8px 12px;background:#fffdf9;border-bottom:1px solid #e9dfd4}
+.carJump{position:sticky;top:-10px;z-index:2;display:flex;flex-wrap:wrap;gap:6px;margin:-10px -12px 0;padding:8px 12px;background:#fffdf9;border-bottom:1px solid #e9dfd4}
+.carJump button{padding:7px 10px}.carJump .toPad{display:inline-flex;align-items:center;gap:5px;border:1px solid #e9dfd4;background:white}
 .carPanel [data-jump]{scroll-margin-top:44px}
 .keyPicture{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end}
 .keyCross{display:grid;grid-template-areas:". u ." "l d r";gap:4px}
@@ -8,18 +9,6 @@
 .keyPicture button.used{border-color:#a40d38;font-weight:750}
 .keyPicture button[aria-pressed=true]{background:#a40d38;color:white;border-bottom-width:1px}
 .carPanel .inputHint,.inputHint{margin:6px 0 0;color:#62738c}
-.drivePad{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end}
-.drivePad figure{margin:0;display:grid;gap:6px;justify-items:center}
-.drivePad figcaption{max-width:150px;text-align:center;color:#62738c;font-size:12px}
-.drivePad .dpad button{width:36px;height:36px;padding:0}
-.asleep .dpad,.asleep .stick{opacity:.45}
-.stick{width:112px;height:112px;border-radius:50%;background:#f3e7d8;border:2px solid #c9b59d;display:grid;place-items:center;touch-action:none;cursor:grab}
-.stick i{width:40px;height:40px;margin:0;border-radius:50%;background:#a40d38}
-.padPicture{width:140px}
-.smallRoom{width:168px;border-radius:7px}
-.padPicture .body{fill:#f3e7d8;stroke:#c9b59d;stroke-width:2}.padPicture .hollow{fill:#e4d3bd}.padPicture .knob{fill:white;stroke:#c9b59d}.padPicture .lit{fill:#a40d38}
-.received{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-height:26px;align-items:center;color:#62738c}
-.received code{padding:3px 7px;border-radius:6px;background:#f3e7d8;color:#30283a}
 .sensorMap{display:block;width:100%;max-width:460px;margin:0 auto 6px;background:#fdf6e8;border:1px solid #d9c9b6;border-radius:10px;font-size:11px;font-weight:650;fill:#30283a;user-select:none}
 .sensorMap .chassis{fill:#a40d38}.sensorMap .onCar{fill:white}
 .sensorMap .wheel{fill:#26242c}.sensorMap .wheelOn{fill:#078660}

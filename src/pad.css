@@ -1,0 +1,155 @@
+/* The controller: one board of 16 × 9 cells in the panel, on the whole screen and in a phone. */
+.padPanel{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto;background:white;font-size:13px}
+.padPanel p{margin:4px 0;line-height:1.45}
+.padPanel h4{margin:0 0 6px;color:#790b2d}
+.padPanel button,.padPanel select,.padPanel input:not([type=checkbox]){padding:5px 9px;font-size:13px}
+.padBar{position:sticky;top:0;z-index:5;flex-shrink:0;display:flex;align-items:center;gap:6px;padding:8px 10px;background:#fffdf9;border-bottom:1px solid #e9dfd4}
+.padPanel .padBar button{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 9px}
+.padPanel .padBar button.tool{padding:0}
+.padBar [aria-expanded=true],.padBar [aria-pressed=true]{background:#fae6ea;border-color:#a40d38;color:#931139}
+.padChip i{width:9px;height:9px;margin:0;background:#95a3b6}.padChip.on i{background:#078660}
+.padState{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#56657c;min-width:0}.padState.bad{color:#a11b29;font-weight:600}
+.padMessage{flex-shrink:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:8px 10px 0;padding:7px 10px;border-radius:9px;background:#eef6f3;border:1px solid #bfe0d5}
+.padMessage span{flex:1 1 170px;line-height:1.4}.padMessage.warn{background:#fff5e0;border-color:#ecd09a}
+.padDrawer{position:relative;flex-shrink:0;padding:12px 40px 12px 12px;border-bottom:1px solid #e9dfd4;background:#fdf8f0}
+.padPanel .padDrawer .padClose{position:absolute;top:8px;right:8px;width:30px;height:30px;padding:0;display:grid;place-items:center}
+.padLayouts{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px}
+.padPanel .padLayouts button{display:grid;gap:4px;align-content:start;padding:8px;text-align:left;white-space:normal;font-weight:450}
+.padLayouts span{color:#56657c;font-size:12px;line-height:1.35}
+.padLayouts svg{width:100%;border-radius:6px;background:#f3ead9}
+.padLayouts .control{fill:#a40d38}.padLayouts .view{fill:#8aa7ba}.padLayouts .data{fill:#d5b98f}
+
+.padWork{flex:1 0 auto;display:flex;flex-direction:column}
+.padStage{flex-shrink:0;padding:10px;display:flex;flex-direction:column;gap:8px}
+.padBoard{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));aspect-ratio:16/10;padding:4px;border:1px solid #e0d1bd;border-radius:12px;background:#f8f2e8;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.padBoard.live{border-color:#078660;box-shadow:0 0 0 1px #078660}
+.padBoard.grid{background-color:#f4ebdc;background-image:linear-gradient(#d9c5a955 1px,transparent 1px),linear-gradient(90deg,#d9c5a955 1px,transparent 1px);background-size:calc((100% - 8px)/var(--cols)) calc((100% - 8px)/var(--rows));background-position:4px 4px}
+.padBlank{grid-area:1/1/-1/-1;place-self:center;color:#56657c}
+.padTile{position:relative;margin:2px;min-width:0;min-height:0;display:flex;flex-direction:column;border:1px solid #e9dfd4;border-radius:9px;background:white;overflow:hidden}
+.padFace{flex:1;min-height:0;container-type:size;display:grid;place-items:center;padding:0}
+.padName{flex-shrink:0;display:flex;justify-content:center;gap:4px;padding:0 1px 2px;font-size:11px;line-height:15px;color:#4d5c73;white-space:nowrap;overflow:hidden}
+.padName b{font-weight:600;overflow:hidden;text-overflow:ellipsis}.padName small{font-size:10px;line-height:15px}
+.padTile:is(.camera,.room) .padName{position:absolute;left:4px;bottom:4px;max-width:calc(100% - 8px);padding:0 6px;border-radius:7px;background:#fffdf9e6}
+.padTile:is(.camera,.room){background:#efe5d4}
+.padTile :is(.carScene,.smallRoom,.padVideo){display:block;width:100cqw;height:100cqh;border:0;border-radius:0}
+.padVideo{object-fit:contain;background:#1c1a22}
+.padNote{padding:4px 8px;text-align:center;font-size:12px;color:#4d5c73}
+
+/* Controls. Every face measures its own tile, so it fits a small panel and a large screen. */
+.padStick{position:relative;width:min(94cqw,96cqh);aspect-ratio:1;border-radius:50%;background:radial-gradient(#f9f1e4,#eddfc9);border:2px solid #c9b59d;touch-action:none;cursor:grab}
+.padStick i{position:absolute;width:42%;height:42%;margin:0;border-radius:50%;background:#a40d38;box-shadow:0 2px 5px #5f082066;transform:translate(-50%,-50%);pointer-events:none}
+.padStick:active{cursor:grabbing}
+.padCross{width:min(94cqw,96cqh);aspect-ratio:1;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:3%;touch-action:none}
+.padPanel .padCross .way{padding:0;min-width:0;min-height:0;display:grid;place-items:center;font-size:clamp(11px,15cqmin,30px);border-color:#c9b59d;background:#f3e7d8;color:#790b2d;touch-action:none}
+.padCross .forwardWay{grid-area:1/2}.padCross .leftWay{grid-area:2/1}.padCross .rightWay{grid-area:2/3}.padCross .backwardWay{grid-area:3/2}
+.padPanel .padCross .way[aria-pressed=true]{background:#a40d38;border-color:#a40d38;color:white}
+.padTrack{position:relative;width:100cqw;height:100cqh;display:grid;place-items:center;touch-action:none;cursor:grab}
+.padGroove{position:absolute;border-radius:9px;background:#eddfc9;border:1px solid #c9b59d}
+.padTrack.up .padGroove{top:8%;bottom:8%;width:min(26%,18px)}.padTrack.across .padGroove{left:8%;right:8%;height:min(26%,18px)}
+.padGroove b{position:absolute;background:#a40d3855;border-radius:7px}.padTrack.up b{left:0;right:0}.padTrack.across b{top:0;bottom:0}
+.padGroove i{position:absolute;margin:0;border-radius:9px;background:#a40d38;box-shadow:0 2px 4px #5f082066;pointer-events:none}
+.padTrack.up i{left:50%;width:min(80cqw,58px);height:clamp(14px,11cqh,30px);transform:translate(-50%,50%)}
+.padTrack.across i{top:50%;height:min(76cqh,52px);width:clamp(14px,9cqw,30px);transform:translate(-50%,-50%)}
+.padTrack output{position:absolute;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums;color:#4d5c73;pointer-events:none}
+.padTrack.up output{top:0;right:3px}.padTrack.across output{top:0;right:5px}
+.padPanel .padPush{width:100cqw;height:100cqh;border:0;border-radius:0;background:linear-gradient(#fdf4e6,#f0e0c8);color:#790b2d;font-size:clamp(11px,20cqh,20px);font-weight:700;touch-action:none;overflow:hidden;text-overflow:ellipsis;padding:0 4px;transform:none}
+.padPanel .padPush[aria-pressed=true]{background:#a40d38;color:white}
+.padTile.button{border-color:#c9b59d;border-bottom-width:3px}
+.padPanel .padSwitch{display:flex;align-items:center;gap:6px;border:0;background:none;padding:2px;width:100cqw;height:100cqh;justify-content:center;font-size:12px}
+.padSwitch i{position:relative;width:34px;height:20px;margin:0;border-radius:10px;background:#b9ad9d}
+.padSwitch i:after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:white;transition:left .12s}
+.padSwitch[aria-checked=true] i{background:#078660}.padSwitch[aria-checked=true] i:after{left:17px}
+.padSwitch span{color:#4d5c73}
+.padSpeech{display:flex;gap:4px;width:100cqw;padding:0 6px}.padSpeech input{flex:1;width:0}
+.padTile :is(.padStick,.padTrack,.padPush,.padSwitch,.way):focus-visible{outline:3px solid #0b57d0;outline-offset:-3px}
+@container (max-width:70px){.padSwitch span{display:none}}
+
+/* Values from the car. */
+.padData{width:100cqw;padding:0 8px;display:grid;gap:3px;justify-items:center;text-align:center}
+.padData strong{font-size:clamp(13px,min(42cqh,19cqw),30px);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.padData strong small{font-size:.6em}.padData .padText{font-size:clamp(11px,26cqh,20px);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.padMeter{display:block;width:100%;height:6px;border-radius:3px;background:#eddfc9;overflow:hidden}
+.padMeter i{display:block;height:100%;margin:0;border-radius:3px;background:#1165ab;transition:width .1s}
+.padData .good i{background:#078660}.padData .warn i{background:#dc8c13}.padData .bad i{background:#c32e39}
+.padDots{display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:center}.padDots i{width:min(24cqw,40cqh,26px);height:min(24cqw,40cqh,26px);margin:0;border:1px solid #c9b59d}
+.padDots small{width:100%;font-size:10px;line-height:1}
+.padWheels{display:flex;align-items:center;gap:5px;font-size:11px;font-variant-numeric:tabular-nums}.padWheels svg{width:min(22cqw,60cqh,30px)}.padWheels path{fill:none;stroke:#a40d38;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.padScale{display:flex;justify-content:space-between;width:100%}.padScale small{font-size:10px;line-height:1}
+.padEmpty{color:#56657c}.padEmpty small{display:block;font-size:10px;line-height:1.1}
+.padReceived{display:flex;flex-wrap:wrap;gap:5px;min-height:24px;align-items:center;color:#56657c}
+.padReceived code{padding:2px 7px;border-radius:6px;background:#f3e7d8;color:#30283a}
+.padPanel .padHint{margin:0;color:#56657c}
+
+/* Arranging. The board stays in sight while the student scrolls through the settings. */
+.arranging .padStage{position:sticky;top:49px;z-index:3;background:white;border-bottom:1px solid #e9dfd4}
+.arranging .padSide{padding-top:10px}
+.padTile.editing{cursor:move;touch-action:none;outline:none;overflow:visible;box-shadow:0 1px 3px #5b3a1a33}
+.padTile.editing .padFace{pointer-events:none;overflow:hidden;border-radius:8px}
+.padTile.editing.chosen{border-color:#a40d38;box-shadow:0 0 0 2px #a40d38;z-index:2}
+.padTile.editing:focus-visible{box-shadow:0 0 0 3px #0b57d0;z-index:2}
+.padTile.editing em{position:absolute;top:2px;left:2px;padding:0 5px;border-radius:7px;background:#fff0d0;color:#7a4c00;font-size:10px;line-height:15px;font-style:normal;white-space:nowrap;max-width:calc(100% - 4px);overflow:hidden;text-overflow:ellipsis}
+.padCorner{position:absolute;right:-6px;bottom:-6px;width:32px;height:32px;cursor:nwse-resize;touch-action:none}
+.padCorner:after{content:'';position:absolute;right:6px;bottom:6px;width:9px;height:9px;border-right:3px solid #a40d38;border-bottom:3px solid #a40d38;border-radius:0 0 4px 0}
+.padSide{padding:0 12px 14px;display:grid;gap:12px;align-content:start}
+.padSettings{border:1px solid #e9dfd4;border-radius:10px;padding:9px 11px;display:grid;gap:7px;background:#fffdf9}
+.padSettings header{all:unset;display:flex;justify-content:space-between;align-items:center}.padSettings h4{margin:0}
+.padSettings label{display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;gap:8px;font-weight:600}
+.padSettings label.check{grid-template-columns:auto 1fr;font-weight:450}.padSettings .check small{grid-column:1/-1;color:#934312}
+.padSettings p{margin:0;color:#4d5c73}.padSettings p em{font-style:normal;color:#934312}.padSettings p em.ok{color:#07573f}
+.padSettings [role=alert]{color:#a11b29;font-weight:600}
+.padSettings code,.padPhone code{padding:1px 5px;border-radius:5px;background:#f3e7d8;overflow-wrap:anywhere}
+.padPanel .padRemove{color:#ae163e}
+.padKeys{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.padKeys p{grid-column:1/-1}
+.padSettings .keyCatch{grid-template-columns:56px minmax(0,1fr);font-weight:450}
+.padLearn{display:flex;gap:8px;align-items:center}.padLearn label{flex:1;min-width:0}
+.padLearn [aria-pressed=true]{background:#fff0d0;border-color:#dc8c13}
+.padRange input{width:74px}
+.padPanel .padAdd button,.padPanel .padSettings :is(button,select,input:not([type=checkbox])){min-height:36px}
+.padSettings input[type=checkbox]{width:20px;height:20px}
+.padAdd{display:grid;gap:8px}.padAdd>div{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.padAdd h4{width:100%;margin:0}
+
+/* Gamepad. */
+.padTest{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:start}.padTest>div{flex:1 1 200px;min-width:0}
+.padPicture{width:min(220px,100%);flex-shrink:0}
+.padPicture .body{fill:#f3e7d8;stroke:#c9b59d;stroke-width:2}.padPicture .hollow{fill:#e4d3bd}.padPicture .knob{fill:white;stroke:#c9b59d}.padPicture .lit{fill:#a40d38}
+.padPicture text{font-size:8px;text-anchor:middle;fill:#30283a}.padPicture .lit+text{fill:white}
+.padTest dl{margin:6px 0 0;display:grid;gap:3px}.padTest dl div{display:grid;grid-template-columns:90px 1fr;gap:8px;padding:2px 6px;border-radius:6px}
+.padTest dt{font-weight:650;overflow:hidden;text-overflow:ellipsis}.padTest dd{margin:0;display:flex;justify-content:space-between;gap:8px;color:#4d5c73}.padTest .moved{background:#fae6ea}
+.padNews{position:fixed;right:16px;bottom:16px;z-index:95}
+.padNews>div{display:flex;align-items:center;gap:9px;max-width:min(430px,92vw);padding:10px 12px;border-radius:11px;background:#1d2b3b;color:white;box-shadow:0 8px 28px #122e4666}
+.padNews button{padding:4px 9px;color:#30283a}.padNews .toolbarIcon{width:22px;height:22px}
+.padPhone{display:flex;flex-wrap:wrap;gap:12px 18px}.padPhone>div{flex:1 1 200px}.padPhone ol{margin:4px 0;padding-left:20px;line-height:1.5}
+.padQr{width:min(210px,100%);border:1px solid #e9dfd4;border-radius:8px}
+
+/* The enlarged panel and the whole screen: the board fills the place, settings stand beside it. */
+.wide .padWork,.full .padWork{flex:1;min-height:0;flex-direction:row}
+.wide .padStage,.full .padStage{position:static;border:0;background:none;flex:1;min-width:0;min-height:0}
+.wide .padBoard,.full .padBoard{flex:1;min-height:0;aspect-ratio:auto}
+.wide .padSide,.full .padSide{width:clamp(250px,27vw,340px);overflow:auto;padding:10px 12px 14px 2px}
+.wide .padPanel{overflow:hidden}
+.wide .padPanel .padDrawer,.full .padDrawer{max-height:62%;overflow:auto}
+.wide .padLayouts,.full .padLayouts{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.padPanel.full{position:fixed;inset:0;z-index:90;overflow:hidden;background:#f8f2e8;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.full .padBoard{border:0;padding:0}.full .padStage{padding:6px;gap:4px}
+.full .padDrawer{position:absolute;z-index:6;top:49px;left:8px;right:8px;border:1px solid #e0d1bd;border-radius:12px;box-shadow:0 12px 40px #122e4644}
+.full .padMessage{margin:6px 8px 0;padding:4px 10px;flex-wrap:nowrap}.full .padMessage button{flex-shrink:0}
+.full .padName{font-size:12px}.full .padReceived{min-height:0}
+html.padOnly,html.padOnly body{overflow:hidden;overscroll-behavior:none}
+html.padOnly main{min-width:0}
+.full>.carAsk{flex-shrink:0}
+/* The editor needs a wider screen than a phone held upright has. */
+@media (max-width:600px) and (orientation:portrait){html:not(.padOnly) body:has(.work):after{content:'Otoč telefon na šířku, pracovní plocha se na výšku nevejde.';position:fixed;left:0;top:75px;z-index:80;pointer-events:none;width:100vw;box-sizing:border-box;padding:12px 16px;background:#1d2b3b;color:white;text-align:center;font-size:15px}}
+/* A phone held sideways has little height, so the bar gives most of it to the board. */
+@media (max-height:480px){
+ .full .padBar{padding:3px 8px}.padPanel.full .padBar button{height:36px;min-width:44px}
+ .full .padReceived,.full .padHint{display:none}
+ .full .padDrawer{top:44px}.full .padMessage{margin:3px 8px 0;padding:2px 8px}
+ .full .padSide{width:clamp(210px,34vw,300px)}
+}
+@media (max-width:620px){.full .padBar button{font-size:0;gap:0}.full .padBar .tool{width:44px}.full .padEditButton,.full .padBar [aria-expanded]{min-width:40px}.full .arranging .padWork,.full.arranging .padWork{flex-direction:column;overflow:auto}.full.arranging .padStage{flex:none}.full.arranging .padBoard{flex:none;aspect-ratio:16/10}.full.arranging .padSide{width:auto;overflow:visible;padding:0 10px 14px}}
+.padWelcome{min-width:0;height:100dvh;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;box-sizing:border-box}
+.padWelcome img{width:120px}.padWelcome h1{margin:0;font:bold 28px Georgia,serif;color:#790b2d}.padWelcome p{margin:0;max-width:420px;line-height:1.5}
+.padWelcome button{padding:14px 26px;font-size:17px}.padWelcome [role=alert]{color:#a11b29}
+.padPhonePage{min-width:0}
+.padInvite{margin:0 0 4px;padding:7px 10px;border-radius:9px;background:#eef6f3;border:1px solid #bfe0d5}
+.padInvite button{margin-left:4px}

@@ -8,6 +8,7 @@ import {carForms,carGlossary} from './carBasics'
 import {carSamples} from './carProjects'
 import {onCar,platform} from './platform'
 import {ambiguous,forms} from './wikiForms'
+import {guidesFor,shownGuides} from './guides'
 
 export function openWiki(id:string){
   window.dispatchEvent(new CustomEvent('pipython:wiki',{detail:id}))
@@ -37,6 +38,7 @@ export function topicNames(){
     for(const entry of wikiBlocks())cached.set(blockTopic(entry),entry.title)
     for(const p of basics(principles))cached.set('p:'+p.id,p.title)
     for(const g of basics(glossary))cached.set('g:'+g.id,g.title)
+    for(const g of shownGuides())cached.set('n:'+g.id,g.title)
     for(const p of Object.values(registry))cached.set('c:'+p.id,p.title)
     for(const [i,name] of (onCar()?carSamples.map(s=>s.name):titles).entries())cached.set('u:'+i,name)
   }
@@ -46,6 +48,17 @@ export function WikiLink({id,label}:{id:string,label?:string}){
   const text=label||topicNames().get(id)
   if(!text)return null
   return <button type="button" className="wikiLink" onClick={()=>openWiki(id)}><Mark text={text}/></button>
+}
+
+// Links to the preparation of the real board, for a whole program or for one step of a lesson.
+export function GuideLinks({code,whole=false}:{code:string,whole?:boolean}){
+  const list=guidesFor(code,whole)
+  if(!list.length)return null
+  return <div className="pinList guideLinks">
+    <b>{whole?'Co připravit pro '+(onCar()?'skutečné Raspberry Pi':'skutečné Pico'):'Než to spustíš doopravdy'}</b>
+    {list.map(g=><div key={g.id}><WikiLink id={'n:'+g.id}/></div>)}
+    {whole&&<small>Pro simulaci nic z toho nepotřebuješ.</small>}
+  </div>
 }
 
 // A plain button. A triangle would look like another topic of the wiki.
@@ -64,9 +77,11 @@ for(const [id,list] of [...Object.entries(forms),...Object.entries(carForms)])fo
   if(!terms.has(form))terms.set(form,id)
 const words=[...terms.keys()].sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))
 const matcher=new RegExp('(?<![\\p{L}\\d_])('+words.join('|')+')(?![\\p{L}\\d_])','giu')
+// Skip one term, or all of them with *. Links written in the text always stay.
 export function WikiText({text,inline=false,skip=''}:{text:string,inline?:boolean,skip?:string}){
   const linked=new Set([skip])
   function termsIn(s:string){
+    if(skip==='*')return <Mark text={s}/>
     return s.split(matcher).map((part,i)=>{
       const key=i%2?terms.get(part.toLowerCase()):undefined
       if(!key||linked.has('g:'+key)||!topicNames().has('g:'+key))return <Mark key={i} text={part}/>

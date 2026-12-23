@@ -6,6 +6,7 @@ import {initBlocks,palette,codeOf,symbols} from './values'
 import {compile,restore,syncImports} from './flow'
 import {tick} from './simulation'
 import {importedParts} from './Catalog'
+import {partList} from './piRegistry'
 import {plans} from './WiringGuide'
 import {partIds,partLabels,choices} from './ProjectChoices'
 
@@ -66,7 +67,7 @@ it('nabídne pasivní součástky a všechny díly s vhodným rozhraním',()=>{
   expect(visible('buzz')).toBe(true)
   expect(importedParts('from machine import Pin, ADC')('pot')).toBe(true)
   expect(importedParts('from pie_i2c import BME280')('bme280')).toBe(true)
-  expect(Object.keys(kinds).filter(k=>!importedParts('from machine import *\nfrom tm1637 import *\nfrom pie_kit import *\nfrom pie_i2c import *')(k))).toEqual([])
+  expect(Object.keys(partList()).filter(k=>k!=='board'&&!importedParts('from machine import *\nfrom tm1637 import *\nfrom pie_kit import *\nfrom pie_i2c import *')(k))).toEqual([])
 })
 it('mění jen běžící hodnoty ve zvoleném rozsahu, zachová výchozí hodnoty',()=>{
   const circuit:Circuit={wires:[],parts:[
