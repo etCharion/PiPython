@@ -236,7 +236,11 @@ export function regions(w: B.WorkspaceSvg, main: B.BlockSvg, start: (loop:boolea
     }
     if (i < 0) return
     // Ordinary statements outside their suggested band can be left on the canvas.
-    if (i !== 4 && sectionFor(block.type.slice(3)) !== i && restrictedSection(block) === null) return
+    if (i !== 4 && sectionFor(block.type.slice(3)) !== i && restrictedSection(block) === null) {
+      // Students look for global next to the first values, so the area says where it belongs.
+      if (i === 2 && block.type === 'pi_global') report(groupError(block, i, graph))
+      return
+    }
     const error = groupError(block, i, graph)
     if (error) { report(error); return }
     const input = main.getInput('part'+i)!

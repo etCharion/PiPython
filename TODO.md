@@ -1,5 +1,15 @@
 # Projektový seznam úkolů
 
+## Zastavení souběžné funkce a Nouzové tlačítko • hotovo, nenasazeno
+
+- **Podnět** Uživatel nenašel, jak z jednoho vlákna ukončit druhé. Python takový příkaz nemá, správně se to dělá společnou proměnnou.
+- **Výklad** V [carBasics.ts](src/carBasics.ts) přibylo téma Jak zastavit souběžnou funkci a pojem Příznak. Odkazuje na ně téma Dvě činnosti současně i nápověda bloku.
+- **Projekt** Nouzové tlačítko stojí na konci seznamu v [carProjects.ts](src/carProjects.ts). Jedna funkce řídí auto, druhá čeká na klávesu.
+- **Blok globální** Je v nabídce Funkce i Proměnné a seznamy. Do Počátečních proměnných ho vložit nejde, Python by hlásil chybu. Nově aplikace vysvětlí, kam patří.
+- **Testy, 25. 12. 2026, Windows 11, Google Chrome** Prošlo 2541 testů Vitest, sestavení, smoke.mjs, journey.mjs, carmode.mjs a carlessons.mjs. Lessons.mjs sestavil z palety Nouzové tlačítko a Blikej za jízdy.
+- **Omezení** Skutečné auto ani Chromebook se nezkoušely.
+- **Příští krok** Vyzkoušet Nouzové tlačítko na autě s koly ve vzduchu.
+
 ## Víc štítků v knihovně a zapamatovaný výběr • nasazeno
 
 - **Výsledek** Štítky se v knihovně zaškrtávají, jde jich vybrat víc a zobrazí se projekty s kterýmkoli z nich. Výběr zůstává v prohlížeči i po přepnutí záložky a novém načtení, zvlášť pro Pico a PiCar-X. Kód je v [CloudPanel.tsx](src/CloudPanel.tsx).

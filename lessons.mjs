@@ -41,7 +41,7 @@ try{
   await p.goto(server.resolvedUrls.local[0])
   await p.locator('.brand').click()
   const names=await p.locator('.modal .exampleTitle').allTextContents()
-  assert.equal(names.length,car?63:38)
+  assert.equal(names.length,car?64:38)
   const failures=[]
   for(const name of names.filter((n,i)=>only?new RegExp(only).test(n):i%parts===part-1)){
     console.log(name)

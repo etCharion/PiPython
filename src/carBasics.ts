@@ -109,10 +109,20 @@ topic({id:'soubeh',title:'Dvě činnosti současně',
   blocks:'Funkci připrav v části {{area:functions}}. Blok {{car_thread}} je také v nabídce {{menu:functions}} a napíšeš do něj jen její jméno.',
   code:'from threading import Thread\nfrom time import sleep\ndef tikej():\n    while True:\n        print("tik")\n        sleep(0.5)\nThread(target=tikej, daemon=True).start()\nfor i in range(3):\n    print("jedu", i)\n    sleep(1)',
   result:'Výpisy tik a jedu se střídají, dokud neskončí hlavní program.',
-  why:'Funkce tikej běží ve vlastním vlákně. Hlavní program na ni nečeká a pokračuje. Každá nekonečná smyčka ve vlákně musí obsahovat čekání, jinak by ostatním nenechala čas.',
+  why:'Funkce tikej běží ve vlastním vlákně. Hlavní program na ni nečeká a pokračuje. Každá nekonečná smyčka ve vlákně musí obsahovat čekání, jinak by ostatním nenechala čas. Jak vlákno ukončit, vysvětluje [[p:konecvlakna|zastavení souběžné funkce]].',
   question:'Proč je v bloku jen tikej bez závorek?',answer:'Závorky by funkci hned spustily a hlavní program by u ní zůstal. Bez nich předáš jen její jméno.',
   terms:[
     ['vlakno','Vlákno','Část programu, která běží souběžně s hlavní částí. Anglicky thread.']]})
+
+topic({id:'konecvlakna',title:'Jak zastavit souběžnou funkci',
+  use:'Každý stroj ve výrobě má nouzové tlačítko, které funguje kdykoli. V programu ho může hlídat jedna souběžná funkce, zatímco druhá řídí auto.',
+  blocks:'Do části {{area:variables}} dej přiřazení bezi = True. Smyčku {{while}} najdeš v nabídce {{menu:loops}}. Blok {{global:bezi}} je v nabídkách {{menu:functions}} a {{menu:variables}} a patří na začátek funkce, která hodnotu mění.',
+  code:'from threading import Thread\nfrom time import sleep\nbezi = True\ndef tikej():\n    while bezi:\n        print("tik")\n        sleep(0.2)\n    print("Tikání skončilo")\ndef zastav():\n    global bezi\n    sleep(1)\n    bezi = False\nThread(target=tikej, daemon=True).start()\nThread(target=zastav, daemon=True).start()\nwhile bezi:\n    sleep(0.1)\nsleep(0.5)',
+  result:'Asi sekundu se vypisuje tik. Potom funkce zastav změní proměnnou a tikání samo skončí.',
+  why:'Python nemá příkaz, kterým by jedno vlákno ukončilo druhé. Vlákno by mohlo skončit uprostřed práce a nechat třeba běžet motory. Proto mají společnou proměnnou. Jedno ji změní, druhé ji ve smyčce kontroluje a po změně skončí samo. Všimne si jí ale až po čekání, proto mají být čekání krátká. Hlavní program na konci chvíli počká, protože tato vlákna skončí spolu s ním.',
+  question:'Co se stane, když z funkce zastav smažeš `global bezi`?',answer:'Tikání neskončí. Funkce si vytvoří vlastní proměnnou bezi a společná zůstane True.',
+  terms:[
+    ['priznak','Příznak','Proměnná s hodnotou True, nebo False, kterou si části programu předávají zprávu. Například bezi říká, jestli má práce pokračovat. Anglicky flag.']]})
 
 topic({id:'zkouska',title:'Bezpečná zkouška s autem',
   use:'Program v simulaci nic nerozbije, skutečné auto ano. Stejný postup používají technici ve výrobě. Stroj nejdřív zkoušejí bez nákladu, potom pomalu a vždy mají po ruce vypínač.',
@@ -135,4 +145,5 @@ export const carForms:Record<string,string>={
   jazykovy:'jazykového modelu, jazykovému modelu, jazykové modely, jazykových modelů',
   joystick:'joysticku, joystickem',
   vlakno:'vlákna, vlákně, vláknem, vláken',
+  priznak:'příznaku, příznakem, příznaky, příznaků',
 }

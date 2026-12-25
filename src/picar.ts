@@ -319,7 +319,7 @@ define('fileExists', 'Soubory', 'listdir(@)', ['Any'], ['"/home/pi"'], 'Seznam n
 // Time and parallel work
 define('time', 'Čas', 'time()', [], [], 'Časová značka. Rozdíl dvou značek je uplynulý čas v sekundách.', { output: 'Number', words: 'stopky hodiny uplynulo' })
 define('strftime', 'Čas', 'strftime(@)', ['Any'], ['"%H:%M:%S"'], 'Vrátí text. %H jsou hodiny, %M minuty, %S sekundy, %d den, %m měsíc a %Y rok.', { output: 'String', words: 'hodiny kalendář formát' })
-define('thread', 'Funkce', 'Thread(target=@, daemon=True).start()', ['Function'], ['moje_funkce'], 'Funkce poběží zároveň se zbytkem programu. Napiš její jméno bez závorek a do její smyčky dej čekání.', { words: 'vlákno thread paralelně najednou' })
+define('thread', 'Funkce', 'Thread(target=@, daemon=True).start()', ['Function'], ['moje_funkce'], 'Funkce poběží zároveň se zbytkem programu. Napiš její jméno bez závorek a do její smyčky dej čekání. Zastavíš ji společnou proměnnou, kterou smyčka kontroluje.', { words: 'vlákno thread paralelně najednou ukončit' })
 
 // Shorter spellings from the SunFounder guide. They are read from Python, the palette offers the full ones.
 const alt = { alt: true }

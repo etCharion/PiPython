@@ -156,7 +156,7 @@ const homes: Record<string, CategoryId> = {
   'Události a úlohy': 'events', 'Wi-Fi': 'wifi', Soubory: 'files', Kamera: 'shooting', Rozpoznávání: 'recognition', 'Umělá inteligence': 'ai',
 }
 // Blocks that make sense in one more category.
-const twins: Record<string, CategoryId> = { condition: 'loops', choice: 'variables', car_thread: 'functions', car_remoteVideo: 'shooting' }
+const twins: Record<string, CategoryId> = { condition: 'loops', choice: 'variables', global: 'variables', car_thread: 'functions', car_remoteVideo: 'shooting' }
 // Headings among the blocks that create a part.
 const makers: [string, string][] = [
   ['Vývody desky', 'led button adc pwm i2c'],

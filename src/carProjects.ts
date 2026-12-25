@@ -498,12 +498,35 @@ asistent.run()` },
   { name: 'Dvě páčky', goal: 'Levou páčkou řiď auto, pravou otáčej kameru', level: 2, about: ['Dálkové ovládání', 'Kamera'], terms: 'prvek joystick index servo', real: 'V záložce Ovladač otevři obrázkem telefonu QR kód a naskenuj ho. Telefon i auto musí být ve stejné síti. První jízdu zkus s autem na podložce, kola ve vzduchu.', ...driven('dve') },
   { name: 'Plyn a kříž pro kameru', goal: 'Řiď auto plynem a volantem, kamerou otáčej po krocích', level: 2, about: ['Dálkové ovládání', 'Kamera'], terms: 'prvek promenna vetev hranice', real: 'Místo telefonu můžeš k počítači připojit gamepad. Spouště ovládají plyn, levá páčka volant a křížek kameru. Zkus to nejdřív s autem na podložce.', ...driven('plyn') },
   ...piPowerSamples,
+  { name: 'Nouzové tlačítko', goal: 'Zastav jedoucí auto stiskem klávesy', level: 2, about: ['Jízda', 'Klávesnice'], terms: 'vlakno priznak funkce smycka', real: 'Nejdřív auto podlož, ať se kola nedotýkají stolu, a ověř, že je klávesa zastaví. Funguje jen při spojení s aplikací. Měj proto po ruce i vypínač na autě.', code: `from picarx import Picarx
+from readchar import readkey
+from threading import Thread
+from time import sleep
+auto = Picarx()
+bezi = True
+def jezdi():
+    auto.set_dir_servo_angle(30)
+    while bezi:
+        auto.forward(20)
+        sleep(0.1)
+    auto.stop()
+def hlidej():
+    global bezi
+    klavesa = readkey()
+    bezi = False
+print("Libovolná klávesa zastaví auto")
+Thread(target=jezdi, daemon=True).start()
+Thread(target=hlidej, daemon=True).start()
+while bezi:
+    sleep(0.1)
+sleep(0.5)
+print("Auto stojí")`, world: { items: [] } },
 ]
 // The first project of this mode. Raspberry Pi stands before the car.
 export const firstCar = carSamples.indexOf(piSamples[0])
 // Teaching order. The pins of the Raspberry Pi come first. Driving comes first, then sensors, sound and keys, the camera, speech and AI.
 const wired = carSamples.flatMap((s, i) => s.circuit ? [i] : []).sort((a, b) => carSamples[a].level - carSamples[b].level)
-const order = [...wired, 10, 0, 11, 12, 13, 14, 15, 16, 1, 17, 4, 20, 26, 2, 3, 21, 5, 6, 18, 19, 22, 25, 7, 8, 24, 9, firstCar + piSamples.length, firstCar + piSamples.length + 1, 23, 27]
+const order = [...wired, 10, 0, 11, 12, 13, 14, 15, 16, 1, 17, 4, 20, 26, 2, 3, 21, 5, 6, 18, 19, 22, 25, carSamples.length - 1, 7, 8, 24, 9, firstCar + piSamples.length, firstCar + piSamples.length + 1, 23, 27]
 export const carChoices = order.map(index => {
   const { name, goal, level, about, wiring = 0, circuit } = carSamples[index]
   return { index, name, goal, level: levels[level], program: level + 1, wiring, tags: [levels[level], ...(circuit ? [] : ['PiCar-X']), ...about], parts: circuit?.parts.map(p => p.type) || [] }

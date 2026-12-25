@@ -8,7 +8,7 @@ import {compile, restore} from './flow'
 import {activeCategories, activeComponents, filledCategories, initBlocks, namedParts, palette, placesOf, symbols, type Index} from './values'
 import {setPlatform} from './platform'
 import {carById, familyOf} from './picar'
-import {activeSections, activeTree} from './shelves'
+import {activeSections, activeTree, places} from './shelves'
 import {wireParts} from './wiredParts'
 
 initBlocks()
@@ -83,6 +83,10 @@ it('zapojení zúží nabídku na připojenou součástku, neznámé nechá všu
   expect(shown()).toEqual(['LED','Výstupy','Serva a motory','Bzučák'])
   expect(shown('res')).toEqual(shown())
   expect(headings('Ovládání › Serva a motory',names(['x','pwm',['servo']]),code)).toEqual(['Servo'])
+})
+it.each(['pico','picar'] as const)('%s · globální je u funkcí i u proměnných',mode=>{
+  setPlatform(mode)
+  expect(places('global',[],'Funkce').map(p=>p.path)).toEqual(['Funkce','Proměnné a seznamy'])
 })
 it('zastav patří tam, kde má program součástku',()=>{
   setPlatform('picar')

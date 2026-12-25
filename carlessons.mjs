@@ -124,6 +124,7 @@ const goals = {
   'Poslechni značky': async p => { await done(p); assert.match(await terminal(p), /left\nright\nstop/) },
   'Program v QR kódu': async p => { await done(p); assert.match(await terminal(p), /vpřed\nvpravo\nvpřed\nvlevo/); assert.ok((await pose(p))[1] > 125) },
   'Blikej za jízdy': async p => { await until(p, async () => /LED/.test(await p.locator('.carPanel').innerText()), 'Chybí LED'); await done(p); assert.ok(Math.abs((await pose(p))[0] - 60) < 8) },
+  'Nouzové tlačítko': async p => { await says(p, 'Libovolná klávesa'); await reaches(p, (x, y) => Math.hypot(x - 60, y - 100) > 15, 'Auto nejede'); await p.keyboard.press('Space'); await done(p); await says(p, 'Auto stojí'); const a = await pose(p); await p.waitForTimeout(500); assert.deepEqual(await pose(p), a); await safe(p) },
   'Poslouchej povely': async p => { await says(p, '🔊 Poslouchám'); await answer(p, /Auto poslouchá/, 'jeď prosím vpřed'); await reaches(p, x => x > 75, 'Auto neposlechlo'); await answer(p, /Auto poslouchá/, 'konec'); await says(p, '🔊 Končím') },
   'Povídej si s umělou inteligencí': async p => { await answer(p, 'Zeptej se:', 'Jak se máš?'); await says(p, '🔊 Mám nabitou baterii'); await answer(p, 'Zeptej se:', 'konec'); await done(p) },
   'Popiš, co vidíš': async p => { await done(p); assert.match(await terminal(p), /🔊 Na snímku vidím/) },
@@ -171,7 +172,7 @@ async function course() {
   await tags.click()
   await tag('PiCar-X').check()
   await page.locator('.projectChoices').getByRole('button', { name: 'Semafor', exact: true }).waitFor({ state: 'detached' })
-  assert.equal(await page.locator('.projectChoices .exampleTitle').count(), 30)
+  assert.equal(await page.locator('.projectChoices .exampleTitle').count(), 31)
   await tag('PiCar-X').uncheck()
   await tag('Kamera').check()
   assert.ok(await page.locator('.projectChoices .lesson').count() < names.length)

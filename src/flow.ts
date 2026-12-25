@@ -93,6 +93,9 @@ function sectionError(b: B.Block, section: number | null): string {
   const target = restrictedSection(b)
   if (target !== null && target !== section) return 'Tento blok patří do části „' + sections[target] + '“.'
   if (target !== null) return ''
+  // Python refuses global under the assignment of the same name, and above it the line does nothing.
+  if (section === 2 && kind(b) === 'global')
+    return 'Proměnné v této části už společné jsou. Blok „globální“ vlož na začátek funkce, která proměnnou mění.'
   if (section === 0 || section === 1 || section === 3 || (section === 2 && sectionFor(kind(b)) !== 2 && kind(b) !== 'raw'))
     return 'Tento příkaz do části „' + sections[section] + '“ nepatří.'
   return ''

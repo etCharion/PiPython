@@ -722,4 +722,32 @@ export const padNotes:Record<string,Chapter[]>={
       'V záložce Ovladač zkus Upravit. Prvky přesuň a přidej si vlastní tlačítko.',
     ],why:'Rozložení patří tobě. Když prvek přejmenuješ, změní se jeho jméno i v programu.'},
   ],
+  'Nouzové tlačítko':[
+    {start:'from picarx',title:'Připrav auto a společnou proměnnou',steps:[
+      'Vlož importy Picarx z picarx, readkey z readchar, Thread z threading a sleep z time.',
+      '{{in:parts}} vytvoř auto.',
+      'V Počátečních proměnných nastav bezi na True.',
+    ],why:'Proměnná bezi je příznak. Dokud je v ní True, auto smí jet. Uvidí ji obě funkce i hlavní program.'},
+    {start:'def jezdi',title:'Popiš jízdu',steps:[
+      'Do části {{area:functions}} vlož {{def}} se jménem jezdi bez parametrů a dovnitř {{car_steer}} 30.',
+      'Pod něj dej {{from:loops}} {{while}} a do podmínky proměnnou bezi.',
+      'Do smyčky vlož jízdu vpřed rychlostí 20 a čekání 0.1 sekundy.',
+      'Pod smyčku, stále ve funkci, připoj {{car_stop}}.',
+    ],why:'Smyčka se před každým kolem podívá na proměnnou bezi. Krátké čekání znamená, že si změny všimne nejpozději za desetinu sekundy. Motory zastaví sama funkce, která je řídí.'},
+    {start:'def hlidej',title:'Hlídej klávesu',steps:[
+      'Vlož druhou funkci se jménem hlidej a na její začátek {{global:bezi}}. Najdeš ho {{in:functions}} i {{in:variables}}.',
+      'Přidej přiřazení klavesa a vpravo {{from:buttons}} {{car_key}}.',
+      'Pod něj dej přiřazení bezi = False.',
+    ],why:'Funkce u klávesy čeká, jízdu tím ale nezdrží. Blok s globální proměnnou říká, že se má změnit společná hodnota, a ne nová uvnitř funkce.'},
+    {start:'print("Libovolná',title:'Spusť obě funkce',steps:[
+      'Do main vlož {{print}} s textem "Libovolná klávesa zastaví auto".',
+      'Připoj {{car_thread}} a vyber jezdi. Pod něj dej další a vyber hlidej.',
+    ],why:'Každá funkce poběží ve vlastním vlákně. Jedna řídí, druhá hlídá a navzájem na sebe nečekají.'},
+    {start:'while bezi:',title:'Počkej na zastavení',steps:[
+      'Vlož {{while}} s proměnnou bezi a dovnitř čekání 0.1 sekundy.',
+      'Pod smyčku připoj čekání 0.5 sekundy a {{print}} s textem "Auto stojí".',
+      'Spusť simulaci a po chvíli stiskni libovolnou klávesu.',
+    ],why:'Obě vlákna skončí spolu s hlavním programem, proto musí počkat. Půl sekundy navíc dá jízdě čas zastavit motory.',
+    tryIt:'Smaž z funkce hlidej blok s globální proměnnou. Zastaví klávesa auto?',answer:'Nezastaví. Funkce si vytvoří vlastní proměnnou bezi a společná zůstane True. Simulaci ukonči červeným čtvercem.'},
+  ],
 }

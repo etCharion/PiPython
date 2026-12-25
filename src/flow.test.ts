@@ -2,7 +2,7 @@ import {reconcile} from './reconcile'
 import { freeOffset } from './regions'
 import { describe, it, expect } from 'vitest'
 import * as B from 'blockly/core'
-import { compile, areaOf, join, restore, setArea } from './flow'
+import { compile, areaOf, join, groupError, restore, setArea } from './flow'
 import { initBlocks, codeOf, state, symbols, visibleNames, palette, kind, importRemovalOptions } from './values'
 import { setupMain, removalOptions, updateArguments } from './shapes'
 import { matchLine } from './python'
@@ -159,6 +159,9 @@ describe('main, skupiny a šipky', () => {
     expect(join(w,fn,'yes',nested)).toContain('Funkce')
     expect(join(w,fn,'yes',print)).toBe('')
     expect(compile(w, main).code).toBe('def f():\n    print(1)')
+    const shared = block('global stav')
+    expect(groupError(shared,2,[])).toContain('na začátek funkce')
+    expect(groupError(shared,4,[])).toBe('')
   })
   it('po obnově zachová příslušnost volné definice k části a pořadí podle šipek', () => {
     const w = new B.Workspace() as B.WorkspaceSvg
