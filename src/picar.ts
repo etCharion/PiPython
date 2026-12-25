@@ -51,6 +51,9 @@ export const detected: Record<string, string> = {
 export const soundFiles = ['../sounds/car-double-horn.wav', '../sounds/car-start-engine.wav']
 export const musicFiles = ['../musics/slow-trail-Ahjay_Stelino.mp3']
 const keys: Record<string, string> = { SPACE: 'mezerník', UP: 'šipka nahoru', DOWN: 'šipka dolů', LEFT: 'šipka vlevo', RIGHT: 'šipka vpravo', ENTER: 'Enter', ESC: 'Esc', TAB: 'Tab', BACKSPACE: 'Backspace', CTRL_C: 'Ctrl+C' }
+// What readkey returns for each key. A letter comes as itself, other keys by their name in the library readchar.
+const keyChoices: Option[] = [...Object.entries(keys).map(([name, label]): Option => [label, 'key.' + name]), ...plainKeys('abcdefghijklmnopqrstuvwxyz0123456789ěščřžýáíéúů+-*/=.,?!')]
+function plainKeys(signs: string): Option[] { return [...signs].map(sign => [sign, '"' + sign + '"']) }
 const digital = [...Array(17).keys()].map(n => 'D' + n)
 const analog = [...Array(8).keys()].map(n => 'A' + n)
 const pulses = [...Array(20).keys()].map(n => 'P' + n)
@@ -122,6 +125,8 @@ define('backward', 'Jízda', '@.backward(@)', ['#car', 'Number'], ['auto', '30']
 define('stop', 'Jízda', '@.stop()', ['#car|flow|gtone'], ['auto'], 'Zastaví oba motory. U fronty pohybů ukončí její vykonávání, u bzučáku umlčí tón.', { words: 'stop stůj brzda' })
 define('steer', 'Jízda', '@.set_dir_servo_angle(@)', ['#car', 'Number'], ['auto', '0'],
   'Řízení od −30 do 30 stupňů. Záporné číslo zatáčí vlevo, kladné vpravo, 0 jede rovně.', { words: 'zatoč zatáčet řízení směr doleva doprava', limits: { 1: [-30, 30] } })
+define('steerSide', 'Jízda', '@.set_dir_servo_angle(@@)', ['#car', [['vlevo', '-'], ['vpravo', '+']], 'Number'], ['auto', '+', '20'],
+  'Vyber směr a zadej kladný úhel do 30 stupňů. Znaménko doplní blok, vlevo je minus a vpravo plus. Kola zůstanou natočená, dokud je nenatočíš jinak. Rovně znamená 0.', { words: 'zatoč zatáčet řízení směr doleva doprava' })
 define('pan', 'Jízda', '@.set_cam_pan_angle(@)', ['#car', 'Number'], ['auto', '0'],
   'Od −90 do 90 stupňů. Kladné číslo otáčí kameru vpravo.', { words: 'hlava kamera otočení pan', limits: { 1: [-90, 90] } })
 define('tilt', 'Jízda', '@.set_cam_tilt_angle(@)', ['#car', 'Number'], ['auto', '0'],
@@ -277,7 +282,7 @@ define('assistantRun', 'Umělá inteligence', '@.run()', ['#assistant'], ['asist
 
 // Keyboard
 define('key', 'Klávesnice', 'readkey()', [], [], 'Počká na stisk klávesy a vrátí ji jako text. V simulaci nejdřív klikni do panelu auta.', { output: 'String', words: 'klávesnice čti readchar wsad' })
-define('keyName', 'Klávesnice', 'key.@', [named(keys)], ['SPACE'], 'Zvláštní klávesa pro porovnání se stisknutou klávesou.', { output: 'String', words: 'mezerník šipky enter readchar' })
+define('keyName', 'Klávesnice', '@', [keyChoices], ['key.SPACE'], 'Vyber klávesu a blok doplní to, co po jejím stisku vrátí readkey(). Vlož ho do porovnání se stisknutou klávesou.', { output: 'String', words: 'znak písmeno číslice mezerník šipky enter readchar porovnání' })
 define('inputText', 'Klávesnice', 'input(@)', ['Any'], ['"Co mám udělat? "'], 'Vypíše otázku a počká na odpověď ukončenou klávesou Enter. Vrací text.', { output: 'String', words: 'vstup otázka napiš odpověď' })
 define('lower', 'Klávesnice', '@.lower()', ['Any'], ['text'], 'Vrátí kopii textu malými písmeny. Hodí se pro porovnání kláves a řeči.', { output: 'String', words: 'převod text' })
 

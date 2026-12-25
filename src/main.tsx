@@ -34,6 +34,8 @@ import {gamepads} from './gamepad'
 import {GamepadNews,PadPanel} from './PadPanel'
 import {PadPhone,RemoteApp,idleOf,remoteTarget} from './PadRemote'
 import {useFullScreen} from './fullscreen'
+import {LibraryPanel} from './LibraryPanel'
+import {attached,breathing,bundled,libraryChanged,moduleOf,readLibrary,readModules,setModules,storeLibrary,usedModules,withModules,type Library,type LibraryItem} from './library'
 import {carExample,firstCar} from './carProjects'
 import {onCar,platformNames,platformOf,setPlatform,type Platform} from './platform'
 import './style.css'
@@ -68,6 +70,29 @@ function App() {
   })
   setPlatform(p.platform)
   const car=onCar()
+  const [library,setLibrary]=useState(readLibrary)
+  const libraryRef=useRef(library)
+  // What the library window should offer for saving: a function or the whole program.
+  const [keeping,keep]=useState<string>()
+  setModules(p.modules,library)
+  useEffect(()=>{
+    // Another tab of the application has changed the library.
+    const follow=(e:StorageEvent)=>{if(libraryChanged(e)){libraryRef.current=readLibrary();setLibrary(libraryRef.current)}}
+    window.addEventListener('storage',follow)
+    return ()=>window.removeEventListener('storage',follow)
+  },[])
+  function changeLibrary(next:Library){
+    if(!storeLibrary(next)){
+      alert('Prohlížeč knihovnu neuložil. Uvolni místo nebo povol ukládání dat webu. Dosavadní knihovna zůstala.')
+      return false
+    }
+    libraryRef.current=next
+    setLibrary(next)
+    return true
+  }
+  const modules=useMemo(()=>usedModules(p.code,p.modules),[p.code,p.modules])
+  // Commands of the imported programs also use the board.
+  const whole=useMemo(()=>withModules(p.code,modules),[p.code,modules])
   const setup=useMemo(()=>p.car||emptySetup(),[p.car])
   const pad=useMemo<Pad>(()=>car?padOf(setup,p.code):{items:[]},[car,setup.pad,setup.widgets,p.code])
   setPadNames(car?pad:undefined)
@@ -222,7 +247,7 @@ function App() {
     },120)
   },[right])
   const circuit=useMemo(()=>!active?p.circuit:{...p.circuit,parts:p.circuit.parts.map(x=>live[x.id]?{...x,...live[x.id]}:x)},[active,p.circuit,live])
-  const analysis = useMemo(() => analyze(circuit, p.code), [car, circuit, p.code])
+  const analysis = useMemo(() => analyze(circuit, whole), [car, circuit, whole])
   const warnings = useMemo(
     () => [...blockIssues(p.layout), ...checks(p.code), ...analysis.errors],
     [analysis, p.layout],
@@ -400,7 +425,7 @@ function App() {
         stop(false)
       }
     }
-    w.postMessage({ ...(car?{platform:'picar',world:setup.world,config:carSession.config,remote:first.controls,inputs:first.inputs}:{}), code, stops:p.breakpoints, paused:step, base: new URL('./', document.baseURI).href, values: inputs(analysis.links), speed })
+    w.postMessage({ ...(car?{platform:'picar',world:setup.world,config:carSession.config,remote:first.controls,inputs:first.inputs}:{}), code, modules:Object.fromEntries(Object.entries(modules).map(([name,text])=>[name,breathing(text)])), stops:p.breakpoints, paused:step, base: new URL('./', document.baseURI).href, values: inputs(analysis.links), speed })
   }
   function setStops(points:number[]) {
     worker.current?.postMessage({stops:points})
@@ -447,6 +472,13 @@ function App() {
   function modify(data: Partial<Project>,group='') {
     const h=history.current
     const prev=h.current
+    if(data.code!==undefined&&data.code!==prev.code){
+      const own=attached(data.code,data.modules||prev.modules,libraryRef.current,platformOf(prev))
+      if(own!==prev.modules){
+        data={...data,modules:own}
+        setModules(own,libraryRef.current)
+      }
+    }
     if(data.layout && prev.code===data.code && JSON.stringify(prev.layout)===JSON.stringify(data.layout)
       && JSON.stringify(prev.breakpoints)===JSON.stringify(data.breakpoints))return
     if(data.circuit||data.car||data.code!==undefined||data.breakpoints){
@@ -559,6 +591,15 @@ function App() {
     reload()
     return true
   }
+  // The project keeps its copy of a program until the student agrees with the newer one.
+  function renewModule(item:LibraryItem){
+    const h=history.current, next=moduleOf(item), old=h.current.modules||{}
+    const changed=Object.keys(next).filter(name=>Object.hasOwn(old,name)&&old[name]!==next[name])
+    if(changed.length&&!confirm('Projekt má jinou podobu programu '+changed.join(', ')+'. Nahradit ji podobou z knihovny?'))return false
+    modify({modules:{...old,...next}})
+    setModules(h.current.modules,libraryRef.current)
+    return true
+  }
   function insertProgram(code:string){
     clearTimeout(refresh.current)
     refresh.current=0
@@ -590,6 +631,7 @@ function App() {
       return replace({
         name: name.slice(0, -3),
         code: source.replace(/\r\n/g, '\n'),
+        modules: attached(source,undefined,libraryRef.current),
         circuit: { parts: [], wires: [] },
         // The libraries decide, otherwise the open mode stays.
         ...((car&&!/^\s*(from|import)\s+(machine|network|tm1637)\b/m.test(source))||/^\s*(from|import)\s+(picarx|robot_hat|vilib|sunfounder_controller|gpiozero|RPi)\b/m.test(source)?{platform:'picar',car:emptySetup()}:{}),
@@ -627,6 +669,8 @@ function App() {
     )
       throw Error('Neplatný projekt b(M)acke the Pi.')
     if (!projectColors.includes(data.color)) delete data.color
+    data.modules = readModules(data.modules)
+    if (!Array.isArray(data.hidden) || data.hidden.some(key => typeof key !== 'string')) delete data.hidden
     if (data.platform==='picar') data.car=readSetup(data.car)
     else delete data.car
     return data
@@ -636,6 +680,8 @@ function App() {
       {
         ...p,
         name,
+        modules: Object.keys(modules).length ? modules : undefined,
+        hidden: p.hidden?.length ? p.hidden : undefined,
         circuit: {
           ...p.circuit,
           parts: p.circuit.parts.map((x) => (x.type === 'button' ? { ...x, value: 0 } : x)),
@@ -703,7 +749,8 @@ function App() {
         })
         if(!proceed || p.code!==currentSource.current)return
       }
-      await pico.dependencies(p.code)
+      await pico.dependencies(whole)
+      await pico.modules(modules)
       if (action === 'run') {
         stop()
         if (!cloud.autosave()) return
@@ -731,7 +778,7 @@ function App() {
     show('Terminál')
     write('▶ Raspberry Pi · '+p.name+'\n')
     sent.current={code:p.code,tail:'',warned:false}
-    return link.run(p.code)
+    return link.run(bundled(p.code,modules),whole)
   }
   const upload = car ? (
     <button className={'tool '+(driving?'stop':'usb')} aria-label={driving?'Zastavit na Raspberry Pi':'Spustit na Raspberry Pi'}
@@ -877,6 +924,8 @@ function App() {
           </div>}
           <div className={'editors' + (pending || invalid && !p.layout ? ' invalid' : '')}>
             <Blocks key={platformOf(p)}
+              library={{items:library,open:(source?:string)=>{keep(source);modal('Moje knihovna')},renew:renewModule}}
+              hide={(hidden:string[])=>modify({hidden})}
               visible={mode !== 'Python'}
               project={pending?{...p,code:p.layout.draftBase}:lastValid.current}
               trace={trace}
@@ -945,7 +994,7 @@ function App() {
               guideWire={activeTarget(course?.hardware[step],circuit)?.wire}
               key={session}
               circuit={circuit}
-              code={p.code} automatic={automatic} toggleAuto={toggleAuto}
+              code={whole} automatic={automatic} toggleAuto={toggleAuto}
               change={(next, interactive) => {
                 if(!active) {
                   if(interactive && next.parts.some((x,i)=>x.type==='button'&&p.circuit.parts[i]?.value!==x.value))
@@ -1105,12 +1154,14 @@ function App() {
               )}
             </h2>
             {dialog==='Raspberry Pi 4' ? <CarConnect link={link} status={carStatus} code={p.code} run={()=>void attempt(async()=>drive())}
-              save={()=>void attempt(async()=>{const name=cloud.claim();if(!name)return;await link.save(name,p.code);modal('');collapse(false);show('Terminál')})}/> : dialog==='Nastavení' ? <Settings platform={platformOf(p)} choose={next=>{
+              save={()=>void attempt(async()=>{const name=cloud.claim();if(!name)return;await link.save(name,bundled(p.code,modules),whole);modal('');collapse(false);show('Terminál')})}/> : dialog==='Nastavení' ? <Settings platform={platformOf(p)} choose={next=>{
               if(next===platformOf(p))modal('')
               else replace(next==='picar'?carExample():example(6))
-            }}>{car&&<CarSecrets link={link} connected={connected} code={p.code} connect={()=>{toSettings.current=true;modal('Raspberry Pi 4')}}/>}</Settings> : ['Projekt','Nový projekt','Jak chceš pokračovat?','Účet'].includes(dialog) ? (
+            }}>{car&&<CarSecrets link={link} connected={connected} code={p.code} connect={()=>{toSettings.current=true;modal('Raspberry Pi 4')}}/>}</Settings> : dialog==='Moje knihovna' ? <LibraryPanel key={keeping} library={library} change={changeLibrary} project={p} modules={modules} keeping={keeping} broken={invalid}
+              download={text=>download('moje-knihovna.json',text)}
+              insert={mode==='Python'?next=>{text(next);modal('')}:undefined}/> : ['Projekt','Nový projekt','Jak chceš pokračovat?','Účet'].includes(dialog) ? (
               <CloudPanel color={p.color} recolor={color=>modify({color})} state={cloud} name={p.name} rename={name=>modify({name})} dialog={dialog}
-                downloadProject={save} python={()=>download(p.name+'.py',p.code)} upload={()=>file.current?.click()} onOpen={replace}/>
+                downloadProject={save} python={()=>{download(p.name+'.py',p.code);for(const [name,code] of Object.entries(modules))download(name+'.py',code)}} library={()=>{keep(undefined);modal('Moje knihovna')}} upload={()=>file.current?.click()} onOpen={replace}/>
             ) : (
               <>
                 <p>{status} · Pico W / WH</p>

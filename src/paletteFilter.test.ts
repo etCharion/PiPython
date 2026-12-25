@@ -5,10 +5,10 @@ import {choices} from './ProjectChoices'
 import {carChoices} from './carProjects'
 import {lesson} from './lesson'
 import {compile, restore} from './flow'
-import {activeCategories, activeComponents, filledCategories, initBlocks, namedParts, palette, placesOf, symbols, type Index} from './values'
+import {commandTree, onlyVisible, activeCategories, activeComponents, filledCategories, initBlocks, namedParts, palette, placesOf, symbols, type Index} from './values'
 import {setPlatform} from './platform'
 import {carById, familyOf} from './picar'
-import {activeSections, activeTree, places} from './shelves'
+import {activeSections, activeTree, hiddenParts, libraryGroup, places} from './shelves'
 import {wireParts} from './wiredParts'
 
 initBlocks()
@@ -22,7 +22,7 @@ it.each(['pico','picar'] as const)('prázdný projekt %s nabídne jen kategorie 
   setPlatform(mode)
   const filled=filledCategories(names(),none,'')
   for(const [group] of activeCategories())
-    expect(filled.has(group),group).toBe(group==='Připojení komponent'||palette(group,'',names(),none,'').some(item=>item.type))
+    expect(filled.has(group),group).toBe(['Připojení komponent',libraryGroup].includes(group)||palette(group,'',names(),none,'').some(item=>item.type))
   for(const group of ['Importy knihoven','Připojení komponent','Smyčky','Podmínky'])expect(filled.has(group),group).toBe(true)
   for(const group of ['Proměnné a seznamy › Moje názvy','Čas','Čtení','Ovládání','Kamera'])expect(filled.has(group),group).toBe(false)
 })
@@ -57,6 +57,8 @@ it.each(['pico','picar'] as const)('%s · každý blok má místo ve stromu a u 
 it.each(['pico','picar'] as const)('%s · hlavní kategorie obsahuje vše z podkategorií a žádná není prázdná',mode=>{
   setPlatform(mode)
   for(const {name,subs} of activeTree()){
+    // The student fills this one, its blocks come from the library.
+    if(name===libraryGroup)continue
     const all=new Set(commands(name))
     expect(all.size,name).toBeGreaterThan(0)
     for(const sub of subs){
@@ -112,7 +114,7 @@ it.each(['pico','picar'] as const)('%s · skrytá součástka nezanechá prázdn
   setPlatform(mode)
   for(const type of Object.keys(activeComponents())){
     const hidden=new Set([type]),filled=filledCategories(names(),hidden)
-    for(const path of filled)expect(palette(path,'',names(),hidden).some(item=>item.type),type+' · '+path).toBe(true)
+    for(const path of filled)if(path!==libraryGroup)expect(palette(path,'',names(),hidden).some(item=>item.type),type+' · '+path).toBe(true)
   }
   const part=mode==='pico'?'wifi_station':'car_gbuzzer'
   if(mode==='pico')expect(filledCategories(names(),new Set([part])).has('Ovládání › Wi-Fi')).toBe(false)
@@ -123,4 +125,21 @@ it('skrytý druh součástky zmizí ze všech kategorií',()=>{
   expect([...filledCategories(idx,new Set(['pwm','led']),code)].some(path=>path.startsWith('Ovládání'))).toBe(false)
   expect(namedParts(idx).map(item=>item.type)).toEqual(['pwm','led'])
   expect(activeComponents().pwm).toBeTruthy()
+})
+it.each(['pico','picar'] as const)('%s · projekt může skrýt kategorii i jednotlivý příkaz',mode=>{
+  setPlatform(mode)
+  const shown=(group:string,query:string,keys:string[])=>onlyVisible(palette(group,query,names(),none),new Set(keys)).filter(item=>item.type).map(item=>item.type)
+  expect(shown('Smyčky','',['b:range'])).not.toContain('pi_range')
+  expect(shown('Smyčky','',['b:range']).length).toBe(shown('Smyčky','',[]).length-1)
+  expect(shown('','opakuj',['c:loops'])).not.toContain('pi_range')
+  const filled=filledCategories(names(),new Set(['c:control','c:parts','c:library','b:item']))
+  for(const path of ['Ovládání','Ovládání › Displeje','Připojení komponent',libraryGroup])expect(filled.has(path),path).toBe(false)
+  expect(filled.has('Smyčky')).toBe(true)
+  expect(onlyVisible(palette('Smyčky','',names(),none),new Set(['c:loops']))[0].text).toContain('skryté')
+  expect([...hiddenParts(new Set(['led','c:loops','b:on','l:Hry','i:x']))]).toEqual(['led'])
+  // Every block of the menu can be found in the list and has a name to read.
+  const tree=commandTree()
+  expect(tree.at(-1)!.id).toBe('library')
+  for(const {id,commands} of tree)for(const {name,key} of commands)expect(name,id+' '+key).toMatch(/\S/)
+  expect(tree.find(x=>x.id==='loops')!.commands.map(c=>c.key)).toContain('range')
 })

@@ -98,6 +98,15 @@ try {
   await start()
   await says('Chyba na Raspberry Pi na řádku 2')
 
+  // Program z Mojí knihovny putuje uvnitř hlavního programu a neposune řádky.
+  await page.locator('input[accept=".pipython,.py"]').setInputFiles({ name: 'show.pipython', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify({ format: 1, name: 'show', platform: 'picar', circuit: { parts: [], wires: [] },
+    code: 'from ukazka import ukazka, deleni\nukazka()\nukazka()\ndeleni(0)', modules: { ukazka: 'pocet = 0\ndef deleni(x):\n    return 1 / x\n\ndef ukazka():\n    global pocet\n    pocet = pocet + 1\n    print("ř z knihovny", pocet)\n' } })) })
+  await page.waitForTimeout(300)
+  await start()
+  await says('ř z knihovny 2')
+  await says('Chyba na Raspberry Pi na řádku 4')
+  await says('uvnitř programu ukazka z knihovny, na jeho řádku 3')
+
   await open('from time import sleep\nwhile True:\n    print("jede")\n    sleep(0.2)  # picarx')
   await start()
   await says('jede')

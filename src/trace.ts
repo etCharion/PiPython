@@ -1,3 +1,4 @@
+import {libraryFunctions} from './library'
 import {times,syntaxAdvice,syntaxHints,withoutText} from './diagnostics'
 import {imports} from './python'
 import {onCar} from './platform'
@@ -71,7 +72,7 @@ function loopHeaders(rows:string[],line:number){
 }
 export function failureInfo(raw:string,code:string,pico=false,map:number[]=[],step=0){
   const rows=code.split('\n')
-  let line=0
+  let line=0, inner=''
   const original=raw.trim().replace(/^PythonError:\s*/,'').split(/\r?\n/).flatMap(row=>{
     const frame=row.replace(/File "[^"]*[\\/]pipython[\\/]main\.py"/,'File "main.py"').match(/File "([^"]+)", line (\d+)/)
     if(!frame)return [row]
@@ -79,6 +80,8 @@ export function failureInfo(raw:string,code:string,pico=false,map:number[]=[],st
       line=Math.min(rows.length,map[+frame[2]-1]||+frame[2])
       return [row.replace(/File "[^"]+", line \d+/,'main.py, řádek '+line)]
     }
+    const module=frame[1].match(/^(?:.*[\\/])?(\w+)\.py$/)?.[1]
+    if(module&&libraryFunctions(module))inner=' Chyba vznikla uvnitř programu '+module+' z knihovny, na jeho řádku '+frame[2]+'.'
     return /^(<stdin>|pie_.*\.py)$/.test(frame[1])?[]:[row]
   }).join('\n')
   const message=original.split('\n').at(-1)!
@@ -96,7 +99,7 @@ export function failureInfo(raw:string,code:string,pico=false,map:number[]=[],st
   const hint=/SyntaxError|IndentationError|memory access/.test(message)&&
     syntaxHints(code).find(h=>!/^(Pro bloky zvol|Pro každou úroveň|Zkontroluj odsazení)/.test(h.message))
   if(hint)line=hint.line
-  const help=hint?hint.message:errorHelp(message,rows[line-1],code,line,pico)||'Přečti poslední řádek původního hlášení a zkontroluj hodnoty vstupů.'
+  const help=(hint?hint.message:errorHelp(message,rows[line-1],code,line,pico)||'Přečti poslední řádek původního hlášení a zkontroluj hodnoty vstupů.')+inner
   const path=pathAt(code,line)
   return {line,help,original,summary:'✖ Chyba'+(pico?onCar()?' na Raspberry Pi':' na Picu':'')+(line?' na řádku '+line:'')+(path?' ('+path+')':'')+' · '+help}
 }

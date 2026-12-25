@@ -6,8 +6,9 @@ import { kit } from './kit'
 import * as B from 'blockly/core'
 import { carById, familyLabels, familyOf, inFamily, makes } from './picar'
 import { defs, imports, matchLine, inspect, spaced } from './python'
-import { codeOf, componentType, kind, state, symbols, visibleNames, expression, importMembers, changeImportMembers } from './values'
+import { codeOf, componentType, kind, state, symbols, visibleNames, expression, readContext, importMembers, changeImportMembers } from './values'
 import { controller, hex, methods, sensors } from './sensors'
+import { importedModules, libraryFunctions, type Piece } from './library'
 import { sections, setupMain, testCode } from './shapes'
 export function sectionFor(id: string) {
   if (id === 'device' || id.startsWith('direct_') || makes[id]) return 1
@@ -19,7 +20,7 @@ export type Port = 'next' | 'yes' | 'no' | 'functions'
 type Edge = { from: B.BlockSvg; to: B.BlockSvg; port: Port }
 export const captions = { next: 'Pokračovat', yes: 'Ano', no: 'Ne', functions: 'Začátek funkcí' }
 const ports: Port[] = ['next', 'yes', 'no', 'functions']
-type BlockData = Partial<Record<Port, string>> & { area?: number, indentUnit?:string, prefix?:string, formatting?:Record<string, {before?:string[], comment?:string, compact?:'if'|'set', original?:[string,string]}> }
+type BlockData = Partial<Record<Port, string>> & { library?: string, area?: number, indentUnit?:string, prefix?:string, formatting?:Record<string, {before?:string[], comment?:string, compact?:'if'|'set', original?:[string,string]}> }
 function readData(b: B.Block): BlockData {
   try {
     const data = JSON.parse(b.data || '{}')
@@ -29,7 +30,7 @@ function readData(b: B.Block): BlockData {
   }
 }
 export function links(b: B.Block): Partial<Record<Port, string>> {
-  const { area: _, formatting: __, indentUnit: ___, prefix: ____, ...targets } = readData(b)
+  const { area: _, formatting: __, indentUnit: ___, prefix: ____, library: _____, ...targets } = readData(b)
   return targets
 }
 function writeData(b: B.Block, data: BlockData) {
@@ -38,6 +39,12 @@ function writeData(b: B.Block, data: BlockData) {
   if (old !== b.data) B.Events.fire(new B.Events.BlockChange(b, 'data', null, old, b.data))
 }
 export const areaOf = (b: B.Block) => readData(b).area
+/** A call from the library remembers its item until the program gets the definition. */
+export const libraryOf = (b: B.Block) => readData(b).library
+export function forgetLibrary(b: B.Block) {
+  const { library: _, ...data } = readData(b)
+  writeData(b, data)
+}
 export function setArea(b: B.Block, area?: number) {
   const data = readData(b)
   if (area === data.area) return
@@ -474,6 +481,31 @@ export function syncImports(w: B.WorkspaceSvg, main: B.BlockSvg, requested?: str
   }
   return compile(w,main)
 }
+/** Adds imports, parts, variables and functions to the ends of their sections. */
+export function addPieces(w: B.WorkspaceSvg, main: B.BlockSvg, pieces: Piece[]) {
+  const variables = new Set<string>()
+  for (const piece of pieces) {
+    if (piece.kind === 'import' && piece.code.startsWith('from ')) { syncImports(w, main, piece.code); continue }
+    const scratch = new B.Workspace() as B.WorkspaceSvg
+    let entry: any
+    try {
+      const first = restore(scratch, { code: piece.code }).main
+      const part = [0, 1, 2, 3, 4].map(i => first.getInputTargetBlock('part' + i)).find(Boolean)
+      entry = part && B.serialization.blocks.save(part)
+    } finally { scratch.dispose() }
+    if (!entry) continue
+    let section = piece.kind === 'import' ? 0 : piece.kind === 'function' ? 3 : sectionFor(entry.type.slice(3)) === 1 ? 1 : 2
+    // A part that needs a variable must stay below it.
+    if (section === 1 && [...variables].some(name => new RegExp('\\b' + name + '\\b').test(piece.code))) {
+      section = 2
+      entry = state('raw', [piece.code])
+    }
+    if (section === 2) piece.names.forEach(name => variables.add(name))
+    let place = main.getInput('part' + section)!.connection!
+    for (let b = place.targetBlock(); b?.nextConnection; b = b.getNextBlock()) place = b.nextConnection as B.RenderedConnection
+    place.connect(B.serialization.blocks.append(entry, w).previousConnection!)
+  }
+}
 // One line of Python as a block. Its spelling is kept beside the block so that
 // an untouched line always returns exactly as the student wrote it.
 export function readLine(source:string) {
@@ -551,6 +583,7 @@ function outermost(code:string,row:number):[number,number]|undefined{
 export function restore(w: B.WorkspaceSvg, project: any, kept=new Map<number,number>()): {main:B.BlockSvg,mapping:Record<number,string>,lost?:boolean} {
   let lost = false
   let mapping: Record<number, string> = {}
+  readContext(String(project.code ?? ''), project.layout ?? project.similar)
   if (project.layout?.version === 2) {
     try {
       B.serialization.workspaces.load(project.layout, w)
@@ -579,6 +612,7 @@ export function restore(w: B.WorkspaceSvg, project: any, kept=new Map<number,num
   const stack: { indent: number; last: B.BlockSvg }[] = []
   const { starts } = inspect(project.code)
   const funcs = new Set([...String(project.code).matchAll(/^\s*def\s+(\w+)/gm)].map((m) => m[1]))
+  for (const module of importedModules(project.code)) for (const name of libraryFunctions(module)?.keys() ?? []) funcs.add(name)
   const source:string[]=project.code.split('\n')
   // Only fold complete assignments whose separators can be preserved in the block.
   const multiline=new Map<number,{entry:any,last:number}>()

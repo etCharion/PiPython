@@ -8,7 +8,7 @@ import { busPins, controller, gpioPins, hex, sensorAddress, sensors } from './se
 export type Part={mode?:"fixed"|"gradual"|"random",rotation?:number,id:string,type:string,pins:string[],value:number,label?:string,humidity?:number,readings?:Record<string,number>,address?:number}
 export type Wire={a:string,b:string,color:string}
 export type Circuit={boards?:number,parts:Part[],wires:Wire[]}
-export type Project={platform?:Platform,car?:CarSetup,lesson?:number,color?:string,name:string,code:string,circuit:Circuit,custom?:Record<string,string>,layout?:any,breakpoints?:number[]}
+export type Project={platform?:Platform,car?:CarSetup,lesson?:number,color?:string,name:string,code:string,circuit:Circuit,custom?:Record<string,string>,modules?:Record<string,string>,hidden?:string[],layout?:any,breakpoints?:number[]}
 export const kinds:Record<string,[string,string[],number]>={
  ...adapters,
  rgb:['RGB LED',['R','GND','G','B'],0],

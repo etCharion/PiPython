@@ -394,6 +394,7 @@ _module('readchar', readkey=readkey, readchar=readkey, key=key, _t_readkey=_t_re
 def _t_input(prompt=''): return (yield from _asking('input', {'prompt': str(prompt)}))
 def _input(prompt=''): return _run(_t_input(prompt))
 _pie_twins[_input] = _t_input
+builtins.input = _input
 _scope.update({'__file__':'/home/pi/picar-x/example/main.py', 'input':_input, 'print':print, '_step':_step, '_pie_step':_thread_step, '_pie_twins':_pie_twins, '_pie_call':_pie_call, '_pie_method':_pie_method, '_pie_bound':_pie_bound, '_pie_lambda':_pie_lambda, '_pie_free':_pie_free, '_pie_reg':_pie_reg, '_pie_super':_pie_super})
 
 # Robot HAT, its digital pins are wired to the header of the Raspberry Pi

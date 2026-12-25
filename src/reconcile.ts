@@ -1,7 +1,7 @@
 import * as B from 'blockly/core'
 import {compile, readLine, restore} from './flow'
 import {defs, inspect} from './python'
-import {state} from './values'
+import {hasSides, readContext, state} from './values'
 
 type Saved = B.serialization.blocks.State
 type Slot = {block?:Saved}
@@ -155,7 +155,7 @@ const trimmed=(code:string)=>code.replace(/[ \t\r]+$/gm,'')
 // Without arrows the text describes the whole graph except the parked blocks.
 function movable(layout:any){
   return [...locations(layout).values()].every(({block})=>{
-    const {area,formatting,indentUnit,prefix,...arrows}=JSON.parse(block.data||'{}')
+    const {area,formatting,indentUnit,prefix,library,...arrows}=JSON.parse(block.data||'{}')
     return !Object.values(arrows).some(Boolean)
   })
 }
@@ -163,10 +163,10 @@ function movable(layout:any){
 function rebuilt(layout:any, code:string){
   const parked=layout.blocks.blocks.filter((b:Saved)=>b.type!=='pi_main')
   const place=layout.blocks.blocks.find((b:Saved)=>b.type==='pi_main')
-  if(!parked.length)return
+  if(!parked.length&&!hasSides(layout))return
   const w=new B.Workspace() as B.WorkspaceSvg
   try{
-    const {main}=restore(w,{code})
+    const {main}=restore(w,{code,similar:layout})
     for(const block of parked)B.serialization.blocks.append(structuredClone(block),w)
     const result=compile(w,main)
     if(trimmed(result.code)!==trimmed(code)||result.pre.length)return
@@ -185,11 +185,13 @@ export function reconcile(layout:any, previous:string, code:string){
   if(code===base)return saved
   const pending={...saved,draftBase:base}
   if(inspect(code).errors.length)return pending
+  readContext(code,saved)
   // A project without its own arrangement can always be read again from Python.
   const w=new B.Workspace() as B.WorkspaceSvg
   B.Events.disable()
   const fallback=()=>{
-    try{ if(movable(saved))return saved.blocks.blocks.length===1?undefined:rebuilt(saved,code)??pending }catch{ /* Keep the draft of an unreadable layout. */ }
+    const alone=saved.blocks.blocks.length===1
+    try{ if(movable(saved))return (alone&&!hasSides(saved)?undefined:rebuilt(saved,code))??(alone?undefined:pending) }catch{ /* Keep the draft of an unreadable layout. */ }
     return pending
   }
   try{

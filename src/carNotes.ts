@@ -100,11 +100,11 @@ export const carNotes:Record<number,Chapter[]>={
       'Vpravo vlož z nabídky {{menu:text}} {{car_lower}} a do jeho políčka {{car_key}}.',
     ],why:'Program na tomto řádku počká, dokud něco nestiskneš. Díky převodu na malá písmena funguje w i W.'},
     {start:'if klavesa == "w"',title:'Každé klávese dej pohyb',steps:[
-      'Vlož {{if}} s porovnáním klavesa == "w". Text piš i s uvozovkami.',
+      'Vlož {{if}} s porovnáním. Vlevo dej klavesa, vpravo {{from:buttons}} {{car_keyName:w}}.',
       'Dovnitř dej natočení kol na 0 a jízdu vpřed rychlostí 40.',
-      'Třikrát přidej {{elif}} pro "s", "a" a "d" a vlož natočení i jízdu podle vzoru.',
-      'Poslední {{elif}} nastav na "k" a vlož do něj {{from:loops}} {{break}}.',
-    ],why:'Provede se jen jedna větev. Klávesa K smyčku ukončí a program pokračuje příkazem pod ní.'},
+      'Třikrát přidej {{elif}} pro klávesy s, a, d a vlož natočení i jízdu podle vzoru.',
+      'Poslední {{elif}} nastav na klávesu k a vlož do něj {{from:loops}} {{break}}.',
+    ],why:'Blok s klávesou doplní přesně to, co vrátí readkey(), u písmene je to text "w". Provede se jen jedna větev. Klávesa K smyčku ukončí a program pokračuje příkazem pod ní.'},
     {start:'sleep(0.3)',title:'Popojeď a zastav',steps:[
       'Pod celou podmínku, stále ve smyčce, vlož čekání 0.3 sekundy a {{car_stop}}.',
       'Pod smyčku připoj ještě jedno {{car_stop}}.',
@@ -466,7 +466,7 @@ export const carNotes:Record<number,Chapter[]>={
     ],why:'Podle obrazu na webu můžeš auto řídit, i když na něj nevidíš.'},
     {start:'while True',title:'Řiď klávesami',steps:[
       'Vlož {{forever}} a do něj přiřazení klavesa. Vpravo dej {{car_lower}} a do nich {{car_key}}.',
-      'Přidej {{if}} s porovnáním klavesa == "w" a dovnitř příkaz popojed s číslem 0.',
+      'Přidej {{if}} s porovnáním klavesa == {{car_keyName:w}} a dovnitř příkaz popojed s číslem 0.',
       'Dvě větve {{elif}} pro "a" a "d" zavolají popojed s čísly −30 a 30.',
       'Větev pro "f" zvýší pocet o 1. Pod to vlož {{car_photo}} se složeným názvem podle vzoru.',
       'Poslední {{elif}} pro "k" ukončí smyčku.',

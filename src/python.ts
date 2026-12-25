@@ -435,7 +435,13 @@ function valid(arg: Command['args'][number], v: string) {
     (arg === 'List' || !list?.getChild(',')) && !inspect('v = [' + v + ']').errors.length
 }
 // Tries every place where the text between two values may start, texts can contain the same signs.
+// Both steering blocks write the same command. A plus is only written by the block with a direction,
+// a minus belongs to it when the program already uses that block.
+const sideTurn = /^(\w+)\.set_dir_servo_angle\(([-+])(\d+(?:\.\d+)?|[A-Za-z_]\w*|\([^()]*\))\)$/
+let sides = false
+export const useSides = (on: boolean) => { sides = on }
 export function carFields(c: Command, text: string) {
+  if (c.id === 'car_steerSide') return text.match(sideTurn)?.slice(1)
   const pieces = c.pattern.split('@')
   if (!text.startsWith(pieces[0])) return
   const fields: string[] = []
@@ -457,6 +463,8 @@ const exactFirst = (list: Command[]) => [...list.filter(c => !c.args.length), ..
 const carOrder = { statements: exactFirst(carStatements), values: exactFirst(carValues) }
 function carMatch(commands: Command[], text: string) {
   for (const c of commands) {
+    // A text is a key only beside a pressed key, the comparison decides that.
+    if (c.id === 'car_keyName' && !text.startsWith('key.')) continue
     const fields = carFields(c, text)
     if (fields) return { id: c.id, fields }
   }
@@ -499,6 +507,8 @@ export function matchLine(text: string) {
     if (statement?.name === 'StatementGroup' || statement?.name === 'AssignStatement' &&
         statement.getChildren('AssignOp').length > 1) return {id:'raw',fields:[text]}
   }
+  const turn = onCar() && text.match(sideTurn)
+  if (turn && (sides || turn[2] === '+')) return { id: 'car_steerSide', fields: turn.slice(1) }
   const own = onCar() && carMatch(carOrder.statements, text)
   if (own) return own
   const connect = !onCar() && text.match(/^(\w+)\.connect\(/)
@@ -660,6 +670,7 @@ export function carChecks(code: string) {
       }
       break
     }
+    if (/\.set_dir_servo_angle\([-+]\(?-/.test(s)) at(i, 'Směr už vybírá blok. Úhel zadej jako kladné číslo.')
     if (car) for (const m of s.matchAll(/\b(?:Pin|PWM|ADC|Servo)\(["']([DPA]\d+)["']/g))
       if (taken[m[1]]) at(i, 'Vývod ' + m[1] + ' už používá auto (' + taken[m[1]] + '). Vyber jiný.')
     if (/api_key\s*=\s*(""|'')/.test(s)) at(i, 'Klíč k AI je prázdný. Použij from secret import MISTRAL_API_KEY, simulace skutečný klíč nepotřebuje.')

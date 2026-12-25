@@ -8,10 +8,11 @@ import * as cs from 'blockly/msg/cs'
 import { useEffect, useRef, useState } from 'react'
 import { methods, sensors } from './sensors'
 import { defs, imports, matchLine, render } from './python'
-import { activeSearchImports, filledCategories, named, state, activeComponents, symbols, visibleNames, keyGroup, keyImport, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
-import { activeTree, pathOf, shortName, within } from './shelves'
+import { addedText, fits, missingPieces, type Library, type LibraryItem } from './library'
+import { commandTree, finds, onlyVisible, plain, searchTerms, value, activeSearchImports, filledCategories, named, state, activeComponents, symbols, visibleNames, keyGroup, keyImport, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
+import { activeTree, hiddenParts, hiddenPaths, libraryGroup, libraryPath, pathOf, shortName, within } from './shelves'
 import { wireParts } from './wiredParts'
-import { areaOf, compile, syncImports, join, links, captions, paint, refreshNames, restore, type Port, restrictedSection, outletSection, edges } from './flow'
+import { addPieces, forgetLibrary, libraryOf, areaOf, compile, syncImports, join, links, captions, paint, refreshNames, restore, type Port, restrictedSection, outletSection, edges } from './flow'
 import { setSection, removalOptions, restoreSlots, updateArguments } from './shapes'
 B.setLocale(cs as any)
 initBlocks()
@@ -34,25 +35,47 @@ function reveal(b: B.BlockSvg) {
     if (shiftX || shiftY) w.scroll(w.scrollX-shiftX,w.scrollY-shiftY)
   })
 }
-export function Blocks({ session, travel, catchUp, project, trace, toggleStop, change, select, line, tracing, failure, path, follow, locate, version, visible }) {
+// Items of the library as blocks. The definition or the import comes with them.
+function libraryBlocks(library: Library, group: string, query: string, hidden: Set<string>, own: Set<string>) {
+  const terms = searchTerms(query), gone = hiddenPaths(hidden)
+  const blocks: any[] = []
+  for (const category of ['', ...library.categories]) {
+    const path = libraryPath(category)
+    if (!query && !within(path, group) || gone.some(g => within(path, g))) continue
+    let heading = category && path !== group
+    for (const item of library.items) {
+      if (item.category !== category || !fits(item) || hidden.has('i:' + item.id)) continue
+      // An own function of the same name is already among the results.
+      if (query && (own.has(item.name) || !finds(plain([item.name, item.name.replaceAll('_', ' '), category, libraryGroup].join(' ')), terms))) continue
+      if (heading && !query) { blocks.push({ kind: 'label', text: category, 'web-class': 'partHeading' }); heading = false }
+      for (const output of item.value ? [true, false] : [false])
+        blocks.push({ kind: 'block', ...value({ op: 'call', name: item.name, args: item.args, color: '#8a5a00', output }, item.args.map(() => '')), data: JSON.stringify({ library: item.id }), gap: 16, path })
+    }
+  }
+  return blocks
+}
+type LibraryUse = { items: Library, open: (source?: string) => void, renew: (item: LibraryItem) => boolean }
+export function Blocks({ library, hide, session, travel, catchUp, project, trace, toggleStop, change, select, line, tracing, failure, path, follow, locate, version, visible }) {
   const host = useRef<HTMLDivElement>(null),
     workspace = useRef<B.WorkspaceSvg | null>(null)
   const [group, setGroup] = useState(''),
     [query, setQuery] = useState('')
   const [helpInfo, showHelp] = useState<ReturnType<typeof describeBlock> | null>(null)
-  const components = activeComponents(), tree = activeTree()
-  const [filters, setFilters] = useState({ hidden: new Set<string>(), auto: true })
+  const components = activeComponents()
+  const tree = activeTree().map(top => top.name === libraryGroup ? { ...top, subs: (library as LibraryUse).items.categories.map(libraryPath) } : top)
+  const [filters, setFilters] = useState({ hidden: new Set<string>(project.hidden), auto: true })
   const [choosing, choose] = useState(false)
   const [unfolded, unfold] = useState(new Set<string>())
   const [filled, setFilled] = useState(new Set<string>())
   const filterRef = useRef(filters)
   useEffect(()=>{
-    const initial={...filterRef.current,auto:true}
+    const initial={hidden:new Set<string>(project.hidden),auto:true}
     filterRef.current=initial
     setFilters(initial)
     choose(false)
   },[session])
   function applyFilters(next: typeof filters) {
+    if (next.hidden !== filterRef.current.hidden) hide([...next.hidden])
     filterRef.current = next
     setFilters(next)
     const filled = tools.current?.survey()
@@ -70,8 +93,8 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
   const lastJump = useRef(locate)
   const viewport=useRef<{session:number,x:number,y:number,scale:number}|null>(null)
   const mapping = useRef<Record<number, string>>({})
-  const latest = useRef({ change, select, trace, project, toggleStop, follow, tracing })
-  latest.current = { change, select, trace, project, toggleStop, follow, tracing }
+  const latest = useRef({ change, select, trace, project, toggleStop, follow, tracing, library })
+  latest.current = { change, select, trace, project, toggleStop, follow, tracing, library }
   // Creating the canvas is slow, so a new version of the program reuses it.
   const stage = useRef<{w:B.WorkspaceSvg,session:number}|null>(null)
   useEffect(() => {
@@ -167,10 +190,14 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
     const survey = () => {
       const {hidden,auto} = filterRef.current
       const names = visibleNames(auto ? activeNames : refreshNames(w),current)
-      const inputs = JSON.stringify([auto,available,[...names],[...hidden]])
+      const inputs = JSON.stringify([auto,available,[...names],[...hidden],latest.current.library.items.categories])
       if (inputs !== surveyed) {
         surveyed = inputs
         filledNow = filledCategories(names,hidden,auto ? available : undefined)
+        if (filledNow.has(libraryGroup)) {
+          const gone = hiddenPaths(hidden)
+          for (const category of latest.current.library.items.categories) if (!gone.includes(libraryPath(category))) filledNow.add(libraryPath(category))
+        }
         setFilled(filledNow)
       }
       return filledNow
@@ -274,6 +301,41 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
       const n = Number(Object.keys(mapping.current).find((k) => mapping.current[k] === top.id))
       latest.current.select({ id: kind(b), code: codeOf(b), line: n })
     }
+    // A call dropped from the library brings its definition or import along.
+    function bring(visited: Set<string>) {
+      let brought = false
+      for (const b of w.getBlocksByType('pi_value', false)) {
+        const id = libraryOf(b)
+        if (!id) continue
+        let owner: B.Block = b
+        while (owner.outputConnection && owner.getParent()) owner = owner.getParent()!
+        if (!visited.has(owner.id)) continue
+        forgetLibrary(b)
+        const item = latest.current.library.items.items.find((x: LibraryItem) => x.id === id)
+        if (!item) continue
+        const code = compile(w, main).code
+        const taken = 'Název ' + item.name + ' už v programu patří něčemu jinému. Přejmenuj ho, nebo přejmenuj položku v knihovně.'
+        if (item.kind === 'program') {
+          const line = 'from ' + item.name + ' import ' + item.name
+          const known = refreshNames(w).get(item.name)
+          if (known && known.label !== 'z programu ' + item.name) { report(taken); continue }
+          const newer = latest.current.library.renew(item)
+          if (known) { if (newer) brought = true; continue }
+          addPieces(w, main, [{ kind: 'import', names: [item.name], code: line }])
+          report('Program ' + item.name + ' je připojený importem. Zavoláním proběhne celý.' + (/^\s*while\s+(True|1)\s*:/m.test(item.code) ? ' Má v sobě nekonečnou smyčku, příkazy pod ním se proto nemusí dostat na řadu.' : ''))
+        } else {
+          const { fresh, shared, own } = missingPieces(item, code)
+          if (own) {
+            report(!own.isFunction ? taken : own.same ? '' : 'Program už má vlastní funkci ' + item.name + '. Použije se ta.')
+            continue
+          }
+          addPieces(w, main, [...fresh, { kind: 'function', names: [item.name], code: item.code }])
+          report(addedText(item, fresh, shared))
+        }
+        brought = true
+      }
+      return brought
+    }
     function generate(save = true) {
       if (save)
         for (const b of w.getAllBlocks(false)) {
@@ -290,6 +352,7 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
             if (!dest || dest.getParent() || occupied) join(w, b, k, null)
           }
         }
+      if (save && bring(compile(w, main).visited)) needsHelp = null
       const result = save ? syncImports(w, main) : compile(w, main)
       available = result.code.split('\n').filter(line => /^(from |import )/.test(line)).join('\n')
       if (needsHelp && (needsHelp.isDisposed() || result.visited.has(needsHelp.id) || !required(needsHelp))) {
@@ -366,6 +429,8 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
           }
         }
         opts.push(...items)
+        if (!b.isInFlyout && kind(b)==='def' && b.getFieldValue('f0'))
+          opts.push({text:'☆  Uložit do Mojí knihovny',enabled:true,callback:()=>latest.current.library.open(b.getFieldValue('f0'))})
         const remove:typeof defaults=b.isInFlyout?[]:[...removalOptions(b),...importRemovalOptions(b)]
         const shape = (b as any).shape
         if (!b.isInFlyout && shape?.op === 'call') {
@@ -409,6 +474,8 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
         }
       }
     }
+    w.registerButtonCallback('library-save',()=>latest.current.library.open('program'))
+    w.registerButtonCallback('library-open',()=>latest.current.library.open())
     w.registerButtonCallback('explain-imports',()=>openWiki('p:bloky'))
     const asked={query:'',group:''}
     let picked=-1
@@ -511,7 +578,16 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
         }
         const { hidden, auto } = filterRef.current
         const idx = visibleNames(auto ? activeNames : refreshNames(w),current)
-        const blocks = palette(g, q, idx, hidden, auto ? available : undefined)
+        const { library } = latest.current
+        const mine = q || within(g, libraryGroup) ? libraryBlocks(library.items, g, q, hidden, new Set(q ? [...idx.values()].filter(x => x.id === 'def').map(x => x.name) : [])) : []
+        let blocks: any[]
+        if (within(g, libraryGroup) && !q) {
+          blocks = [...mine, ...mine.length ? [] : [{kind:'label',text:library.items.items.some((x: LibraryItem)=>fits(x)&&(g===libraryGroup||libraryPath(x.category)===g)) ? 'Položky jsou v tomto projektu skryté.' : 'Zatím tu nic není.'}],
+            {kind:'button',text:'+ Uložit program nebo funkci',callbackKey:'library-save'},{kind:'button',text:'Uspořádat knihovnu',callbackKey:'library-open'}]
+        } else {
+          blocks = onlyVisible(palette(g, q, idx, hiddenParts(hidden), auto ? available : undefined), hidden)
+          if (mine.length) blocks = [...mine, ...blocks.some(x => x.type) ? blocks : []]
+        }
         if (g === pathOf('imports')) {
           for (const line of compile(w, main).pre.reverse()) {
             const { id, fields } = matchLine(line)
@@ -737,7 +813,7 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
       if(failure && !b.isDisposed())b.setWarningText(null,'execution')
     }
   }, [line,tracing,failure,follow,locate,visible,version])
-  useEffect(()=>tools.current?.rewire(),[project.circuit])
+  useEffect(()=>tools.current?.rewire(),[project.circuit,library.items])
   useEffect(()=>{
     const w=workspace.current
     if (w && visible) drawDebug(w,mapping.current,project.code,trace,project.breakpoints || [])
@@ -841,6 +917,7 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
           <div><button onClick={() => applyFilters({...filters, hidden: new Set()})}>Vše</button>
             <button onClick={() => applyFilters({...filters, hidden: new Set(Object.keys(components))})}>Nic</button>
             <button onClick={() => choose(false)}>Hotovo</button></div>
+          <Visible library={library.items} hidden={filters.hidden} change={hidden => applyFilters({...filters, hidden})}/>
         </div>}
       </div>
       <div className="blockStage">
@@ -897,4 +974,39 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
       </div>
     </div>
   )
+}
+
+// Which categories and blocks the project shows. The choice is saved with the project.
+function Visible({ library, hidden, change }: { library: Library, hidden: Set<string>, change: (next: Set<string>) => void }) {
+  const [open, setOpen] = useState(false)
+  const tree = open ? commandTree() : []
+  const flip = (key: string) => {
+    const next = new Set(hidden)
+    if (!next.delete(key)) next.add(key)
+    change(next)
+  }
+  const box = (key: string, name: string, above = false) => <label key={key} className={above ? 'off' : ''}>
+    <input type="checkbox" checked={!hidden.has(key) && !above} disabled={above} onChange={() => flip(key)}/>{name}</label>
+  const own = library.items.filter(item => fits(item))
+  const chosen = [...hidden].filter(key => /^[cbli]:/.test(key))
+  return <details className="visibleBlocks" onToggle={e => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open) }}>
+    <summary>Kategorie a příkazy</summary>
+    {open && <>
+      <p>Výběr se uloží s projektem.</p>
+      <button disabled={!chosen.length} onClick={() => change(hiddenParts(hidden))}>Zobrazit všechny</button>
+      {tree.map(({ id, parent, name, commands }) => {
+        const key = 'c:' + id, above = !!parent && hidden.has('c:' + parent), off = above || hidden.has(key)
+        return <div key={id} className={parent ? 'inner' : ''}>
+          {box(key, name, above)}
+          {id === 'library' ? !off && ['', ...library.categories].map(category => {
+            const items = own.filter(item => item.category === category), closed = !!category && hidden.has('l:' + category)
+            return <div key={category} className="inner">
+              {category && box('l:' + category, category)}
+              {!closed && items.map(item => box('i:' + item.id, item.name))}
+            </div>
+          }) : !off && !!commands.length && <details><summary>Příkazy</summary>{commands.map(c => box('b:' + c.key, c.name))}</details>}
+        </div>
+      })}
+    </>}
+  </details>
 }

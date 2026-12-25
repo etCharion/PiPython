@@ -24,6 +24,7 @@ const before:Record<string,string>={
 before.car_askImageStream=before.car_askImage
 // A command of the car works only with the parts that it names.
 export function carSample(c:Command){
+  if(c.id==='car_keyName')return 'klavesa = readkey().lower()\nif klavesa == "w":\n    print("Vpřed")\nelif klavesa == key.SPACE:\n    print("Stop")'
   const need=c.args.flatMap((arg,i)=>{
     const family=familyOf(arg)
     const make=family&&carCommands.find(x=>x.makes&&inFamily(x.id,family)&&!x.alt)

@@ -39,6 +39,11 @@ function publish(){
  last=performance.now()
  send('trace',{...frame,tests})
 }
+// Loops inside a program from the library. A step runs the whole call at once.
+async function breathe(){
+ if(!(++ticks%16))await wait(0)
+ while(paused&&!inStep&&!advance)await wait(15)
+}
 async function checkpoint(ms,line,vars,local,items){
  if(line){
    inStep=false
@@ -87,14 +92,15 @@ onmessage=async({data:d})=>{
  const {loadMicroPython}=await import(/* @vite-ignore */ d.base+'micropython.mjs')
  const mp=await loadMicroPython({url:d.base+'micropython.wasm',stdout:x=>{if(car)x=x.replace(/\r+$/,'').split('\r').at(-1);if(prints++<100)send('log',x);else if(prints===101)send('log','Část výpisu byla vynechána. Přidej do smyčky čekání.')},stderr:x=>send('log',x)})
  setInterval(()=>prints=0,500)
+ const own=Object.entries(d.modules||{}), whole=[...own.map(([,code])=>code),d.code].join('\n')
  for (const name of ['pie_i2c','pie_events','pie_kit']) {
-   if (!d.code.includes(name)) continue
+   if (!whole.includes(name)) continue
    const resp=await fetch(d.base+name+'.py')
    if(!resp.ok)throw Error('Chybí knihovna '+name+'.py.')
    mp.FS.writeFile(name+'.py',await resp.text())
  }
  const sensor=(sda,scl,address,rh)=>values[sda+':'+scl+':'+address+(rh?':'+(rh===true?'rh':rh):'')]??-999
- mp.registerJsModule('bridge',{controller,sensor,checkpoint,finish:(vars,items)=>send('done',{vars,collections:items?JSON.parse(items):{},tests}),rate:()=>paused?(inStep||advance?20:0):speed,input:(pin,def)=>values[pin]??def,output,test:(line,result)=>{tests[line]=result},now:()=>Math.floor(now()),...(car?{car:car.call,ask:car.ask,answer:car.answer,watch:line=>paused||guided||stops.has(line)}:{})})
+ mp.registerJsModule('bridge',{breathe,controller,sensor,checkpoint,finish:(vars,items)=>send('done',{vars,collections:items?JSON.parse(items):{},tests}),rate:()=>paused?(inStep||advance?20:0):speed,input:(pin,def)=>values[pin]??def,output,test:(line,result)=>{tests[line]=result},now:()=>Math.floor(now()),...(car?{car:car.call,ask:car.ask,answer:car.answer,watch:line=>paused||guided||stops.has(line)}:{})})
  for(const name of ['network','time','machine','tm1637',...(car?[...carFiles,...gpioFiles]:[])])mp.FS.writeFile('_pie_'+name+'.py','')
  mp.runPython(setup)
  if(car){
@@ -103,10 +109,11 @@ onmessage=async({data:d})=>{
   // Both worlds have LED, Buzzer and Servo, so gpiozero gets a space of its own.
   mp.runPython('exec('+JSON.stringify(gpioSetup)+', dict(globals()))')
  }
+ for(const [name,code] of own)mp.FS.writeFile(name+'.py',code)
  const run = "exec(compile("+JSON.stringify(d.code)+", 'main.py', 'exec'), _scope)"
  const finish = "\nif 'pie_events' in sys.modules and sys.modules['pie_events']._pending:\n await sys.modules['pie_events']._main()"
  try{
-  await mp.runPythonAsync(run+(car ? '\n_join_threads()' : d.code.includes('pie_events') ? finish : ''))
+  await mp.runPythonAsync(run+(car ? '\n_join_threads()' : whole.includes('pie_events') ? finish : ''))
  }catch(e){
   // sys.exit() is a regular way to end a program.
   if(!/SystemExit(?::[^\n]*)?\s*$/.test(String(e))&&!(car&&/KeyboardInterrupt:?\s*$/.test(String(e).trim())))throw e
@@ -177,6 +184,12 @@ def _step(line, scope):
     jsffi.run_sync(bridge.checkpoint(0,line,_pie_vars(scope),scope is not _scope,_pie_items(scope)))
 def _input(*args):
     raise RuntimeError('Příkaz input tu nemá kam přijmout odpověď. Zapiš hodnotu do proměnné, například jmeno = "Eva", nebo použij tlačítko.')
+def _pie_tick():
+    jsffi.run_sync(bridge.breathe())
+    return False
+import builtins
+builtins._pie_tick = _pie_tick
+builtins.input = _input
 # The student's program has its own names. A missing import must fail here too.
 _scope = {'__name__':'__main__', '_step':_step, '_pie_test':_pie_test, 'input':_input}
 def _gpio(pin):

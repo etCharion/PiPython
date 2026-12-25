@@ -160,5 +160,22 @@ export class Pico{
  await this.upload('tm1637.py',new Uint8Array(await resp.arrayBuffer()))
  await this.raw('from tm1637 import TM1637')
  }
+ // Programs from the student's library that the main program imports.
+ async modules(files:Record<string,string>){
+ const names=Object.keys(files)
+ if(!names.length)return
+ const present=await this.files()
+ for(const name of names){
+ const file=name+'.py',data=enc.encode(files[name])
+ if(present.includes(file)){
+ const old=await this.read(file)
+ if(old.length===data.length&&old.every((x,i)=>x===data[i]))continue
+ if(!confirm('Na Pico už je jiný soubor '+file+'. Přepsat ho programem z projektu?'))throw Error('Nahrávání zrušeno.')
+ }
+ await this.upload(file,data)
+ }
+ // A module stays in memory between two runs, the program would get its old form.
+ await this.raw('import sys\nfor n in '+JSON.stringify(names)+':\n if n in sys.modules:\n  del sys.modules[n]')
+ }
  async compile(code:string){await this.raw("compile("+JSON.stringify(code)+",'main.py','exec')")}
 }

@@ -32,12 +32,13 @@ Výukové IDE pro MicroPython a Raspberry Pi Pico W / WH. Studenti pracují v č
 | Raspberry Pi 4 | src/piBoard.ts, src/gpio.ts, src/gpioPython.js, src/piKitPython.js, src/piRegistry.ts, src/piProjects.ts, src/piKitProjects.ts, public/pie_pi.py, pikit.mjs, pikit_driver.py | Čísla vývodů a GPIO, bloky a simulace gpiozero, obsazené vývody, součástky a ukázky. Vnitřní uzly mají názvy GPn, kanály převodníku MCP3008 GP100 až GP107, text pro studenta převádí boardText. Příkazy v simulaci a v pie_pi.py musí zůstat stejné |
 | Pico | src/device.ts, public/tm1637.py | Raw REPL, časové limity, přenos po částech, kontrola zápisu, licence |
 | Ukládání ukázek | src/CloudPanel.tsx, src/lesson.ts, ownproject.mjs | Výukový projekt se nikdy neuloží pod svým názvem, práce pokračuje v novém projektu |
+| Moje knihovna | src/library.ts, src/LibraryPanel.tsx, src/library.test.ts, mylibrary.mjs | Je v localStorage. Projekt nese kopie importovaných programů v poli modules a skryté bloky v poli hidden. Název programu nesmí zastínit main.py ani knihovnu. Programy musí doputovat do simulace, Pica i Raspberry Pi |
 | Offline režim | sw.template.js, vite.config.js, public/app.webmanifest | Ukládají se statické prostředky. Práce studentů zůstává v paměti do exportu |
 | Testy | src/core.test.ts, src/flow.test.ts, smoke.mjs, journey.mjs | Logika, simulace, obnova souboru, skutečné interakce myší |
 
 ## Pravidla projektu
 
-- Projekt .pipython má format 1. Obsahuje code, name, circuit a případně layout. Serializace Blockly layout.version 2 používá jeden chráněný pi_main. Při chybějícím či starším rozložení se bloky obnovují ze zdrojového kódu. Soubor .py nese pouze program.
+- Projekt .pipython má format 1. Obsahuje code, name, circuit a případně layout, modules a hidden. Serializace Blockly layout.version 2 používá jeden chráněný pi_main. Při chybějícím či starším rozložení se bloky obnovují ze zdrojového kódu. Soubor .py nese pouze program.
 - Spouštěj pouze příkazy dosažitelné z main. Odložené bloky musí přežít export .pipython. Šipky odkazují na ID bloků ve stejném projektu. Nepoužívej pořadí na ploše jako pořadí vykonávání.
 - Neztrať ručně psaný kód při převodu. Neznámé konstrukce zachovej jako text a rozšíření parseru vždy doprovoď testem převodu tam i zpět. Změna Pythonu může znovu sestavit celý graf, proto je u prostorových projektů potvrzení.
 - Student pojmenovává součástky. Při rozšíření přidej společně blok, generování Pythonu, nápovědu, simulaci, požadavky na knihovny a test. Nezaměňuj digitální vstup s výstupem.

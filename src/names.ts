@@ -57,6 +57,7 @@ export const categoryNames = {
   python: { name: 'Další Python', from: 'z Dalšího Pythonu', in: 'v Dalším Pythonu' },
   events: { name: 'Události a úlohy', from: 'z Událostí a úloh', in: 'v Událostech a úlohách' },
   files: { name: 'Soubory', from: 'ze Souborů', in: 'v Souborech' },
+  library: { name: 'Moje knihovna', from: 'z Mojí knihovny', in: 'v Mojí knihovně' },
 } satisfies Record<string, Category>
 export type CategoryId = keyof typeof categoryNames
 
@@ -358,6 +359,7 @@ export const blockNames: Record<string, string> = {
   car_backward: '@ jeď vzad rychlostí @',
   car_stop: '@ zastav',
   car_steer: '@ natoč kola na @ °',
+  car_steerSide: '@ natoč kola @ o @ °',
   car_pan: '@ otoč kameru do strany na @ °',
   car_tilt: '@ nakloň kameru na @ °',
   car_motorSpeed: '@ motor @ rychlost @',

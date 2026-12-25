@@ -278,9 +278,9 @@ function Colors({color,recolor}:{color?:string,recolor:(v:string)=>void}){
         </div>)
 }
 type Props={color?:string,recolor:(color:string)=>void,state:State,name:string,rename:(v:string)=>void,dialog:string,
-  downloadProject:()=>void,python:()=>void,upload:()=>void,onOpen:(p:Project)=>void}
+  downloadProject:()=>void,python:()=>void,library:()=>void,upload:()=>void,onOpen:(p:Project)=>void}
 type Bookmark=Awaited<ReturnType<Cloud['inbox']>>[number]
-export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadProject,python,upload,onOpen}:Props) {
+export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadProject,python,library,upload,onOpen}:Props) {
   const {account,api,file,link,pending}=s
   const [title,setTitle]=useState(''), [tint,setTint]=useState(projectColors[0])
   const [entries,setEntries]=useState<Entry[]>()
@@ -486,7 +486,7 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
           {!!file.revision && <button disabled={!!pending} onClick={()=>s.save('save',true)}>Uložit jako kopii</button>}
         </>}
         <button className={account?'':'primary'} onClick={downloadProject}>Stáhnout projekt</button>
-        <button onClick={python}>Stáhnout .py</button><button onClick={upload}>Otevřít z PC</button>
+        <button onClick={python}>Stáhnout .py</button><button onClick={upload}>Otevřít z PC</button><button onClick={library}>Moje knihovna</button>
         <p>{account?'Při spuštění se projekt uloží online. Do kódu nepiš hesla.':'Bez účtu si před zavřením stáhni celý projekt včetně zapojení.'}</p>
       </div>
     </div>

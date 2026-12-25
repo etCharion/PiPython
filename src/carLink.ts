@@ -266,11 +266,11 @@ export class CarLink {
     this.channel.send(JSON.stringify(data))
   }
   // Programs with parts that gpiozero does not know take their library along.
-  async run(code: string) {
+  async run(code: string, whole = code) {
     if (this.job) throw Error('Počkej, až se dokončí úprava klíčů.')
-    this.send({ type: 'run', code, ...await libraries(code) })
+    this.send({ type: 'run', code, ...await libraries(whole) })
   }
-  async save(name: string, code: string) { this.send({ type: 'save', name, code, ...await libraries(code) }) }
+  async save(name: string, code: string, whole = code) { this.send({ type: 'save', name, code, ...await libraries(whole) }) }
   input(text: string) { this.send({ type: 'input', text }) }
   stop() { this.send({ type: 'stop' }) }
   private phone = false

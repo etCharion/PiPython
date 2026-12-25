@@ -3,14 +3,15 @@ import {driven} from './extensions'
 import { kit, kitModules } from './kit'
 import * as B from 'blockly/core'
 import { onCar } from './platform'
-import { activeTree, makerTitle, partsGroup, pathOf, places, rankIn, shortName, textGroup, within, type Named, type Place } from './shelves'
+import { libraryFunctions, libraryModules } from './library'
+import { activeIds, activeTree, hiddenPaths, libraryGroup, makerTitle, partsGroup, pathOf, places, rankIn, shortName, textGroup, within, type Named, type Place } from './shelves'
 import { blockWords } from './blockWords'
 import { blockNames, fieldLabels, withNames, wordNames, wordsOf } from './names'
 import { goodName, padNames } from './pad'
 import { carById, carCommands, carGroups, carModules, carValues, familyLabels, engineReady, familyOf, inFamily, makes, secretKeys, type Arg } from './picar'
 import { methods, sensors, sensorGroup, hex, controller, gpioPins } from './sensors'
 import { parser } from '@lezer/python'
-import { inspect, imports, forPalette, defs, eventsGroup, groups, render, usable, matchCarValue } from './python'
+import { inspect, imports, forPalette, defs, eventsGroup, groups, render, usable, matchCarValue, useSides } from './python'
 
 import { applyContents, tryShape, setupMain, conditionShape, collectionShape, collectionCode, testCode, iteratorFields, iteratorShape, rangeShape } from './shapes'
 
@@ -147,14 +148,14 @@ const modules = {
   json: ['loads', 'dumps'],
 }
 const activeModules = (): Record<string, string[]> => onCar() ? carModules : modules
-const moduleMembers = (name: string): string[] => Object.hasOwn(activeModules(), name) ? activeModules()[name] : []
+const moduleMembers = (name: string): string[] => Object.hasOwn(activeModules(), name) ? activeModules()[name] : [...libraryFunctions(name)?.keys() ?? []].reverse()
 const identifier = (s: string) =>
   s
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .replace(/\s+/g, '_')
-const isName = (s: string) =>
+export const isName = (s: string) =>
   /^[a-zA-Z_]\w*$/.test(s) &&
   !/^(if|else|elif|for|in|while|def|try|except|finally|return|True|False|None|class|and|or|not|import|from|as|break|continue|pass|is|global|del|lambda|yield|raise|with|assert|async|await|nonlocal)$/.test(
     s,
@@ -224,6 +225,12 @@ export function symbols(w: B.Workspace, active?: Set<string>) {
       for(const name of importMembers(b))if(secretKeys.includes(name))
         outer.set(name,{id:'set',name,label:'klíč k AI',args:[],color:carGroups['Umělá inteligence']})
     }
+    // Functions from a program in the library are called like own functions.
+    const offered = id === 'import' ? libraryFunctions(b.getFieldValue('f0')) : undefined
+    if (offered) for (const member of importMembers(b)) {
+      const [name, as] = member.split(/\s+as\s+/), args = offered.get(name)
+      if (args) outer.set(as || name, { id: 'def', name: as || name, args, label: 'z programu ' + b.getFieldValue('f0'), color: colors.def })
+    }
     if (!named.includes(id) && !['range', 'rangeStep', 'pairs', 'for'].includes(id)) continue
     const fields = id === 'for' || id === 'pairs' ? iteratorFields(b)
       : ['asyncClimate','unpack'].includes(id) ? ['f0', 'f1'] : ['f0']
@@ -267,7 +274,7 @@ function choices(b: B.Block, type: string) {
   if (type === 'scl') return gpioPins.filter(pin => controller(Number(b.getFieldValue('f1')),pin) >= 0).map(String)
   if (type === 'controller') return ['0', '1']
   if (type === 'address') return sensors[componentType(b)].addresses.map(hex)
-  if (type === 'module') return Object.keys(activeModules())
+  if (type === 'module') return [...Object.keys(activeModules()), ...libraryModules()]
   if (type === 'member') return moduleMembers(b.getFieldValue('f0'))
   return matchingNames(indexOf(b), type)
 }
@@ -517,8 +524,26 @@ export function slot(id: string, i: number) {
   return 'Any'
 }
 const socket = (arg: Arg) => typeof arg !== 'string' || arg === '=' || arg === 'Function' || arg === 'Pad' || arg.startsWith('#') ? '' : arg === 'List' ? 'Any' : arg
+// Older projects saved only the name of a special key, SPACE instead of key.SPACE.
+class KeyChoice extends B.FieldDropdown {
+  protected doClassValidation_(v?: string) {
+    return super.doClassValidation_(v && /^[A-Z_]+$/.test(v) ? 'key.' + v : v)
+  }
+}
+// Names that hold a pressed key. A text compared with them is a key, not a sentence.
+let keyHolders = new Set<string>()
+const pressed = String.raw`(?:readchar\.)?read(?:key|char)\(\)(?:\.lower\(\))?`
+export const hasSides = (layout: any) => JSON.stringify(layout ?? '').includes('"pi_car_steerSide"')
+/** What single lines cannot tell: which names hold a key and which steering block the program uses. */
+export function readContext(code: string, layout?: any) {
+  useSides(/\.set_dir_servo_angle\(\+/.test(code) || hasSides(layout))
+  keyHolders = new Set(onCar() ? [...code.matchAll(new RegExp('^[ \\t]*(\\w+)[ \\t]*=[ \\t]*' + pressed + '[ \\t]*(?:#.*)?$', 'gm'))].map(m => m[1]) : [])
+}
+const holdsKey = (src: string) => onCar() && (keyHolders.has(src.replace(/\.lower\(\)$/, '')) || new RegExp('^' + pressed + '$').test(src))
+const isKey = (src: string) => /^".+"$/.test(src) && (carById.car_keyName.args[0] as string[][]).some(([, v]) => v === src)
 // Every fixed part of a car command, the same for a command and for a value.
 function carField(b: B.Block, arg: Arg, initial: string): B.Field {
+  if (b.type === 'pi_value' && (b as any).shape?.name === 'car_keyName') return new KeyChoice(arg as [string, string][])
   if (Array.isArray(arg)) return new B.FieldDropdown(arg)
   if (familyOf(arg)) return new Choice(b, arg, initial)
   if (arg === 'Function') return new Choice(b, 'def', initial)
@@ -528,6 +553,7 @@ function carField(b: B.Block, arg: Arg, initial: string): B.Field {
 // Paths, models and sentences are hard to guess, so they come filled in. Numbers stay for the student.
 const sampleValue = (id: string, i: number) => {
   const {args, defaults} = carById[id]
+  if (id === 'car_keyName') return '"w"'
   // The first name of the open controller saves the student one choice.
   if (args[i] === 'Pad') return ((id === 'car_remoteSet' ? padNames.shown : padNames.read)[0] ?? defaults[i].slice(1, -1)).replace(/^|$/g, '"')
   return socket(args[i]) && !(typeof args[i] === 'string' && ['Any', 'List'].includes(args[i] as string) && /^["'[]/.test(defaults[i])) ? '' : defaults[i]
@@ -983,7 +1009,8 @@ export function expression(src: string, depth = 0): any {
     if (!['==', '!=', '<', '>', '<=', '>=', 'in', 'not in', 'and', 'or', '+', '-', '*', '/', '//', '%', '**'].includes(name))
       return null
     const bool = /^(==|!=|<|>|<=|>=|in|not in|and|or)$/.test(name)
-    return value(
+    const sides = [text(left), text(right)]
+    const result = value(
       {
         op: 'binary',
         name,
@@ -992,9 +1019,13 @@ export function expression(src: string, depth = 0): any {
         check: bool ? 'Boolean' : 'Number',
         color: groups[bool ? 'Podmínky' : 'Matematika'],
       },
-      [text(left), text(right)],
+      sides,
       depth,
     )
+    if (name === '==' || name === '!=') sides.forEach((side, i) => {
+      if (isKey(side) && holdsKey(sides[1 - i])) result.inputs['a' + i] = { shadow: shadow(''), block: carValue('car_keyName', [side], depth + 1) }
+    })
+    return result
   }
   if (
     n.name === 'MemberExpression' &&
@@ -1185,7 +1216,7 @@ function renderBlock(b: B.Block, missing?: Set<string>): string {
     d,
     d.defaults.map((_, i) => {
       const k = 'f' + i
-      if (b.getInput(k)) return read(k)
+      if (b.getInput(k)) return id === 'car_steerSide' ? operand(read(k), 'unary') : read(k)
       const v = b.getFieldValue(k)
       if ((!i && (named.includes(id) || ['increase', 'decrease', 'multiply', 'global', 'raw'].includes(id))) ||
           (['asyncClimate','unpack'].includes(id) && i === 1) || id==='catchAs' || id==='catchType' || refs(id).some(([pos]) => pos === i)) return field(k)
@@ -1445,6 +1476,8 @@ export function palette(group: string, query: string, idx: Index,
   function sampleOf(x:any):string {
     const shape = x.extraState
     const def = defs[x.type.slice(3)]
+    // The block of a key is useful as soon as the program can read keys.
+    if (shape?.name === 'car_keyName') return 'readkey()'
     if (shape?.op === 'car') return render(carById[shape.name] as any)
     if (carById[x.type.slice(3)]) return render(def, def.defaults.map((v, i) => x.fields['f' + i] || v))
     return x.type==='pi_device' ? x.fields.f1+'()' : def ? render(def) :
@@ -1656,8 +1689,34 @@ export function palette(group: string, query: string, idx: Index,
 export function filledCategories(idx: Index, hidden: Set<string>, available?: string) {
   if (available !== undefined) available = forPalette(available)
   const names = available === undefined ? undefined : namedParts(idx).filter(item => !hidden.has(componentOf(item.type)))
-  const paths = allBlocks(idx, hidden, available).flatMap(item => placesOf(item, item.raw, names, hidden)).map(place => place.path)
-  return new Set([partsGroup, ...activeCategories().map(([path]) => path).filter(path => paths.some(p => within(p, path)))])
+  const gone = hiddenPaths(hidden)
+  const paths = allBlocks(idx, hidden, available).filter(item => !hidden.has('b:' + wordKey(item))).flatMap(item => placesOf(item, item.raw, names, hidden)).map(place => place.path)
+  return new Set([partsGroup, libraryGroup, ...activeCategories().map(([path]) => path).filter(path => paths.some(p => within(p, path) && !gone.some(g => within(p, g))))]
+    .filter(path => !gone.some(g => within(path, g))))
+}
+/** Leaves out what the student hid in this project, together with headings that would stay empty. */
+export function onlyVisible(blocks: any[], hidden: Set<string>) {
+  const gone = hiddenPaths(hidden)
+  const kept = blocks.filter(item => {
+    if (!item.type) return true
+    if (hidden.has('b:' + wordKey(item))) return false
+    const paths = item.path ? [item.path] : placesOf(item, item.raw).map(place => place.path)
+    return !paths.length || paths.some(path => !gone.some(g => within(path, g)))
+  })
+  const shown = kept.filter((item, i) => item['web-class'] !== 'partHeading' || kept[i + 1]?.type)
+  return shown.length || !blocks.length ? shown : [{ kind: 'label', text: 'Bloky jsou v tomto projektu skryté. Zobrazíš je pod ikonou filtru.' }]
+}
+/** Every category with its blocks, for choosing what the project shows. */
+export function commandTree() {
+  const items = allBlocks(new Map(), new Set())
+  return activeIds().map(([id, parent]) => {
+    const path = pathOf(id), commands = new Map<string, string>()
+    for (const item of items) if (placesOf(item, item.raw).some(place => place.path === path)) {
+      const key = wordKey(item)
+      commands.set(key, wordsOf(key) || key)
+    }
+    return { id, parent, name: shortName(path), commands: [...commands].map(([key, name]) => ({ key, name })) }
+  })
 }
 export function adjustField(b: B.Block, e: any, w: B.WorkspaceSvg) {
   const id = kind(b)

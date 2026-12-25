@@ -107,7 +107,7 @@ V ukázce **Jingle Bells** začni prázdným seznamem melodie. V nabídce **Prom
 
 Seznamy, slovníky a n-tice mají samostatné vstupy pro jednotlivé prvky. Převod zachová mezery a koncové čárky podporovaných kolekcí. Jednoduchá přiřazení jako `barvy = [1,2, 3]` nebo `vysledek = prevod(20, minimum=5)` mohou mít hodnoty rozložené na více řádcích. Při výběru bloku uvnitř funkce se v nabídce jmen zohlední parametry, místní názvy a deklarace global. U složitějšího ručního kódu si před převodem ulož originál.
 
-- Dole v nabídce bloků otevři **trychtýřem** výběr viditelných komponent. Při každém otevření projektu je **oko** zapnuté. Automaticky skryje bloky, kterým v programu chybí importy nebo potřebné pojmenované objekty. Schová i kategorie, ve kterých pak nic nezbude, jen **Připojení komponent** zůstává a v prázdném projektu nabídne první knihovnu. Počítají se i automatické importy. Dalším kliknutím omezení vypneš. Oba filtry platí i při hledání a nemění program ani zapojení.
+- Dole v nabídce bloků otevři **trychtýřem** výběr viditelných komponent. Při každém otevření projektu je **oko** zapnuté. Automaticky skryje bloky, kterým v programu chybí importy nebo potřebné pojmenované objekty. Schová i kategorie, ve kterých pak nic nezbude, jen **Připojení komponent** zůstává a v prázdném projektu nabídne první knihovnu. Počítají se i automatické importy. Dalším kliknutím omezení vypneš. Oba filtry platí i při hledání a nemění program ani zapojení. V části **Kategorie a příkazy** vybereš, které kategorie, jednotlivé bloky a položky Mojí knihovny projekt ukazuje. Výběr komponent, kategorií i příkazů se uloží s projektem.
 - Kategorie jsou seřazené podle účelu. **Čtení** zjišťuje stav čidel a tlačítek, **Ovládání** působí na okolí. Uvnitř jsou příkazy pod nadpisem součástky, které patří. Společné příkazy, například zapni nebo střída PWM, proto najdeš u LED, motoru i bzučáku. Jakmile součástku zapojíš, nabídka podle vývodu pozná, co na něm je, a ostatní nadpisy skryje. S vypnutým okem se podkategorie rozbalují kliknutím. Na nákresu Pico poznáš zemní piny GND a AGND podle čtvercového rámečku.
 - V **Další Python** vlož `try` a přes **+ větev** přidej `except` pro zachycení chyby nebo `finally` pro úklid po skončení. Můžeš použít obě větve. Pravým tlačítkem na bloku větev odebereš. Její obsah zůstane vedle programu.
 
@@ -120,6 +120,20 @@ Seznamy, slovníky a n-tice mají samostatné vstupy pro jednotlivé prvky. Pře
 - Šedá barva v nabídce upozorňuje na chybějící import. Po zapojení příkazu nebo definice součástky se potřebný import doplní v blocích i Pythonu. Po smazání příkazu zůstane. Výběr ADC nebo PWM doplní také Pin. Položky ze stejné knihovny leží v bloku vedle sebe. Přidej je tlačítkem + a jednotlivě odeber pravým tlačítkem. Čtení ADC se při zapnutém oku objeví až po pojmenování analogového vstupu.
 - V zapojení mění **−** a **+** velikost celého nákresu. Kliknutí na procenta obnoví 100 %. Funguje i Ctrl s kolečkem.
 - Ve **Wi-Fi** vytvoř stanici, zapni ji a připoj k síti. Před čtením adresy ověř `isconnected()`. Simulace používá virtuální stanici bez skutečné sítě. **Heslo zadané přímo do programu je čitelné i v exportu. Projekt s heslem nesdílej.**
+
+### Moje knihovna
+
+Poslední kategorie v nabídce bloků patří tvým vlastním funkcím a programům. Použiješ je v dalších projektech.
+
+1. Otevři **Moje knihovna** a zvol **+ Uložit program nebo funkci**. Funkci uložíš také pravým tlačítkem na bloku **definuj**. Stejné okno najdeš i pod názvem projektu.
+2. Vyber, co uložit, napiš název a případně zvol kategorii. Mezery a háčky se v názvu upraví, aby mu Python rozuměl.
+3. V jiném projektu přetáhni blok z knihovny do programu.
+
+**Funkce** se do programu zkopíruje i s importy, součástkami, proměnnými a dalšími funkcemi, které používá. Co už program pod stejným názvem má, to se nepřidá znovu. Zkontroluj čísla vývodů. Úprava vložené funkce knihovnu nezmění.
+
+**Program** se připojí importem, například `from moje_show import moje_show`, a spustí se příkazem `moje_show()`. Jeho součástky se připraví už při importu, příkazy čekají na zavolání. Program s nekonečnou smyčkou se po zavolání nevrátí. V režimu Python stačí import napsat. Projekt si nese vlastní kopii programu, proto funguje i tomu, komu ho pošleš. Na Pico se program nahraje jako samostatný soubor .py, do Raspberry Pi putuje uvnitř hlavního programu. Krokování ho bere jako jeden příkaz.
+
+Tlačítko **Uspořádat knihovnu** otevře přejmenování, mazání a vlastní kategorie. Uložení pod stejným názvem nahradí starší podobu. Knihovna zůstává jen v prohlížeči, ve kterém vznikla, i pro ostatní, kdo ho používají pod stejným profilem. Na jiný počítač ji přeneseš přes **Stáhnout knihovnu** a **Načíst ze souboru**. Neukládej do ní programy s hesly.
 
 ### Úpravy a další ukázky
 
@@ -232,7 +246,8 @@ Bloky, Python, krokování, nápověda i ukládání fungují stejně jako u Pic
 - **Místnost** Přetáhni auto, překážky, barevné karty, tváře, značky, QR kódy, ruku, postavu a předměty. Vyber čáru a okraj stolu. Šipky posouvají vybranou věc, Delete ji odebere.
 - **Kamera** Ukazuje, co auto vidí a co program rozpoznal. Snímky z programu otevřeš tlačítkem pod obrazem.
 - **Senzory** Bez zásahu čidla měří místnost. Ultrazvuku můžeš podstrčit překážku, ruku nebo ztracenou ozvěnu, čidlům čáry vlastní odstíny a kameře kartu, značku, tvář nebo QR kód. Promluvíš do mikrofonu, stiskneš tlačítko USER na Robot HAT a vybiješ baterii. Štítek **program čte** ukazuje, která čidla program používá. Nastavení ultrazvuku, čáry, kamery a baterie se ukládá do projektu.
-- **Klávesnice** Objeví se u programu s `readkey()`. Během simulace piš na klávesnici, nebo klikej na tlačítka. Držené klávesy svítí a klávesy, které program porovnává, mají tučný okraj.
+- **Klávesnice** Objeví se u programu s `readkey()`. Během simulace piš na klávesnici, nebo klikej na tlačítka. Držené klávesy svítí a klávesy, které program porovnává, mají tučný okraj. V podmínce porovnej stisknutou klávesu s blokem **klávesa**. Vybereš v něm písmeno, číslici, šipku nebo mezerník a blok sám doplní text, který `readkey()` vrací.
+- **Zatáčení** Blok s volbou vlevo a vpravo chce kladný úhel a znaménko doplní sám. Blok s úhlem od −30 do 30 se hodí, když směr počítá program nebo přichází z ovladače.
 - **Umělá inteligence** Simulace nevolá žádnou službu a nepotřebuje klíč. Odpovídá podle jednoduchých pravidel, podle tvých připravených odpovědí nebo píšeš odpovědi sám.
 - **Robot HAT** Výstupy, vstupy, serva a další součástky, které program připojil.
 
@@ -310,7 +325,7 @@ Před změnami přečti [průvodce pro agenty](AGENTS.md) a [živý seznam úkol
 
 Po sestavení spusť také `node lessons.mjs`. Chrome vymaže obě části každé ukázky, z pokynů ve Výuce sestaví zapojení a podle seznamu a obrázků vybere nové bloky z palety. Pro jejich připojení a nastavení polí používá rozhraní Blockly. Zapojení a vygenerovaný program porovná s původním vzorem. Nabídky ověřují také `src/lessonPalette.test.ts` a `src/lessonMenus.test.ts`. Lekce pro Raspberry Pi a auto sestaví `node lessons.mjs --picar`. Přepínač `--part=1/4` spustí jen čtvrtinu, části mohou běžet současně.
 
-Oddělené knihovny projektů ověří `node library.mjs` s náhradní službou účtu, sestavení ani Javu nepotřebuje. Režim PiCar-X ověří `node carmode.mjs`. Ovládání a senzory auta ověří `node carinputs.mjs`, vlastní ovladač `node pad.mjs`. Součástky pro Raspberry Pi 4 ověří `node pikit.mjs` v simulaci a `python pikit_driver.py` s náhradními vývody. Po sestavení zkontroluje `node carlessons.mjs`, že každý z 58 projektů splní v simulaci svůj cíl a že Výukou jde projít. Texty lekcí auta jsou v src/carNotes.ts, principy a pojmy v src/carBasics.ts. Služby pro auto vyzkouší bez hardwaru `node carservice.mjs` a `node picar.mjs`, potřebují Python s balíčkem websockets, cestu k němu předej v proměnné `PYTHON`. Příkazy auta popisuje tabulka v src/picar.ts, simulaci tvoří src/carPython.js, src/carRuntime.js a src/carWorld.ts.
+Oddělené knihovny projektů ověří `node library.mjs` s náhradní službou účtu, sestavení ani Javu nepotřebuje. Režim PiCar-X ověří `node carmode.mjs`. Ovládání a senzory auta ověří `node carinputs.mjs`, vlastní ovladač `node pad.mjs`. Součástky pro Raspberry Pi 4 ověří `node pikit.mjs` v simulaci a `python pikit_driver.py` s náhradními vývody. Po sestavení zkontroluje `node carlessons.mjs`, že každý z 58 projektů splní v simulaci svůj cíl a že Výukou jde projít. Moji knihovnu po sestavení ověří `node mylibrary.mjs`. Texty lekcí auta jsou v src/carNotes.ts, principy a pojmy v src/carBasics.ts. Služby pro auto vyzkouší bez hardwaru `node carservice.mjs` a `node picar.mjs`, potřebují Python s balíčkem websockets, cestu k němu předej v proměnné `PYTHON`. Příkazy auta popisuje tabulka v src/picar.ts, simulaci tvoří src/carPython.js, src/carRuntime.js a src/carWorld.ts.
 
 Katalog bloků je v src/python.ts, model obvodů a projekty v src/model.ts. Přidání nového hardwaru vyžaduje doplnění jeho vývodů, chování v simulátoru, generování kódu a případných knihoven. Správa tříd a samostatné sdílení bloků nejsou součástí aktuální verze.
 

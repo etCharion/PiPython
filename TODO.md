@@ -1,5 +1,25 @@
 # Projektový seznam úkolů
 
+## Výběr klávesy a natočení kol vlevo nebo vpravo • hotovo, nenasazeno
+
+- **Podnět** Nebylo jasné, co klávesnice vrací, a u řízení musel student sám řešit znaménko úhlu.
+- **Klávesa** Blok klávesa v Tlačítkách a klávesnici nabízí i písmena, číslice, česká písmena a znaménka. Do Pythonu píše to, co vrací `readkey()`, tedy `"w"` nebo `key.UP`. V porovnání se stisknutou klávesou se pozná i z Pythonu, jiné texty zůstávají textem. Starší uložené projekty se načtou.
+- **Natočení kol** Nový blok má výběr vlevo nebo vpravo a kladný úhel, píše `-20` nebo `+20`. Blok s úhlem od −30 do 30 zůstává. Oba píšou stejný příkaz, [python.ts](src/python.ts) je rozliší podle plusu a podle bloků v projektu.
+- **Testy, 25. 12. 2026, Windows 11, Google Chrome** Prošlo 2575 testů Vitest, sestavení, smoke.mjs, journey.mjs, carmode.mjs, carinputs.mjs, pad.mjs, carlessons.mjs, mylibrary.mjs a nová [carchoices.mjs](carchoices.mjs), která oba bloky nastaví myší v okně 1024 × 720. Lessons.mjs sestavil z palety Řiď auto klávesnicí, Nouzové tlačítko a Hledej poklad. Carmode.mjs jednou selhal při souběhu s dalšími zkouškami na čekání na tlačítko, samostatně prošel.
+- **Omezení** Soubor .py jen se zatáčením vlevo se otevře s původním blokem, chování je stejné. Velká písmena blok klávesa nenabízí, program má číst klávesu přes malá písmena. Skutečné auto ani Chromebook se nezkoušely.
+- **Příští krok** Nasadit a vyzkoušet oba bloky na autě s koly ve vzduchu.
+
+## Moje knihovna funkcí a programů • hotovo, nenasazeno
+
+- **Podnět** Student chce vlastní funkci vložit do nového programu, vlastní program importovat a zavolat, mít je v kategoriích a zvolit, co projekt ukazuje.
+- **Výsledek** Poslední kategorie nabídky Moje knihovna, okno pro ukládání, přejmenování, mazání, kategorie a zálohu do souboru. Kód je v [library.ts](src/library.ts) a [LibraryPanel.tsx](src/LibraryPanel.tsx).
+- **Funkce** Vloží se kopie i s importy, součástkami, proměnnými a funkcemi, které používá. Hodnoty hesel se s funkcí neukládají.
+- **Program** Stane se modulem s funkcí stejného názvu. Projekt nese jeho kopii v poli modules. Na Pico jde jako soubor, do Raspberry Pi uvnitř hlavního programu, takže služba v autě se nemění.
+- **Viditelnost** Pod trychtýřem lze skrýt kategorie, jednotlivé příkazy i položky knihovny. Výběr se ukládá v poli hidden.
+- **Testy, 25. 12. 2026, Windows 11, Google Chrome** Prošlo 2575 testů Vitest včetně testů souběžné práce na blocích pro klávesy a zatáčení, sestavení, mylibrary.mjs, smoke.mjs, journey.mjs, ownproject.mjs, library.mjs, carmode.mjs a carservice.mjs s náhradním autem.
+- **Omezení** Knihovna je jen v prohlížeči, účet ji nepřenáší. Nahrání na Pico ověřil jen náhradní objekt, balíček pro Raspberry Pi jen služba s náhradním autem na Windows. Skutečná deska, auto ani Chromebook se nezkoušely. Souběžné funkce uvnitř programu z knihovny nejsou v simulaci auta ověřené.
+- **Příští krok** Vyzkoušet program z knihovny na skutečném Picu a autě, potom rozhodnout o ukládání knihovny do účtu.
+
 ## Výukový projekt se ukládá jen jako nový • nasazeno
 
 - **Podnět** Upravená ukázka se uložila pod názvem výukového projektu.

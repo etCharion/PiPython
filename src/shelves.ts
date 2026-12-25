@@ -14,20 +14,30 @@ const basics: Branch[] = [['variables', '#ad3f61', ['ownNames']], ['loops', '#ab
 const reading: CategoryId[] = ['buttons', 'environment', 'distance', 'analog']
 const picoTree: Branch[] = [...start, ['read', '#1165ab', reading],
   ['control', '#087759', ['led', 'outputs', 'displays', 'motors', 'buzzers', 'wifi']],
-  ...basics, ['python', '#52647a', ['events']]]
+  ...basics, ['python', '#52647a', ['events']], ['library', '#8a5a00']]
 const carTree: Branch[] = [...start, ['read', '#1165ab', ['carSensors', ...reading, 'padValues']],
   ['control', '#087759', ['drive', 'gestures', 'calibration', 'lights', 'displays', 'motors', 'buzzers', 'wifiPad']],
   ['camera', '#14738e', ['shooting', 'cameraTurn', 'recognition', 'cameraAi']],
   ['sound', '#a34c3b', ['music', 'soundBuzzers', 'speech', 'listening']], ['ai', '#8751ad'],
-  ...basics, ['python', '#52647a', ['events', 'files']]]
+  ...basics, ['python', '#52647a', ['events', 'files']], ['library', '#8a5a00']]
 const above = new Map([...picoTree, ...carTree].flatMap(([id, , subs = []]) => subs.map(sub => [sub, id] as const)))
 /** The path of a category, it is also what the student reads. */
 export function pathOf(id: CategoryId): string {
   const parent = above.get(id), { name } = categoryNames[id]
   return parent ? categoryNames[parent].name + sep + name : name
 }
-export const partsGroup = pathOf('parts'), textGroup = pathOf('text')
+export const partsGroup = pathOf('parts'), textGroup = pathOf('text'), libraryGroup = pathOf('library')
+/** A category that the student made in the library. */
+export const libraryPath = (category: string) => category ? libraryGroup + sep + category : libraryGroup
 export const activeTree = () => (onCar() ? carTree : picoTree).map(([id, color, subs = []]) => ({ name: pathOf(id), color, subs: subs.map(pathOf) }))
+// What the student hid in this project: c: a category, b: a block, l: a category of the library, i: its item.
+// Names without a prefix are parts, for example led.
+export const hiddenParts = (hidden: Set<string>) => new Set([...hidden].filter(key => !/^[cbli]:/.test(key)))
+export function hiddenPaths(hidden: Set<string>) {
+  return (onCar() ? carTree : picoTree).flatMap(([id, , subs = []]) => [id, ...subs]).filter(id => hidden.has('c:' + id)).map(pathOf)
+    .concat([...hidden].filter(key => key.startsWith('l:')).map(key => libraryPath(key.slice(2))))
+}
+export const activeIds = () => (onCar() ? carTree : picoTree).flatMap(([id, , subs = []]) => [[id, undefined] as const, ...subs.map(sub => [sub, id] as const)])
 export const shortName = (path: string) => path.split(sep).at(-1)!
 export const within = (path: string, group: string) => path === group || path.startsWith(group + sep)
 
@@ -105,7 +115,7 @@ const carSections: Section[] = [
   section('analog', 'Analogový vstup' + hat, 'adc'),
   section('padValues', 'Dálkový ovladač', 'remote', { only: ['car_remoteGet'] }),
   section('padValues', 'Přepočet', undefined, { only: ['car_mapping'] }),
-  section('drive', 'Auto PiCar-X', 'car', { only: list('car_forward car_backward car_stop car_steer car_motorSpeed car_power car_reset car_close') }),
+  section('drive', 'Auto PiCar-X', 'car', { only: list('car_forward car_backward car_stop car_steerSide car_steer car_motorSpeed car_power car_reset car_close') }),
   section('gestures', 'Auto PiCar-X', 'car', { only: ['car_gesture'] }),
   section('gestures', 'Fronta pohybů', 'flow'),
   section('calibration', 'Auto PiCar-X', 'car', { only: calibration }),
