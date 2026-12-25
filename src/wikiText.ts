@@ -2,8 +2,9 @@ import {onCar} from './platform'
 import {carExamples} from './carWiki'
 import {sensors, methods} from './sensors'
 
+import {withNamesAll} from './names'
 // Doplňuje stručnou nápovědu bloku. Stejná hesla používají příkazy i výrazy.
-const examples: Record<string,string> = {
+const examples: Record<string,string> = withNamesAll({
   ledOnboard:'Na Pico W použij **LED na desce** bez vodičů. Vlož `from machine import Pin` a pojmenuj výstup `led`. Příkaz `led.toggle()` při každém průchodu změní stav. Mezi změny vlož čekání, jinak blikání neuvidíš.',
   chipADC:'Pro **teplotu čipu** použij interní kanál `ADC(4)`. Číslo 4 tu neoznačuje GP4. Nejdřív převeď údaj na volty výrazem `u = cip.read_u16() * 3.3 / 65535`. Přibližnou teplotu ve °C dá `27 - (u - 0.706) / 0.001721`. Simulátor vrací stálou ukázkovou hodnotu.',
   setItem:'Pro **opravu výsledku** zadej `body[0] = 5`. První skóre se nahradí. Příkaz append by přidal další. Ve slovníku můžeš použít i nový klíč, například `body["Eva"] = 5`.',
@@ -43,7 +44,7 @@ const examples: Record<string,string> = {
   None:'Hodnota **None** označuje chybějící výsledek. Funkce bez výslovného návratu ji vrátí automaticky. Odlišuj ji od čísla 0 i prázdného textu.',
   wifi_config: 'Položky **SSID a PASSWORD** představují jméno sítě a heslo. Pro vzorovou síť je má simulátor připravené. Na skutečném Picu patří do samostatného souboru `wifi_config.py`. Jak ho vytvořit a nahrát, popisuje [[n:wifi|návod k wifi_config.py]]. V připojovacím bloku vyber oba názvy bez uvozovek a soubor s údaji nesdílej.',
   readCm: 'U ultrazvukového čidla Grove kontroluj nejdřív, zda dorazila **odezva**. Nula v tomto modelu znamená chybějící údaj. Pro překážku blíže než 20 cm porovnej platné měření s `20`. Čidlo VL53L0X měří v milimetrech, tam je stejná hranice 200.',
-  import: 'Do **Importů knihoven** vlož `from machine import Pin`. Pro měření přidej tlačítkem + do téhož bloku `ADC`. Příkaz zpřístupní nástroje, konkrétní vstup vytvoříš až v Připojení komponent.',
+  import: 'Do **Importů knihoven** vlož `from machine import Pin`. Pro měření přidej tlačítkem + do téhož bloku `ADC`. Příkaz zpřístupní nástroje, konkrétní vstup vytvoříš až {{in:parts}}.',
   task: 'Zvol **úlohu**, má-li program během čekání obsloužit třeba i tlačítko. Pojmenuj ji `blikni` a do těla dej zapnutí, čekání v úloze a vypnutí LED. Běžnou funkci voláš přímo, úlohu tady předáváš plánovači.',
   awaitMs: 'Když čekáš na další záblesk LED, použij v úloze `await async_sleep_ms(500)`. Běžné `sleep_ms(500)` by půl sekundy zdrželo i ostatní úlohy. Obě čekání počítají **milisekundy**.',
   asyncLight: 'Pro **souběžné měření** a reakci na tlačítko vlož tento blok do úlohy. Po dokončení najdeš osvětlenost v proměnné `luxy`. V obyčejné smyčce použij přímé čtení `lux()`.',
@@ -115,7 +116,7 @@ const examples: Record<string,string> = {
   tm_brightness: 'Změní **jas všech číslic**, zobrazený údaj zůstane. I úroveň 0 znamená slabé svícení. Pro zhasnutí všech úseků použij `displej.write([0, 0, 0, 0], 0)`.',
   wifi_station: 'Nejprve pojmenuj **síťové rozhraní**, třeba `wifi`. Potom je zapni, spusť připojení a ověř výsledek. Každý z těchto kroků pracuje se stejným názvem.',
   wifi_active: 'Zapnutí **rádia** pomocí `wifi.active(True)` je příprava. Teprve `connect` vybere síť. Chceš-li jen opustit síť a rádio ponechat zapnuté, použij `disconnect`.',
-  wifi_connect: 'Ve vzoru **Wi-Fi s limitem** vybírej `SSID` a `PASSWORD` z nabídky Moje názvy po importu z `wifi_config`. Po zahájení připojování opakovaně kontroluj `isconnected()` a omez dobu čekání.',
+  wifi_connect: 'Ve vzoru **Wi-Fi s limitem** vybírej `SSID` a `PASSWORD` z nabídky {{menu:ownNames}} po importu z `wifi_config`. Po zahájení připojování opakovaně kontroluj `isconnected()` a omez dobu čekání.',
   wifi_disconnect: 'Použij při **vypršení časového limitu** nebo před změnou sítě. Pro úplné vypnutí rozhraní pak zavolej `wifi.active(False)`.',
   isconnected: 'Výsledek je **pravda nebo nepravda**. Dokud je `False`, ještě nemáš potvrzené spojení. Ve smyčce mezi kontrolami počkej a po překročení limitu pokus ukonči.',
   ifconfig: 'Blok vrací **IP adresu jako text**. V Pythonu už vybírá první položku pomocí `[0]`. Pro rozhodnutí, zda spojení vzniklo, použij `isconnected()`.',
@@ -140,12 +141,12 @@ const examples: Record<string,string> = {
   callValue: 'Když funkce vrací **výsledek**, vlož její volání do výpočtu nebo výpisu. Například `print(dvakrat(4))` vypíše 8, pokud funkce obsahuje `return 2 * x`. Bez `return` dostaneš `None`.',
   and: 'Spoj dvě **podmínky**. Pro `svetlo < 10 and pohyb` musí platit obě. Pro `svetlo < 10 or pohyb` stačí jedna. Druhá podmínka se vyhodnotí jen tehdy, když první nerozhodla.',
   options: 'Když možnosti znáš předem, vlož je přímo do bloku. Pro **losování odpovědi** zkus `choice(["ano", "ne"])`. Pokud seznam průběžně doplňuješ, použij místo toho [[b:choice|výběr z pojmenovaného seznamu]].',
-  call: 'Vyber funkci v **Moje funkce**. Pro akci, například přehrání tónu, použij příkaz. Pro výpočet vlož volání jako hodnotu do jiného bloku a ve funkci výsledek vrať pomocí `return`.',
+  call: 'Vyber funkci v **{{menu:ownCalls}}**. Pro akci, například přehrání tónu, použij příkaz. Pro výpočet vlož volání jako hodnotu do jiného bloku a ve funkci výsledek vrať pomocí `return`.',
   ret: 'Použij pro **předání výsledku** volajícímu. S `return x * 2` lze výsledek uložit nebo dál počítat. `print(x * 2)` jej jen ukáže. Po návratu se další řádky téže funkce přeskočí.',
   global: 'Když chceš ve funkci měnit **proměnnou vytvořenou mimo funkci**, dej před změnu `global stav`. Pro samotné čtení jména to obvykle nepotřebuješ. Často je přehlednější hodnotu předat parametrem a novou vrátit.',
   rand: 'Pro **jeden hod kostkou** ulož `randint(1, 6)` do proměnné a používej ji při výpisu i rozsvěcení LED. Dvě samostatná losování mohou dát různé výsledky.',
   map: 'Převádí **celou stupnici ADC** na zvolený rozsah od nuly. Pro horní mez 10 dostaneš při 65535 hodnotu 10. Desetinná část se odřízne. Pro zaokrouhlení použij `round`.',
-  list: 'Vyber **seznam**, když chceš v programu přidávat, odebírat nebo měnit položky. V nabídce Proměnné a seznamy zvol **prázdný seznam**. Do `melodie = []` postupně přidávej tóny. Každý tón může být pevná n-tice `(440, 500)`. Hranaté závorky označují seznam, kulaté s čárkou n-tici.',
+  list: 'Vyber **seznam**, když chceš v programu přidávat, odebírat nebo měnit položky. V nabídce {{menu:variables}} zvol **prázdný seznam**. Do `melodie = []` postupně přidávej tóny. Každý tón může být pevná n-tice `(440, 500)`. Hranaté závorky označují seznam, kulaté s čárkou n-tici.',
   appendItem: 'Přidá **jednu položku**. Po `melodie.append((440, 500))` má původně prázdný seznam délku 1. Vnější závorky patří volání, vnitřní spojují dvě hodnoty tónu. Výsledek nepřiřazuj zpátky, mění se samotný seznam.',
   tuple: 'Použij **n-tici** pro hodnoty, které patří k sobě. Dvojice `(440, 500)` může znamenat tón 440 Hz na 500 ms, trojice `(255, 0, 0)` červenou barvu. Po vytvoření nemůžeš položky přepsat, odebrat ani přidat. Pro melodii, kterou chceš prodlužovat, použij [[b:list|seznam]] n-tic. Tlačítkem + nastavíš počet prvků při skládání bloku. Za běhu přečteš první hodnotu přes `ton[0]` a druhou přes `ton[1]`.',
   tupleValue: 'Tuto **hodnotu** můžeš vložit přímo do bílého políčka bez pojmenování. Zasuň ji třeba do bloku **do seznamu … přidej** v ukázce Jingle Bells. Příkaz `melodie.append((440, 500))` přidá jeden tón se dvěma údaji. Pokud chceš tón použít opakovaně pod stejným jménem, vyber n-tici s přiřazením.',
@@ -179,8 +180,8 @@ const examples: Record<string,string> = {
   compare: 'Pro **porovnání** vyber `==`, `!=`, `<`, `>`, `<=` nebo `>=`. Při hodnotě 5 platí `x >= 5`, ale `x > 5` neplatí. Členství ověř přes `in` nebo `not in`. Například `3 in [3, 5]` platí. U slovníku hledáš klíč. Dvě podmínky spoj přes `and`, když musí platit obě, nebo `or`, když stačí aspoň jedna.',
   True: 'Logickou **pravdu** vlož do vstupu pro zapnutí, třeba `wifi.active(True)`. Píše se s velkým T a bez uvozovek. Ve smyčce `while True` je podmínka splněná při každé kontrole.',
   False: 'Logickou **nepravdu** použij třeba jako výchozí hodnotu `hotovo = False`. Pozor na uvozovky. `"False"` je neprázdný text, který se v podmínce vyhodnotí jako pravdivý.',
-  symbol: 'Z nabídky **Moje názvy** přetáhni pojmenovanou hodnotu do bílého políčka. `print(teplota)` ukáže uložené číslo, `print("teplota")` pouze název. Nové měření získáš samostatným čtením čidla.',
-}
+  symbol: 'Z nabídky **{{menu:ownNames}}** přetáhni pojmenovanou hodnotu do bílého políčka. `print(teplota)` ukáže uložené číslo, `print("teplota")` pouze název. Nové měření získáš samostatným čtením čidla.',
+})
 
 const aliases: Record<string,string> = {
   tm_numbers: 'tm_pair', tm_write: 'tm_segments', tm_scroll: 'tm_scrollDelay',

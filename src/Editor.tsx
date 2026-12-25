@@ -29,6 +29,8 @@ import { PartArt } from './PartArt'
 import { partInfo, partList, partPrograms, partPurpose } from './piRegistry'
 import { WiringGuide } from './WiringGuide'
 import {useOf} from './wikiUse'
+import {pathOf} from './shelves'
+import type {CategoryId} from './names'
 import {BlockPicture,CodeBlocks} from './LessonBlocks'
 import './wiki.css'
 const markExecution = StateEffect.define<number>()
@@ -299,16 +301,16 @@ function picture(entry:WikiEntry){
   return pictures.get(entry)!
 }
 function relatedPrinciple(entry:WikiEntry){
-  const group=entry.group
-  if(group==='Vstup a výpis textu')return 'p:vypis'
-  if(group==='Proměnné a seznamy')return ['set','increase','decrease','multiply'].includes(entry.id)?'p:promenna':'p:kolekce'
-  if(group==='Matematika')return 'p:typy'
-  if(group==='Podmínky')return 'p:podminka'
-  if(group==='Smyčky')return 'p:smycky'
-  if(group==='Čas')return 'p:cas'
-  if(group==='Funkce'||group.startsWith('Funkce › ')||group==='Proměnné a seznamy › Moje názvy')return 'p:funkce'
-  if(group==='Ovládání › Wi-Fi')return 'p:wifi'
-  if(group==='Importy knihoven')return 'p:knihovny'
+  const at=(...ids:CategoryId[])=>ids.some(id=>pathOf(id)===entry.group)
+  if(at('text'))return 'p:vypis'
+  if(at('variables'))return ['set','increase','decrease','multiply'].includes(entry.id)?'p:promenna':'p:kolekce'
+  if(at('math'))return 'p:typy'
+  if(at('conditions'))return 'p:podminka'
+  if(at('loops'))return 'p:smycky'
+  if(at('time'))return 'p:cas'
+  if(at('functions','ownCalls','ownNames'))return 'p:funkce'
+  if(at('wifi'))return 'p:wifi'
+  if(at('imports'))return 'p:knihovny'
   if(['try','catchAs','catchType'].includes(entry.id))return 'p:chyby'
   return 'p:bloky'
 }

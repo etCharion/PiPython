@@ -1,3 +1,4 @@
+import { wordsOf } from './names'
 import {codeWarnings, continued} from './diagnostics'
 import { parser } from '@lezer/python'
 import { route, rounded, type Box } from './routes'
@@ -206,8 +207,8 @@ export function compile(w: B.WorkspaceSvg, main: B.BlockSvg) {
         continue
       }
       const role=header(b)
-      if(key==='elif' && !['if','elif'].includes(previous))issue(b.id, 'Blok jinak pokud musí následovat hned po bloku pokud.')
-      if(key==='else' && !['if','elif','for','while','except'].includes(previous))issue(b.id, 'Blok jinak patří za podmínku, smyčku nebo větev except.')
+      if(key==='elif' && !['if','elif'].includes(previous))issue(b.id, 'Blok ' + wordsOf('elif') + ' musí následovat hned po bloku ' + wordsOf('if') + '.')
+      if(key==='else' && !['if','elif','for','while','except'].includes(previous))issue(b.id, 'Blok ' + wordsOf('else') + ' patří za podmínku, smyčku nebo větev except.')
       if(role==='except' && key!=='raw' && !['try','except'].includes(previous))issue(b.id, 'Blok except musí následovat po bloku try.')
       // Indented text is the body of the hand-written header above it.
       if(key!=='comment' && !(key==='raw' && /^\s/.test(b.getFieldValue('f0'))))previous=role

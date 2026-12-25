@@ -1,3 +1,4 @@
+import {withNamesAll} from './names'
 import {onCar} from './platform'
 import {glossary,principles} from './wikiBasics'
 import {carGlossary,carPrincipleBlocks,carPrincipleUse,carPrinciples} from './carBasics'
@@ -6,10 +7,10 @@ import {principleBlocks,principleUse} from './wikiUse'
 // texts that mention a Pico, its commands or USB have their own version here.
 const hidden=new Set(['ulohy','wifi','await','planovac','uloha','stanice','rozliseni','znacka','pretoceni','ssid','heslo','ip','udalost'])
 type Entry={id:string,title:string,text:string,group?:string,code?:string,question?:string,answer?:string}
-const ownTopics:Record<string,Partial<Entry>>={
+const ownTopics:Record<string,Partial<Entry>>=withNamesAll({
   program:{text:'**Co se stane** · V Terminálu se objeví nejprve Start a pod ním Cíl.\n\n**Proč to funguje** · Program je návod pro počítač. Spusť ho tlačítkem Simulovat. Ve skutečném autě provádí stejný kód Raspberry Pi, ke kterému se připojíš přes Wi-Fi nebo Bluetooth.\n\n**Související** · [[g:program|Program]] · [[g:prikaz|Příkaz]] · [[g:poradi|Pořadí provádění]] · [[g:simulace|Simulace]]'},
   bloky:{code:'from time import sleep\nprint("Start")\nsleep(0.5)\nprint("Cíl")',question:'Jaké číslo musíš zadat pro čtvrt sekundy?',answer:'Zadej 0.25. Příkaz sleep počítá v sekundách a v Pythonu se píše desetinná tečka.',
-    text:'**Co se stane** · Mezi výpisy je půlsekundová pauza. Ve Vedle sebe porovnej každý blok s řádkem Pythonu.\n\n**Proč to funguje** · Čti části plochy v pořadí Importy knihoven, Připojení komponent, Počáteční proměnné, Funkce a Program · main. Příprava proběhne před hlavní částí. Odložené bloky mimo cestu se nespustí. Je skupina prázdná? **Jen dostupné bloky** skrývá příkazy bez potřebné knihovny nebo pojmenované součástky. V Připojení komponent zvol **+ Přidat import picarx.Picarx** a pojmenuj auto. Pak najdeš příkazy v nabídkách Ovládání › Jízda a Čtení › Čidla auta.\n\n**Související** · [[g:main|main]] · [[g:blok|Blok]] · [[g:import|Import]]'},
+    text:'**Co se stane** · Mezi výpisy je půlsekundová pauza. Ve Vedle sebe porovnej každý blok s řádkem Pythonu.\n\n**Proč to funguje** · Čti části plochy v pořadí {{area:imports}}, {{area:parts}}, {{area:variables}}, {{area:functions}} a {{area:main}}. Příprava proběhne před hlavní částí. Odložené bloky mimo cestu se nespustí. Je skupina prázdná? **Jen dostupné bloky** skrývá příkazy bez potřebné knihovny nebo pojmenované součástky. {{in:parts}} zvol **+ Přidat import picarx.Picarx** a pojmenuj auto. Pak najdeš příkazy v nabídkách Ovládání › Jízda a Čtení › Čidla auta.\n\n**Související** · [[g:main|main]] · [[g:blok|Blok]] · [[g:import|Import]]'},
   cas:{code:'from time import sleep, time\nzacatek = time()\nwhile time() - zacatek < 2:\n    print("Měřím")\n    sleep(0.5)\nprint("Hotovo")',question:'Kolikrát se vypíše Měřím, když pauzu zkrátíš na 0.25?',answer:'Osmkrát. Dvě sekundy obsahují osm čtvrtin.',
     text:'**Co se stane** · Dvě sekundy se opakuje měření, potom program skončí.\n\n**Proč to funguje** · Funkce time vrátí aktuální čas v sekundách. Rozdíl od uloženého začátku říká, kolik času uběhlo. Během sleep program nic jiného nedělá, proto ve smyčce s čidly čekej jen krátce.\n\n**Související** · [[g:smycka|Smyčka]] · [[g:podminka|Podmínka]]'},
   knihovny:{title:'Knihovny a soubory v autě',text:'**Co se stane** · Z knihovny math načteš funkci pro druhou odmocninu. Výsledkem je 3.0. Tečka a nula znamenají desetinné číslo.\n\n**Proč to funguje** · Python má některé nástroje vestavěné. Auto ovládají knihovny picarx, robot_hat a vilib, které se do Raspberry Pi instalují podle návodu SunFounder. Klíče k AI patří do souboru secret.py v autě, postup je v [[n:klic|návodu ke klíči]].\n\n**Související** · [[g:knihovna|Knihovna a modul]]'},
@@ -21,7 +22,7 @@ const ownTopics:Record<string,Partial<Entry>>={
     text:'**Co se stane** · V klidu se vypíše False. Tlačítko patří mezi GPIO6 a GND.\n\n**Proč to funguje** · Knihovna gpiozero zapne na vývodu vnitřní odpor, který drží uvolněný vstup na jedničce. Stisk spojí vývod se zemí. Skutečné kontakty se mohou při stisku krátce chvět. Pomůže `Button(6, bounce_time=0.05)`.\n\n**Související** · [[g:vstup|Vstup a výstup]] · [[g:uroven|Logická úroveň]] · [[g:plovouci|Plovoucí vstup]] · [[g:pull|Vnitřní odpor]] · [[g:zakmity|Zákmity]]'},
   pwm:{code:'from gpiozero import PWMLED\nfrom time import sleep\nlampa = PWMLED(18)\nlampa.value = 0.5\nsleep(3)\nlampa.off()',question:'Jakou část periody bude LED svítit pro hodnotu 0.25?',answer:'Čtvrtinu. Z periody 10 ms svítí 2,5 ms.',
     text:'**Co se stane** · LED připojená přes rezistor k GPIO18 a GND svítí tři sekundy slaběji. Zapnutá je polovinu času.\n\n**Proč to funguje** · Knihovna gpiozero používá pro PWMLED frekvenci 100 Hz, jedna perioda tedy trvá 10 ms. Hodnota 0.5 dá impulz dlouhý 5 ms. LED rychle bliká a oko vnímá nižší jas.\n\n**Související** · [[g:pwm|PWM]] · [[g:frekvence|Frekvence]] · [[g:perioda|Perioda]] · [[g:strida|Střída]] · [[g:impulz|Impulz]]'},
-}
+})
 // Sensors and displays on the shared bus, the board has it on fixed pins.
 ownTopics.i2c={code:'from pie_pi import SHT31\nklima = SHT31(address=0x44)\nprint(klima.temperature(), "°C")',question:'Proč mohou být na stejných dvou vodičích dvě čidla?',answer:'Každé má jinou adresu, například 0x44 a 0x23. Raspberry Pi před čtením adresu pošle a odpoví jen jedno z nich.',
   text:'**Co se stane** · Čidlo SHT31 změří teplotu a program ji vypíše. V simulaci ho připoj na 3V3, GND, GPIO2 (SDA) a GPIO3 (SCL).\n\n**Proč to funguje** · SDA přenáší data a SCL udává takt. Čidla se stejnou dvojicí vodičů rozlišuje adresa. Rozhraní I²C je na Raspberry Pi potřeba jednou zapnout v nastavení.\n\n**Související** · [[g:i2c|I²C]] · [[g:sda|SDA]] · [[g:scl|SCL]] · [[g:adresa|Adresa I²C]]'}
@@ -63,8 +64,8 @@ export function basics<T extends {id:string}>(list:T[]):T[]{
 }
 export const generalUse=(id:string)=>principleUse[id]||carPrincipleUse[id]
 export const inBlocks=(id:string)=>principleBlocks[id]||carPrincipleBlocks[id]
-export const carExamples:Record<string,string>={
-  import:'Do **Importů knihoven** vlož `from picarx import Picarx`. Další názvy přidáš tlačítkem +. Příkaz zpřístupní nástroje, auto pojmenuješ až v Připojení komponent.',
+export const carExamples:Record<string,string>=withNamesAll({
+  import:'Do **Importů knihoven** vlož `from picarx import Picarx`. Další názvy přidáš tlačítkem +. Příkaz zpřístupní nástroje, auto pojmenuješ až {{in:parts}}.',
   words:'Pro **rozdělení věty** použij `"jeď rovně".split()`. Vrátí seznam dvou slov. Opakované mezery přeskočí. Pro data s čárkami vyber blok s oddělovačem.',
   sec:'Zadej počet **sekund**. Čtvrt sekundy zapiš jako `sleep(0.25)`. Během pauzy se kola točí dál a program nečte čidla.',
-}
+})

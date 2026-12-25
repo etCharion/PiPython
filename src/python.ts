@@ -1,4 +1,5 @@
 import { guides, kitModules } from './kit'
+import { blockNames, withNames } from './names'
 import { sensors, sensorGroup, hex, methods } from './sensors'
 import { parser } from '@lezer/python'
 import { operand } from './precedence'
@@ -107,7 +108,6 @@ export const defs: Record<string, Def> = {}
 export function add(
   id: string,
   group: string,
-  title: string,
   pattern: string,
   defaults: string[],
   help: string,
@@ -120,76 +120,75 @@ export function add(
         .join('(.+?)') +
       '$',
   )
-  defs[id] = { group, title, pattern, defaults, help, regex, body: pattern.endsWith(':') }
+  defs[id] = { group, title: blockNames[id], pattern, defaults, help, regex, body: pattern.endsWith(':') }
 }
-add('task', eventsGroup, 'úloha @', 'async def @():', ['blikni'],
+add('task', eventsGroup, 'async def @():', ['blikni'],
   'Pojmenuj úlohu a vlož do ní příkazy. Přidej její spuštění, časovač nebo reakci na tlačítko. Nakonec spusť události.')
-add('awaitMs', eventsGroup, 'v úloze počkej @ ms', 'await async_sleep_ms(@)', ['250'],
+add('awaitMs', eventsGroup, 'await async_sleep_ms(@)', ['250'],
   'Pouze uvnitř úlohy. Během čekání se mohou spustit ostatní úlohy. V opakování takto pravidelně předávej řízení.')
-add('asyncLight', eventsGroup, '@ = počkej na lx z @', '@ = await @.lux_async()', ['luxy', 'svetlo'],
+add('asyncLight', eventsGroup, '@ = await @.lux_async()', ['luxy', 'svetlo'],
   'Měří s BH1750 a mezitím nechá pokračovat jiné úlohy. Jedno čidlo obsluhuj z jedné úlohy.')
-add('asyncClimate', eventsGroup, '@ a @ = počkej na °C a % z @', '@, @ = await @.measure_async()', ['teplota','vlhkost','klima'],
+add('asyncClimate', eventsGroup, '@, @ = await @.measure_async()', ['teplota','vlhkost','klima'],
   'V úloze získá jednu dvojici hodnot SHT31. První je teplota ve °C, druhá relativní vlhkost v procentech.')
-add('schedule', eventsGroup, 'naplánuj úlohu @', 'schedule(@)', ['blikni'],
+add('schedule', eventsGroup, 'schedule(@)', ['blikni'],
   'Spustí úlohu jednou společně s ostatními. Pro průběžnou činnost vlož do úlohy smyčku s čekáním.')
-add('every', eventsGroup, 'po @ ms opakuj @', 'every(@, @)', ['500', 'blikni'],
+add('every', eventsGroup, 'every(@, @)', ['500', 'blikni'],
   'Počkej zadaný počet milisekund, proveď úlohu a po jejím skončení čekej znovu.')
-for (const [id,label] of [['on_press','stisku'],['on_release','uvolnění']])
-  add(id, eventsGroup, 'při ' + label + ' @ spusť @ stisk = @', id + '(@, @, @)', ['start', 'blikni', '0'],
+for (const id of ['on_press','on_release'])
+  add(id, eventsGroup, id + '(@, @, @)', ['start', 'blikni', '0'],
     'Reaguje jednou při změně stavu tlačítka. Pro PULL_UP je stisk 0, pro PULL_DOWN 1. Při držení se akce neopakuje.')
-add('runEvents',eventsGroup,'spusť události a úlohy','run_events()',[],
+add('runEvents',eventsGroup,'run_events()',[],
   'Umísti na konec programu za všechny naplánované úlohy a události. Průběžné úlohy ukončíš tlačítkem Stop.')
-add('bar','Komponenty','@ = LED sloupec · GPIO @','@ = LedBar(@)',['sloupec','[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]'],guides.bar)
-add('seven','Komponenty','@ = sedmisegment · GPIO a–g, dp @','@ = SevenSegment(@)',['cislice','[0, 1, 2, 3, 4, 5, 6, 7]'],guides.seven)
-add('shift','Komponenty','@ = 74HC595 data GP @ hodiny GP @ zápis GP @','@ = Shift595(@, @, @)',['registr','2','3','4'],guides.shift)
-add('ranger','Komponenty','@ = Grove ultrazvuk GP @','@ = GroveRange(@)',['sonar','2'],guides.ranger)
-add('climate','Komponenty','@ = Grove teplota GP @ DHT @','@ = GroveDHT(@, @)',['klima','2','11'],guides.climate)
-add('lcd','Komponenty','@ = Grove LCD RGB V4 na @','@ = GroveLCD(@)',['panel','sbernice'],guides.lcd)
-add('level','Displej','@ rozsvítit políček @','@.level(@)',['sloupec','5'],'0 až 10 políček od A1. Vyzkoušej převod naměřené hodnoty na délku.')
-add('bars','Displej','@ vzor deseti bitů @','@.bars(@)',['sloupec','341'],'Bit 0 ovládá A1, bit 9 ovládá A10. Zkus 341 a 682.')
-add('digit','Displej','@ číslice @','@.digit(@)',['cislice','7'],'Zobraz číslici od 0 do 9.')
-add('segments','Displej','@ maska a–g a tečky @','@.segments(@)',['cislice','63'],'Bity 0 až 6 zapínají segmenty a až g, bit 7 tečku. Číslo 63 vytvoří nulu.')
-add('sendByte','Displej','@ zapiš osm bitů @','@.write_byte(@)',['registr','85'],'Zadej číslo 0 až 255. Blok sám odešle všech osm bitů a nastaví výstupy registru najednou.')
-add('stepper','Komponenty','@ = 28BYJ-48 GPIO @','@ = Stepper(@)',['krok','[2, 3, 4, 5]'],guides.stepper)
-add('turnSteps','Ovládání','@ půlkroky @ prodleva ms @','@.move_steps(@, @)',['krok','512','3'],guides.stepper)
-add('strip','Komponenty','@ = WS2812B GP @','@ = Strip8(@)',['pasek','2'],guides.strip)
-add('pixelRGB','Ovládání','@ LED @ R @ G @ B @','@.paint(@, @, @, @)',['pasek','0','30','0','10'],guides.strip)
-add('keypad','Komponenty','@ = klávesnice GPIO @','@ = Keypad4(@)',['matice','[2, 3, 4, 5, 6, 7, 8, 9]'],guides.keypad)
-add('keyRead','Ovládání','@ = klávesa z @','@ = @.read_key()',['znak','matice'],guides.keypad)
-add('oled','Komponenty','@ = OLED na @','@ = Oled128(@)',['obraz','sbernice'],guides.oled)
-add('drawText','Displej','@ text @ x @ y @','@.draw_text(@, @, @)',['obraz','"Pico"','0','0'],guides.oled)
-add('drawPoint','Displej','@ bod x @ y @','@.dot(@, @)',['obraz','12','12'],guides.oled)
-add('eraseOLED','Displej','@ smaž OLED','@.erase()',['obraz'],guides.oled)
-add('servoAngle','Ovládání','@ úhel serva @ °','@.duty_u16(round(3277 + 18.2 * (@)))',['rameno','90'],guides.servo)
-add('lcdLine','Displej','@ řádek @ text @','@.line(@, @)',['panel','1','"Ahoj"'],'Řádek 1 nebo 2, nejvýše 16 znaků bez diakritiky.')
-add('backlight','Displej','@ podsvícení R @ G @ B @','@.backlight(@, @, @)',['panel','30','200','150'],'Každá složka od 0 do 255.')
-add('sampleDHT','Ovládání','@ změř teplotu a vlhkost','@.sample()',['klima'],guides.climate)
-add('celsius','Ovládání','@ = °C z @','@ = @.celsius()',['teplota','klima'],'Nejdřív změř teplotu a vlhkost.')
-add('relative','Ovládání','@ = vlhkost v % z @','@ = @.relative()',['vlhkost','klima'],'Použije poslední měření DHT.')
-add('readCm','Ovládání','@ = vzdálenost v cm z @','@ = @.cm()',['vzdalenost','sonar'],guides.ranger)
-add('i2c', 'Komponenty', '@ = I²C @ SDA GP @ SCL GP @', '@ = I2C(@, sda=Pin(@), scl=Pin(@), freq=100000)',
+add('bar','Komponenty','@ = LedBar(@)',['sloupec','[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]'],guides.bar)
+add('seven','Komponenty','@ = SevenSegment(@)',['cislice','[0, 1, 2, 3, 4, 5, 6, 7]'],guides.seven)
+add('shift','Komponenty','@ = Shift595(@, @, @)',['registr','2','3','4'],guides.shift)
+add('ranger','Komponenty','@ = GroveRange(@)',['sonar','2'],guides.ranger)
+add('climate','Komponenty','@ = GroveDHT(@, @)',['klima','2','11'],guides.climate)
+add('lcd','Komponenty','@ = GroveLCD(@)',['panel','sbernice'],guides.lcd)
+add('level','Displej','@.level(@)',['sloupec','5'],'0 až 10 políček od A1. Vyzkoušej převod naměřené hodnoty na délku.')
+add('bars','Displej','@.bars(@)',['sloupec','341'],'Bit 0 ovládá A1, bit 9 ovládá A10. Zkus 341 a 682.')
+add('digit','Displej','@.digit(@)',['cislice','7'],'Zobraz číslici od 0 do 9.')
+add('segments','Displej','@.segments(@)',['cislice','63'],'Bity 0 až 6 zapínají segmenty a až g, bit 7 tečku. Číslo 63 vytvoří nulu.')
+add('sendByte','Displej','@.write_byte(@)',['registr','85'],'Zadej číslo 0 až 255. Blok sám odešle všech osm bitů a nastaví výstupy registru najednou.')
+add('stepper','Komponenty','@ = Stepper(@)',['krok','[2, 3, 4, 5]'],guides.stepper)
+add('turnSteps','Ovládání','@.move_steps(@, @)',['krok','512','3'],guides.stepper)
+add('strip','Komponenty','@ = Strip8(@)',['pasek','2'],guides.strip)
+add('pixelRGB','Ovládání','@.paint(@, @, @, @)',['pasek','0','30','0','10'],guides.strip)
+add('keypad','Komponenty','@ = Keypad4(@)',['matice','[2, 3, 4, 5, 6, 7, 8, 9]'],guides.keypad)
+add('keyRead','Ovládání','@ = @.read_key()',['znak','matice'],guides.keypad)
+add('oled','Komponenty','@ = Oled128(@)',['obraz','sbernice'],guides.oled)
+add('drawText','Displej','@.draw_text(@, @, @)',['obraz','"Pico"','0','0'],guides.oled)
+add('drawPoint','Displej','@.dot(@, @)',['obraz','12','12'],guides.oled)
+add('eraseOLED','Displej','@.erase()',['obraz'],guides.oled)
+add('servoAngle','Ovládání','@.duty_u16(round(3277 + 18.2 * (@)))',['rameno','90'],guides.servo)
+add('lcdLine','Displej','@.line(@, @)',['panel','1','"Ahoj"'],'Řádek 1 nebo 2, nejvýše 16 znaků bez diakritiky.')
+add('backlight','Displej','@.backlight(@, @, @)',['panel','30','200','150'],'Každá složka od 0 do 255.')
+add('sampleDHT','Ovládání','@.sample()',['klima'],guides.climate)
+add('celsius','Ovládání','@ = @.celsius()',['teplota','klima'],'Nejdřív změř teplotu a vlhkost.')
+add('relative','Ovládání','@ = @.relative()',['vlhkost','klima'],'Použije poslední měření DHT.')
+add('readCm','Ovládání','@ = @.cm()',['vzdalenost','sonar'],guides.ranger)
+add('i2c', 'Komponenty', '@ = I2C(@, sda=Pin(@), scl=Pin(@), freq=100000)',
   ['sbernice', '0', '4', '5'], 'Pojmenuj sběrnici. Pro I²C 0 zkus SDA na GP4 a SCL na GP5. Oba vodiče může sdílet více čidel s různými adresami.')
-add('device', 'Komponenty', '@ = @ na I²C @ adresa @', '@ = @(@, @)',
+add('device', 'Komponenty', '@ = @(@, @)',
   ['cidlo', 'BH1750', 'sbernice', '0x23'], 'I²C zařízení na pojmenované sběrnici. Vyber model a nastav adresu podle zapojení modulu. Dvě zařízení na stejné sběrnici potřebují různé adresy.')
 for (const [id, spec] of Object.entries(sensors)) {
-  add('direct_' + id, 'Komponenty', '@ = ' + spec.model + ' SDA GP @ SCL GP @',
+  add('direct_' + id, 'Komponenty',
     '@ = ' + spec.model + '(I2C(0, sda=Pin(@), scl=Pin(@), freq=100000), ' + hex(spec.addresses[0]) + ')',
     ['cidlo', '4', '5'], spec.title + '. I²C s výchozí adresou ' + hex(spec.addresses[0]) + '. Připoj VCC na 3V3, GND na zem. Stejné piny sdílejí sběrnici. Pro jinou adresu vyber I²C zařízení na pojmenované sběrnici.')
-  add(id, 'Komponenty', '@ = ' + spec.model + ' na @ adresa @', '@ = ' + spec.model + '(@, @)',
+  add(id, 'Komponenty', '@ = ' + spec.model + '(@, @)',
     [({sht31:'klima', bh1750:'svetlo', bme280:'barometr', lis3dh:'naklon', vl53l0x:'dalkomer'} as Record<string,string>)[id], 'sbernice', hex(spec.addresses[0])],
     spec.title + '. Připoj VCC na 3V3, GND na zem a SDA a SCL na sběrnici. Adresy ' + spec.addresses.map(hex).join(' nebo ') + '. Vyžaduje pie_i2c.py.')
 }
 for (const [method, info] of Object.entries(methods)) {
-  add('sense_' + method, sensorGroup, '@ = ' + info.label + ' z @', '@ = @.' + method + '()',
+  add('sense_' + method, sensorGroup, '@ = @.' + method + '()',
     [method === 'scan' ? 'adresy' : method === 'lux' ? 'luxy' : method === 'temperature' ? 'teplota' : method === 'humidity' ? 'vlhkost' : 'mereni',
      defs[info.type].defaults[0]], info.help)
 }
-add('ledOnboard','Komponenty','@ = vestavěná LED na desce','@ = Pin("LED", Pin.OUT)',['led'],'Zelená LED přímo na Pico W nepotřebuje dráty ani rezistor. Pojmenuj ji a připoj blok zapni, vypni nebo přepni.')
-add('chipADC','Komponenty','@ = teplotní čidlo čipu','@ = ADC(4)',['cip'],'Čti přes read_u16(). Naměřené napětí odpovídá teplotě čipu, ne místnosti. Simulace vrací stálou ukázkovou hodnotu.')
+add('ledOnboard','Komponenty','@ = Pin("LED", Pin.OUT)',['led'],'Zelená LED přímo na Pico W nepotřebuje dráty ani rezistor. Pojmenuj ji a připoj blok zapni, vypni nebo přepni.')
+add('chipADC','Komponenty','@ = ADC(4)',['cip'],'Čti přes read_u16(). Naměřené napětí odpovídá teplotě čipu, ne místnosti. Simulace vrací stálou ukázkovou hodnotu.')
 add(
   'led',
   'Komponenty',
-  '@ = výstup GP @',
   '@ = Pin(@, Pin.OUT)',
   ['led', '0'],
   'Pojmenuj digitální výstup a vyber GPIO. Třeba LED na GP4 pak ovládáš příkazy zapni a vypni.',
@@ -197,7 +196,6 @@ add(
 add(
   'button',
   'Komponenty',
-  '@ = vstup GP @ s @',
   '@ = Pin(@, Pin.IN, @)',
   ['tlacitko', '1', 'Pin.PULL_UP'],
   'U tlačítka s PULL_UP přečteš v klidu 1. Stisk spojí vstup s GND a přečteš 0.',
@@ -205,7 +203,6 @@ add(
 add(
   'adc',
   'Komponenty',
-  '@ = analogový vstup GP @',
   '@ = ADC(Pin(@))',
   ['svetlo', '26'],
   'Pojmenuj analogový vstup pro měření napětí od 0 do 3,3 V. Vyber GP26, GP27 nebo GP28.',
@@ -213,7 +210,6 @@ add(
 add(
   'pwm',
   'Komponenty',
-  '@ = PWM na GP @',
   '@ = PWM(Pin(@))',
   ['zvuk', '15'],
   'PWM rychle zapíná a vypíná výstup. Střídou měníš jas LED, frekvencí výšku tónu pasivního bzučáku.',
@@ -221,50 +217,46 @@ add(
 add(
   'tm',
   'Komponenty',
-  '@ = displej CLK @ DIO @',
   '@ = TM1637(clk=Pin(@), dio=Pin(@))',
   ['displej', '16', '17'],
   'Čtyřmístný displej potřebuje knihovnu tm1637.py.',
 )
-for (const [id, title, help] of [
-  ['on', 'zapni', 'Nastaví vysokou úroveň.'],
-  ['off', 'vypni', 'Nastaví nízkou úroveň.'],
-  ['toggle', 'přepni', 'Obrátí stav výstupu.'],
+for (const [id, help] of [
+  ['on', 'Nastaví vysokou úroveň.'],
+  ['off', 'Nastaví nízkou úroveň.'],
+  ['toggle', 'Obrátí stav výstupu.'],
 ])
-  add(id, 'Ovládání', title + ' @', '@.' + id + '()', ['led'], help)
+  add(id, 'Ovládání', '@.' + id + '()', ['led'], help)
 add(
   'read',
   'Ovládání',
-  '@ = přečti @',
   '@ = @.value()',
   ['stav', 'tlacitko'],
   'Přečte logickou hodnotu 0 nebo 1.',
 )
-add('write', 'Ovládání', 'nastav @ na @', '@.value(@)', ['led', '1'], 'Zapíše logickou hodnotu.')
+add('write', 'Ovládání', '@.value(@)', ['led', '1'], 'Zapíše logickou hodnotu.')
 add(
   'analog',
   'Ovládání',
-  '@ = měření @',
   '@ = @.read_u16()',
   ['hodnota', 'svetlo'],
   'Přečte analogový vstup v rozsahu 0 až 65535.',
 )
-add('percent', 'Ovládání', '@ střída @ %', '@.duty_u16(round((@) * 65535 / 100))',
+add('percent', 'Ovládání', '@.duty_u16(round((@) * 65535 / 100))',
   ['zvuk', '50'], 'Podíl času v zapnutém stavu. Zadej číslo od 0 do 100.')
-add('freq', 'Ovládání', '@ frekvence @ Hz', '@.freq(@)', ['zvuk', '440'], 'Frekvence určuje výšku tónu.')
+add('freq', 'Ovládání', '@.freq(@)', ['zvuk', '440'], 'Frekvence určuje výšku tónu.')
 add(
   'duty',
   'Ovládání',
-  '@ střída @ (0–65535)',
   '@.duty_u16(@)',
   ['zvuk', '32768'],
   '0 vypne výstup, 32768 je přibližně poloviční střída a 65535 trvalé zapnutí. Pro stmívání LED sem můžeš vložit měření z ADC.',
 )
-add('tm_pair', 'Displej', '@ dvojice @ a @', '@.numbers(@, @)', ['displej', '12', '30'],
+add('tm_pair', 'Displej', '@.numbers(@, @)', ['displej', '12', '30'],
   'Vypíše dvojici čísel oddělených dvojtečkou. Každé zabere dvě místa.')
-add('tm_scrollDelay', 'Displej', '@ posuň @ po @ ms', '@.scroll(@, delay=@)', ['displej', '"AHOJ"', '250'],
+add('tm_scrollDelay', 'Displej', '@.scroll(@, delay=@)', ['displej', '"AHOJ"', '250'],
   'Posouvá zprávu po znacích. Čas určuje délku kroku.')
-add('tm_segments', 'Displej', '@ segmenty @ od pozice @', '@.write(@, @)', ['displej', '[63]', '0'],
+add('tm_segments', 'Displej', '@.write(@, @)', ['displej', '[63]', '0'],
   'Zadej seznam masek segmentů a první pozici od 0 do 3.')
 for (const [id, args, help] of [
   ['number', '42', 'Číslo'],
@@ -275,23 +267,22 @@ for (const [id, args, help] of [
   ['scroll', '"PICO", delay=250', 'Posouvání textu'],
   ['write', '[63], 0', 'Bitové masky segmentů a pozice'],
 ])
-  add('tm_' + id, 'Displej', '@ ' + help + ' ( @ )', '@.' + id + '(@)', ['displej', args], help)
-add('wifi_station', 'Wi-Fi', '@ = stanice Wi-Fi', '@ = WLAN()', ['wifi'],
+  add('tm_' + id, 'Displej', '@.' + id + '(@)', ['displej', args], help)
+add('wifi_station', 'Wi-Fi', '@ = WLAN()', ['wifi'],
   'Vytvoří stanici Wi-Fi pro Pico W nebo WH. Potom zapni rozhraní. Simulátor používá virtuální stanici.')
-add('legacyWifi', 'Wi-Fi', '@ = stanice Wi-Fi', '@ = network.WLAN()', ['wifi'], defs.wifi_station.help)
-add('wifi_active', 'Wi-Fi', 'nastav Wi-Fi @ na @', '@.active(@)', ['wifi', 'True'],
+add('legacyWifi', 'Wi-Fi', '@ = network.WLAN()', ['wifi'], defs.wifi_station.help)
+add('wifi_active', 'Wi-Fi', '@.active(@)', ['wifi', 'True'],
   'True zapne rozhraní, False ho vypne. Například wifi.active(True).')
-add('wifi_connect', 'Wi-Fi', 'připoj @ k síti @ s heslem @', '@.connect(@, @)', ['wifi', '"NÁZEV_SÍTĚ"', '"HESLO"'],
+add('wifi_connect', 'Wi-Fi', '@.connect(@, @)', ['wifi', '"NÁZEV_SÍTĚ"', '"HESLO"'],
   'Zapni stanici a použij SSID a PASSWORD ze samostatného wifi_config.py na desce. Skutečné heslo do projektu nepiš.')
-add('wifi_disconnect', 'Wi-Fi', 'odpoj Wi-Fi @', '@.disconnect()', ['wifi'],
+add('wifi_disconnect', 'Wi-Fi', '@.disconnect()', ['wifi'],
   'Ukončí připojování nebo spojení se sítí. Rozhraní zůstane zapnuté.')
-add('ms', 'Čas', 'čekej @ ms', 'sleep_ms(@)', ['500'], 'Pauza v milisekundách. 1000 ms je jedna sekunda.')
-add('sec', 'Čas', 'čekej @ s', 'sleep(@)', ['1'], 'Čekání v sekundách.')
-add('ticks', 'Čas', '@ = čas v ms', '@ = ticks_ms()', ['zacatek'], 'Časovač používej s ticks_diff().')
+add('ms', 'Čas', 'sleep_ms(@)', ['500'], 'Pauza v milisekundách. 1000 ms je jedna sekunda.')
+add('sec', 'Čas', 'sleep(@)', ['1'], 'Čekání v sekundách.')
+add('ticks', 'Čas', '@ = ticks_ms()', ['zacatek'], 'Časovač používej s ticks_diff().')
 add(
   'diff',
   'Čas',
-  '@ = uplynulo od @',
   '@ = ticks_diff(ticks_ms(), @)',
   ['doba', 'zacatek'],
   'Rozdíl časových značek v milisekundách.',
@@ -299,23 +290,21 @@ add(
 add(
   'if',
   'Podmínky',
-  'pokud @',
   'if @:',
   ['tlacitko.value() == 0'],
   'Porovnávej pomocí ==, !=, <, >. Kombinuj pomocí and, or, not.',
 )
-add('elif', 'Podmínky', 'jinak pokud @', 'elif @:', ['x > 5'], 'Další podmínka po if.')
-add('else', 'Podmínky', 'jinak', 'else:', [], 'Větev pro nesplněné podmínky.')
-add('forever', 'Smyčky', 'opakuj stále', 'while True:', [], 'Nekonečná smyčka. Dovnitř můžeš vložit čekání.')
-add('while', 'Smyčky', 'dokud platí @', 'while @:', ['x < 10'], 'Opakování, dokud podmínka platí.')
-add('rangeStep', 'Smyčky', 'pro @ od @ před @ krok @', 'for @ in range(@, @, @):',
+add('elif', 'Podmínky', 'elif @:', ['x > 5'], 'Další podmínka po if.')
+add('else', 'Podmínky', 'else:', [], 'Větev pro nesplněné podmínky.')
+add('forever', 'Smyčky', 'while True:', [], 'Nekonečná smyčka. Dovnitř můžeš vložit čekání.')
+add('while', 'Smyčky', 'while @:', ['x < 10'], 'Opakování, dokud podmínka platí.')
+add('rangeStep', 'Smyčky', 'for @ in range(@, @, @):',
   ['i', '0', '10', '2'], 'Konec se nezapočítá. Například od 5 před 0 s krokem −1 projde 5, 4, 3, 2, 1.')
-add('pairs', 'Smyčky', 'pro dvojici @ a @ v @', 'for @, @ in @:',
+add('pairs', 'Smyčky', 'for @, @ in @:',
   ['ton', 'delka', 'melodie'], 'Pro každou dvojici v seznamu pojmenuj obě její hodnoty.')
 add(
   'range',
   'Smyčky',
-  'pro @ v rozsahu @',
   'for @ in range(@):',
   ['i', '5'],
   'range(5) vrátí postupně čísla 0 až 4. Tlačítkem + přidej začátek a krok.',
@@ -323,28 +312,25 @@ add(
 add(
   'for',
   'Smyčky',
-  'pro @ v @',
   'for @ in @:',
   ['prvek', 'seznam'],
   'Projde seznam. Pokud každá položka obsahuje více hodnot, přidej pomocí + pro každou hodnotu jméno.',
 )
 for (const key of ['break', 'continue'])
-  add(key, 'Smyčky', key === 'break' ? 'ukonči smyčku (break)' : 'další opakování (continue)', key, [], key === 'break' ? 'Ukončí smyčku.' : 'Přejde na další opakování.')
+  add(key, 'Smyčky', key, [], key === 'break' ? 'Ukončí smyčku.' : 'Přejde na další opakování.')
 add(
   'def',
   'Funkce',
-  'definuj @ ( @ )',
   'def @(@):',
   ['moje_funkce', ' '],
-  'Vlastní funkce. Parametry odděl čárkou. Její volání najdeš v nabídce Moje funkce.',
+  'Vlastní funkce. Parametry odděl čárkou. Její volání najdeš v nabídce ' + withNames('{{menu:ownCalls}}') + '.',
 )
 defs.def.regex = /^def (\w+)\((.*)\):$/
-add('ret', 'Funkce', 'vrať @', 'return @', ['vysledek'], 'Vrátí hodnotu volajícímu.')
-add('global', 'Funkce', 'globální @', 'global @', ['stav'], 'Umožní ve funkci změnit globální proměnnou.')
+add('ret', 'Funkce', 'return @', ['vysledek'], 'Vrátí hodnotu volajícímu.')
+add('global', 'Funkce', 'global @', ['stav'], 'Umožní ve funkci změnit globální proměnnou.')
 add(
   'rand',
   'Matematika',
-  '@ = náhodně od @ do @',
   '@ = randint(@, @)',
   ['hod', '1', '6'],
   'Náhodné celé číslo včetně mezí.',
@@ -352,7 +338,6 @@ add(
 add(
   'map',
   'Matematika',
-  '@ = přepočítej měření ADC @ z 0–65535 na 0 až @',
   '@ = int(@ * @ / 65535)',
   ['vysledek', 'x', '100'],
   'Přepočet rozsahu ADC.',
@@ -360,51 +345,48 @@ add(
 add(
   'list',
   'Seznamy',
-  '@ = seznam [ @ ]',
   '@ = [@]',
   ['seznam', '1, 2, 3'],
   'Seznam hodnot nebo dvojic jako (440, 500). První prvek má index 0.',
 )
-add('appendItem','Seznamy','do seznamu @ přidej @','@.append(@)',['seznam','1'],'Přidá jednu hodnotu nebo n-tici na konec existujícího seznamu.')
-add('tuple', 'Seznamy', '@ = n-tice ( @ , @ )', '@ = (@, @)', ['ton', '440', '500'], 'N-tice drží hodnoty v pevném pořadí. Dvojice je n-tice se dvěma prvky. První prvek přečteš jako ton[0].')
-add('decrease','Proměnné','sniž @ o @','@ -= @',['zbyva','1'],'Odčítá od současné hodnoty. Před odpočtem nastav počáteční číslo.')
-add('multiply','Proměnné','vynásob @ číslem @','@ *= @',['x','2'],'Vynásobí současnou hodnotu proměnné a výsledek do ní uloží. Nejdřív nastav počáteční číslo.')
-add('setItem','Seznamy','v @ nastav položku [ @ ] na @','@[@] = @',['body','0','1'],'V seznamu nahraď existující položku od indexu 0. Ve slovníku zadej klíč, který může být i nový.')
-add('delItem','Seznamy','v @ smaž položku [ @ ]','del @[@]',['body','0'],'Smaže klíč slovníku nebo položku seznamu. Následující indexy seznamu se posunou o jedno zpět.')
-add('removeItem','Seznamy','z @ odeber hodnotu @','@.remove(@)',['body','5'],'Odebere první výskyt hodnoty. Pokud chybí, nastane ValueError. Předem ověř členství pomocí in.')
-add('insertItem','Seznamy','do @ na index @ vlož @','@.insert(@, @)',['body','0','5'],'Na index 0 vložíš položku na začátek. Původní položky se posunou, žádná se nepřepíše.')
-add('sortList','Seznamy','seřaď @ vzestupně','@.sort()',['body'],'Změní pořadí přímo v seznamu. Pokud chceš původní pořadí zachovat, použij sorted.')
-add('popLast','Seznamy','z @ odeber poslední položku','@.pop()',['body'],'Zkrátí neprázdný seznam o poslední položku. Pro uložení odebrané hodnoty vyber výraz pop.')
-add('popItem','Seznamy','z @ vyjmi položku na indexu @','@.pop(@)',['body','0'],'Odebere prvek podle indexu. Pro získání odebrané hodnoty použij výraz pop.')
-add('unpack','Proměnné','rozbal do @ a @ hodnoty @','@, @ = @',['x','y','bod'],'Rozděl dvě hodnoty podle pořadí do dvou proměnných. Počet hodnot musí přesně odpovídat.')
-add('retEmpty','Funkce','ukonči funkci (return)','return',[],'Ihned ukončí funkci bez výsledku. Volající dostane None.')
-add('catchAs','Python','zachyť chybu (except) @ jako @','except @ as @:',['ValueError','chyba'],'Připoj za try. Pokud nastane uvedená chyba, můžeš ve větvi vypsat její podrobnosti.')
-add('catchType','Python','zachyť chybu (except) @','except @:',['ValueError'],'Připoj za try. Větev zachytí jen vybraný druh chyby, ostatní zůstanou viditelné.')
-add('endOnly','Výpis a text','vypiš jen zakončení @','print(end=@)',['"."'],'Vypíše samotné zakončení bez dalších hodnot. Místo výchozího odřádkování tak můžeš připojit například tečku.')
-add('printEnd','Výpis a text','vypiš @ a zakonči @','print(@, end=@)',['"Ahoj"','" "'],'Místo odřádkování použij mezeru nebo prázdný text. Další výpis pokračuje na stejném řádku.')
-add('deinit','Ovládání','vypni PWM @','@.deinit()',['vystup'],'Ukončí generování pulzů. Na desce může zastavit i druhý kanál stejného časovače.')
-add('us','Čas','čekej @ µs','sleep_us(@)',['100'],'Tisíc mikrosekund je jedna milisekunda. Simulace tak krátké intervaly pouze přibližuje.')
+add('appendItem','Seznamy','@.append(@)',['seznam','1'],'Přidá jednu hodnotu nebo n-tici na konec existujícího seznamu.')
+add('tuple', 'Seznamy', '@ = (@, @)', ['ton', '440', '500'], 'N-tice drží hodnoty v pevném pořadí. Dvojice je n-tice se dvěma prvky. První prvek přečteš jako ton[0].')
+add('decrease','Proměnné','@ -= @',['zbyva','1'],'Odčítá od současné hodnoty. Před odpočtem nastav počáteční číslo.')
+add('multiply','Proměnné','@ *= @',['x','2'],'Vynásobí současnou hodnotu proměnné a výsledek do ní uloží. Nejdřív nastav počáteční číslo.')
+add('setItem','Seznamy','@[@] = @',['body','0','1'],'V seznamu nahraď existující položku od indexu 0. Ve slovníku zadej klíč, který může být i nový.')
+add('delItem','Seznamy','del @[@]',['body','0'],'Smaže klíč slovníku nebo položku seznamu. Následující indexy seznamu se posunou o jedno zpět.')
+add('removeItem','Seznamy','@.remove(@)',['body','5'],'Odebere první výskyt hodnoty. Pokud chybí, nastane ValueError. Předem ověř členství pomocí in.')
+add('insertItem','Seznamy','@.insert(@, @)',['body','0','5'],'Na index 0 vložíš položku na začátek. Původní položky se posunou, žádná se nepřepíše.')
+add('sortList','Seznamy','@.sort()',['body'],'Změní pořadí přímo v seznamu. Pokud chceš původní pořadí zachovat, použij sorted.')
+add('popLast','Seznamy','@.pop()',['body'],'Zkrátí neprázdný seznam o poslední položku. Pro uložení odebrané hodnoty vyber výraz pop.')
+add('popItem','Seznamy','@.pop(@)',['body','0'],'Odebere prvek podle indexu. Pro získání odebrané hodnoty použij výraz pop.')
+add('unpack','Proměnné','@, @ = @',['x','y','bod'],'Rozděl dvě hodnoty podle pořadí do dvou proměnných. Počet hodnot musí přesně odpovídat.')
+add('retEmpty','Funkce','return',[],'Ihned ukončí funkci bez výsledku. Volající dostane None.')
+add('catchAs','Python','except @ as @:',['ValueError','chyba'],'Připoj za try. Pokud nastane uvedená chyba, můžeš ve větvi vypsat její podrobnosti.')
+add('catchType','Python','except @:',['ValueError'],'Připoj za try. Větev zachytí jen vybraný druh chyby, ostatní zůstanou viditelné.')
+add('endOnly','Výpis a text','print(end=@)',['"."'],'Vypíše samotné zakončení bez dalších hodnot. Místo výchozího odřádkování tak můžeš připojit například tečku.')
+add('printEnd','Výpis a text','print(@, end=@)',['"Ahoj"','" "'],'Místo odřádkování použij mezeru nebo prázdný text. Další výpis pokračuje na stejném řádku.')
+add('deinit','Ovládání','@.deinit()',['vystup'],'Ukončí generování pulzů. Na desce může zastavit i druhý kanál stejného časovače.')
+add('us','Čas','sleep_us(@)',['100'],'Tisíc mikrosekund je jedna milisekunda. Simulace tak krátké intervaly pouze přibližuje.')
 defs.unpack.regex = /^(\w+), (\w+) = (.+)$/
 defs.catchAs.regex = /^except (\w+) as (\w+):$/
 defs.catchType.regex = /^except (\w+(?:\.\w+)*|\([\w., ]+\)):$/
 defs.setItem.regex = /^(\w+)\[(.+?)\] = (.+)$/
 defs.delItem.regex = /^del (\w+)\[(.+)\]$/
-add('increase', 'Proměnné', 'zvyš @ o @', '@ += @', ['x', '1'], 'Přičte číslo k proměnné. U textu připojí další text na konec.')
+add('increase', 'Proměnné', '@ += @', ['x', '1'], 'Přičte číslo k proměnné. U textu připojí další text na konec.')
 add(
   'set',
   'Proměnné',
-  '@ = @',
   '@ = @',
   ['x', '0'],
   'Uloží číslo, text nebo výsledek výrazu. Použij +, -, *, /, //, %, int(x), str(x).',
 )
 defs.set.regex = /^([A-Za-z_]\w*) = (.+)$/
-add('printEmpty','Výpis a text','vypiš prázdný řádek','print()',[],'V Terminálu vynechá řádek. Oddělí tak od sebe části výpisu.')
-add('print', 'Výpis a text', 'vypiš @', 'print(@)', ['"Ahoj!"'], 'Vypíše hodnoty do Terminálu. Další hodnotu přidáš tlačítkem +. Od dvou hodnot můžeš zvolit oddělovač.')
+add('printEmpty','Výpis a text','print()',[],'V Terminálu vynechá řádek. Oddělí tak od sebe části výpisu.')
+add('print', 'Výpis a text', 'print(@)', ['"Ahoj!"'], 'Vypíše hodnoty do Terminálu. Další hodnotu přidáš tlačítkem +. Od dvou hodnot můžeš zvolit oddělovač.')
 add(
   'import',
   'Python',
-  'z @ importuj @',
   'from @ import @',
   ['machine', 'Pin'],
   'Importuje konkrétní názvy. Tlačítkem + přidej další položku. Ve vlastní položce můžeš použít as.',
@@ -412,29 +394,27 @@ add(
 add(
   'dict',
   'Seznamy',
-  '@ = slovník { @ }',
   '@ = {@}',
   ['barvy', '"r": 1'],
   'Slovník spojuje klíče a hodnoty. Hodnotu přečteš jako barvy["r"].',
 )
 defs.dict.regex = /^(\w+) = \{(.*)\}$/
 defs.list.regex = /^(\w+) = \[(.*)\]$/
-add('module', 'Python', 'importuj @', 'import @', ['time'], 'Načte modul, metody voláš pomocí tečky.')
+add('module', 'Python', 'import @', ['time'], 'Načte modul, metody voláš pomocí tečky.')
 for (const key of ['try', 'except', 'finally'] as const)
-  add(key, 'Python', ({try:'zkus (try)',except:'při chybě (except)',finally:'vždy nakonec (finally)'})[key], key + ':', [], 'Ošetření výjimek. K try přidej except nebo finally.')
-add('pass','Python','nic nedělej (pass)','pass',[],'Drží místo v prázdné větvi nebo funkci, dokud do ní nedáš skutečný příkaz.')
-add('comment', 'Python', '# @', '# @', ['Poznámka'], 'Komentář se nevykonává.')
+  add(key, 'Python', key + ':', [], 'Ošetření výjimek. K try přidej except nebo finally.')
+add('pass','Python','pass',[],'Drží místo v prázdné větvi nebo funkci, dokud do ní nedáš skutečný příkaz.')
+add('comment', 'Python', '# @', ['Poznámka'], 'Komentář se nevykonává.')
 add(
   'call',
   'Moje názvy',
-  'zavolej @ ( @ )',
   '@(@)',
   ['funkce', ''],
   'Volej vlastní pojmenovanou funkci s argumenty.',
 )
 defs.call.regex = /^([A-Za-z_]\w*)\((.*)\)$/
-add('raw', 'Python', 'Python @', '@', ['pass'], 'Vlastní řádek Pythonu.')
-for (const c of carStatements) add(c.id, c.group, c.title, c.pattern, c.defaults, c.help)
+add('raw', 'Python', '@', ['pass'], 'Vlastní řádek Pythonu.')
+for (const c of carStatements) add(c.id, c.group, c.pattern, c.defaults, c.help)
 // Commands that make sense on both devices. The rest belongs to one of them.
 const shared = new Set(['Podmínky','Smyčky','Proměnné','Funkce','Matematika','Seznamy','Výpis a text','Python','Moje názvy'])
 export function usable(id: string) {

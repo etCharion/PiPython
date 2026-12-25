@@ -3,8 +3,9 @@ import {driven} from './extensions'
 import { kit, kitModules } from './kit'
 import * as B from 'blockly/core'
 import { onCar } from './platform'
-import { activeTree, calls, makerTitle, own, partsGroup, places, rankIn, shortName, textGroup, within, type Named, type Place } from './shelves'
+import { activeTree, makerTitle, partsGroup, pathOf, places, rankIn, shortName, textGroup, within, type Named, type Place } from './shelves'
 import { blockWords } from './blockWords'
+import { blockNames, fieldLabels, withNames, wordNames, wordsOf } from './names'
 import { goodName, padNames } from './pad'
 import { carById, carCommands, carGroups, carModules, carValues, familyLabels, engineReady, familyOf, inFamily, makes, secretKeys, type Arg } from './picar'
 import { methods, sensors, sensorGroup, hex, controller, gpioPins } from './sensors'
@@ -377,7 +378,7 @@ function setImportMembers(b: B.Block, members: string[]) {
   const row=b.getInput('imports')||b.appendDummyInput('imports')
   const count=importMembers(b).length
   if(count)row.removeField('addImport',true)
-  else row.appendField('z').appendField(new ImportModuleChoice(b,'module',importDefaults()[0]),'f0').appendField('importuj')
+  else row.appendField(fieldLabels('import')[0]).appendField(new ImportModuleChoice(b,'module',importDefaults()[0]),'f0').appendField(fieldLabels('import')[1])
   for(let i=count-1;i>=members.length;i--){
     row.removeField(importField(i))
     if(i)row.removeField('and'+i)
@@ -629,8 +630,10 @@ function defineValue(b: B.Block, s: Shape) {
     b.setTooltip(c.help + '\n' + render(c as any))
   }
   else if (op === 'builtin') {
-    args.forEach((label, i) => addInput(b, 'a' + i,
-      name === 'not' ? 'Boolean' : ['randint', 'uniform', 'abs', 'round'].includes(name) ? 'Number' : 'Any', label))
+    // Saved projects carry the labels of their time, the table has the current ones.
+    const labels = blockNames[name] ? fieldLabels(name) : args
+    args.forEach((_, i) => addInput(b, 'a' + i,
+      name === 'not' ? 'Boolean' : ['randint', 'uniform', 'abs', 'round'].includes(name) ? 'Number' : 'Any', labels[i]))
     b.setTooltip(expressions[name]?.[4] || singleArg[name]?.help || {
       get: 'Přečte klíč ze slovníku. Když chybí, vrátí náhradní hodnotu.',
       minus: 'Obrátí znaménko. Z čísla 5 udělá −5.',
@@ -640,7 +643,7 @@ function defineValue(b: B.Block, s: Shape) {
       ticks_ms: 'Časovou značku porovnej pomocí ticks_diff.',
       ticks_diff: 'Uplynulý čas v milisekundách od uložené značky.',
     }[name] || name)
-    if (!args.length) b.appendDummyInput().appendField(({ticks_us:'čas v µs',None:'žádná hodnota (None)'})[name]||'čas v ms')
+    if (!args.length) b.appendDummyInput().appendField(wordsOf(name))
   }
   else if (op === 'collection') collectionShape(b, s)
   else if (op === 'boolean') b.appendDummyInput().appendField(name)
@@ -659,8 +662,7 @@ function defineValue(b: B.Block, s: Shape) {
       input.appendField(methods[name].label)
       b.setTooltip(methods[name].help)
     }
-    if (name === 'isconnected') input.appendField('je připojena')
-    if (name === 'ifconfig') input.appendField('IP adresa')
+    if (name === 'isconnected' || name === 'ifconfig') input.appendField(wordsOf(name))
     input
       .appendField(new Choice(b, methodTarget(name), args[0]), 'name')
     if (!methods[name]) input.appendField(name === 'ifconfig' ? '.ifconfig()[0]' : '.' + name + '()')
@@ -669,7 +671,7 @@ function defineValue(b: B.Block, s: Shape) {
     if (name === 'ifconfig')
       b.setTooltip('Vrátí IPv4 adresu stanice jako text. Čti ji po úspěšném připojení.')
   } else if (op === 'choice') {
-    addInput(b, 'a0', 'Any', name === 'options' ? 'náhodně z možností' : 'náhodně ze seznamu')
+    addInput(b, 'a0', 'Any', wordsOf(name))
     b.setTooltip(name === 'options'
       ? 'Vlož seznam možností, například ["levá", "pravá"]. Vybere náhodně jednu.'
       : 'Vlož neprázdný seznam nebo jeho název, například barvy. Vybere náhodně jeden prvek.')
@@ -677,7 +679,7 @@ function defineValue(b: B.Block, s: Shape) {
     const bool = s.check === 'Boolean'
     const ops = bool ? ['==', '!=', '<', '>', '<=', '>=', 'in', 'not in', 'and', 'or'] : ['+', '-', '*', '/', '//', '%', '**']
     addInput(b, 'a0', 'Any')
-    b.appendDummyInput().appendField(new B.FieldDropdown(ops.map((v) => [({in:'je v (in)','not in':'není v (not in)',and:'a zároveň (and)',or:'nebo (or)'})[v] || v, v] as [string, string])), 'name')
+    b.appendDummyInput().appendField(new B.FieldDropdown(ops.map((v) => [({in:'je v (in)','not in':'není v (not in)',and:wordsOf('and'),or:'nebo (or)'})[v] || v, v] as [string, string])), 'name')
     b.setFieldValue(name, 'name')
     addInput(b, 'a1', 'Any')
   } else if (op === 'item') {
@@ -748,7 +750,7 @@ export function initBlocks() {
             check = slot(id, i),
             def = d.defaults[i]
           if (id === 'range' && i === 1) {
-            this.appendValueInput('f1').setCheck('Number').appendField(new B.FieldLabel('v rozsahu'), 'endLabel')
+            this.appendValueInput('f1').setCheck('Number').appendField(new B.FieldLabel(wordNames.range), 'endLabel')
           } else if (check) addInput(this, 'f' + i, check, txt)
           else {
             const input = this.appendDummyInput('field' + i)
@@ -807,7 +809,7 @@ export function initBlocks() {
         if (s.op === 'range' && id === 'range') rangeShape(this, s.count)
         if (['while','forever','for','pairs','range','rangeStep'].includes(id)) {
           if (s.otherwise && !this.getInput('elseBody')) {
-            this.appendDummyInput('elseTitle').appendField('po dokončení bez break')
+            this.appendDummyInput('elseTitle').appendField(wordNames.finished)
             this.appendStatementInput('elseBody')
           } else if (!s.otherwise && this.getInput('elseBody')) {
             this.removeInput('elseTitle')
@@ -823,9 +825,9 @@ export function initBlocks() {
         if (s.op === 'collection' && ['list', 'dict','tuple'].includes(id)) {
           if (!this.getInput('open')) {
             for (const input of this.inputList.slice(1)) this.removeInput(input.name)
-            this.getInput('field0').appendField(id === 'dict' ? '= slovník' : id==='tuple'?'= n-tice':'= seznam','collectionLabel')
+            this.getInput('field0').appendField('= '+wordNames[id as 'list'|'dict'|'tuple'],'collectionLabel')
           }
-          if(id==='list')this.getField('collectionLabel')?.setValue(s.args.length?'= seznam':'= prázdný seznam')
+          if(id==='list')this.getField('collectionLabel')?.setValue('= '+(s.args.length?wordNames.list:wordNames.emptyList))
           collectionShape(this, s as Shape)
         }
         applyContents(this, contents)
@@ -1296,7 +1298,7 @@ export function finds(text:string,terms:string[]){
 }
 // Without imports the category of parts offers the libraries for the first one.
 const starterImports = () => onCar() ? ['gpiozero.LED', 'picarx.Picarx', 'pie_pi.SHT31'] : ['machine.Pin']
-export const keyImport = 'readchar.readkey', keyGroup = 'Čtení › Tlačítka a klávesnice'
+export const keyImport = 'readchar.readkey', keyGroup = pathOf('buttons')
 // Imports that a search can offer with one click.
 export const searchImports=['machine.Pin','machine.ADC','machine.PWM','machine.I2C','time.sleep_ms','time.sleep','time.ticks_ms',
   'time.ticks_diff','time.ticks_us','random.randint','random.choice','random.uniform','math.sqrt','tm1637.TM1637',
@@ -1340,15 +1342,15 @@ type Item = { type: string, extraState?: any }
 export function placesOf(item: Item, raw: string, names?: Named[], hidden = new Set<string>()): Place[] {
   const hides = (type: string) => hidden.has(componentOf(type))
   const shape = item.type === 'pi_value' ? item.extraState : undefined, id = item.type.slice(3)
-  if (shape?.op === 'symbol') return places('', [], 'Proměnné a seznamy › ' + own)
-  if (shape?.op === 'call') return places('', [], 'Funkce › ' + calls)
-  if (raw === partsGroup) {
+  if (shape?.op === 'symbol') return places('', [], 'Moje názvy')
+  if (shape?.op === 'call') return places('', [], 'Moje funkce')
+  if (raw === 'Připojení komponent' || raw === partsGroup) {
     const { title, order } = makerTitle(makes[id] || ({ ledOnboard: 'led', chipADC: 'adc' }[id] || id.replace(/^direct_/, '')))
     return [{ path: partsGroup, title, order }]
   }
   // The file with a network name is an import first, the station only makes it useful.
-  if (id === 'import' && raw !== 'Importy knihoven')
-    return [{ path: 'Importy knihoven', title: '', order: 0 }, ...places(id, ['wifi_station'], raw, names, hides).filter(place => place.order >= 0)]
+  if (id === 'import' && raw === 'Wi-Fi')
+    return [{ path: pathOf('imports'), title: '', order: 0 }, ...places(id, ['wifi_station'], raw, names, hides).filter(place => place.order >= 0)]
   if (!shape) return places(id, partsOf(id), raw, names, hides)
   if (shape.op === 'car') return places(shape.name, partsOf(shape.name), raw, names, hides)
   if (shape.op === 'method') return places(shape.name, [methods[shape.name]?.type || ({ value: 'button', read_u16: 'adc' }[shape.name] || 'wifi_station')], raw, names, hides)
@@ -1636,7 +1638,7 @@ export function palette(group: string, query: string, idx: Index,
       const kinds=waiting.flatMap(unnamed).filter(type=>type.startsWith('#g')).map(type=>type.slice(1).split('|')[0])
       const first=onCar()&&kinds.length?partImport(kinds[0]):onCar()?['Picarx()','picarx.Picarx']:['Pin()','machine.Pin']
       const pin=part&&!collection&&!keys.length&&imports(available+'\n'+first[0]).length?[first[1]]:keys
-      items.unshift({kind:'label',text:collection?'Nejdřív vytvoř seznam v nabídce Proměnné a seznamy.':part?'Nejdřív pojmenuj součástku v nabídce Připojení komponent.':'Blok potřebuje knihovnu.'},
+      items.unshift({kind:'label',text:collection?withNames('Nejdřív vytvoř seznam v nabídce {{menu:variables}}.'):part?withNames('Nejdřív pojmenuj součástku v nabídce {{menu:parts}}.'):'Blok potřebuje knihovnu.'},
         ...pin.slice(0,3).map(key=>({kind:'button',text:'+ Přidat import '+key,callbackKey:'add-'+key})),
         {kind:'button',text:'Proč nic nevidím?',callbackKey:'explain-imports'})
     }

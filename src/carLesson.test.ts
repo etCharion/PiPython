@@ -87,7 +87,8 @@ describe('Výuka pro PiCar-X',()=>{
     const general=/^(vypiš|čekej|pokud|opakuj stále|pro … v|dokud platí|jinak|\+ větev|zvyš|sniž|definuj|vrať|zkus \(try\)$|vždy nakonec \(finally\)$|ukonči|seznam|slovník|je v|nebo|a zároveň|omez|ze seznamu|rozděl na slova)/
     const results=/^(tvář|barva|značka|QR kód) · /
     const places=/^(hlas|zapni|vypni|výstup|spusť|ukaž obraz|spusť kameru|poslech v jazyce|model hlasu|při události|po odpovědi|AI … s klíčem|jeď prosím|ahoj auto|auto stop)/
-    const unknown=[...Object.values(carNotes),...Object.values(padNotes),...[...piSamples,...piPowerSamples].map(s=>s.notes)].flatMap(list=>list.flatMap(c=>c.steps.flatMap(quoted))).filter(q=>!shown(q)&&!general.test(q)&&!results.test(q)&&!places.test(q))
+    // Names in curly brackets come from the table, here only what is written by hand.
+    const unknown=[...Object.values(carNotes),...Object.values(padNotes),...[...piSamples,...piPowerSamples].map(s=>s.notes)].flatMap(list=>list.flatMap(c=>c.steps.flatMap(quoted))).filter(q=>!q.includes('{{')&&!shown(q)&&!general.test(q)&&!results.test(q)&&!places.test(q))
     expect(unknown).toEqual([])
   })
   it('restart mění jen vybranou část a místnost vrátí do původní podoby',()=>{

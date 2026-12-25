@@ -19,6 +19,8 @@ Výukové IDE pro MicroPython a Raspberry Pi Pico W / WH. Studenti pracují v č
 | Návody na přípravu | src/guides.ts, src/guides.test.ts | Klíče, soubory a knihovny pro skutečnou desku. Projekt, který potřebuje něco připravit, musí najít svůj návod podle kódu |
 | Klíče pro AI v Raspberry Pi | src/secretFile.ts, src/CarSecrets.tsx, src/carLink.ts | Klíč jde jen jako vstup pomocného programu, nikdy do projektu, účtu, main.py ani výpisu. Musí fungovat i se starší službou v autě |
 | Stav projektu a režimy | src/main.tsx | Nový projekt, import, export, upozornění na neuložené změny, spuštění |
+| Názvy bloků a kategorií | src/names.ts, src/names.test.ts | Jediné místo názvů. Texty na ně odkazují zápisem `{{on}}`, `{{ms:500}}` nebo `{{from:time}}`, ručně je necituj |
+| Nabídka bloků a hledání | src/shelves.ts, src/wiredParts.ts, src/blockWords.ts, src/paletteFilter.test.ts | Zařazení podle součástky, zúžení podle zapojení, hledaná slova pro každý blok |
 | Knihovna příkazů | src/python.ts | České popisky, vzor Pythonu, nápověda, automatické importy a diagnostika |
 | Výrazy a jména | src/values.ts | Druhy vstupů, převod výrazů přes Lezer, pojmenované objekty, volání funkcí, výběr importů |
 | Řízení programu | src/flow.ts | main, pořadí příkazů, větve a odkazy, načítání bloků, čísla řádků |

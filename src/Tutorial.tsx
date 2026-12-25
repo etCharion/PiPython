@@ -1,3 +1,4 @@
+import {withNames} from './names'
 import {Answer,GuideLinks,WikiText,WikiLink} from './wikiLinks'
 import {codeStatus,importKey} from './checkLesson'
 import {useState,useMemo} from 'react'
@@ -164,7 +165,7 @@ export function Tutorial({addImports,student,lesson,step,go,board,restart,busy}:
               <b>Jak začít</b>
               <p>Vlevo zvol Bloky. Přetahuj příkazy z nabídky pod nadpis uvedený u vzoru. Pusť je, až do sebe zapadnou. {code.startsWith('from ')&&'Nejprve připoj importy, aby se další bloky objevily v nabídce.'}</p>
               <p>Pokud některý blok chybí, vymaž hledání a v nabídce <b>Viditelnost komponent</b> vyber <b>Vše</b>. Zkontroluj také importy a názvy.</p>
-              Do bílého pole napiš hodnotu nebo přetáhni výraz. Pojmenované objekty hledej v Moje názvy. Zasunutí dovnitř smyčky nebo větve odpovídá odsazení v Pythonu.
+              Do bílého pole napiš hodnotu nebo přetáhni výraz. {withNames('Pojmenované objekty hledej {{in:ownNames}}.')} Zasunutí dovnitř smyčky nebo větve odpovídá odsazení v Pythonu.
               <p>Pokud píšeš v Pythonu, přidávej postupně ukázky pod sebe. Zachovej mezery na začátku řádků. Neúplný blok může dočasně hlásit chybu.</p>
             </div>}
             {step===offset&&!!imports.length&&<>

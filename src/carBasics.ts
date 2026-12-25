@@ -1,3 +1,4 @@
+import {withNamesAll} from './names'
 // Topics of the wiki that exist only for the car. They have the same shape as those in wikiBasics.
 type Principle={id:string,group:string,title:string,text:string,code:string,question:string,answer:string}
 type Term={id:string,title:string,text:string,aliases:string[]}
@@ -6,7 +7,8 @@ export const carPrinciples:Principle[]=[]
 export const carPrincipleUse:Record<string,string>={}
 export const carPrincipleBlocks:Record<string,string>={}
 type Topic={id:string,title:string,use:string,blocks:string,code:string,result:string,why:string,question:string,answer:string,terms:string[][]}
-function topic({id,title,use,blocks,code,result,why,question,answer,terms}:Topic){
+function topic(raw:Topic){
+  const {id,title,use,blocks,code,result,why,question,answer,terms}=withNamesAll(raw)
   carPrincipleUse[id]=use
   carPrincipleBlocks[id]=blocks
   carPrinciples.push({id,group:'Auto',title,code,question,answer,
@@ -16,7 +18,7 @@ function topic({id,title,use,blocks,code,result,why,question,answer,terms}:Topic
 
 topic({id:'jizda',title:'Jak auto jede a zatáčí',
   use:'Většina strojů na kolech potřebuje dvě rozhodnutí, jak rychle jet a kam zatočit. Stejně řídíš kolo, auto i vozík ve skladu. Když obě části oddělíš, složíš z nich jakoukoli trasu.',
-  blocks:'Příkazy pro motory i natočení kol jsou v nabídce Jízda. Čekání mezi nimi najdeš v nabídce Čas.',
+  blocks:'Příkazy pro motory i natočení kol jsou v nabídce {{menu:drive}}. Čekání mezi nimi najdeš v nabídce {{menu:time}}.',
   code:'from picarx import Picarx\nfrom time import sleep\nauto = Picarx()\nauto.set_dir_servo_angle(20)\nauto.forward(30)\nsleep(1)\nauto.stop()',
   result:'Auto jede sekundu obloukem vpravo a zastaví.',
   why:'Zadní kola pohánějí motory, přední kola natáčí servo. Příkaz jeď vpřed motory jen zapne a program hned pokračuje. Jak dlouho auto pojede, určí až čekání. Natočení kol platí, dokud ho nezměníš.',
@@ -28,7 +30,7 @@ topic({id:'jizda',title:'Jak auto jede a zatáčí',
 
 topic({id:'cidla',title:'Jak auto měří vzdálenost',
   use:'Stroj, který se pohybuje mezi lidmi a věcmi, musí poznat překážku dřív, než do ní narazí. Ultrazvuk používají parkovací senzory i robotické vysavače a v přírodě se jím řídí netopýři.',
-  blocks:'Měření je hodnota z nabídky Čidla auta. Vlož ho do výpisu, do proměnné nebo rovnou do porovnání.',
+  blocks:'Měření je hodnota z nabídky {{menu:carSensors}}. Vlož ho do výpisu, do proměnné nebo rovnou do porovnání.',
   code:'from picarx import Picarx\nfrom time import sleep\nauto = Picarx()\nfor i in range(5):\n    vzdalenost = auto.get_distance()\n    print(vzdalenost, "cm")\n    sleep(0.5)',
   result:'Terminál pětkrát vypíše vzdálenost překážky před autem v centimetrech.',
   why:'Čidlo vyšle neslyšitelný zvuk a změří, kdy se vrátí ozvěna. Každé volání změří vzdálenost znovu, uložená proměnná se sama nemění. Když se ozvěna nevrátí, dostaneš záporné číslo.',
@@ -38,7 +40,7 @@ topic({id:'cidla',title:'Jak auto měří vzdálenost',
 
 topic({id:'podlaha',title:'Jak auto pozná čáru a okraj',
   use:'Vozíky v továrnách a skladech jezdí podle čáry na podlaze, protože je to levné a spolehlivé. Hledání hranice mezi dvěma stavy využiješ u každého čidla, třeba když se má v šeru rozsvítit lampa.',
-  blocks:'Odstíny i polohu čáry najdeš v nabídce Čidla auta. Jedno číslo ze seznamu vybere blok s hranatými závorkami z nabídky Proměnné a seznamy.',
+  blocks:'Odstíny i polohu čáry najdeš v nabídce {{menu:carSensors}}. Jedno číslo ze seznamu vybere blok s hranatými závorkami z nabídky {{menu:variables}}.',
   code:'from picarx import Picarx\nauto = Picarx()\nauto.set_line_reference([1000, 1000, 1000])\nodstiny = auto.get_grayscale_data()\nprint(odstiny)\nprint(auto.get_line_status(odstiny))',
   result:'Nejdřív uvidíš tři odstíny zleva doprava, potom seznam nul a jedniček. Jednička znamená čáru.',
   why:'Pod autem jsou tři čidla. Svítí na podlahu a měří, kolik světla se vrátí. Světlá podlaha dá vysoké číslo, tmavá čára nízké a prázdno za okrajem stolu nejnižší. Hranice leží mezi nimi.',
@@ -49,7 +51,7 @@ topic({id:'podlaha',title:'Jak auto pozná čáru a okraj',
 
 topic({id:'videni',title:'Jak auto vidí',
   use:'Rozpoznávání obrazu odemyká telefon obličejem, čte poznávací značky a hlídá kvalitu ve výrobě. Program z celého obrazu potřebuje jen pár čísel, například kde věc je a jak je velká.',
-  blocks:'Kameru zapneš v nabídce Kamera. V nabídce Rozpoznávání vybereš, co má hledat, a blokem výsledek kamery přečteš nález.',
+  blocks:'Kameru zapneš v nabídce {{menu:camera}}. V nabídce {{menu:recognition}} vybereš, co má hledat, a blokem {{car_detected}} přečteš nález.',
   code:'from vilib import Vilib\nfrom time import sleep\nVilib.camera_start(vflip=False, hflip=False)\nVilib.color_detect("red")\nsleep(1)\nprint(Vilib.detect_obj_parameter["color_n"])\nprint(Vilib.detect_obj_parameter["color_x"], Vilib.detect_obj_parameter["color_w"])\nVilib.camera_close()',
   result:'Program vypíše počet červených ploch a pod ním polohu středu a šířku té největší.',
   why:'Obraz má 640 bodů na šířku a 480 na výšku. Souřadnice x roste zleva doprava, y shora dolů a střed obrazu má x 320. Čím je věc blíž, tím je v obrazu širší. Šířka tak poslouží jako odhad vzdálenosti.',
@@ -62,7 +64,7 @@ topic({id:'videni',title:'Jak auto vidí',
 
 topic({id:'zvukauta',title:'Zvuky a melodie',
   use:'Zvuk upozorní i toho, kdo se zrovna nedívá. Proto pípá pračka, couvající dodávka i přechod pro chodce. Melodie je navíc pěkný příklad údajů, které program čte po řadě ze seznamu.',
-  blocks:'Přehrávač vytvoříš v části Připojení komponent. Tóny, zvuky a hudbu najdeš v nabídce Zvuky a hudba.',
+  blocks:'Přehrávač vytvoříš v části {{area:parts}}. Tóny, zvuky a hudbu najdeš v nabídce {{menu:music}}.',
   code:'from picarx.music import Music\nhudba = Music()\nhudba.tempo(120)\nfor nota in ["C4", "E4", "G4"]:\n    hudba.play_tone_for(hudba.note(nota), hudba.beat(1/4))',
   result:'Zazní tři stoupající tóny, každý půl sekundy.',
   why:'Název noty se převede na frekvenci, délka noty na sekundy podle tempa. Program při každém tónu čeká, dokud nedozní.',
@@ -72,7 +74,7 @@ topic({id:'zvukauta',title:'Zvuky a melodie',
 
 topic({id:'recauta',title:'Jak auto mluví a poslouchá',
   use:'Mluvené povely používají navigace, telefony i chytré domácnosti. Pomáhají při práci, kdy máš plné ruce, a lidem, kteří nevidí na obrazovku.',
-  blocks:'Hlas a poslech vytvoříš v části Připojení komponent. Příkazy řekni a vyslechni větu jsou v nabídce Zvuk a řeč.',
+  blocks:'Hlas a poslech vytvoříš v části {{area:parts}}. Příkazy {{car_say}} a {{car_listen}} jsou v nabídce {{menu:sound}}.',
   code:'from picarx.tts import EdgeTTS\nfrom picarx.stt import Vosk\nhlas = EdgeTTS()\nsluch = Vosk(language="cs")\nhlas.set_voice("cs-CZ-VlastaNeural", spare="cs_CZ-kasandra-medium")\nhlas.say("Co mám udělat?")\npovel = sluch.listen(stream=False)\nprint(povel)',
   result:'Auto se zeptá, počká na tvou odpověď a vypíše ji jako text.',
   why:'Mluvení převádí text na zvuk, poslech převádí zvuk na text. S textem pak program pracuje jako s každým jiným. Rozpoznaná věta nemusí přesně odpovídat tomu, co jsi řekl, proto je lepší hledat jen jedno slovo.',
@@ -82,7 +84,7 @@ topic({id:'recauta',title:'Jak auto mluví a poslouchá',
 
 topic({id:'jazyk',title:'Umělá inteligence v autě',
   use:'Jazykové modely odpovídají na volně položené otázky, shrnují texty a popisují obrázky. Obyčejný program by takovou odpověď musel mít připravenou předem. Je potřeba znát i jejich slabiny, protože si umí věci vymyslet.',
-  blocks:'Blok AI Vibe od Mistralu najdeš v části Připojení komponent. V nabídce Umělá inteligence jí dáš pokyny a položíš otázku.',
+  blocks:'Blok {{car_vibe}} najdeš v části {{area:parts}}. V nabídce {{menu:ai}} jí dáš pokyny a položíš otázku.',
   code:'from picarx.llm import LLM\nfrom secret import MISTRAL_API_KEY\nai = LLM(base_url="https://api.mistral.ai/v1", api_key=MISTRAL_API_KEY, model="mistral-small-latest")\nai.set_instructions("Odpovídej jednou krátkou větou.")\nprint(ai.prompt("Proč je nebe modré?"))',
   result:'Program pošle otázku a vypíše odpověď. V simulaci odpovídá jednoduchá náhrada bez internetu.',
   why:'Vibe je umělá inteligence francouzské firmy Mistral. Model neběží v autě. Otázka odejde na internet ke službě, která podle klíče pozná, kdo ji položil. Model skládá pravděpodobný text, pravdivost si neověřuje. Důležité údaje proto kontroluj jinde.',
@@ -93,7 +95,7 @@ topic({id:'jazyk',title:'Umělá inteligence v autě',
 
 topic({id:'ovladani',title:'Ovládání na dálku',
   use:'Drony, záchranářští roboti i vozítka na Marsu dostávají povely od člověka na dálku. Program v nich převádí povely na pohyb a posílá zpět, co stroj naměřil.',
-  blocks:'Ovladač si složíš v záložce Ovladač a blok pro něj je v části Připojení komponent. Hodnoty prvků čteš v Hodnotách z ovladače, zobrazíš je v nabídce Wi-Fi a ovladač.',
+  blocks:'Ovladač si složíš v záložce Ovladač a blok pro něj je v části {{area:parts}}. Hodnoty prvků čteš {{in:padValues}}, zobrazíš je v nabídce {{menu:wifiPad}}.',
   code:'from sunfounder_controller import SunFounderController\nfrom time import sleep\novladac = SunFounderController()\novladac.start()\nfor i in range(20):\n    print(ovladac.get("K"))\n    sleep(0.5)',
   result:'Deset sekund se vypisuje poloha páčky jako dvě čísla od −100 do 100. Páčkou pohybuj v záložce Ovladač.',
   why:'Každý prvek ovladače má jméno. Program se na jeho hodnotu ptá stále dokola. Dokud se ovladač nepřipojí, dostane None. Jméno si vymyslíš sám, aplikace SunFounder v telefonu zná jen písmena A až Q.',
@@ -104,7 +106,7 @@ topic({id:'ovladani',title:'Ovládání na dálku',
 
 topic({id:'soubeh',title:'Dvě činnosti současně',
   use:'Telefon přehrává hudbu a zároveň stahuje zprávy. Robot má při jízdě blikat, mluvit nebo hlídat čidla. Souběžná funkce dovolí každou činnost napsat zvlášť, takže se nepletou dohromady.',
-  blocks:'Funkci připrav v části Funkce. Blok spusť souběžně je také v nabídce Funkce a napíšeš do něj jen její jméno.',
+  blocks:'Funkci připrav v části {{area:functions}}. Blok {{car_thread}} je také v nabídce {{menu:functions}} a napíšeš do něj jen její jméno.',
   code:'from threading import Thread\nfrom time import sleep\ndef tikej():\n    while True:\n        print("tik")\n        sleep(0.5)\nThread(target=tikej, daemon=True).start()\nfor i in range(3):\n    print("jedu", i)\n    sleep(1)',
   result:'Výpisy tik a jedu se střídají, dokud neskončí hlavní program.',
   why:'Funkce tikej běží ve vlastním vlákně. Hlavní program na ni nečeká a pokračuje. Každá nekonečná smyčka ve vlákně musí obsahovat čekání, jinak by ostatním nenechala čas.',
@@ -114,7 +116,7 @@ topic({id:'soubeh',title:'Dvě činnosti současně',
 
 topic({id:'zkouska',title:'Bezpečná zkouška s autem',
   use:'Program v simulaci nic nerozbije, skutečné auto ano. Stejný postup používají technici ve výrobě. Stroj nejdřív zkoušejí bez nákladu, potom pomalu a vždy mají po ruce vypínač.',
-  blocks:'Blok zastav najdeš v nabídce Jízda. Dej ho na konec každého programu, který auto rozjíždí.',
+  blocks:'Blok {{car_stop}} najdeš v nabídce {{menu:drive}}. Dej ho na konec každého programu, který auto rozjíždí.',
   code:'from picarx import Picarx\nfrom robot_hat import get_battery_voltage\nfrom time import sleep\nauto = Picarx()\nprint(get_battery_voltage(), "V")\nauto.forward(10)\nsleep(0.5)\nauto.stop()',
   result:'Program vypíše napětí baterie, kola se půl sekundy točí a zastaví.',
   why:'Nejdřív auto podlož, aby se kola nedotýkala stolu. Zkontroluj směr kol, řízení a baterii. Potom ho polož na zem, kde má volné místo. Zastavit ho můžeš červeným čtvercem v aplikaci nebo vypínačem na autě.',

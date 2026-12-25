@@ -1,7 +1,9 @@
 import { operand } from './precedence'
 import * as B from 'blockly/core'
 
-export const sections = ['Importy knihoven', 'Připojení komponent', 'Počáteční proměnné', 'Funkce', 'Program · main']
+import { areaNames, wordNames, wordsOf } from './names'
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1)
+export const sections = Object.values(areaNames)
 type Form = { terms: number[], otherwise: boolean }
 const icon = (mark: string) => 'data:image/svg+xml,' + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26"><circle cx="13" cy="13" r="12" fill="white" fill-opacity=".95"/><text x="13" y="19" font-family="Arial" font-weight="bold" font-size="19" text-anchor="middle" fill="#822044">${mark}</text></svg>`)
@@ -134,7 +136,7 @@ export function updateArguments(b: B.Block, args: string[]) {
   })
   restoreSlots(b)
 }
-const branchLabel={except:'při chybě (except)',finally:'vždy nakonec (finally)'}
+const branchLabel={except:wordsOf('except'),finally:wordsOf('finally')}
 type TryShape = { op: 'try', except: boolean, finally: boolean }
 export function tryShape(b: B.Block, shape: TryShape) {
   ;(b as any).shape = shape
@@ -159,7 +161,7 @@ export function tryShape(b: B.Block, shape: TryShape) {
       for (const key of ['except', 'finally'] as const)
         if (!shape[key]) options.push([branchLabel[key], () => mutate(b, { ...shape, [key]: true })])
       menu(b, field, options)
-    })).appendField('větev')
+    })).appendField(wordNames.branch)
 }
 export function removalOptions(b: B.Block) {
   const items: { text: string, enabled: boolean, callback: () => void }[] = []
@@ -207,8 +209,8 @@ export function removalOptions(b: B.Block) {
     }
   }
   form?.terms.forEach((count, i) => {
-    const label = i ? 'jinak pokud ' + i : b.type === 'pi_while' ? 'dokud' : 'pokud'
-    if (i) add('větev ' + label, () => {
+    const label = i ? wordsOf('elif') + ' ' + i : wordsOf(b.type === 'pi_while' ? 'while' : 'if')
+    if (i) add(wordNames.branch + ' ' + label, () => {
       shrink(b, { ...form, terms: form.terms.filter((_, n) => n !== i) }, key => {
         const m = /^(elifBody|elif|term)(\d+)(.*)$/.exec(key)
         if (!m || +m[2] < i) return key
@@ -228,7 +230,7 @@ export function removalOptions(b: B.Block) {
   })
   if (s?.otherwise) add('větev po dokončení', () =>
     shrink(b, { ...s, otherwise: false }, key => key === 'elseBody' ? null : key))
-  if (form?.otherwise) add('větev jinak', () =>
+  if (form?.otherwise) add(wordNames.branch + ' ' + wordsOf('else'), () =>
     shrink(b, { ...form, otherwise: false }, key => key === 'elseBody' ? null : key))
   return items
 }
@@ -269,13 +271,13 @@ export function rangeShape(b: B.Block, count: number) {
     }))
     b.moveInputBefore('addRange', 'body')
   }
-  b.setFieldValue(count > 1 ? 'před' : 'v rozsahu', 'endLabel')
+  b.setFieldValue(count > 1 ? wordNames.before : wordNames.range, 'endLabel')
   if (count > 1 && !b.getInput('f2')) {
-    b.appendValueInput('f2').setCheck('Number').appendField('od')
+    b.appendValueInput('f2').setCheck('Number').appendField(wordNames.from)
     b.moveInputBefore('f2', 'f1')
   }
   if (count > 2 && !b.getInput('f3')) {
-    b.appendValueInput('f3').setCheck('Number').appendField('krok')
+    b.appendValueInput('f3').setCheck('Number').appendField(wordNames.step)
     b.moveInputBefore('f3', 'body')
   }
 }
@@ -303,7 +305,7 @@ export function conditionShape(b: B.Block, form: Form) {
   form.terms.forEach((count, i) => {
     if (!b.getInput('more' + i)) {
       if (i) {
-        b.appendValueInput('elif' + i).setCheck(['Boolean', 'Number']).appendField('jinak pokud')
+        b.appendValueInput('elif' + i).setCheck(['Boolean', 'Number']).appendField(wordsOf('elif'))
         b.appendStatementInput('elifBody' + i)
       }
       b.appendDummyInput('more' + i).appendField(button(b, '+', 'Přidat podmínku (and / or)', () => {
@@ -317,7 +319,7 @@ export function conditionShape(b: B.Block, form: Form) {
     for (let j = (old?.terms[i] || 0) + 1; j <= count; j++) {
       const key = 'term' + i + '_' + j
       b.appendValueInput(key).setCheck(['Boolean', 'Number'])
-        .appendField(new B.FieldDropdown([['a zároveň', 'and'], ['nebo', 'or']]), 'op' + i + '_' + j)
+        .appendField(new B.FieldDropdown([[wordNames.and, 'and'], [wordNames.or, 'or']]), 'op' + i + '_' + j)
       b.moveInputBefore(key, 'more' + i)
     }
   })
@@ -326,14 +328,14 @@ export function conditionShape(b: B.Block, form: Form) {
     .appendField(button(b, '+', 'Přidat větev', f => {
       const current: Form = (b as any).form
       const options: [string, () => void][] = [
-        ['Jinak pokud', () => mutate(b, { ...current, terms: [...current.terms, 0] })],
+        [capital(wordsOf('elif')), () => mutate(b, { ...current, terms: [...current.terms, 0] })],
       ]
       if (!current.otherwise && !b.data?.includes('"no":'))
-        options.push(['Jinak', () => mutate(b, { ...current, otherwise: true })])
+        options.push([capital(wordsOf('else')), () => mutate(b, { ...current, otherwise: true })])
       menu(b, f, options)
-    })).appendField('větev')
+    })).appendField(wordNames.branch)
   if (form.otherwise && !old?.otherwise) {
-    b.appendDummyInput('elseTitle').appendField('jinak')
+    b.appendDummyInput('elseTitle').appendField(wordsOf('else'))
     b.appendStatementInput('elseBody')
     b.moveInputBefore('elseTitle', 'branch')
     b.moveInputBefore('elseBody', 'branch')
@@ -363,7 +365,7 @@ export function collectionShape(b: B.Block, s: {name: string, args: string[]}) {
   if (print) {
     if (s.args.length > 1) {
       const input = b.getInput('separator') || b.appendValueInput('separator')
-      if (!input.fieldRow.length) input.appendField('oddělit')
+      if (!input.fieldRow.length) input.appendField(wordNames.separator)
       if (!input.isVisible()) input.setVisible(true)
     }
     if (s.args.length <= 1 && b.getInput('separator')) b.removeInput('separator')

@@ -1,3 +1,4 @@
+import {withNamesAll} from './names'
 import {onCar} from './platform'
 // Step by step preparation of the real board: keys, files, libraries and printed cards.
 // Lessons and the connection window link to a guide when the program needs it.
@@ -6,7 +7,7 @@ export type Guide={id:string,title:string,intro:string,car:boolean,needs?:RegExp
 
 const sunfounder='https://docs.sunfounder.com/projects/picar-x-v20/en/latest/python/'
 const cards='https://github.com/sunfounder/sf-pdf/raw/master/prop_card/object_detection/'
-export const guides:Guide[]=[
+export const guides:Guide[]=withNamesAll([
   {id:'raspberry',car:true,title:'Připrav Raspberry Pi a spoj ho s aplikací',
     intro:'Simulace nic z toho nepotřebuje. Kroky 1 až 3 stačí udělat jednou, ve škole je obvykle připraví učitel. Kroky 4 až 7 opakuj při každém spuštění.',
     steps:[
@@ -81,7 +82,7 @@ export const guides:Guide[]=[
       {text:'QR kód vytvoř v libovolném generátoru jako prostý text. Musí obsahovat přesně to slovo, na které program čeká. Vytiskni ho aspoň 8 cm široký.'},
       {text:'Pro hledání tváře stačí fotka na papíře nebo na telefonu.'},
       {text:'Kartu postav kolmo k autu do výšky kamery a osvětli ji zepředu, ať se neleskne.'},
-      {text:'Chceš vidět, co kamera vidí? Přidej do programu za spuštění kamery blok „ukaž obraz“ s volbou na webu ano. Za běhu pak otevři v nové kartě adresu auta s portem 9000.',code:'http://192.168.1.50:9000/mjpg'},
+      {text:'Chceš vidět, co kamera vidí? Přidej do programu za spuštění kamery blok {{car_display}} s volbou na webu ano. Za běhu pak otevři v nové kartě adresu auta s portem 9000.',code:'http://192.168.1.50:9000/mjpg'},
     ],check:'V obrazu kamery je kolem karty rámeček a program na ni zareaguje.',
     trouble:[['Kamera kartu nevidí','Zmenši vzdálenost, přidej světlo a zkontroluj, že program hledá stejnou barvu nebo text.']]},
   {id:'telefon',car:true,needs:/\bSunFounderController\b/,title:'Ovladač v telefonu',
@@ -105,9 +106,9 @@ export const guides:Guide[]=[
       {text:'Klávesou 1 vyber řízení, 2 otáčení kamery a 3 její náklon. Klávesami W a S srovnej každé servo přesně dopředu.'},
       {text:'Klávesou E vyzkoušej jízdu vpřed. Kolo, které se točí opačně, vyber klávesou 4 nebo 5 a změň jeho směr podle nápovědy na obrazovce.'},
       {text:'Ulož mezerníkem, potvrď y a skonči pomocí Ctrl+C.',link:['Obrázkový postup SunFounder (anglicky)',sunfounder+'python_calibrate.html']},
-      {text:'Hranici pro sledování čáry změř projektem [[u:17|Změř podlahu]]. Výsledná tři čísla zapiš do bloku „nastav hranici čáry“ místo 1000.'},
+      {text:'Hranici pro sledování čáry změř projektem [[u:17|Změř podlahu]]. Výsledná tři čísla zapiš do bloku {{car_lineRef}} místo 1000.'},
     ],check:'Při úhlu 0 jede auto rovně a kamera míří přímo před něj.',
-    trouble:[['Auto stále uhýbá','Zkontroluj, že se kola volně točí a baterie je nabitá. Malý rozdíl motorů vyrovná blok „zpomal levé kolo“.']]},
+    trouble:[['Auto stále uhýbá','Zkontroluj, že se kola volně točí a baterie je nabitá. Malý rozdíl motorů vyrovná blok {{car_calSpeed}}.']]},
   {id:'pico',car:false,title:'Připoj Pico a spusť na něm program',
     intro:'Simulace desku nepotřebuje. Kroky 1 a 2 stačí udělat jednou pro každé Pico.',
     steps:[
@@ -135,7 +136,7 @@ export const guides:Guide[]=[
       ['no module named wifi_config','Soubor na desce chybí nebo má jiný název. Podívej se do seznamu souborů v okně desky.'],
       ['Čas pro připojení vypršel','Zkontroluj velikost písmen v názvu i heslu, vzdálenost od routeru a zda síť vysílá na 2,4 GHz.'],
     ]},
-]
+])
 export const shownGuides=()=>guides.filter(g=>g.car===onCar())
 // The guides that a program needs on the real board. A part of a program gets only its own topics.
 export function guidesFor(code:string,whole=false){

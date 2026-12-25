@@ -20,7 +20,8 @@
 - **Hledání** Každý blok má v [blockWords.ts](src/blockWords.ts) anglické názvy, synonyma a příbuzná slova. Přesná shoda s názvem zůstává nahoře.
 - **Nasazení, 24. 12. 2026** Verze 2675f32 je na webu, běh PiPython Pages 51464045633 prošel. Na veřejné adrese prošly smoke, journey a carmode v Chromu na Windows. Fyzická deska se nezkoušela.
 - **Omezení** V prázdném projektu zůstávají Události a úlohy (Pico) a Soubory (auto), jejich bloky fungují i bez importu.
-- **Další krok** Texty návodů, wiki a README opakují názvy kategorií a bloků ručně. Nahradit je odkazy, které se doplní z jedné tabulky, a testem hlídat neplatné. Usnadní to přejmenování i případný další jazyk. Navrhl uživatel 24. 12. 2026, dělat samostatně.
+- **Jedna tabulka názvů** Bloky, kategorie i části plochy mají názvy v [names.ts](src/names.ts), texty na ně odkazují. Hotovo lokálně 24. 12. 2026. Pro další jazyk zbývá přeložit tabulku, souvislé texty návodů, nápovědy bloků a rozhraní.
+- **Kabely** Vodič na desce zakrývá všechny cizí otvory, vidět zůstávají jen jeho konce.
 - **Návody** Průvodce, texty návodů, wiki a README používají nové názvy. Testy jsou v [paletteFilter.test.ts](src/paletteFilter.test.ts).
 
 ## Auto s EzBlockem, zastavení motorů a snadná příprava • nasazeno, vyzkoušeno na autě s koly ve vzduchu

@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { methods, sensors } from './sensors'
 import { defs, imports, matchLine, render } from './python'
 import { activeSearchImports, filledCategories, named, state, activeComponents, symbols, visibleNames, keyGroup, keyImport, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
-import { activeTree, shortName, within } from './shelves'
+import { activeTree, pathOf, shortName, within } from './shelves'
 import { wireParts } from './wiredParts'
 import { areaOf, compile, syncImports, join, links, captions, paint, refreshNames, restore, type Port, restrictedSection, outletSection, edges } from './flow'
 import { setSection, removalOptions, restoreSlots, updateArguments } from './shapes'
@@ -512,7 +512,7 @@ export function Blocks({ session, travel, catchUp, project, trace, toggleStop, c
         const { hidden, auto } = filterRef.current
         const idx = visibleNames(auto ? activeNames : refreshNames(w),current)
         const blocks = palette(g, q, idx, hidden, auto ? available : undefined)
-        if (g === 'Importy knihoven') {
+        if (g === pathOf('imports')) {
           for (const line of compile(w, main).pre.reverse()) {
             const { id, fields } = matchLine(line)
             blocks.unshift({kind: 'block', ...state(id, fields), gap: 12})

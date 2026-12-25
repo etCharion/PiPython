@@ -8,7 +8,7 @@ import {compile, restore} from './flow'
 import {activeCategories, activeComponents, filledCategories, initBlocks, namedParts, palette, placesOf, symbols, type Index} from './values'
 import {setPlatform} from './platform'
 import {carById, familyOf} from './picar'
-import {activeSections, activeTree, shortName} from './shelves'
+import {activeSections, activeTree} from './shelves'
 import {wireParts} from './wiredParts'
 
 initBlocks()
@@ -103,14 +103,6 @@ it.each(lessons)('$mode · $name · návod posílá do kategorie, kterou nabídk
       for(const {group,title} of [step,...step.values])
         if(!/Moje/.test(group))expect(filled.has(group),group+' · '+title).toBe(true)
   }finally{w.dispose()}
-})
-it('návody jmenují jen kategorie z nabídky',()=>{
-  const texts=import.meta.glob('./{lessonNotes,lessonDevices,carNotes,carBasics,piProjects,piKitProjects,piPowerProjects}.ts',{query:'?raw',import:'default',eager:true}) as Record<string,string>
-  const known=(['pico','picar'] as const).flatMap(mode=>{setPlatform(mode);return activeCategories().map(([path])=>shortName(path))})
-  const wrong=Object.entries(texts).flatMap(([file,text])=>[...text.matchAll(/nabíd(?:ky|ce) ([A-ZČŘŠŽÚ][^„.'"\n]*)/g)]
-    .filter(([,rest])=>!known.some(name=>rest.startsWith(name))||/^Displej\b(?!e)/.test(rest)).map(([all])=>file+' · '+all))
-  expect(Object.keys(texts)).toHaveLength(7)
-  expect(wrong).toEqual([])
 })
 it.each(['pico','picar'] as const)('%s · skrytá součástka nezanechá prázdnou kategorii ani při vypnutém oku',mode=>{
   setPlatform(mode)

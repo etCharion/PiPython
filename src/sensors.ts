@@ -1,3 +1,4 @@
+import { wordsOf } from './names'
 export const busPins = ['VCC', 'GND', 'SDA', 'SCL']
 export const sensorGroup = 'Čtení komponent'
 export const hex = (n: number) => '0x' + n.toString(16).toUpperCase()
@@ -47,11 +48,11 @@ export const sensors: Record<string, {
   },
 }
 export const methods: Record<string, {type: string, label: string, help: string}> = {
-  scan: {type: 'i2c', label: 'Najdi adresy', help: 'Vrátí seznam adres v desítkové soustavě. Například 35 je 0x23, 68 je 0x44.'},
+  scan: {type: 'i2c', label: wordsOf('scan'), help: 'Vrátí seznam adres v desítkové soustavě. Například 35 je 0x23, 68 je 0x44.'},
 }
 for (const [type, spec] of Object.entries(sensors)) {
   for (const c of spec.channels)
-    methods[c.method] = {type, label: c.label + ' (' + c.unit + ')',
+    methods[c.method] = {type, label: wordsOf(c.method),
       help: 'Přečte ' + c.label.toLowerCase() + ' z ' + spec.model + ' v ' + c.unit + '. Vlož do výpisu, proměnné nebo porovnání.'}
 }
 export const gpioPins = [...Array.from({ length: 23 }, (_, i) => i), 26, 27, 28]

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CodeBlocks } from './LessonBlocks'
 import { wikiBlocks } from './wikiBlocks'
 import { useOf } from './wikiUse'
+import { pathOf } from './shelves'
 import type * as B from 'blockly/core'
 import { defs, render, imports } from './python'
 import { kind, codeOf } from './values'
@@ -93,7 +94,7 @@ const samples:Record<string,string> = {
 const groups:Record<string,Map<string,string>>={}
 function groupOf(textKey:string){
   groups[platform()]??=new Map(wikiBlocks().reverse().map(e=>[e.textKey,e.group]))
-  return groups[platform()].get(textKey)||'Proměnné a seznamy › Moje názvy'
+  return groups[platform()].get(textKey)||pathOf('ownNames')
 }
 export function describeBlock(b:B.Block) {
   const id = b.getFieldValue('unit') || kind(b)

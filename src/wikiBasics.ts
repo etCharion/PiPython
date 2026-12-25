@@ -1,3 +1,4 @@
+import {withNames} from './names'
 // IDs are used in links from lessons, diagnostics and the wiki.
 type Principle={id:string,group:string,title:string,text:string,code:string,question:string,answer:string}
 type Term={id:string,title:string,text:string,aliases:string[]}
@@ -36,7 +37,7 @@ const answers:Record<string,string>={
 }
 function section(group:string,id:string,title:string,code:string,result:string,why:string,question:string,terms:string[][]){
   const links=terms.map(([key,name])=>'[[g:'+key+'|'+name+']]')
-  principles.push({group,id,title,code,question,answer:answers[id],text:'**Co se stane** · '+result+'\n\n**Proč to funguje** · '+why+'\n\n**Související** · '+links.join(' · ')})
+  principles.push({group,id,title,code,question,answer:answers[id],text:'**Co se stane** · '+result+'\n\n**Proč to funguje** · '+withNames(why)+'\n\n**Související** · '+links.join(' · ')})
   terms.forEach(([key,name,definition,...aliases])=>glossary.push({id:key,title:name,aliases,text:definition+'  [[p:'+id+'|'+title+']]'}))
 }
 const programming='Programování', hardware='Elektronika', advanced='Pokročilé'
@@ -52,7 +53,7 @@ section(programming,'program','Co je program','print("Start")\nprint("Cíl")',
 
 section(programming,'bloky','Jak číst bloky a Python','from time import sleep_ms\nprint("Start")\nsleep_ms(500)\nprint("Cíl")',
 'Mezi výpisy je půlsekundová pauza. Ve Vedle sebe porovnej každý blok s řádkem Pythonu.',
-'Čti části plochy v pořadí Importy knihoven, Připojení komponent, Počáteční proměnné, Funkce a Program · main. Příprava proběhne před hlavní částí. Odložené bloky mimo cestu se nespustí. Je skupina prázdná? **Jen dostupné bloky** skrývá příkazy bez potřebné knihovny nebo pojmenované součástky. V Připojení komponent zvol **+ Přidat import machine.Pin** a pojmenuj výstup. Příkazy pro něj pak najdeš v Ovládání. Čekání vyhledej slovem **čekej** a klikni na **+ Přidat import time.sleep_ms**. Kategorie Čas se objeví sama.',
+'Čti části plochy v pořadí {{area:imports}}, {{area:parts}}, {{area:variables}}, {{area:functions}} a {{area:main}}. Příprava proběhne před hlavní částí. Odložené bloky mimo cestu se nespustí. Je skupina prázdná? **Jen dostupné bloky** skrývá příkazy bez potřebné knihovny nebo pojmenované součástky. {{in:parts}} zvol **+ Přidat import machine.Pin** a pojmenuj výstup. Příkazy pro něj pak najdeš {{in:control}}. Čekání vyhledej slovem **čekej** a klikni na **+ Přidat import time.sleep_ms**. Kategorie Čas se objeví sama.',
 'Kolik milisekund musíš zadat pro dvě sekundy?',[
 ['main','main','Začátek hlavní části programu v blocích. Připoj pod něj třeba výpis.'],
 ['blok','Blok','Díl programu, který přesouváš myší. Blok výpisu přijme do políčka třeba číslo.'],
