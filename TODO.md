@@ -1,5 +1,15 @@
 # Projektový seznam úkolů
 
+## Výukový projekt se ukládá jen jako nový • hotovo, nenasazeno
+
+- **Podnět** Upravená ukázka se uložila pod názvem výukového projektu.
+- **Výsledek** Uložení ukázky si řekne o název nového projektu, jméno ukázky odmítne a další ukládání jde do nového projektu. Platí to pro účet, stažení souboru, sdílení odkazem, celý projekt na Pico i program v Raspberry Pi. Kód je v [CloudPanel.tsx](src/CloudPanel.tsx), ukázku pozná isSample v [lesson.ts](src/lesson.ts).
+- **Spuštění s účtem** Nezměněná ukázka se neukládá. U změněné se nabídka ukáže jednou, její zrušení spuštění nezastaví. V režimu celé obrazovky se neukáže, prohlížeč by ho ukončil.
+- **Dřívější projekty** Projekty, které si student v účtu uložil pod názvem ukázky, zůstávají jeho a ukládají se dál do sebe.
+- **Testy, 25. 12. 2026, Windows 11, Google Chrome** Prošlo 2542 testů Vitest, sestavení, ownproject.mjs, smoke.mjs, journey.mjs, carlessons.mjs, carmode.mjs, pad.mjs, library.mjs, carinputs.mjs, pikit.mjs a carservice.mjs s náhradním autem.
+- **Omezení** Účet v ownproject.mjs nahrazuje paměť stránky. Cloud.mjs s emulátory Firebase se nespustil, chybí Java. Skutečná deska, auto ani Chromebook se nezkoušely.
+- **Příští krok** Po nasazení uložit upravenou ukázku se skutečným účtem.
+
 ## Zastavení souběžné funkce a Nouzové tlačítko • nasazeno
 
 - **Podnět** Uživatel nenašel, jak z jednoho vlákna ukončit druhé. Python takový příkaz nemá, správně se to dělá společnou proměnnou.

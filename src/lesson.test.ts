@@ -1,6 +1,7 @@
 import {it,expect} from 'vitest'
 import {choices} from './ProjectChoices'
-import {lesson,restart} from './lesson'
+import {isSample,lesson,restart} from './lesson'
+import {carExample,firstCar} from './carProjects'
 import {initBlocks} from './values'
 import {fragments} from './LessonBlocks'
 import {placementAt} from './placement'
@@ -155,4 +156,13 @@ it('restart nemění druhou část ani vzor',()=>{
   expect(restored.code).toBe(project.code)
   expect(restored.circuit).not.toBe(project.circuit)
   expect(lesson(6)).toBeUndefined()
+})
+
+it('recognizes a sample until the project gets its own name',()=>{
+  for(const sample of [example(0),carExample(firstCar)]){
+    expect(isSample({...sample,code:'print(1)'})).toBe(true)
+    expect(isSample({...sample,name:'Můj projekt · '+sample.name})).toBe(false)
+  }
+  expect(isSample(example(6))).toBe(false)
+  expect(isSample(carExample())).toBe(false)
 })

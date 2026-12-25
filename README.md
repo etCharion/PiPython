@@ -27,7 +27,7 @@ Otevři ukázku a vpravo vedle **Nápovědy** vyber **Výuka**. **Začít** tě 
 
 V části **Kód** uvidíš bloky i odpovídající Python. Rozbal **Kde najdu bloky a kam je připojím?**. U každého příkazu najdeš skupinu v paletě a místo připojení. Odsazené položky ukazují, co vložit do políček. U prázdného programu můžeš doplnit importy jedním tlačítkem. Každý krok porovnává tvůj zápis se vzorem. Kontrola toleruje přejmenování proměnných, ale neumí posoudit všechna správná řešení. Výsledek proto vyzkoušej v simulaci. Tlačítko **Diagram** ukazuje smyčky a větve vzorového programu. Kliknutím na příkaz otevřeš vysvětlení. Návod vychází z původní ukázky i po tvých úpravách.
 
-Přes **Restart výukového projektu** můžeš vymazat kód, zapojení nebo obojí, případně obnovit hotový vzor. Volbu potvrď. Vlastní řešení si předem ulož. Soubor .pipython si pamatuje, ke které ukázce patří. Samotný soubor .py ukládá jen program.
+Přes **Restart výukového projektu** můžeš vymazat kód, zapojení nebo obojí, případně obnovit hotový vzor. Volbu potvrď. Vlastní řešení si předem ulož jako nový projekt. Soubor .pipython si pamatuje, ke které ukázce patří. Samotný soubor .py ukládá jen program.
 
 Po vymazání obou částí zvol **Sestavit na poli**. Malinový kroužek označí otvor pro díl nebo oba konce vodiče. Nad polem najdeš jméno dílu z katalogu, upozornění na jinou hodnotu rezistoru a potvrzení shody s konkrétním krokem. Jiné funkční rozmístění se může od vzoru lišit.
 
@@ -210,6 +210,8 @@ Bez účtu si před zavřením stáhni celý soubor `.pipython`. Obsahuje i zapo
 Tlačítko **Přihlásit se** otevře Google. Po přihlášení můžeš ponechat rozdělanou práci, založit nový projekt nebo otevřít poslední vlastní projekt. U ponechané práce potvrď název při prvním uložení nebo spuštění. Přes své jméno v horní liště se odhlásíš nebo zvolíš **Přepnout účet**. Dokud se nepřihlásíš jiným účtem, zůstává ten původní. Neuložená práce zůstane v editoru, uložený projekt předchozího účtu se zavře.
 
 Pod názvem projektu najdeš knihovnu. Pico a PiCar-X mají každý vlastní ukázky, uložené projekty i přijaté odkazy. Druhou knihovnu uvidíš po přepnutí v **Nastavení**. Přepínej mezi vlastními projekty, ukázkami a přijatými odkazy. Hledej podle názvu, popisu i štítků. V nabídce **Štítky** můžeš zaškrtnout víc štítků, zobrazí se projekty s kterýmkoli z nich. Výběr si prohlížeč pamatuje zvlášť pro Pico a PiCar-X. Tužkou na dlaždici upravíš údaje. Duplikování vytvoří kopii uložené verze. V části **Sdílené** si můžeš projekt zkopírovat do vlastních nebo odebrat odkaz ze svého seznamu.
+
+Výukový projekt se nikdy nepřepíše. Když ho upravíš a uložíš, aplikace si řekne o název nového projektu a dál ukládá do něj. S účtem to nabídne i při prvním spuštění upravené ukázky. Když nabídku zrušíš, program se spustí bez uložení.
 
 Přihlášeným se projekt ukládá při spuštění simulace, spuštění na Pico a přenosu main.py či celého projektu. Před zavřením počkej na **Uloženo**. Změny mezi spuštěními ulož přes **Uložit online**. Při výpadku zvol v nabídce projektu **Stáhnout projekt**. Soubor neobsahuje soukromé poznámky z knihovny.
 

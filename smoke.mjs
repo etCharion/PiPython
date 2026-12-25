@@ -11,7 +11,7 @@ try {
   page.on('console', (m) => {
     if (['warning', 'error'].includes(m.type())) console.log(m.text().slice(0, 140))
   })
-  page.on('dialog', (d) => d.accept())
+  page.on('dialog', d => d.accept(d.defaultValue()))
   page.on('requestfailed', (r) => console.log('failed', r.url(), r.failure()))
   page.setDefaultTimeout(8000)
   // Tap the real Web Audio gain node without changing sound output or system volume.

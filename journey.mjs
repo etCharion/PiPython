@@ -26,7 +26,7 @@ p.on('pageerror', (e) => {
 p.on('dialog', (d) => {
   console.log('Dialog', d.message())
   if(d.message().startsWith('Vytvořit nové rozložení'))d.dismiss()
-  else d.accept()
+  else d.accept(d.defaultValue())
 })
 p.setDefaultTimeout(9000)
 async function drag(el, x, y) {

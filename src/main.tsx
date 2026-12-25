@@ -349,7 +349,7 @@ function App() {
       write(issues.join('\n') || 'Připoj alespoň jeden příkaz pod main nebo použij šipku.')
       return
     }
-    if (!cloud.save()) return
+    if (!cloud.autosave()) return
     block('')
     stop()
     select(undefined)
@@ -648,7 +648,9 @@ function App() {
   const showCloud = (title='Projekt') => modal(title)
   const cloud = useCloud(p, projectText, parse, replace, dirty, showCloud, name=>modify({name}))
   const save = () => {
-    download(p.name + '.pipython', projectText())
+    const name = cloud.claim()
+    if (!name) return
+    download(name + '.pipython', projectText(name))
     dirty.current = !!cloud.file?.detailsChanged
     modal('')
   }
@@ -674,7 +676,7 @@ function App() {
           !confirm('Přepsat projekt.pipython na Pico?')
         )
           return
-        const saved=cloud.save()
+        const saved=cloud.account ? cloud.save() : cloud.claim()
         if (!saved) return
         await pico.upload('projekt.pipython', bytes(projectText(typeof saved==='string'?saved:p.name)))
         if (!cloud.account) dirty.current = false
@@ -704,7 +706,7 @@ function App() {
       await pico.dependencies(p.code)
       if (action === 'run') {
         stop()
-        if (!cloud.save()) return
+        if (!cloud.autosave()) return
         await pico.raw(p.code, true)
       } else {
         if (
@@ -712,7 +714,7 @@ function App() {
           !confirm('Přepsat main.py na Pico? Při dalším startu se spustí nový program.')
         )
           return
-        if (!cloud.save()) return
+        if (!cloud.autosave()) return
         await pico.upload('main.py', bytes(p.code))
       }
     }).finally(()=>setSending(false))
@@ -722,7 +724,7 @@ function App() {
     if(issues.length||!p.code.trim())throw Error(issues.join('\n')||'Připoj příkaz pod main.')
     if(warnings.length&&!confirm('Program má upozornění:\n\n'+warnings.slice(0,6).join('\n')+'\n\nPřesto spustit na Raspberry Pi?'))return
     stop()
-    if(!cloud.save())return
+    if(!cloud.autosave())return
     block('')
     modal('')
     collapse(false)
@@ -1103,7 +1105,7 @@ function App() {
               )}
             </h2>
             {dialog==='Raspberry Pi 4' ? <CarConnect link={link} status={carStatus} code={p.code} run={()=>void attempt(async()=>drive())}
-              save={()=>void attempt(async()=>{await link.save(p.name,p.code);modal('');collapse(false);show('Terminál')})}/> : dialog==='Nastavení' ? <Settings platform={platformOf(p)} choose={next=>{
+              save={()=>void attempt(async()=>{const name=cloud.claim();if(!name)return;await link.save(name,p.code);modal('');collapse(false);show('Terminál')})}/> : dialog==='Nastavení' ? <Settings platform={platformOf(p)} choose={next=>{
               if(next===platformOf(p))modal('')
               else replace(next==='picar'?carExample():example(6))
             }}>{car&&<CarSecrets link={link} connected={connected} code={p.code} connect={()=>{toSettings.current=true;modal('Raspberry Pi 4')}}/>}</Settings> : ['Projekt','Nový projekt','Jak chceš pokračovat?','Účet'].includes(dialog) ? (

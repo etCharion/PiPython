@@ -12,7 +12,7 @@ async function open() {
   const page = await context.newPage()
   page.setDefaultTimeout(12000)
   page.on('pageerror', e => problems.push(String(e).slice(0, 300)))
-  page.on('dialog', d => d.accept())
+  page.on('dialog', d => d.accept(d.defaultValue()))
   await page.addInitScript(() => localStorage.setItem('pipython:platform', 'picar'))
   await page.goto(site)
   await page.locator('.brand').click()

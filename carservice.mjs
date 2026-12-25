@@ -51,7 +51,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } })
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
-  page.on('dialog', d => d.accept())
+  page.on('dialog', d => d.accept(d.defaultValue()))
   page.on('pageerror', e => { log += '\nPAGE ' + e })
   await page.addInitScript(() => localStorage.setItem('pipython:platform', 'picar'))
   await page.goto(origin)

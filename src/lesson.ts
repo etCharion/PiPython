@@ -1,4 +1,4 @@
-import {example, kinds, net, type Part, type Project, type Wire, type Circuit} from './model'
+import {example, kinds, net, titles, type Part, type Project, type Wire, type Circuit} from './model'
 import {partInfo} from './piRegistry'
 import {boardText} from './piBoard'
 import {picoPinName} from './wiring'
@@ -7,9 +7,15 @@ import {carChoices,carExample,carSamples} from './carProjects'
 import {withNamesAll} from './names'
 import {carNotes,padNotes} from './carNotes'
 import {piNotes} from './piProjects'
-import {onCar} from './platform'
+import {onCar,platformOf} from './platform'
 import {notes} from './lessonNotes'
 import {devices} from './lessonDevices'
+
+// The name tells a sample from the student's own project, a saved project keeps its lesson for the Výuka panel.
+export function isSample(p:Project){
+  if(p.lesson===undefined)return false
+  return p.name===(platformOf(p)==='picar'?carSamples[p.lesson]?.name:titles[p.lesson])
+}
 
 export type Chapter={start:string,title:string,steps:string[],why:string,tryIt?:string,answer?:string}
 

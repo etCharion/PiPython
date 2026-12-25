@@ -11,7 +11,7 @@ async function open(width = 1366, height = 768, mode = 'picar') {
   const page = await context.newPage()
   page.setDefaultTimeout(12000)
   page.on('pageerror', e => problems.push(String(e).slice(0, 300)))
-  page.on('dialog', d => d.accept())
+  page.on('dialog', d => d.accept(d.defaultValue()))
   await page.addInitScript(m => { if (!localStorage.getItem('pipython:platform')) localStorage.setItem('pipython:platform', m) }, mode)
   await page.goto(site)
   return page

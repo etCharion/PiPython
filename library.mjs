@@ -59,7 +59,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1024, height: 720 } })
   page.setDefaultTimeout(12000)
   page.on('pageerror', e => problems.push(String(e).slice(0, 300)))
-  page.on('dialog', d => d.accept())
+  page.on('dialog', d => d.accept(d.defaultValue()))
   await page.route('**/src/cloud.ts*', r => r.fulfill({ contentType: 'text/javascript', body: service }))
   await page.goto('http://127.0.0.1:5194/')
   await page.getByRole('button', { name: 'Otevřít poslední projekt · Jízda nová · Raspberry Pi 4 · PiCar-X', exact: true }).waitFor()

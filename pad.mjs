@@ -12,7 +12,7 @@ async function open(code, width = 1366, height = 768, touch = false) {
   const page = await context.newPage()
   page.setDefaultTimeout(12000)
   page.on('pageerror', e => problems.push(String(e).slice(0, 300)))
-  page.on('dialog', d => { problems.push('Dialog prohlížeče: ' + d.message()); void d.accept() })
+  page.on('dialog', d => { if (d.type() !== 'prompt') problems.push('Dialog prohlížeče: ' + d.message()); void d.accept(d.defaultValue()) })
   await page.addInitScript(() => {
     localStorage.setItem('pipython:platform', 'picar')
     // Náhradní gamepad, skutečný se v prohlížečové zkoušce připojit nedá.

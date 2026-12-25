@@ -31,6 +31,7 @@ Výukové IDE pro MicroPython a Raspberry Pi Pico W / WH. Studenti pracují v č
 | Ovladač auta | src/pad.ts, src/padLayouts.ts, src/padDriver.ts, src/gamepad.ts, src/PadPanel.tsx, src/PadTiles.tsx, src/PadRemote.tsx, src/pad.css, pad.mjs | Jméno prvku musí být stejné v ploše i v programu. Prvky se po ztrátě okna, odpojení a úpravách vrací do klidu, gamepad řídí až po návratu do středu. Službu a telefon ověřuje carservice.mjs |
 | Raspberry Pi 4 | src/piBoard.ts, src/gpio.ts, src/gpioPython.js, src/piKitPython.js, src/piRegistry.ts, src/piProjects.ts, src/piKitProjects.ts, public/pie_pi.py, pikit.mjs, pikit_driver.py | Čísla vývodů a GPIO, bloky a simulace gpiozero, obsazené vývody, součástky a ukázky. Vnitřní uzly mají názvy GPn, kanály převodníku MCP3008 GP100 až GP107, text pro studenta převádí boardText. Příkazy v simulaci a v pie_pi.py musí zůstat stejné |
 | Pico | src/device.ts, public/tm1637.py | Raw REPL, časové limity, přenos po částech, kontrola zápisu, licence |
+| Ukládání ukázek | src/CloudPanel.tsx, src/lesson.ts, ownproject.mjs | Výukový projekt se nikdy neuloží pod svým názvem, práce pokračuje v novém projektu |
 | Offline režim | sw.template.js, vite.config.js, public/app.webmanifest | Ukládají se statické prostředky. Práce studentů zůstává v paměti do exportu |
 | Testy | src/core.test.ts, src/flow.test.ts, smoke.mjs, journey.mjs | Logika, simulace, obnova souboru, skutečné interakce myší |
 

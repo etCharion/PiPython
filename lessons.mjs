@@ -22,7 +22,7 @@ p.setDefaultTimeout(5000)
 const errors=[]
 p.on('console',m=>m.text().startsWith('ČEKÁNÍ')&&console.log(m.text()))
 p.on('pageerror',e=>errors.push(e.message))
-p.on('dialog',d=>d.accept())
+p.on('dialog', d => d.accept(d.defaultValue()))
 const button=name=>p.getByRole('button',{name,exact:true}).first()
 const click=name=>button(name).click()
 const hole=id=>p.locator('[data-hole="'+id+'"]').click()

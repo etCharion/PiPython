@@ -3,6 +3,7 @@ import type { Account, Change, Cloud, Entry } from './cloud'
 import { example, kinds, type Project } from './model'
 import {onCar,platform,platformNames,platformOf} from './platform'
 import {carChoices,carExample,firstCar} from './carProjects'
+import {isSample} from './lesson'
 import {partFits} from './piBoard'
 import { choices, Difficulty, partTypes, byName, partIds, partLabels } from './ProjectChoices'
 import './cloud.css'
@@ -11,7 +12,7 @@ const enabled = Boolean(import.meta.env.VITE_FIREBASE_CONFIG ||
   (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS==='1') ||
   /\.(web\.app|firebaseapp\.com)$/.test(location.hostname))
 const tokenFromUrl = ()=>location.hash.match(/^#projekt=([a-f0-9]{32})$/)?.[1]
-const blank = ()=>({id:String(crypto.randomUUID()),revision:0,share:'',description:'',tags:'',edits:0,detailsChanged:false,ask:false})
+const blank = ()=>({id:String(crypto.randomUUID()),revision:0,share:'',description:'',tags:'',edits:0,detailsChanged:false,ask:false,declined:false})
 const tagsOf = (s:string)=>s.split(',').map(t=>t.trim()).filter(Boolean)
 const format = new Intl.DateTimeFormat('cs',{dateStyle:'short',timeStyle:'short'})
 // Older records do not name their part. It is read from the project once per visit.
@@ -52,6 +53,16 @@ function TagPicker({tags,picked,pick}:{tags:string[],picked:string[],pick:(v:str
         onChange={e=>pick(e.target.checked?[...picked,t]:picked.filter(v=>v!==t))}/>{t}</label>)}
     </div>}
   </div>
+}
+function askName(message:string,value:string,taken?:string) {
+  for(;;){
+    const name=prompt(message,value)?.trim()
+    if(!name) return ''
+    if(name.length>150) alert('Název může mít nejvýše 150 znaků.')
+    else if(name===taken) alert('Takhle se jmenuje výukový projekt. Zvol jiný název.')
+    else return name
+    value=name
+  }
 }
 function explain(e:any) {
   if (!navigator.onLine) return 'Jsi offline. Změny si stáhni přes nabídku Projekt.'
@@ -115,18 +126,31 @@ export function useCloud(p:Project, serialize:(name?:string)=>string, parse:(sou
     try { await task() } catch(e) { error(explain(e)) }
     finally { setPending(n=>n-1) }
   }
+  // A sample is never saved under its own name, the work continues in a new project.
+  function claim() {
+    if (file?.revision || !isSample(p)) return p.name
+    const name=askName('Výukový projekt zůstane beze změny. Tvoje práce se uloží do nového projektu.\n\nNázev nového projektu:',
+      ('Můj projekt · '+p.name).slice(0,150),p.name)
+    if(name) rename(name)
+    return name
+  }
+  // Running a sample must not depend on saving it. The offer comes once, only for changed work.
+  function autosave() {
+    if (!account || !file || file.revision || !isSample(p)) return save()
+    // A browser dialog would end the full screen.
+    if (dirty.current && !file.declined && !document.fullscreenElement) file.declined=!save()
+    return true
+  }
   function save(action:Change='save',copy=false,title=p.name,color=p.color) {
     if (!account) return true
     if (!api || !file || file!==current.current) return false
     let name=title
-    if (file.ask && (action==='save'||action==='publish')) {
-      const answer=prompt('Název projektu pro uložení online',name)?.trim()
-      if (!answer || answer.length>150) {
-        if(answer) alert('Název může mít nejvýše 150 znaků.')
-        return false
-      }
+    const sample=!file.revision && isSample(p)
+    if ((file.ask || sample) && (action==='save'||action==='publish')) {
+      const answer=sample ? claim() : askName('Název projektu pro uložení online',name)
+      if (!answer) return false
       name=answer
-      rename(name)
+      if (!sample) rename(name)
       file.ask=false
     }
     const target = copy ? {...blank(),description:file.description,tags:file.tags} : file
@@ -221,7 +245,7 @@ export function useCloud(p:Project, serialize:(name?:string)=>string, parse:(sou
     if (current.current) current.current.ask=true
     show('Jak chceš pokračovat?')
   }
-  return {message,create,start,copyShared,switchAccount,show,refreshList:()=>bump(n=>n+1),enabled,api,account,failure,status,pending,link,file,refresh,reset,edited,save,
+  return {message,create,start,copyShared,switchAccount,show,refreshList:()=>bump(n=>n+1),enabled,api,account,failure,status,pending,link,file,refresh,reset,edited,save,claim,autosave,
     change,perform,load,dismiss,logout:async()=>{
       if (replace(onCar()?carExample(firstCar):example(0))) await api?.logout()
     }}

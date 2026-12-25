@@ -60,7 +60,7 @@ async function open() {
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } }), page = await context.newPage()
   page.setDefaultTimeout(15000)
   page.on('pageerror', e => problems.push(String(e).slice(0, 300)))
-  page.on('dialog', d => d.accept())
+  page.on('dialog', d => d.accept(d.defaultValue()))
   await page.addInitScript(() => localStorage.setItem('pipython:platform', 'picar'))
   await page.goto(site)
   return page
