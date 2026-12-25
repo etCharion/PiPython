@@ -17,6 +17,42 @@ const format = new Intl.DateTimeFormat('cs',{dateStyle:'short',timeStyle:'short'
 // Older records do not name their part. It is read from the project once per visit.
 const indexed=new Map<string,Pick<Entry,'parts'|'platform'>>()
 const unchanged='Účet zůstal beze změny.'
+// The chosen tags stay in the browser, separately for each part of the app.
+const tagsKey='pipython:tags'
+function keptTags():Record<string,string[]> {
+  try{
+    const kept=JSON.parse(localStorage.getItem(tagsKey)||'{}')
+    return Object.fromEntries(Object.entries(kept||{}).filter(([,v])=>Array.isArray(v))) as Record<string,string[]>
+  }catch{return {}}
+}
+function TagPicker({tags,picked,pick}:{tags:string[],picked:string[],pick:(v:string[])=>void}){
+  const [open,show]=useState(false)
+  const box=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    if(!open)return
+    // The list opens low in the window, the window scrolls so that it is seen.
+    box.current?.lastElementChild?.scrollIntoView({block:'nearest'})
+    const outside=(e:PointerEvent)=>{if(!box.current?.contains(e.target as Node))show(false)}
+    document.addEventListener('pointerdown',outside)
+    return ()=>document.removeEventListener('pointerdown',outside)
+  },[open])
+  return <div className="tagPicker" ref={box} onKeyDown={e=>{
+    if(e.key!=='Escape'||!open)return
+    e.stopPropagation()
+    show(false)
+    box.current?.querySelector('button')?.focus()
+  }}>
+    <span id="tagPickerName">Štítky</span>
+    <button id="tagPickerButton" aria-labelledby="tagPickerName tagPickerButton" aria-expanded={open}
+      title={picked.join(', ')} onClick={()=>show(!open)}>{picked.join(', ')||'Všechny'}</button>
+    {open && <div role="group" aria-label="Výběr štítků">
+      <small>Zobrazí projekty s kterýmkoli zaškrtnutým štítkem.</small>
+      <button disabled={!picked.length} onClick={()=>pick([])}>Zrušit výběr</button>
+      {tags.map(t=><label key={t}><input type="checkbox" checked={picked.includes(t)}
+        onChange={e=>pick(e.target.checked?[...picked,t]:picked.filter(v=>v!==t))}/>{t}</label>)}
+    </div>}
+  </div>
+}
 function explain(e:any) {
   if (!navigator.onLine) return 'Jsi offline. Změny si stáhni přes nabídku Projekt.'
   if (e.code==='auth/popup-blocked') return 'Povol v prohlížeči vyskakovací okna pro přihlášení.'
@@ -229,7 +265,12 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
   const [listError,failed]=useState('')
   const [tab,select]=useState('Vše')
   const [query,search]=useState('')
-  const [tag,filter]=useState('')
+  const [kept,keep]=useState(keptTags)
+  function filter(chosen:string[]) {
+    const next={...kept,[platform()]:chosen}
+    keep(next)
+    try{localStorage.setItem(tagsKey,JSON.stringify(next))}catch{}
+  }
   const [part,setPart]=useState('')
   const [sort,order]=useState(account?'updated':'difficulty')
   const [editing,edit]=useState<Entry>()
@@ -356,11 +397,15 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
   const manual=(tags:string)=>tagsOf(tags).filter(t=>!partTypes.some(id=>byName(kinds[id][0],t)===0))
   const samples=onCar()?carChoices:choices
   const tags=[...new Set([...samples.flatMap(c=>c.tags),...mine.flatMap(e=>manual(e.tags))])].sort(byName)
+  // A remembered tag which is not offered now must not hide everything.
+  const picked=(kept[platform()]||[]).filter(t=>tags.includes(t))
+  const tagged=(list:string[])=>!picked.length||picked.some(t=>list.includes(t))
   const own=account && (tab==='Vše'||tab==='Vlastní')
-  const received=account && !part && !tag && (tab==='Vše'||tab==='Sdílené')
+  // Received links have no tags, their own tab shows them whatever is chosen.
+  const received=account && (tab==='Sdílené'||(tab==='Vše' && !part && !picked.length))
   const examples=tab==='Vše'||tab==='Ukázkové'
   const cards=[
-    ...(own?mine:[]).filter(e=>(!tag||manual(e.tags).includes(tag))&&
+    ...(own?mine:[]).filter(e=>tagged(manual(e.tags))&&
       (!part||(part==='none'?e.parts?.length===0:e.parts?.includes(part)))&&
       matches(e.name,e.description,e.tags,...partLabels(e.parts||[]))).map(e=>({
       name:e.name,updated:e.updated.toMillis(),created:e.created.toMillis(),tags:manual(e.tags),
@@ -383,13 +428,15 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
         <div className="actions"><button disabled={!!pending} onClick={()=>s.perform(async()=>{
           await s.copyShared(e.id)
           select('Vlastní')
+          // The copy has no tags, a chosen one would hide it.
+          filter([])
           search('')
           order('updated')
         })}>Kopírovat do vlastních</button>
         <button disabled={!!pending} onClick={()=>s.perform(async()=>{await api!.remove(account!.uid,e.id);s.refreshList()})}>Odebrat</button></div>
       </article>
     })),
-    ...(examples?samples:[]).filter(c=>(!tag||c.tags.includes(tag)) && matches(c.name,c.goal,...c.tags,...partLabels(c.parts)) &&
+    ...(examples?samples:[]).filter(c=>tagged(c.tags) && matches(c.name,c.goal,...c.tags,...partLabels(c.parts)) &&
       (part==='none'?!c.parts.length:!part||c.parts.includes(part))).map(c=>({
       name:c.name,updated:0,created:0,tags:c.tags,
       view:<button className="tile lesson" key={c.index} aria-label={c.name} onClick={()=>onOpen((onCar()?carExample:example)(c.index))}>
@@ -436,7 +483,7 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
       <output>{pending?'Probíhá přenos…':s.status}</output>
       <p>Knihovna pro {platformNames[platform()]}. Projekty druhé části uvidíš po přepnutí v Nastavení.</p>
       <div className="tabs">{['Vše','Vlastní','Ukázkové','Sdílené'].map(t=><button key={t} aria-pressed={tab===t}
-        onClick={()=>{select(t);filter('');setPart('');search('');order(t==='Ukázkové'?'difficulty':'updated')}}>{t}</button>)}
+        onClick={()=>{select(t);setPart('');search('');order(t==='Ukázkové'?'difficulty':'updated')}}>{t}</button>)}
         <button onClick={s.refreshList}>Obnovit</button></div>
     </>}
     {editing && <fieldset disabled={!!pending} ref={el=>{el?.scrollIntoView({block:'nearest'})}}>
@@ -449,8 +496,7 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
     </fieldset>}
     <div className="projectFilters">
       <label>Hledat<input type="search" placeholder="Název, popis…" value={query} onChange={e=>search(e.target.value)}/></label>
-      {tab!=='Sdílené' && <label>Štítky<select aria-label="Štítek" value={tag} onChange={e=>filter(e.target.value)}><option value="">Štítky</option>
-        {tags.map(t=><option key={t}>{t}</option>)}</select></label>}
+      {tab!=='Sdílené' && <TagPicker tags={tags} picked={picked} pick={filter}/>}
       {tab!=='Sdílené' && <label>Součástka<select aria-label="Součástka" value={part} onChange={e=>setPart(e.target.value)}>
         <option value="">Všechny součástky</option><option value="none">Bez součástek</option>
         {partTypes.filter(partFits).map(t=><option key={t} value={t}>{kinds[t][0]}</option>)}</select></label>}

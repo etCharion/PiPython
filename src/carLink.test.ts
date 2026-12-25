@@ -67,6 +67,69 @@ describe('Spojení s autem', () => {
     link.close()
     expect(() => { link.pad({}, {}); link.remote({ a: 1 }) }).not.toThrow()
   })
+  describe('obnova spojení', () => {
+    const say = (data: object) => Socket.last.onmessage({ data: JSON.stringify(data) })
+    const start = async () => {
+      const seen: string[] = [], out: string[] = [], timers: { onmessage: () => void }[] = []
+      const { wait, link } = open({ status: s => seen.push(s), out: s => out.push(s) }, timers)
+      Socket.last.onopen(); say({ type: 'ready' }); await wait
+      return { link, seen, out, tick: () => timers.at(-1)!.onmessage(), first: Socket.last }
+    }
+    const open = (events: Partial<Events>, timers: unknown[]) => {
+      vi.useFakeTimers()
+      vi.stubGlobal('WebSocket', Socket)
+      vi.stubGlobal('Worker', class { constructor() { timers.push(this) } terminate() {} })
+      const link = new CarLink({ status: () => {}, running: () => {}, out: () => {}, exit: () => {}, ...events }, true)
+      return { link, wait: link.wifi('192.168.1.5', '123456') }
+    }
+    afterEach(() => vi.useRealTimers())
+    it('po výpadku se připojí stejným kódem a program sama nespustí', async () => {
+      const { link, seen, out, first } = await start()
+      first.onclose()
+      expect([seen.at(-1), link.ready]).toEqual(['Obnovuji spojení…', false])
+      vi.advanceTimersByTime(500)
+      expect(Socket.last).not.toBe(first)
+      Socket.last.onclose()
+      vi.advanceTimersByTime(2000)
+      Socket.last.onopen(); say({ type: 'ready' })
+      expect([Socket.last.sent, seen.at(-1), link.ready]).toEqual([[{ code: '123456' }], 'Připojeno', true])
+      expect(out.join('')).toMatch(/vypadlo[^]*obnovené/)
+      const last = Socket.last
+      vi.advanceTimersByTime(60000)
+      expect(Socket.last).toBe(last)
+    })
+    it('odpojení uživatelem ani změněný kód neobnovuje', async () => {
+      const one = await start(), used = Socket.last
+      one.link.close()
+      vi.advanceTimersByTime(60000); one.link.wake()
+      expect([Socket.last === used, one.seen.at(-1)]).toEqual([true, 'Odpojeno'])
+      const two = await start()
+      two.first.onclose(); two.link.wake()
+      Socket.last.onopen(); say({ type: 'denied', text: 'Kód nesouhlasí.' })
+      const refused = Socket.last
+      vi.advanceTimersByTime(60000)
+      expect([Socket.last === refused, two.seen.at(-1)]).toEqual([true, 'Odpojeno'])
+      expect(two.out.at(-1)).toContain('nepodařilo obnovit. Kód nesouhlasí')
+    })
+    it('počká, než služba pustí staré spojení, ale cizímu autu se nevnucuje', async () => {
+      const { link, seen, first } = await start()
+      first.onclose()
+      vi.advanceTimersByTime(500)
+      for (let i = 0; i < 7; i++) { say({ type: 'denied', text: 'Auto už ovládá někdo jiný.' }); expect(seen.at(-1)).toBe('Obnovuji spojení…'); vi.advanceTimersByTime(2000) }
+      say({ type: 'denied', text: 'Auto už ovládá někdo jiný.' })
+      expect([seen.at(-1), link.ready]).toEqual(['Odpojeno', false])
+    })
+    it('pozná mrtvé spojení, ale otevřený dialog za něj nepovažuje', async () => {
+      const { link, seen, tick } = await start()
+      tick(); say({ type: 'pong' }); tick()
+      vi.advanceTimersByTime(30000)
+      for (let i = 0; i < 100; i++) tick()
+      expect(link.ready).toBe(true)
+      say({ type: 'pong' })
+      for (let i = 0; i < 40; i++) { vi.advanceTimersByTime(300); tick() }
+      expect(seen.at(-1)).toBe('Obnovuji spojení…')
+    })
+  })
   it('držená klávesa se označí jako opakovaná', () => {
     const sent: any[] = []
     vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} })

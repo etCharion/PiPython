@@ -178,8 +178,13 @@ function App() {
       else if(start>=0||/SyntaxError|IndentationError/.test(tail))reportFailure(tail.slice(Math.max(0,start)),source,true)
       else append('✖ Program na Raspberry Pi skončil s kódem '+code+'.')
     },
-  }),[])
-  useEffect(()=>()=>link.close(),[])
+  },true),[])
+  useEffect(()=>{
+    const wake=()=>{if(!document.hidden)link.wake()}
+    window.addEventListener('online',wake)
+    document.addEventListener('visibilitychange',wake)
+    return ()=>{window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',wake);link.close()}
+  },[])
   useEffect(()=>{
     if(dialog!=='Raspberry Pi 4')toSettings.current=false
     else if(toSettings.current&&carStatus==='Připojeno')modal('Nastavení')

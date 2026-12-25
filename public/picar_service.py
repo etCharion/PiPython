@@ -38,6 +38,7 @@ EXAMPLES = HOME.parent / 'picar-x' / 'example'  # odtud platí cesty ../sounds a
 LIMIT = 400_000
 LIBRARIES = ('pie_pi.py', 'pie_i2c.py', 'pie_vl53.py')  # soubory, které k programu přikládá aplikace
 SILENCE = 3  # sekund bez zprávy, potom se program zastaví
+IDLE = 600  # sekund bez zprávy, když žádný program neběží, třeba při otevřeném dialogu v prohlížeči
 PATIENCE = 0.8  # sekund na úklid po Stop u programu, který řídí auto, potom ho služba ukončí násilím
 REST = 1.2  # sekund bez zprávy, potom se prvky ovladače vrátí do klidu
 CONTROLLER = 8765  # port, na kterém v programu čeká knihovna sunfounder_controller
@@ -1511,7 +1512,12 @@ class Service:
                         'version': VERSION, 'library': self.library, 'parts': parts(self.library)})
             await self.count()
             while True:
-                raw = await asyncio.wait_for(receive(), SILENCE)
+                try:
+                    raw = await asyncio.wait_for(receive(), SILENCE)
+                except asyncio.TimeoutError:
+                    if program.running or asyncio.get_running_loop().time() - state['heard'] > IDLE:
+                        raise
+                    continue
                 await self.heard(state, tell)
                 try:
                     data = json.loads(raw)

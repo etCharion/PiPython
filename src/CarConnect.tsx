@@ -8,7 +8,7 @@ const libraries: Record<string, string> = { ezblock: 'Knihovna auta: EzBlock', s
 export function CarConnect({ link, status, code, run, save }: { link: CarLink, status: string, code: string, run: () => void, save: () => void }) {
   const [address, setAddress] = useState(kept), [secret, setSecret] = useState(''), [failure, fail] = useState('')
   const [way, choose] = useState<'wifi' | 'bluetooth'>('wifi')
-  const connected = status === 'Připojeno', busy = status === 'Připojuji…'
+  const connected = status === 'Připojeno', busy = status === 'Připojuji…', renewing = status === 'Obnovuji spojení…'
   async function connect() {
     fail('')
     try {
@@ -24,7 +24,7 @@ export function CarConnect({ link, status, code, run, save }: { link: CarLink, s
     {connected ? <>
       <button className="primary" onClick={run}>Spustit na Raspberry Pi</button> <button onClick={save}>Uložit do Raspberry Pi</button> <button onClick={() => link.close()}>Odpojit</button>
       {/\bVilib\b/.test(code) && link.address && <p>Obraz kamery za běhu programu <a href={'http://' + link.address + ':9000/mjpg'} target="_blank" rel="noreferrer">otevři v nové kartě</a>.</p>}
-    </> : <form onSubmit={e => { e.preventDefault(); void connect() }}>
+    </> : renewing ? <p>Spojení vypadlo a aplikace ho sama obnovuje, kód znovu psát nemusíš. Program se po výpadku v autě zastavuje, potom ho spusť znovu. <button onClick={() => link.close()}>Zrušit</button></p> : <form onSubmit={e => { e.preventDefault(); void connect() }}>
       <div className="wikiFilters">{([['wifi', 'Wi-Fi'], ['bluetooth', 'Bluetooth']] as const).map(([id, label]) => <button type="button" key={id} aria-pressed={way === id} onClick={() => choose(id)}>{label}</button>)}</div>
       {way === 'wifi' ? <label>Adresa Raspberry Pi<input required value={address} placeholder="192.168.1.50" autoComplete="off" spellCheck={false} onChange={e => setAddress(e.target.value)} /></label>
         : <div><p>Bluetooth je jen záloha pro síť, která spojení blokuje. Na skutečném autě zatím nefungoval, spolehlivější je Wi-Fi.</p>
@@ -46,6 +46,6 @@ export function CarConnect({ link, status, code, run, save }: { link: CarLink, s
       <li>Auto PiCar-X potřebuje knihovny. Pomocník pro Windows se zeptá, jestli je má nainstalovat, stačí to jednou. V terminálu místo <code>bash</code> na konci příkazu napiš <code>PIE_KNIHOVNY=1 bash</code>. Trvá to desítky minut. Samotné vývody GPIO nic dalšího nepotřebují.</li>
       <li>Projekty s umělou inteligencí potřebují klíč. Klíč nahraješ jednou v Nastavení v části Klíče pro AI.</li>
     </ol>
-    <p>Auto před prvním spuštěním podlož. Po výpadku spojení služba program do několika sekund zastaví a vypne motory. Kdo zná kód, může v Raspberry Pi spustit cokoli, službu proto po práci ukonči.</p>
+    <p>Auto před prvním spuštěním podlož. Po výpadku spojení služba program do několika sekund zastaví a vypne motory. Wi-Fi se potom připojí sama, program ne. Kdo zná kód, může v Raspberry Pi spustit cokoli, službu proto po práci ukonči.</p>
   </div>
 }

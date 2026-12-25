@@ -1,5 +1,21 @@
 # Projektový seznam úkolů
 
+## Víc štítků v knihovně a zapamatovaný výběr • hotovo lokálně
+
+- **Výsledek** Štítky se v knihovně zaškrtávají, jde jich vybrat víc a zobrazí se projekty s kterýmkoli z nich. Výběr zůstává v prohlížeči i po přepnutí záložky a novém načtení, zvlášť pro Pico a PiCar-X. Kód je v [CloudPanel.tsx](src/CloudPanel.tsx).
+- **Testy, 25. 12. 2026, Windows 11, Google Chrome** Prošlo 2534 testů Vitest, sestavení, smoke.mjs, journey.mjs, library.mjs a carlessons.mjs. Nabídku jsem zkontroloval v okně 1024 × 720.
+- **Omezení** cloud.mjs s emulátory Firebase jsem upravil, ale nespustil. Chromebook se nezkoušel.
+- **Příští krok** Nasadit web.
+
+## Spojení s autem se samo obnovuje • hotovo lokálně
+
+- **Příčina** Služba odpojila prohlížeč po 3 sekundách ticha. Stránku přitom zastaví i otevřený dialog, například pojmenování součástky. Totéž udělá uspaný počítač nebo výpadek Wi-Fi. Která z příčin nastala v hlášeném případě, výpis neukázal.
+- **Aplikace** [carLink.ts](src/carLink.ts) se po výpadku Wi-Fi připojí znovu stejným kódem, program sama nespustí. Funguje i se starší službou v autě.
+- **Služba** [picar_service.py](public/picar_service.py) bez běžícího programu snese 10 minut ticha, za běhu dál zastaví po 3 sekundách.
+- **Testy, 25. 12. 2026, Windows 11, Google Chrome** Prošlo 2534 testů Vitest, kontrola typů, sestavení, smoke.mjs, journey.mjs, carmode.mjs a carservice.mjs s náhradním autem, s novou i dosavadní verzí služby. Restart služby s novým kódem obnovování ukončí a aplikace si řekne o nový kód.
+- **Omezení** Skutečné auto ani Chromebook se nezkoušely. Bluetooth se samo neobnovuje.
+- **Příští krok** Nasadit web, v autě spustit `auto aktualizuj` a ověřit delší programování v blocích i uspání počítače.
+
 ## Jeden systém pro PiCar-X s knihovnami SunFounder • nasazeno, vyzkoušeno na autě s koly ve vzduchu
 
 - **Rozhodnutí** Uživatel chce jednu kartu pro všechny funkce. Auto jsme převedli z EzBlocku na knihovny SunFounder ve stejném systému, služba EzBlocku je vypnutá. Podpora EzBlocku ve službě zůstává.

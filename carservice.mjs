@@ -105,6 +105,25 @@ try {
   await says('■ Program na Raspberry Pi zastaven, motory dostaly povel k vypnutí')
   await page.getByLabel('Spustit na Raspberry Pi', { exact: true }).waitFor()
 
+  // Otevřený dialog zastaví stránku stejně jako tahle smyčka. Bez programu spojení vydrží, za jízdy se program zastaví a spojení se samo obnoví.
+  const freeze = () => page.evaluate(() => { for (const end = Date.now() + 4500; Date.now() < end;); })
+  const restored = async () => (await terminal.innerText()).split('je obnovené').length, drops = () => log.split('Odpojeno, program stojí').length
+  const calm = drops()
+  await freeze()
+  await page.waitForTimeout(1500)
+  if (!process.env.SERVICE) assert.equal(drops(), calm, 'Nečinný prohlížeč přišel o spojení')
+  await wait(async () => await page.locator('.tool.connect i').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(7, 134, 96)', 'Nečinný prohlížeč se znovu nepřipojil', 15000)
+  await start()
+  await wait(async () => (await page.getByLabel('Zastavit na Raspberry Pi').count()) > 0, 'Program neběží')
+  const renewed = await restored(), running = drops()
+  await freeze()
+  await wait(async () => await restored() > renewed, 'Spojení se samo neobnovilo', 15000)
+  assert.ok(drops() > running, 'Mlčící prohlížeč nechal program běžet')
+  await page.getByLabel('Spustit na Raspberry Pi', { exact: true }).waitFor()
+  await start()
+  await page.getByLabel('Zastavit na Raspberry Pi').click()
+  await page.getByLabel('Spustit na Raspberry Pi', { exact: true }).waitFor()
+
   // Druhý prohlížeč má přijít o službu, dokud je první připojený.
   const other = await context.newPage()
   const denied = await other.goto(origin).then(() => other.evaluate(({ code, port }) => new Promise(done => {

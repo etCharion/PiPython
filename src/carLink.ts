@@ -52,7 +52,16 @@ export class CarLink {
   // A short helper of the app, its output does not belong to the terminal of the student.
   private job: { text: string, wait: string, input: string, done: (text: string) => void, fail: (e: Error) => void } | null = null
   private settle: { done: () => void, fail: (e: Error) => void } | null = null
-  constructor(private events: Events) {}
+  // A lost Wi-Fi connection renews itself with the same address and code. The code stays only in memory.
+  private dial: (() => void) | null = null
+  private renewing = false
+  private retry: ReturnType<typeof setTimeout> | undefined
+  private occupied = 0
+  // Since when the service owes an answer to a ping. The phone gets no answers.
+  private asked = 0
+  private ticked = 0
+  private answers = false
+  constructor(private events: Events, private renew = false) {}
   private open(channel: Channel, code: string) {
     this.channel = channel
     channel.send(JSON.stringify({ code }))
@@ -65,13 +74,17 @@ export class CarLink {
   }
   async wifi(address: string, code: string) {
     const url = 'ws://' + carAddress(address), wait = this.begin()
+    this.dial = () => this.reach(url, code)
+    this.dial()
+    return wait
+  }
+  private reach(url: string, code: string) {
     const socket = new WebSocket(url)
     const channel = { send: (s: string) => socket.send(s), close: () => socket.close() }
     this.channel = channel
     socket.onopen = () => { if (this.channel === channel) this.open(channel, code) }
     socket.onmessage = e => { if (this.channel === channel) this.receive(e.data) }
     socket.onclose = () => { if (this.channel === channel) this.lost('Raspberry Pi neodpovídá. Zkontroluj adresu, běžící službu, stejnou Wi-Fi a povolení přístupu k místní síti vlevo od adresy webu. Školní síť může spojení mezi zařízeními blokovat.') }
-    return wait
   }
   async bluetooth(code: string) {
     if (!navigator.serial) throw Error('Bluetooth vyžaduje počítačový Chrome nebo Edge.')
@@ -117,6 +130,9 @@ export class CarLink {
       // The second code from the terminal opens only the controller, the application would look connected and do nothing.
       if (d.role === 'remote' && !this.events.pad) return this.lost('Tohle je kód jen pro ovladač v telefonu. Opiš z terminálu první kód, řádek Kód.')
       this.ready = true
+      clearTimeout(this.retry)
+      this.asked = this.ticked = this.occupied = 0
+      this.answers = false
       this.simulated = !!d.simulated
       this.address = d.address || ''
       this.remoteCode = typeof d.remote === 'string' ? d.remote : ''
@@ -126,16 +142,22 @@ export class CarLink {
       this.phone = d.role === 'remote'
       if (d.port) this.port = d.port
       this.events.status('Připojeno')
+      if (this.renewing) { this.renewing = false; this.events.out('✓ Spojení s Raspberry Pi je obnovené.\n') }
       // The service stops the program when the browser goes silent.
       // Chrome slows the timers of a hidden tab down, but not those of a worker.
       const url = URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),300)'], { type: 'text/javascript' }))
       this.timer = new Worker(url)
       URL.revokeObjectURL(url)
-      this.timer.onmessage = () => { if (this.ready) this.send({ type: 'ping' }) }
+      this.timer.onmessage = () => this.tick()
       this.settle?.done()
       this.settle = null
       if (d.role === 'remote') { this.events.pad?.(d.pad); this.events.moved?.(d.values || {}); this.turn(!!d.running) }
-    } else if (d.type === 'denied') { this.refused = true; this.lost(d.text) }
+    } else if (d.type === 'denied') {
+      this.refused = true
+      // The service may still hold the lost connection for a few seconds.
+      if (this.renewing && !/Kód/.test(d.text) && ++this.occupied < 8) this.again(2000)
+      else this.lost(d.text)
+    } else if (d.type === 'pong') { this.answers = true; this.asked = 0 }
     else if (this.job && ['started', 'out', 'exit', 'error'].includes(d.type)) this.work(d)
     else if (d.type === 'started') { this.running = true; this.events.running(true) }
     else if (d.type === 'out') this.events.out(d.text)
@@ -178,26 +200,65 @@ export class CarLink {
       setTimeout(() => { if (this.checking === mine) { this.checking = null; fail(Error('Raspberry Pi neodpovědělo včas. Zkus to znovu.')) } }, 8000)
     })
   }
+  private tick() {
+    if (!this.ready) return
+    const now = Date.now()
+    // After a sleep or an open dialog the answer may still wait in the queue.
+    if (now - this.ticked > 2000) this.asked = 0
+    this.ticked = now
+    if (this.answers && this.asked && now - this.asked > 10000) return this.lost('Raspberry Pi přestalo odpovídat.')
+    this.asked ||= now
+    this.send({ type: 'ping' })
+  }
+  private again(ms: number) {
+    this.drop()
+    this.renewing = true
+    this.events.status('Obnovuji spojení…')
+    this.retry = setTimeout(() => this.redial(), ms)
+  }
+  private redial() {
+    if (!this.renewing || !this.dial) return
+    this.drop()
+    this.refused = false
+    // A sleeping network may keep an attempt open for a long time.
+    this.retry = setTimeout(() => this.redial(), 8000)
+    this.dial()
+  }
+  // The computer woke up or the network is back, there is no reason to wait for the next attempt.
+  wake() { if (this.renewing) this.redial() }
   private lost(reason: string) {
-    const settle = this.settle, was = this.ready
+    const settle = this.settle, was = this.ready, renewing = this.renewing
+    if (this.renew && this.dial && !this.refused && (was || renewing)) {
+      this.again(was ? 500 : 2000)
+      if (was) this.events.out('⚠ Spojení s Raspberry Pi vypadlo, obnovuji ho. Běžící program má služba do několika sekund zastavit, odsud to ale ověřit nejde. K autu přistupuj, jako by se mohlo rozjet.\n')
+      return
+    }
     this.settle = null
     this.close()
     if (settle) settle.fail(Error(reason))
+    else if (renewing) this.events.out('⚠ Spojení s Raspberry Pi se nepodařilo obnovit. ' + reason + '\n')
     else if (was) this.events.out('⚠ Spojení s Raspberry Pi vypadlo. Služba na něm má program do několika sekund zastavit, odsud to ale ověřit nejde. K autu přistupuj, jako by se mohlo rozjet.\n')
   }
   close() {
+    this.dial = null
+    this.renewing = false
+    this.occupied = 0
+    if (this.settle) { this.settle.fail(Error('Připojování bylo zrušeno.')); this.settle = null }
+    this.drop()
+    this.events.status('Odpojeno')
+  }
+  private drop() {
     const channel = this.channel
     this.channel = null
+    clearTimeout(this.retry)
     this.timer?.terminate()
     this.timer = null
-    if (this.settle) { this.settle.fail(Error('Připojování bylo zrušeno.')); this.settle = null }
     this.ready = false
     this.job?.fail(Error('Spojení s Raspberry Pi vypadlo.'))
     this.checking?.fail(Error('Spojení s Raspberry Pi vypadlo.'))
     this.checking = null
     this.job = null
     if (this.running) { this.running = false; this.events.running(false) }
-    this.events.status('Odpojeno')
     try { channel?.close() } catch {}
   }
   private send(data: any) {
