@@ -85,7 +85,7 @@ export function LibraryPanel({ library, change, project, modules, keeping, broke
       </select></label>
       <button className="primary">Uložit do knihovny</button>
     </form>
-    <p>{source === 'program' ? 'Program se v jiném projektu naimportuje a spustí příkazem ' + (pythonName(name) || 'nazev') + '().' : 'Funkce se do programu zkopíruje i se součástkami a proměnnými, které používá. Tam ji můžeš upravit.'}</p>
+    <p>{source === 'program' ? 'Program se v jiném projektu naimportuje a spustí příkazem ' + (pythonName(name) || 'nazev') + '(). Když ho přetáhneš mezi funkce, vloží se jako funkce, kterou můžeš upravit.' : 'Funkce se do programu zkopíruje i se součástkami a proměnnými, které používá. Tam ji můžeš upravit.'}</p>
     {message && <p role="status" className={message.bad ? 'bad' : 'good'}>{message.text}</p>}
     <h3>Uložené položky</h3>
     {!library.items.length && <p>Knihovna je zatím prázdná.</p>}

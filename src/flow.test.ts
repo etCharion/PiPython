@@ -335,6 +335,11 @@ it('zachová volné místo a odsune překryv za celou skupinu', () => {
   expect(freeOffset(box,[box],44)).toEqual({x:0,y:74})
   expect(freeOffset(box,[box,{...box,top:124,bottom:300}],44)).toEqual({x:136,y:0})
 })
+it('nechá skupinu těsně vedle jiné a pod jejím širokým řádkem', () => {
+  const wide = {left:20,top:50,right:400,bottom:100}, short = {left:20,top:100,right:120,bottom:150}
+  expect(freeOffset({left:130,top:110,right:300,bottom:200},[wide,short],44)).toEqual({x:0,y:0})
+  expect(freeOffset({left:130,top:90,right:300,bottom:200},[wide,short],44)).toEqual({x:0,y:34})
+})
 
 describe('Rozšířené výrazy',()=>{
   it.each([

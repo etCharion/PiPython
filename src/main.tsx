@@ -35,7 +35,8 @@ import {GamepadNews,PadPanel} from './PadPanel'
 import {PadPhone,RemoteApp,idleOf,remoteTarget} from './PadRemote'
 import {useFullScreen} from './fullscreen'
 import {LibraryPanel} from './LibraryPanel'
-import {attached,breathing,bundled,libraryChanged,moduleOf,readLibrary,readModules,setModules,storeLibrary,usedModules,withModules,type Library,type LibraryItem} from './library'
+import {simulated,usesThreads} from './threads'
+import {attached,bundled,libraryChanged,moduleOf,readLibrary,readModules,setModules,storeLibrary,usedModules,withModules,type Library,type LibraryItem} from './library'
 import {carExample,firstCar} from './carProjects'
 import {onCar,platformNames,platformOf,setPlatform,type Platform} from './platform'
 import './style.css'
@@ -425,7 +426,7 @@ function App() {
         stop(false)
       }
     }
-    w.postMessage({ ...(car?{platform:'picar',world:setup.world,config:carSession.config,remote:first.controls,inputs:first.inputs}:{}), code, modules:Object.fromEntries(Object.entries(modules).map(([name,text])=>[name,breathing(text)])), stops:p.breakpoints, paused:step, base: new URL('./', document.baseURI).href, values: inputs(analysis.links), speed })
+    w.postMessage({ ...(car?{platform:'picar',world:setup.world,config:carSession.config,remote:first.controls,inputs:first.inputs}:{}), code, modules:Object.fromEntries(Object.entries(modules).map(([name,text])=>[name,simulated(name,text,car&&usesThreads(whole))])), stops:p.breakpoints, paused:step, base: new URL('./', document.baseURI).href, values: inputs(analysis.links), speed })
   }
   function setStops(points:number[]) {
     worker.current?.postMessage({stops:points})

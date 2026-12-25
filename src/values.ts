@@ -3,7 +3,7 @@ import {driven} from './extensions'
 import { kit, kitModules } from './kit'
 import * as B from 'blockly/core'
 import { onCar } from './platform'
-import { libraryFunctions, libraryModules } from './library'
+import { libraryFunctions, libraryModules, readyNames } from './library'
 import { activeIds, activeTree, hiddenPaths, libraryGroup, makerTitle, partsGroup, pathOf, places, rankIn, shortName, textGroup, within, type Named, type Place } from './shelves'
 import { blockWords } from './blockWords'
 import { blockNames, fieldLabels, withNames, wordNames, wordsOf } from './names'
@@ -276,7 +276,14 @@ function choices(b: B.Block, type: string) {
   if (type === 'address') return sensors[componentType(b)].addresses.map(hex)
   if (type === 'module') return [...Object.keys(activeModules()), ...libraryModules()]
   if (type === 'member') return moduleMembers(b.getFieldValue('f0'))
-  return matchingNames(indexOf(b), type)
+  const own = matchingNames(indexOf(b), type)
+  // A program or a function from the library is brought in as soon as it is chosen.
+  return type === 'def' && !b.isInFlyout ? [...new Set([...own, ...readyNames().filter(name => !indexOf(b).has(name))])] : own
+}
+/** Fields of a block that hold the name of a function without calling it. */
+export const functionFields = (b: B.Block) => {
+  const command = kind(b) === 'value' && (b as any).shape?.op === 'car' ? (b as any).shape.name : kind(b)
+  return (carById[command]?.args ?? []).flatMap((arg, i) => arg === 'Function' ? ['f' + i] : [])
 }
 const fixedChoices = new Set(['sda','scl','controller', 'address', 'module', 'member'])
 const choiceHint: Record<string, string> = {
@@ -302,7 +309,8 @@ class Choice extends B.FieldDropdown {
         return [
           info && ['button', 'led'].includes(info.id)
             ? name + ' · ' + info.label
-            : type==='member' && block.getFieldValue('f0')==='machine' && ['SPI','UART','Timer'].includes(name) ? name+' · jen na desce' : name || choiceHint[type] || (type.startsWith('#') || type === 'def' ? 'vyber jméno' : 'vyber čidlo'),
+            : type==='member' && block.getFieldValue('f0')==='machine' && ['SPI','UART','Timer'].includes(name) ? name+' · jen na desce'
+            : type === 'def' && name && name !== current && !info && readyNames().includes(name) ? name + ' · z knihovny' : name || choiceHint[type] || (type.startsWith('#') || type === 'def' ? 'vyber jméno' : 'vyber čidlo'),
           name,
         ] as [string, string]
       })

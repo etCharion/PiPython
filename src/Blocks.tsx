@@ -8,11 +8,12 @@ import * as cs from 'blockly/msg/cs'
 import { useEffect, useRef, useState } from 'react'
 import { methods, sensors } from './sensors'
 import { defs, imports, matchLine, render } from './python'
-import { addedText, fits, missingPieces, type Library, type LibraryItem } from './library'
-import { commandTree, finds, onlyVisible, plain, searchTerms, value, activeSearchImports, filledCategories, named, state, activeComponents, symbols, visibleNames, keyGroup, keyImport, initBlocks, palette, codeOf, kind, adjustField, importRemovalOptions } from './values'
+import { onCar } from './platform'
+import { addedText, asFunction, fits, missingPieces, readyItem, type Library, type LibraryItem } from './library'
+import { commandTree, finds, onlyVisible, plain, searchTerms, value, activeSearchImports, filledCategories, named, state, activeComponents, symbols, visibleNames, keyGroup, keyImport, initBlocks, palette, codeOf, kind, adjustField, functionFields, importRemovalOptions } from './values'
 import { activeTree, hiddenParts, hiddenPaths, libraryGroup, libraryPath, pathOf, shortName, within } from './shelves'
 import { wireParts } from './wiredParts'
-import { addPieces, forgetLibrary, libraryOf, areaOf, compile, syncImports, join, links, captions, paint, refreshNames, restore, type Port, restrictedSection, outletSection, edges } from './flow'
+import { addPieces, forgetLibrary, rememberLibrary, lastIn, setArea, libraryOf, areaOf, compile, syncImports, join, links, captions, paint, refreshNames, restore, type Port, restrictedSection, outletSection, edges } from './flow'
 import { setSection, removalOptions, restoreSlots, updateArguments } from './shapes'
 B.setLocale(cs as any)
 initBlocks()
@@ -50,6 +51,8 @@ function libraryBlocks(library: Library, group: string, query: string, hidden: S
       if (heading && !query) { blocks.push({ kind: 'label', text: category, 'web-class': 'partHeading' }); heading = false }
       for (const output of item.value ? [true, false] : [false])
         blocks.push({ kind: 'block', ...value({ op: 'call', name: item.name, args: item.args, color: '#8a5a00', output }, item.args.map(() => '')), data: JSON.stringify({ library: item.id }), gap: 16, path })
+      if (onCar() && !item.args.length)
+        blocks.push({ kind: 'block', ...state('car_thread', [item.name]), data: JSON.stringify({ library: item.id }), gap: 16, path })
     }
   }
   return blocks
@@ -170,7 +173,8 @@ export function Blocks({ library, hide, session, travel, catchUp, project, trace
         main.getInput('part4')!.connection!.connect(block.previousConnection!)
         requestAnimationFrame(() => { if (live && !block.isDisposed()) reveal(block) })
       } finally { B.Events.setGroup(false) }
-    },report)
+    },report,project.layout?.version===2 && !lost ? project.layout.places : undefined)
+    w.cleanUp = () => { gesture++; areas.arrange() }
     mapping.current = initial
     const layer = document.createElementNS('http://www.w3.org/2000/svg', 'g')
     layer.style.pointerEvents = 'none'
@@ -304,7 +308,7 @@ export function Blocks({ library, hide, session, travel, catchUp, project, trace
     // A call dropped from the library brings its definition or import along.
     function bring(visited: Set<string>) {
       let brought = false
-      for (const b of w.getBlocksByType('pi_value', false)) {
+      for (const b of w.getAllBlocks(false)) {
         const id = libraryOf(b)
         if (!id) continue
         let owner: B.Block = b
@@ -322,7 +326,7 @@ export function Blocks({ library, hide, session, travel, catchUp, project, trace
           const newer = latest.current.library.renew(item)
           if (known) { if (newer) brought = true; continue }
           addPieces(w, main, [{ kind: 'import', names: [item.name], code: line }])
-          report('Program ' + item.name + ' je připojený importem. Zavoláním proběhne celý.' + (/^\s*while\s+(True|1)\s*:/m.test(item.code) ? ' Má v sobě nekonečnou smyčku, příkazy pod ním se proto nemusí dostat na řadu.' : ''))
+          report('Program ' + item.name + ' je připojený importem. ' + (functionFields(b).length ? 'Poběží zároveň se zbytkem programu.' : 'Zavoláním proběhne celý.') + (!functionFields(b).length && /^\s*while\s+(True|1)\s*:/m.test(item.code) ? ' Má v sobě nekonečnou smyčku, příkazy pod ním se proto nemusí dostat na řadu.' : ''))
         } else {
           const { fresh, shared, own } = missingPieces(item, code)
           if (own) {
@@ -335,6 +339,39 @@ export function Blocks({ library, hide, session, travel, catchUp, project, trace
         brought = true
       }
       return brought
+    }
+    // An item dropped among the functions becomes a definition there, no wrapping is needed.
+    function define(block: B.BlockSvg) {
+      const item = latest.current.library.items.items.find((x: LibraryItem) => x.id === libraryOf(block))
+      if (!item || (block as any).shape?.op !== 'call' || block.getParent() || areas.at(block) !== 3) return false
+      const {x, y} = block.getRelativeToSurfaceXY()
+      block.dispose(false)
+      const known = refreshNames(w).get(item.name)
+      if (known) {
+        report(known.id !== 'def' ? 'Název ' + item.name + ' už v programu patří něčemu jinému. Přejmenuj ho, nebo přejmenuj položku v knihovně.'
+          : 'Funkce ' + item.name + ' už v programu je' + (known.label === 'z programu ' + item.name ? ' díky importu' : '') + '. Rovnou ji zavolej' + (onCar() ? ', nebo ji vyber v bloku pro souběžné spuštění.' : '.'))
+        return true
+      }
+      const fn = asFunction(item), { fresh, shared, clash } = missingPieces(fn, compile(w, main).code)
+      if (clash.length) {
+        report('Program už má jinou funkci ' + clash.join(', ') + '. Přejmenuj ji, potom ' + item.name + ' vlož znovu.')
+        return true
+      }
+      if (fn.modules && !latest.current.library.renew(fn)) return true
+      addPieces(w, main, fresh)
+      const before = lastIn(w, main, 3)
+      addPieces(w, main, [{ kind: 'function', names: [item.name], code: fn.code }])
+      const added = lastIn(w, main, 3)
+      // Beside the other functions it stays where it was dropped, connected by an arrow.
+      if (added && before && added !== before && x > before.getBoundingRectangleWithoutChildren().right + 12) {
+        added.unplug(false)
+        const now = added.getRelativeToSurfaceXY()
+        added.moveBy(x - now.x, y - now.y)
+        setArea(added, 3)
+        join(w, before, 'next', added)
+      }
+      report(addedText(item, fresh, shared))
+      return true
     }
     function generate(save = true) {
       if (save)
@@ -352,6 +389,7 @@ export function Blocks({ library, hide, session, travel, catchUp, project, trace
             if (!dest || dest.getParent() || occupied) join(w, b, k, null)
           }
         }
+      if (save) areas.adopt()
       if (save && bring(compile(w, main).visited)) needsHelp = null
       const result = save ? syncImports(w, main) : compile(w, main)
       available = result.code.split('\n').filter(line => /^(from |import )/.test(line)).join('\n')
@@ -377,6 +415,7 @@ export function Blocks({ library, hide, session, travel, catchUp, project, trace
         latest.current.change(result.code, {
           ...B.serialization.workspaces.save(w),
           version: 2,
+          places: areas.saved(),
           lines: result.mapping,
           spatial: result.spatial,
           issues: result.issues,
@@ -714,7 +753,7 @@ export function Blocks({ library, hide, session, travel, catchUp, project, trace
             socket.connect(block.outputConnection)
           dropSlot = undefined
           B.Events.setGroup(e.group || true)
-          try { areas.drop(block); generate() } finally { B.Events.setGroup(false) }
+          try { if (!block || !define(block)) areas.drop(block); generate() } finally { B.Events.setGroup(false) }
         }
         return
       }
@@ -756,6 +795,11 @@ export function Blocks({ library, hide, session, travel, catchUp, project, trace
       const b = w.getBlockById(e.blockId)
       if (b && e.type === B.Events.BLOCK_CHANGE && e.element === 'mutation') restoreSlots(b)
       if (e.type === B.Events.BLOCK_CHANGE && e.element === 'field' && b && !e.isUiEvent) adjustField(b, e, w)
+      if (e.type === B.Events.BLOCK_CHANGE && e.element === 'field' && b && functionFields(b).includes(e.name)) {
+        const item = readyItem(e.newValue)
+        if (item && !refreshNames(w).has(item.name)) rememberLibrary(b, item.id)
+        else if (libraryOf(b)) forgetLibrary(b)
+      }
       if (current?.isDisposed()) mark(null)
       if (source?.from.isDisposed()) clear()
       B.Events.setGroup(e.group || true)

@@ -1,7 +1,7 @@
 import { wordsOf } from './names'
 import {codeWarnings, continued} from './diagnostics'
 import { parser } from '@lezer/python'
-import { route, rounded, type Box } from './routes'
+import { route, rounded, type Box, type Line } from './routes'
 import { kit } from './kit'
 import * as B from 'blockly/core'
 import { carById, familyLabels, familyOf, inFamily, makes } from './picar'
@@ -41,6 +41,9 @@ function writeData(b: B.Block, data: BlockData) {
 export const areaOf = (b: B.Block) => readData(b).area
 /** A call from the library remembers its item until the program gets the definition. */
 export const libraryOf = (b: B.Block) => readData(b).library
+export function rememberLibrary(b: B.Block, library: string) {
+  writeData(b, { ...readData(b), library })
+}
 export function forgetLibrary(b: B.Block) {
   const { library: _, ...data } = readData(b)
   writeData(b, data)
@@ -482,6 +485,18 @@ export function syncImports(w: B.WorkspaceSvg, main: B.BlockSvg, requested?: str
   return compile(w,main)
 }
 /** Adds imports, parts, variables and functions to the ends of their sections. */
+/** The last block of a section, also behind arrows to stacks that lie beside. */
+export function lastIn(w: B.WorkspaceSvg, main: B.BlockSvg, section: number) {
+  const graph = edges(w), seen = new Set<B.Block>()
+  const after = (from: B.Block, port: Port) => graph.find(e => e.from === from && e.port === port)?.to
+  let last: B.BlockSvg | undefined
+  for (let b = main.getInputTargetBlock('part' + section) || (section === 3 ? after(main, 'functions') : section === 4 ? after(main, 'next') : undefined);
+    b && !seen.has(b); b = b.getNextBlock() || after(b, 'next')) {
+    seen.add(b)
+    last = b as B.BlockSvg
+  }
+  return last
+}
 export function addPieces(w: B.WorkspaceSvg, main: B.BlockSvg, pieces: Piece[]) {
   const variables = new Set<string>()
   for (const piece of pieces) {
@@ -501,8 +516,7 @@ export function addPieces(w: B.WorkspaceSvg, main: B.BlockSvg, pieces: Piece[]) 
       entry = state('raw', [piece.code])
     }
     if (section === 2) piece.names.forEach(name => variables.add(name))
-    let place = main.getInput('part' + section)!.connection!
-    for (let b = place.targetBlock(); b?.nextConnection; b = b.getNextBlock()) place = b.nextConnection as B.RenderedConnection
+    const place = lastIn(w, main, section)?.nextConnection ?? main.getInput('part' + section)!.connection!
     place.connect(B.serialization.blocks.append(entry, w).previousConnection!)
   }
 }
@@ -783,6 +797,7 @@ function splitMain(main: B.BlockSvg) {
   parts.forEach((b, i) => main.getInput('part' + i)!.connection!.connect(b.previousConnection!))
   if (main.workspace.rendered) main.queueRender()
 }
+const routes=new WeakMap<B.Workspace,{scene:string,paths:Map<string,ReturnType<typeof route>>}>()
 export function paint(
   w: B.WorkspaceSvg,
   root: SVGGElement,
@@ -841,16 +856,22 @@ export function paint(
     if(y<bottom)obstacles.push({left,right,top:y,bottom})
   }
   const colors = { next: '#a11348', yes: '#06745a', no: '#be5713', functions: '#704894' }
-  const connections:Box[]=[]
-  const returns:(()=>void)[]=[]
-  const arrow = (x: number, y: number, u: number, v: number, color: string, returning = false, clearance = 0, section?: string) => {
+  // Scrolling repaints the arrows too. Paths are searched again only after a change.
+  const scene=JSON.stringify([obstacles,[...graph].map(([from,targets])=>[from.id,Object.entries(targets).map(([port,to])=>[port,to.id])])])
+  if(routes.get(w)?.scene!==scene)routes.set(w,{scene,paths:new Map()})
+  const {paths}=routes.get(w)!
+  const used:Line[]=[]
+  let trail=''
+  const returns:{length:number,draw:()=>void}[]=[]
+  const arrow = (x: number, y: number, u: number, v: number, color: string, returning = false, clearance = 0, section?: string, small = false) => {
+    ;[x,y,u,v]=[x,y,u,v].map(Math.round)
     const lane = Math.max(x, u, clearance) + 35
     const fromRight = returning || !!section
-    const points=route([x,y],[u,v],fromRight,lane,obstacles,returning?connections:[])
-    if(!returning)for(let i=1;i<points.length;i++){
-      const [a,b]=points[i-1],[c,d]=points[i]
-      connections.push({left:Math.min(a,c)-12,right:Math.max(a,c)+12,top:Math.min(b,d)-12,bottom:Math.max(b,d)+12})
-    }
+    // The result depends on the arrows drawn before this one.
+    trail+=[x,y,u,v,fromRight,lane].join()+';'
+    const points=paths.get(trail)??route([x,y],[u,v],fromRight,lane,obstacles,used)
+    paths.set(trail,points)
+    for(let i=1;i<points.length;i++)used.push([points[i-1],points[i]])
     const shaft = svg('path', {
       d: rounded(points),
       fill: 'none',
@@ -866,7 +887,7 @@ export function paint(
       : (color === colors.functions ? captions.functions : color === colors.next ? 'Pokračuj další skupinou' : color === colors.yes ? 'Podmínka platí' : 'Podmínka neplatí'))
     if (!section) shaft.setAttribute('pointer-events','stroke')
     shaft.append(tip)
-    svg('path', { d: `M${u} ${v} l${fromRight ? 10 : -12} -6 v12z`, fill: color })
+    svg('path', { d: small ? `M${u} ${v} l8 -3.5 v7z` : `M${u} ${v} l${fromRight ? 10 : -12} -6 v12z`, fill: color })
   }
   const next = (b: B.BlockSvg) => b.getNextBlock() || graph.get(b)?.next
   const heading = (b: B.BlockSvg, i: number) => {
@@ -961,6 +982,7 @@ export function paint(
     const bodies = b.inputList
       .filter(({ name }) => name === 'body' || name === 'elseBody' || /^elifBody\d+$/.test(name))
       .map(({ name }) => b.getInputTargetBlock(name) as B.BlockSvg | null)
+    const ends: B.BlockSvg[] = []
     for (let last of [...bodies, targets?.yes, targets?.no]) {
       if (!last) continue
       const seen = new Set<B.BlockSvg>()
@@ -970,14 +992,21 @@ export function paint(
       }
       if (seen.has(last) || !visible(last) || ['ret', 'retEmpty', 'break', 'continue'].includes(kind(last)))
         continue
+      ends.push(last)
+    }
+    // Every branch has its own tip. The first one takes the outer lane and the lowest tip.
+    const step = 7
+    for (const [i, last] of ends.entries()) {
       const end = last.getBoundingRectangleWithoutChildren()
       // Keep the incoming tip above the outgoing line and its + button.
-      const point = loop ? box.top + 28 : endY - 19
-      returns.push(()=>arrow(end.right + 15, end.bottom - 9, box.right + 3, point,
-        loop ? colors.yes : colors.next, true, Math.max(box.right,clearance.get(b) || 0) + (loop ? 44 : 0)))
+      const point = loop ? box.top + 28 + i * step : endY - (ends.length > 1 ? 13 : 19) - i * step
+      returns.push({length:Math.abs(end.bottom - 9 - point), draw:()=>arrow(end.right + 15, end.bottom - 9, box.right + 3, point,
+        loop ? colors.yes : colors.next, true, Math.max(box.right,clearance.get(b) || 0) + (loop ? 44 : 0), undefined, ends.length > 1)})
     }
   }
-  for(const draw of returns)draw()
+  // Short returns take the inner lanes, longer ones go around them.
+  returns.sort((a,b)=>a.length-b.length)
+  for(const {draw} of returns)draw()
 }
 export function refreshNames(w: B.WorkspaceSvg) {
   const idx = symbols(w)

@@ -25,6 +25,7 @@ Výukové IDE pro MicroPython a Raspberry Pi Pico W / WH. Studenti pracují v č
 | Výrazy a jména | src/values.ts | Druhy vstupů, převod výrazů přes Lezer, pojmenované objekty, volání funkcí, výběr importů |
 | Řízení programu | src/flow.ts | main, pořadí příkazů, větve a odkazy, načítání bloků, čísla řádků |
 | Blockly | src/Blocks.tsx | Nativní přetahování, šipky, události a obnova stavu |
+| Rozložení bloků a šipky | src/regions.ts, src/routes.ts, paint ve src/flow.ts, rozlozeni.mjs | Skupinu smí posunout jen student, tlačítko Uspořádat, posun celé části nebo skutečný překryv. Pole layout.places drží začátky částí a místa pro návrat. Souběžné šipky mají rozestup |
 | Editor a rozložení | src/Editor.tsx, src/style.css, src/workspace.css | CodeMirror, nápověda, panely |
 | Součástky | src/model.ts, src/Board.tsx | Číslování fyzických vývodů a GPIO, řady pole, odporový dělič, nabídka pravým tlačítkem |
 | Simulace | src/sim.worker.js, vite.config.js | WebAssembly JSPI, virtuální machine/time/tm1637, mapování trasování na zdroj |
@@ -32,7 +33,7 @@ Výukové IDE pro MicroPython a Raspberry Pi Pico W / WH. Studenti pracují v č
 | Raspberry Pi 4 | src/piBoard.ts, src/gpio.ts, src/gpioPython.js, src/piKitPython.js, src/piRegistry.ts, src/piProjects.ts, src/piKitProjects.ts, public/pie_pi.py, pikit.mjs, pikit_driver.py | Čísla vývodů a GPIO, bloky a simulace gpiozero, obsazené vývody, součástky a ukázky. Vnitřní uzly mají názvy GPn, kanály převodníku MCP3008 GP100 až GP107, text pro studenta převádí boardText. Příkazy v simulaci a v pie_pi.py musí zůstat stejné |
 | Pico | src/device.ts, public/tm1637.py | Raw REPL, časové limity, přenos po částech, kontrola zápisu, licence |
 | Ukládání ukázek | src/CloudPanel.tsx, src/lesson.ts, ownproject.mjs | Výukový projekt se nikdy neuloží pod svým názvem, práce pokračuje v novém projektu |
-| Moje knihovna | src/library.ts, src/LibraryPanel.tsx, src/library.test.ts, mylibrary.mjs | Je v localStorage. Projekt nese kopie importovaných programů v poli modules a skryté bloky v poli hidden. Název programu nesmí zastínit main.py ani knihovnu. Programy musí doputovat do simulace, Pica i Raspberry Pi |
+| Moje knihovna | src/library.ts, src/LibraryPanel.tsx, src/library.test.ts, mylibrary.mjs, knihovnavlakno.mjs | Je v localStorage. Projekt nese kopie importovaných programů v poli modules a skryté bloky v poli hidden. Název programu nesmí zastínit main.py ani knihovnu. Programy musí doputovat do simulace, Pica i Raspberry Pi. Do simulace auta jdou přes simulated ve src/threads.ts, aby se ve vlákně střídaly se zbytkem |
 | Offline režim | sw.template.js, vite.config.js, public/app.webmanifest | Ukládají se statické prostředky. Práce studentů zůstává v paměti do exportu |
 | Testy | src/core.test.ts, src/flow.test.ts, smoke.mjs, journey.mjs | Logika, simulace, obnova souboru, skutečné interakce myší |
 

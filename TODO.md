@@ -1,5 +1,27 @@
 # Projektový seznam úkolů
 
+## Program z knihovny souběžně a mezi funkcemi • hotovo lokálně, nenasazeno
+
+- **Podnět** Uložený program šel souběžně spustit jen přes vlastní funkci, která ho zavolala. Mezi funkce se přetáhnout nedal.
+- **Souběžně** Blok spusť souběžně funkci nabízí i položky knihovny bez parametrů, označené „z knihovny“. Po výběru se import nebo definice doplní. Moje knihovna nabízí i hotový blok.
+- **Mezi funkcemi** Přetažení do části Funkce vloží program jako upravitelnou funkci se součástkami, proměnnými a pomocnými funkcemi. Při rozdílné funkci stejného jména se nevloží nic. Vedle ostatních funkcí zůstane na místě a napojí se šipkou. Převod je asFunction v [library.ts](src/library.ts).
+- **Simulace** Program z knihovny ve vlákně dřív proběhl celý najednou a nekonečná smyčka zastavila zbytek. Teď se střídá, i když ho volá jiná funkce. Kód je simulated v [threads.ts](src/threads.ts).
+- **Šipky** Vkládání z knihovny dřív zrušilo šipku mezi funkcemi vedle sebe. Teď přidává až za poslední z nich.
+- **Testy, 25. 12. 2026, Windows 11, Google Chrome** Prošlo 2580 testů Vitest, sestavení, smoke.mjs, journey.mjs, mylibrary.mjs, carmode.mjs, carchoices.mjs, ownproject.mjs, pikit.mjs, rozlozeni.mjs a nová [knihovnavlakno.mjs](knihovnavlakno.mjs). Bez fyzické desky a auta.
+- **Omezení** Program připojený importem má vlastní objekt auta, na skutečném Raspberry Pi se dvě ovládání jednoho auta nezkoušela. Skryté položky knihovny blok souběžného spuštění nabízí také.
+- **Příští krok** Vyzkoušet řízení klávesnicí souběžně s popisem obrazu na autě s koly ve vzduchu.
+
+## Rozložení bloků drží a šipky se nekryjí • hotovo lokálně, nenasazeno
+
+- **Podnět** Skupiny položené vedle sebe se po změně občas přeskládaly a návratové šipky větví vedly přes sebe.
+- **Příčina** Blockly po překreslení bloku náhodně odstrčí blízké skupiny. Aplikace navíc odsouvala skupiny už při malé mezeře a podle obdélníku celé skupiny, ne podle řádků. Po dopsání řádku v Pythonu se skupiny neposunuly se svou částí.
+- **Rozložení** Skupina uhne jen při překryvu a po uvolnění místa se vrátí. Skupina připojená šipkou pod koncem programu patří do části, odkud šipka vede. Kód je v [regions.ts](src/regions.ts), projekt nese pole layout.places.
+- **Uspořádat** Skládá skupiny vedle sebe podle pořadí v programu. Dřív je dalo pod sebe s velkou mezerou.
+- **Šipky** [routes.ts](src/routes.ts) hledá souběžným šipkám vlastní dráhu s rozestupem 8 bodů. Každá větev podmínky má vlastní hrot. Křížení je dovolené, když by obchůzka byla dlouhá.
+- **Testy, 25. 12. 2026, Windows 11, Google Chrome** Prošlo 2577 testů Vitest, sestavení, smoke.mjs, journey.mjs, ownproject.mjs, mylibrary.mjs a nová [rozlozeni.mjs](rozlozeni.mjs). Ta na dosud nasazené verzi selže hned při otevření projektu. Program s 15 funkcemi se otevírá a posouvá rychleji než v nasazené verzi. Bez fyzické desky a auta.
+- **Omezení** Ve velmi úzké mezeře mezi skupinami se šipky mohou dál přiblížit. Proměnná dopsaná v Pythonu těsně před první funkci se vloží do části Funkce a posune ji. Chromebook s touchpadem se nezkoušel.
+- **Příští krok** Nasadit a otevřít projekt, na kterém se chyba ukázala.
+
 ## Výběr klávesy a natočení kol vlevo nebo vpravo • nasazeno
 
 - **Podnět** Nebylo jasné, co klávesnice vrací, a u řízení musel student sám řešit znaménko úhlu.

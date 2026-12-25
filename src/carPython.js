@@ -83,6 +83,9 @@ def _thread_step(line, scope):
     global _thread_line
     _thread_line = line
     if bridge.watch(line): _first_step(line, scope)
+def _pie_inside(place):
+    global _thread_line
+    _thread_line = place
 _current = None
 def _run_threads():
     global _inside, _current
@@ -396,6 +399,10 @@ def _input(prompt=''): return _run(_t_input(prompt))
 _pie_twins[_input] = _t_input
 builtins.input = _input
 _scope.update({'__file__':'/home/pi/picar-x/example/main.py', 'input':_input, 'print':print, '_step':_step, '_pie_step':_thread_step, '_pie_twins':_pie_twins, '_pie_call':_pie_call, '_pie_method':_pie_method, '_pie_bound':_pie_bound, '_pie_lambda':_pie_lambda, '_pie_free':_pie_free, '_pie_reg':_pie_reg, '_pie_super':_pie_super})
+
+# Programs from the library are modules with their own names.
+for _n, _f in (('_pie_twins', _pie_twins), ('_pie_call', _pie_call), ('_pie_method', _pie_method), ('_pie_bound', _pie_bound), ('_pie_lambda', _pie_lambda), ('_pie_free', _pie_free), ('_pie_reg', _pie_reg), ('_pie_super', _pie_super), ('_pie_inside', _pie_inside)):
+    setattr(builtins, _n, _f)
 
 # Robot HAT, its digital pins are wired to the header of the Raspberry Pi
 _hat_pins = ${JSON.stringify(hatPins)}

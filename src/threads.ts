@@ -1,12 +1,13 @@
 import { parser } from '@lezer/python'
 import type { SyntaxNode } from '@lezer/common'
+import { breathing } from './library'
 // MicroPython in the browser has no threads. Every function of a program that starts threads gets
 // a twin, a generator that hands over after each command. The simulation then switches between the
 // twins and the main program. The names _pie_* are defined in carPython.js.
 export type Twin = { row: number, before?: boolean, lines: string[], map: number[] }
 const mark = '\u0001'
 const plainCalls = new Set(['print', 'range', 'len', 'int', 'float', 'str', 'bool', 'list', 'dict', 'tuple', 'set', 'abs', 'min', 'max', 'round', 'sum', 'sorted', 'enumerate', 'zip', 'isinstance', 'type', 'super', 'open'])
-const usesThreads = (code: string) => /\b(threading|Thread|Timer)\b|\.when_\w+\s*=/.test(code)
+export const usesThreads = (code: string) => /\b(threading|Thread|Timer)\b|\.when_\w+\s*=/.test(code)
 // A method taken without a call, such as target=self.work, remembers where its twin is.
 export function threadTargets(code: string) {
   if (!usesThreads(code)) return code
@@ -141,8 +142,8 @@ class Printer {
     return text
   }
 }
-export function threadTwins(code: string, step: (row: number) => string): Twin[] {
-  if (!usesThreads(code)) return []
+export function threadTwins(code: string, step: (row: number) => string, all = usesThreads(code)): Twin[] {
+  if (!all) return []
   const printer = new Printer(code, step), twins: Twin[] = []
   const split = (text: string, start: number) => {
     const lines: string[] = [], map: number[] = []
@@ -169,4 +170,15 @@ export function threadTwins(code: string, step: (row: number) => string): Twin[]
   } })
   // An inner function ends where its owner ends, its twin must stand first.
   return twins.reverse()
+}
+/** A program from the library for the simulation. Its functions get twins too, so a thread can start it. */
+export function simulated(name: string, code: string, threads: boolean) {
+  if (!threads) return breathing(code)
+  const base = threadTargets(code), lines = breathing(base).split('\n'), end: string[] = []
+  for (const twin of threadTwins(base, row => '_pie_inside("' + row + ' programu ' + name + '")', true)) {
+    // At the end of the file a twin does not move the lines that an error reports.
+    if (!twin.before && /^(async\s+)?def /.test(twin.lines[0])) end.push(...twin.lines)
+    else lines.splice(twin.row - (twin.before ? 1 : 0), 0, ...twin.lines)
+  }
+  return [...lines, ...end].join('\n') + '\n'
 }

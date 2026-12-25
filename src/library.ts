@@ -277,20 +277,36 @@ export function setModules(modules: Modules | undefined, library: Library) {
   if (now.every((x, i) => x === last[i])) return
   last = now
   const all: Modules = {}
+  ready = library.items.filter(item => fits(item) && !item.args.length)
   for (const item of library.items) if (item.kind === 'program' && fits(item)) Object.assign(all, moduleOf(item))
   Object.assign(all, modules)
   offered = new Map(Object.entries(all).map(([name, code]) => [name, offerOf(code)]))
 }
+// Items that can be started by their name alone, without filling in any arguments.
+let ready: LibraryItem[] = []
+export const readyItem = (name: string) => ready.find(item => item.name === name)
+export const readyNames = () => ready.map(item => item.name)
 export const libraryModules = () => [...offered.keys()]
 export const libraryFunctions = (module: string) => offered.get(module)?.functions
 
+/** A saved program as an ordinary function, so that it can stand among the functions of another program. */
+export function asFunction(item: LibraryItem): LibraryItem {
+  if (item.kind === 'function') return item
+  const taken = takeFunction(asModule(item.code, item.name), item.name), rows = taken.code.split('\n')
+  // The closing pass only matters for a program without commands. Under an endless loop it could never run.
+  if (rows.at(-1) === '    pass' && rows.slice(1, -1).some(row => row.trim() && !/^\s*(#|global\b)/.test(row))) rows.pop()
+  return { ...item, kind: 'function', ...taken, code: rows.join('\n') }
+}
 // Pieces of a function that the program does not have yet.
 export function missingPieces(item: LibraryItem, code: string) {
   const all = statements(code), have = new Set(all.flatMap(s => s.names))
   const fresh = item.needs.filter(piece => !piece.names.some(name => name !== '*' && have.has(name)) && !(piece.names[0] === '*' && code.includes(piece.code)))
   const shared = item.needs.filter(piece => piece.kind !== 'import' && !fresh.includes(piece)).flatMap(piece => piece.names)
+  // The program already has a function of the same name that does something else.
+  const clash = item.needs.filter(piece => piece.kind === 'function' && !fresh.includes(piece) &&
+    !all.some(s => s.names.includes(piece.names[0]) && s.text === piece.code)).flatMap(piece => piece.names)
   const own = all.find(s => s.names.includes(item.name))
-  return { fresh, shared, own: own && { same: own.text === item.code, isFunction: own.node.name === 'FunctionDefinition' } }
+  return { fresh, shared, clash, own: own && { same: own.text === item.code, isFunction: own.node.name === 'FunctionDefinition' } }
 }
 /** What appeared in the program, so that the student checks the pins. */
 export function addedText(item: LibraryItem, fresh: Piece[], shared: string[]) {

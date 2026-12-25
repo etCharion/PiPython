@@ -1,11 +1,12 @@
 import * as B from 'blockly/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addPieces, compile, restore } from './flow'
+import { addPieces, compile, join, restore, setArea } from './flow'
+import { simulated } from './threads'
 import { reconcile } from './reconcile'
 import { Pico } from './device'
 import { failureInfo } from './trace'
 import { initBlocks, symbols } from './values'
-import { setModules, asModule, attached, breathing, bundled, emptyLibrary, goodModule, libraryText, makeItem, missingPieces, moduleOf, nameProblem, ownFunctions, parseLibrary, placeInCode, put, pythonName, readModules, renamed, takeFunction, usedModules } from './library'
+import { setModules, asFunction, asModule, attached, breathing, bundled, emptyLibrary, goodModule, libraryText, makeItem, missingPieces, moduleOf, nameProblem, ownFunctions, parseLibrary, placeInCode, put, pythonName, readModules, renamed, takeFunction, usedModules } from './library'
 import { inspect } from './python'
 import { setPlatform } from './platform'
 
@@ -213,5 +214,40 @@ describe('bloky a deska', () => {
     expect(raw[0]).toContain('del sys.modules')
     confirm.mockReturnValue(false)
     await expect(pico.modules({ jiny: 'x = 3' })).rejects.toThrow('zrušeno')
+  })
+})
+
+describe('program mezi funkcemi a ve vlákně', () => {
+  const ride = 'from picarx import Picarx\nfrom time import sleep\nauto = Picarx()\nkolik = 0\ndef krok():\n    sleep(0.1)\nwhile True:\n    kolik = kolik + 1\n    krok()'
+  it('z programu udělá funkci s tím, co potřebuje', () => {
+    setPlatform('picar')
+    const item = makeItem(ride, {}, 'program', '', 'jizda', ''), fn = asFunction(item)
+    expect(fn).toMatchObject({ kind: 'function', name: 'jizda', args: [] })
+    expect(fn.code).toMatch(/^def jizda\(\):[^]*    krok\(\)$/)
+    expect(fn.needs.flatMap(n => n.names)).toEqual(['sleep', 'kolik', 'krok'])
+    expect(missingPieces(fn, 'def krok():\n    print(1)').clash).toEqual(['krok'])
+    expect(missingPieces(fn, 'def krok():\n    sleep(0.1)').clash).toEqual([])
+    const next = [...fn.needs.map(n => n.code), fn.code].join('\n')
+    expect(inspect(next).errors).toEqual([])
+  })
+  it('souběžná podoba neposune řádky programu', () => {
+    const code = asModule(ride, 'jizda'), next = simulated('jizda', code, true)
+    expect(simulated('jizda', code, false)).toBe(breathing(code))
+    expect(next.startsWith(breathing(code).trimEnd())).toBe(true)
+    expect(next).toContain('_pie_twins[jizda] = _t_jizda')
+    expect(next).toContain('_pie_twins[krok] = _t_krok')
+    expect(inspect(next).errors).toEqual([])
+  })
+  it('nová funkce přijde za skupiny propojené šipkou a šipku nezruší', () => {
+    const w = new B.Workspace() as B.WorkspaceSvg
+    const { main } = restore(w, { code: 'def a():\n    pass\ndef b():\n    pass\nprint(1)' })
+    const first = main.getInputTargetBlock('part3') as B.BlockSvg, second = first.getNextBlock() as B.BlockSvg
+    second.previousConnection!.disconnect()
+    setArea(second, 3)
+    expect(join(w, first, 'next', second)).toBe('')
+    addPieces(w, main, [{ kind: 'function', names: ['c'], code: 'def c():\n    pass' }])
+    expect(compile(w, main).code).toBe('def a():\n    pass\ndef b():\n    pass\ndef c():\n    pass\nprint(1)')
+    expect(second.getNextBlock()?.getFieldValue('f0')).toBe('c')
+    w.dispose()
   })
 })
