@@ -7,7 +7,7 @@ import {checks,imports,inspect,traced} from './python'
 import {carExample,carSamples} from './carProjects'
 import {readSetup,usedRegions,widgetOf} from './carSetup'
 import {reply} from './carReply'
-import {carAddress} from './carLink'
+import {carAddress,carInvite} from './carLink'
 import {failureInfo} from './trace'
 beforeAll(()=>setPlatform('picar'))
 afterAll(()=>setPlatform('pico'))
@@ -43,6 +43,11 @@ describe('Režim PiCar-X',()=>{
     expect(reply(ask('Zatancuj'),null,{replies:[]})).toContain('Simulovaná')
     expect(reply(ask('Zatancuj','Napiš ACTIONS: …'),null,{replies:[]})).toMatch(/\nACTIONS: twist body$/)
     expect(reply(ask('Co vidíš?'),[],{replies:[]})).toContain('nepoznávám')
+  })
+  it('odkaz z terminálu vyplní jen adresu z místní sítě',()=>{
+    expect(carInvite('#auto=192.168.1.5:8767/012345')).toEqual({address:'192.168.1.5',code:'012345'})
+    expect(carInvite('#auto=10.0.0.7:9999/000001')).toEqual({address:'10.0.0.7:9999',code:'000001'})
+    for(const bad of ['','#auto=8.8.8.8:8767/123456','#auto=192.168.1.5:8767/12345','#ovladac=192.168.1.5:8767/123456'])expect(carInvite(bad)).toBeNull()
   })
   it('připojí jen místní adresu',()=>{
     expect(carAddress(' 192.168.1.5 ')).toBe('192.168.1.5:8767')

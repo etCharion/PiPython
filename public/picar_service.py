@@ -12,6 +12,7 @@ Službu proto zapínej jen na dobu práce a v důvěryhodné síti.
 """
 import argparse
 import asyncio
+import base64
 import codecs
 import errno
 import importlib.machinery
@@ -1593,6 +1594,16 @@ class Service:
         return code
 
 
+def offer(code, where, port):
+    """Po spuštění pošle kód do schránky počítače nebo telefonu a vypíše odkaz, který vyplní připojení."""
+    if where:
+        print(f'\nPřipojení jedním kliknutím:\n{SITE}/PiPython/#auto={where}:{port}/{code}', flush=True)
+    # Značku OSC 52 si přebere terminál, ze kterého se píše. Monitor připojený k Raspberry Pi by ji vypsal jako text.
+    if sys.stdout.isatty() and os.environ.get('TERM', 'linux') not in ('linux', 'dumb'):
+        sys.stdout.write('\033]52;c;' + base64.b64encode(code.encode()).decode() + '\a')
+        print('Kód jsem poslal do schránky. Když ho tvůj terminál nepřevezme, opiš ho.', flush=True)
+
+
 def address():
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
         try:
@@ -1688,6 +1699,7 @@ async def run(options):
         if not options.bluetooth:
             raise SystemExit('Chybí websockets. Spusť: sudo apt install python3-websockets')
         print(f'Kód: {service.code}\nUkončení: Ctrl+C', flush=True)
+        offer(service.code, '', options.port)
         return await done.wait()
 
     async def client(ws, *_):
@@ -1704,7 +1716,9 @@ async def run(options):
             raise
         raise SystemExit('Služba už běží v jiném okně. Ukonči ji tam klávesami Ctrl+C a spusť ji znovu.')
     async with server:
-        print(f'Adresa: {address() or "nezjištěna, zkus příkaz hostname -I"}\nKód: {service.code}\nKód jen pro ovladač v telefonu: {service.remote_code}\nUkončení: Ctrl+C', flush=True)
+        where = address()
+        print(f'Adresa: {where or "nezjištěna, zkus příkaz hostname -I"}\nKód: {service.code}\nKód jen pro ovladač v telefonu: {service.remote_code}\nUkončení: Ctrl+C', flush=True)
+        offer(service.code, where, options.port)
         await done.wait()
 
 

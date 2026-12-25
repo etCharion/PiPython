@@ -1,13 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { carService, type CarLink } from './carLink'
 import { PartsCheck } from './PartsCheck'
 import { GuideLinks } from './wikiLinks'
 const kept = () => { try { return localStorage.getItem('pipython:car') || '' } catch { return '' } }
 const prepare = 'curl -fsSL https://etcharion.github.io/PiPython/priprav-auto.sh | bash'
 const libraries: Record<string, string> = { ezblock: 'Knihovna auta: EzBlock', sunfounder: 'Knihovna auta: SunFounder' }
-export function CarConnect({ link, status, code, run, save }: { link: CarLink, status: string, code: string, run: () => void, save: () => void }) {
-  const [address, setAddress] = useState(kept), [secret, setSecret] = useState(''), [failure, fail] = useState('')
+export function CarConnect({ link, status, code, run, save, invite }: { link: CarLink, status: string, code: string, run: () => void, save: () => void, invite?: { address: string, code: string } | null }) {
+  const [address, setAddress] = useState(() => invite?.address || kept()), [secret, setSecret] = useState(invite?.code || ''), [failure, fail] = useState('')
   const [way, choose] = useState<'wifi' | 'bluetooth'>('wifi')
+  useEffect(() => { if (invite) { setAddress(invite.address); setSecret(invite.code); choose('wifi'); fail('') } }, [invite])
   const connected = status === 'Připojeno', busy = status === 'Připojuji…', renewing = status === 'Obnovuji spojení…'
   async function connect() {
     fail('')
@@ -33,6 +34,7 @@ export function CarConnect({ link, status, code, run, save }: { link: CarLink, s
       <button className="primary" disabled={busy}>{busy ? 'Připojuji…' : 'Připojit'}</button> {busy && <button type="button" onClick={() => link.close()}>Zrušit</button>}
       {failure && <p role="alert">⚠ {failure}</p>}
     </form>}
+    {invite && !connected && !busy && !renewing && <p>Adresa a kód jsou vyplněné z odkazu, stačí kliknout na <b>Připojit</b>.</p>}
     {connected && <PartsCheck link={link} code={code} />}
     <GuideLinks code={code} whole />
     <h4>Příprava Raspberry Pi</h4>
@@ -42,7 +44,7 @@ export function CarConnect({ link, status, code, run, save }: { link: CarLink, s
     <pre><code>{prepare}</code></pre>
     <p><b>Příště</b> stačí v terminálu Raspberry Pi napsat <code>auto</code>, třeba přes ssh nebo Pi Connect. Novou verzi stáhne <code>auto aktualizuj</code>.</p>
     <ol>
-      <li>Vypíše se adresa a kód. Opiš je sem nahoru, prohlížeč se zeptá na přístup k místní síti a ty ho povol.</li>
+      <li>Vypíše se adresa, kód a odkaz. Na odkaz klikni, nebo údaje opiš sem nahoru. Kód se ve Windows Terminalu zkopíruje i do schránky, stačí ho vložit. Prohlížeč se zeptá na přístup k místní síti a ty ho povol.</li>
       <li>Auto PiCar-X potřebuje knihovny. Pomocník pro Windows se zeptá, jestli je má nainstalovat, stačí to jednou. V terminálu místo <code>bash</code> na konci příkazu napiš <code>PIE_KNIHOVNY=1 bash</code>. Trvá to desítky minut. Samotné vývody GPIO nic dalšího nepotřebují.</li>
       <li>Projekty s umělou inteligencí potřebují klíč. Klíč nahraješ jednou v Nastavení v části Klíče pro AI.</li>
     </ol>

@@ -291,7 +291,7 @@ Doporučený systém je Raspberry Pi OS (Debian 12, 64 bitů) s knihovnami SunFo
 
 Druhý kód z terminálu patří ovladači v telefonu. Kdo ho zná, může auto řídit a zastavit, jiný program ale nespustí. Když se ovladač odmlčí déle než 1,2 sekundy, služba pošle programu klidové hodnoty. Knihovna SunFounder v běžícím programu poslouchá na portu 8765 bez kódu, ve stejné síti se k ní může připojit i někdo jiný.
 
-**Příkaz auto** Instalace přidá do Raspberry Pi příkaz `auto`, který spustí službu, a `auto aktualizuj`, který stáhne novou verzi. Po přihlášení přes ssh nebo Pi Connect ho připomene uvítací hláška, její text je v `~/.bashrc` mezi značkami b(M)acke the Pi.
+**Příkaz auto** Instalace přidá do Raspberry Pi příkaz `auto`, který spustí službu, a `auto aktualizuj`, který stáhne novou verzi. Po spuštění služba vypíše odkaz, který v aplikaci vyplní adresu a kód, a kód pošle do schránky počítače, pokud to terminál umí (OSC 52, například Windows Terminal). Po přihlášení přes ssh nebo Pi Connect ho připomene uvítací hláška, její text je v `~/.bashrc` mezi značkami b(M)acke the Pi.
 
 **Zastavení auta** Před programem pro auto služba ověří, že jdou vypnout motory, jinak ho nespustí. Po konci programu, chybě, tlačítku Stop, odpojení nebo 3 sekundách ticha zapíše motorům nulu přímo do desky Robot HAT, bez vytvoření auta a bez pohybu serv. Když program po Stop neskončí do 0,8 sekundy, ukončí ho násilím. Do té doby motory opakovaně nuluje, program je ale může na zlomek sekundy znovu zapnout. Pád nebo zamrznutí služby hlídá samostatný proces. Zápis nuly nepotvrzuje, že kola opravdu stojí, a dokud program i spojení běží, dobu jízdy nic neomezuje.
 

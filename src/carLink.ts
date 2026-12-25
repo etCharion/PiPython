@@ -17,6 +17,13 @@ export function carAddress(text: string) {
   if (!local && !inside || +port > 65535) throw Error('Zadej adresu z místní sítě, kterou vypsal terminál Raspberry Pi, například 192.168.1.50.')
   return host + ':' + port
 }
+// The link that the service prints in the terminal of the Raspberry Pi. It only fills in the form.
+export function carInvite(hash: string) {
+  const [, address = '', code = ''] = hash.match(/^#auto=([\w.-]+:\d{1,5})\/(\d{6})$/) || []
+  if (!code) return null
+  try { carAddress(address) } catch { return null }
+  return { address: address.replace(/:8767$/, ''), code }
+}
 export function libraryNames(code: string) {
   if (!/^\s*(from|import)\s+pie_pi\b/m.test(code)) return []
   return ['pie_pi.py', 'pie_i2c.py', ...(/\bVL53L0X\b/.test(code) ? ['pie_vl53.py'] : [])]

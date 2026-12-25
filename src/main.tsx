@@ -22,6 +22,7 @@ import { Icon } from './ToolbarIcon'
 import { CloudButton, CloudPanel, useCloud, projectColors } from './CloudPanel'
 import {CarAsk,CarKeys,CarPanel} from './CarPanel'
 import {CarConnect} from './CarConnect'
+import {carInvite} from './carLink'
 import {CarSecrets} from './CarSecrets'
 import {keyWarning,refusedKey,secretPlace} from './secretFile'
 import {CarLink} from './carLink'
@@ -65,7 +66,7 @@ function Settings({platform,choose,children}:{platform:Platform,choose:(next:Pla
 }
 function App() {
   const [p, set] = useState<Project>(() => {
-    const next=remembered()==='picar'?carExample(firstCar):example(0)
+    const next=remembered()==='picar'||carInvite(location.hash)?carExample(firstCar):example(0)
     setPlatform(next.platform)
     return next
   })
@@ -129,7 +130,7 @@ function App() {
   currentSource.current = p.code
   const [out, outputs] = useState<any>({}),
     [usb, list] = useState<string[]>([]),
-    [dialog, modal] = useState(''),
+    [dialog, modal] = useState(()=>carInvite(location.hash)?'Raspberry Pi 4':''),
     [hidden, hide] = useState(false),
     [wide, expand] = useState(false),
     [collapsed, collapse] = useState(false)
@@ -211,6 +212,21 @@ function App() {
     document.addEventListener('visibilitychange',wake)
     return ()=>{window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',wake);link.close()}
   },[])
+  // A link from the terminal of the car fills in the connection. The code leaves the address bar at once.
+  const [invite,invited]=useState(()=>carInvite(location.hash))
+  useEffect(()=>{
+    const take=()=>{
+      const next=carInvite(location.hash)
+      if(!next)return
+      window.history.replaceState(null,'',location.pathname+location.search)
+      invited(next)
+      modal('Raspberry Pi 4')
+    }
+    take()
+    window.addEventListener('hashchange',take)
+    return ()=>window.removeEventListener('hashchange',take)
+  },[])
+  useEffect(()=>{if(carStatus==='Připojeno')invited(null)},[carStatus])
   useEffect(()=>{
     if(dialog!=='Raspberry Pi 4')toSettings.current=false
     else if(toSettings.current&&carStatus==='Připojeno')modal('Nastavení')
@@ -1154,7 +1170,7 @@ function App() {
                 dialog
               )}
             </h2>
-            {dialog==='Raspberry Pi 4' ? <CarConnect link={link} status={carStatus} code={p.code} run={()=>void attempt(async()=>drive())}
+            {dialog==='Raspberry Pi 4' ? <CarConnect link={link} status={carStatus} code={p.code} invite={invite} run={()=>void attempt(async()=>drive())}
               save={()=>void attempt(async()=>{const name=cloud.claim();if(!name)return;await link.save(name,bundled(p.code,modules),whole);modal('');collapse(false);show('Terminál')})}/> : dialog==='Nastavení' ? <Settings platform={platformOf(p)} choose={next=>{
               if(next===platformOf(p))modal('')
               else replace(next==='picar'?carExample():example(6))

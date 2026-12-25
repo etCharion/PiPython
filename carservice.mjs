@@ -48,6 +48,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
   await wait(() => /Kód: \d{6}/.test(log), 'Služba nenaběhla')
   const code = log.match(/Kód: (\d{6})/)[1]
+  await wait(() => log.includes('/PiPython/#auto='), 'Služba nevypsala odkaz')
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } })
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
