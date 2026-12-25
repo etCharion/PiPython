@@ -1,12 +1,13 @@
 # Projektový seznam úkolů
 
-## Kód auta do schránky a odkaz pro připojení • nasazuje se
+## Kód auta do schránky a odkaz pro připojení • nasazeno
 
 - **Podnět** Kód z terminálu Raspberry Pi se musel opisovat.
 - **Výsledek** Po spuštění `auto` služba vypíše odkaz, který v aplikaci vyplní adresu a kód, a kód pošle do schránky značkou OSC 52. Připojení se potvrzuje tlačítkem Připojit. Kód se po otevření odkazu odstraní z adresního řádku.
 - **Testy, 25. 12. 2026, Windows 11, Google Chrome** Prošlo 2581 testů Vitest, sestavení, smoke.mjs, journey.mjs, carservice.mjs a zkouška odkazu proti službě v zkušebním režimu.
 - **Omezení** Schránku umí Windows Terminal a některé další terminály. Raspberry Pi Connect a mobilní aplikace se nezkoušely.
 - **Příští krok** Vyzkoušet na počítači a telefonu, kde se kód opravdu vloží.
+- **Nasazení, 25. 12. 2026** Verze 13751d1 je na webu, běh PiPython Pages 51836652917 prošel. Na veřejné adrese prošly smoke a journey. Do PiCar-X je nový picar_service.py nahraný, běžící služba se nerestartovala.
 
 ## Program z knihovny souběžně a mezi funkcemi • nasazeno
 
