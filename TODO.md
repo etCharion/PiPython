@@ -1,6 +1,6 @@
 # Projektový seznam úkolů
 
-## Výukový projekt se ukládá jen jako nový • hotovo, nenasazeno
+## Výukový projekt se ukládá jen jako nový • nasazeno
 
 - **Podnět** Upravená ukázka se uložila pod názvem výukového projektu.
 - **Výsledek** Uložení ukázky si řekne o název nového projektu, jméno ukázky odmítne a další ukládání jde do nového projektu. Platí to pro účet, stažení souboru, sdílení odkazem, celý projekt na Pico i program v Raspberry Pi. Kód je v [CloudPanel.tsx](src/CloudPanel.tsx), ukázku pozná isSample v [lesson.ts](src/lesson.ts).
@@ -8,7 +8,8 @@
 - **Dřívější projekty** Projekty, které si student v účtu uložil pod názvem ukázky, zůstávají jeho a ukládají se dál do sebe.
 - **Testy, 25. 12. 2026, Windows 11, Google Chrome** Prošlo 2542 testů Vitest, sestavení, ownproject.mjs, smoke.mjs, journey.mjs, carlessons.mjs, carmode.mjs, pad.mjs, library.mjs, carinputs.mjs, pikit.mjs a carservice.mjs s náhradním autem.
 - **Omezení** Účet v ownproject.mjs nahrazuje paměť stránky. Cloud.mjs s emulátory Firebase se nespustil, chybí Java. Skutečná deska, auto ani Chromebook se nezkoušely.
-- **Příští krok** Po nasazení uložit upravenou ukázku se skutečným účtem.
+- **Příští krok** Uložit upravenou ukázku se skutečným účtem.
+- **Nasazení, 25. 12. 2026** Verze 603b8b8 je na webu, běh PiPython Pages 51812577591 prošel. Na veřejné adrese prošly smoke a journey v Chromu na Windows a uložení ukázky bez účtu nabídlo nový projekt. Fyzická deska se nezkoušela.
 
 ## Zastavení souběžné funkce a Nouzové tlačítko • nasazeno
 
