@@ -36,6 +36,8 @@ import {GamepadNews,PadPanel} from './PadPanel'
 import {PadPhone,RemoteApp,idleOf,remoteTarget} from './PadRemote'
 import {useFullScreen} from './fullscreen'
 import {LibraryPanel} from './LibraryPanel'
+// Part of the page itself. A separate file would be gone after a new version is published.
+import SimWorker from './sim.worker.js?worker&inline'
 import {simulated,usesThreads} from './threads'
 import {attached,bundled,libraryChanged,moduleOf,readLibrary,readModules,setModules,storeLibrary,usedModules,withModules,type Library,type LibraryItem} from './library'
 import {carExample,firstCar} from './carProjects'
@@ -400,7 +402,7 @@ function App() {
     write('▶ Simulace · ' + p.name + '\n')
     const ctx = (audio.current ??= new AudioContext())
     void ctx.resume()
-    const w = (worker.current = new Worker(new URL('./sim.worker.js', import.meta.url), { type: 'module' }))
+    const w = (worker.current = new SimWorker())
     if (!('Suspending' in WebAssembly)) {
       append('Pro simulaci použij aktuální Chrome nebo Edge s podporou WebAssembly JSPI.')
       stop()
@@ -412,7 +414,7 @@ function App() {
     runSet(true)
     pauseSet(step)
     w.onerror = (e) => {
-      append('Chyba simulátoru: ' + e.message)
+      append(e.message ? 'Chyba simulátoru: ' + e.message : 'Simulátor se nepodařilo načíst. Ulož si projekt, obnov stránku a spusť ho znovu.')
       stop(false)
     }
     w.onmessage = ({ data: { kind, data } }) => {
