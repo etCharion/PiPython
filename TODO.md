@@ -1,6 +1,6 @@
 # Projektový seznam úkolů
 
-## Program z knihovny souběžně a mezi funkcemi • hotovo lokálně, nenasazeno
+## Program z knihovny souběžně a mezi funkcemi • nasazeno
 
 - **Podnět** Uložený program šel souběžně spustit jen přes vlastní funkci, která ho zavolala. Mezi funkce se přetáhnout nedal.
 - **Souběžně** Blok spusť souběžně funkci nabízí i položky knihovny bez parametrů, označené „z knihovny“. Po výběru se import nebo definice doplní. Moje knihovna nabízí i hotový blok.
@@ -10,8 +10,9 @@
 - **Testy, 25. 12. 2026, Windows 11, Google Chrome** Prošlo 2580 testů Vitest, sestavení, smoke.mjs, journey.mjs, mylibrary.mjs, carmode.mjs, carchoices.mjs, ownproject.mjs, pikit.mjs, rozlozeni.mjs a nová [knihovnavlakno.mjs](knihovnavlakno.mjs). Bez fyzické desky a auta.
 - **Omezení** Program připojený importem má vlastní objekt auta, na skutečném Raspberry Pi se dvě ovládání jednoho auta nezkoušela. Skryté položky knihovny blok souběžného spuštění nabízí také.
 - **Příští krok** Vyzkoušet řízení klávesnicí souběžně s popisem obrazu na autě s koly ve vzduchu.
+- **Nasazení, 25. 12. 2026** Verze 2818980 je na webu, běh PiPython Pages 51834654114 prošel. Na veřejné adrese prošly smoke, journey, rozlozeni, knihovnavlakno a mylibrary v Chromu na Windows. Fyzická deska ani auto se nezkoušely.
 
-## Rozložení bloků drží a šipky se nekryjí • hotovo lokálně, nenasazeno
+## Rozložení bloků drží a šipky se nekryjí • nasazeno
 
 - **Podnět** Skupiny položené vedle sebe se po změně občas přeskládaly a návratové šipky větví vedly přes sebe.
 - **Příčina** Blockly po překreslení bloku náhodně odstrčí blízké skupiny. Aplikace navíc odsouvala skupiny už při malé mezeře a podle obdélníku celé skupiny, ne podle řádků. Po dopsání řádku v Pythonu se skupiny neposunuly se svou částí.
@@ -20,7 +21,8 @@
 - **Šipky** [routes.ts](src/routes.ts) hledá souběžným šipkám vlastní dráhu s rozestupem 8 bodů. Každá větev podmínky má vlastní hrot. Křížení je dovolené, když by obchůzka byla dlouhá.
 - **Testy, 25. 12. 2026, Windows 11, Google Chrome** Prošlo 2577 testů Vitest, sestavení, smoke.mjs, journey.mjs, ownproject.mjs, mylibrary.mjs a nová [rozlozeni.mjs](rozlozeni.mjs). Ta na dosud nasazené verzi selže hned při otevření projektu. Program s 15 funkcemi se otevírá a posouvá rychleji než v nasazené verzi. Bez fyzické desky a auta.
 - **Omezení** Ve velmi úzké mezeře mezi skupinami se šipky mohou dál přiblížit. Proměnná dopsaná v Pythonu těsně před první funkci se vloží do části Funkce a posune ji. Chromebook s touchpadem se nezkoušel.
-- **Příští krok** Nasadit a otevřít projekt, na kterém se chyba ukázala.
+- **Příští krok** Otevřít na webu projekt, na kterém se chyba ukázala.
+- **Nasazení, 25. 12. 2026** Verze 2818980 je na webu, běh PiPython Pages 51834654114 prošel. Na veřejné adrese prošly smoke, journey, rozlozeni, knihovnavlakno a mylibrary v Chromu na Windows. Fyzická deska ani auto se nezkoušely.
 
 ## Výběr klávesy a natočení kol vlevo nebo vpravo • nasazeno
 
