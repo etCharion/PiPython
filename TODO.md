@@ -1,6 +1,6 @@
 # Projektový seznam úkolů
 
-## Zastavení souběžné funkce a Nouzové tlačítko • hotovo, nenasazeno
+## Zastavení souběžné funkce a Nouzové tlačítko • nasazeno
 
 - **Podnět** Uživatel nenašel, jak z jednoho vlákna ukončit druhé. Python takový příkaz nemá, správně se to dělá společnou proměnnou.
 - **Výklad** V [carBasics.ts](src/carBasics.ts) přibylo téma Jak zastavit souběžnou funkci a pojem Příznak. Odkazuje na ně téma Dvě činnosti současně i nápověda bloku.
@@ -9,6 +9,7 @@
 - **Testy, 25. 12. 2026, Windows 11, Google Chrome** Prošlo 2541 testů Vitest, sestavení, smoke.mjs, journey.mjs, carmode.mjs a carlessons.mjs. Lessons.mjs sestavil z palety Nouzové tlačítko a Blikej za jízdy.
 - **Omezení** Skutečné auto ani Chromebook se nezkoušely.
 - **Příští krok** Vyzkoušet Nouzové tlačítko na autě s koly ve vzduchu.
+- **Nasazení, 25. 12. 2026** Verze c03ab75 je na webu, běh PiPython Pages 51811281929 prošel. Na veřejné adrese prošly smoke, journey, carmode a carlessons v Chromu na Windows. Fyzická deska ani auto se nezkoušely.
 
 ## Víc štítků v knihovně a zapamatovaný výběr • nasazeno
 
