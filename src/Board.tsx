@@ -17,6 +17,7 @@ import { busPins, hex, sensorAddress, sensors } from './sensors'
 import { componentPinLabel, ledIntensity, picoPinName, pinTooltip, wireEndpoint } from './wiring'
 import './board-zoom.css'
 
+const endRadius = (id: string) => id.startsWith('P') ? 7 : 5
 const pins = Array.from({length:40}, (_, i) => 'P' + (i + 1))
 
 const pinGuide:Record<string,string> = {
@@ -353,7 +354,7 @@ export function Board({
       ? <rect key={id} {...marker} x={x - 5} y={y - 5} width="10" height="10" />
       : <circle key={id} {...marker} cx={x} cy={y} r={pin ? 5 : 3.3} />
   }
-  const ends = new Map<string,string>()
+  const ends = new Map<string,string>(), wireMask = useId()+'wire'
   for (const wire of wires) {
     ends.set(wire.a, wire.color)
     ends.set(wire.b, wire.color)
@@ -717,21 +718,28 @@ export function Board({
           ))}
           </g>)}
           {contacts.filter(id => !ends.has(id)).map(dot)}
-          {wires.map((wire, i) => {
-            const path = wirePath(wire.a, wire.b)
-            return <g key={i} data-wire={i} data-selected={wire === selectedWire}
-              className="schematicWire" onClick={() => selectWire(wire)}>
-              {!active&&<title>{wireLabel(wire)}</title>}
-              <path d={path} className="wireBorder" pointerEvents="none" />
-              <path d={path} className="wireLine" stroke={wire.color} pointerEvents="none" />
-              <path d={path} className="wireHit" pointerEvents={placing||active ? 'none' : 'stroke'} />
-            </g>
-          })}
           {Array.from(ends, ([id, color]) => {
             const [x,y] = point(id)
             return <g key={id} pointerEvents="none">
-              <circle cx={x} cy={y} r={id.startsWith('P') ? 7 : 5} fill={color}/>
+              <circle cx={x} cy={y} r={endRadius(id)} fill={color}/>
               {dot(id)}
+            </g>
+          })}
+          {/* A wire runs above the board, it covers every hole on its way except its own two ends. */}
+          {wires.map((wire, i) => {
+            const path = wirePath(wire.a, wire.b), mask = wireMask + i
+            return <g key={i} data-wire={i} data-selected={wire === selectedWire}
+              className="schematicWire" onClick={() => selectWire(wire)}>
+              {!active&&<title>{wireLabel(wire)}</title>}
+              <mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="505" height={435+pitch*(boards-1)}>
+                <rect width="505" height={435+pitch*(boards-1)} fill="white"/>
+                {[wire.a,wire.b].map(id => { const [x,y] = point(id); return <circle key={id} cx={x} cy={y} r={endRadius(id)} fill="black"/> })}
+              </mask>
+              <g mask={`url(#${mask})`} pointerEvents="none">
+                <path d={path} className="wireBorder" />
+                <path d={path} className="wireLine" stroke={wire.color} />
+              </g>
+              <path d={path} className="wireHit" pointerEvents={placing||active ? 'none' : 'stroke'} />
             </g>
           })}
           {/* Keep every contact clickable, including those beneath a wire. */}

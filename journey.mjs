@@ -372,11 +372,13 @@ try {
   assert.equal(await dot('+:5').getAttribute('fill'), '#687885')
   await hole('B8').click()
   await hole('B14').click()
-  const above = id => dot(id).evaluate(el =>
-    !!(document.querySelector('[data-wire="1"]').compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))
-  assert.equal(await above('B8'), true)
-  assert.equal(await above('B11'), false)
-  assert.equal(await above('B14'), true)
+  // Vodič nechá vidět jen své dva konce, cizí otvory zakryje.
+  const ownEnd = id => dot(id).evaluate(el =>
+    [...document.querySelectorAll('[data-wire="1"] mask circle')].some(c => c.getAttribute('cx')===el.getAttribute('cx')&&c.getAttribute('cy')===el.getAttribute('cy')))
+  const below = id => dot(id).evaluate(el =>
+    !!(document.querySelector('[data-wire="1"]').compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING))
+  for (const id of ['A5','B8','B11','B14']) assert.equal(await below(id), true, id)
+  assert.deepEqual([await ownEnd('B8'),await ownEnd('B11'),await ownEnd('B14')], [true,false,true])
   await p.locator('.schematic').screenshot({path:'.test-wires.png'})
   await hole('B11').click()
   await hole('D11').click()
