@@ -1,13 +1,14 @@
 # Projektový seznam úkolů
 
-## Simulace po nasazení nové verze • hotovo lokálně, nenasazeno
+## Simulace po nasazení nové verze • nasazeno
 
 - **Podnět** Ukázka Přikývni a zavrť hlavou skončila hláškou „Chyba simulátoru: undefined“.
 - **Příčina** Simulátor byl samostatný soubor s otiskem v názvu. Nasazení ho smazalo a stránka otevřená z dřívější verze ho už nenašla. Na ukázce nezáleželo. Stejnou hlášku vyvolá odebrání souboru ve zkoušce, stav v prohlížeči uživatele se přímo neověřil.
 - **Výsledek** Simulátor je součástí hlavního souboru stránky, import je v [main.tsx](src/main.tsx). Když se přesto nenačte, terminál poradí uložit projekt a obnovit stránku.
 - **Testy, 25. 12. 2026, Windows 11, Google Chrome** Prošlo 2580 testů Vitest, sestavení, smoke.mjs včetně režimu offline, journey.mjs, carlessons.mjs, knihovnavlakno.mjs a nová [novaverze.mjs](novaverze.mjs), která na dřívějším sestavení selže se stejnou hláškou. Bez fyzické desky a auta.
 - **Omezení** Karty otevřené před tímto nasazením je potřeba jednou obnovit.
-- **Příští krok** Nasadit a spustit novaverze.mjs na veřejné adrese.
+- **Příští krok** Po dalším nasazení zkusit simulaci v kartě otevřené předtím.
+- **Nasazení, 25. 12. 2026** Verze 07d1e92 je na webu, běh PiPython Pages 51838012415 prošel. Po sloučení s kódem auta do schránky prošlo 2581 testů Vitest. Na veřejné adrese prošly novaverze, smoke, journey a ukázka Přikývni a zavrť hlavou v Chromu na Windows. Fyzická deska ani auto se nezkoušely.
 
 ## Kód auta do schránky a odkaz pro připojení • nasazeno
 
