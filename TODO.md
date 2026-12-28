@@ -1,13 +1,14 @@
 # Projektový seznam úkolů
 
-## Kamera mezi součástkami Raspberry Pi 4 • hotovo, nenasazeno
+## Kamera mezi součástkami Raspberry Pi 4 • nasazeno
 
 - **Podnět** V katalogu součástek pro Raspberry Pi 4 chyběla kamera.
 - **Výsledek** Kamera se po výběru připojí rovnou do konektoru CAMERA na desce, do pole nepatří. Má ilustraci, návod k zapojení, účel, příklad programu a místo v technickém schématu. Druhou kameru aplikace nepřidá. Bloky a simulace vilib zůstaly stejné.
 - **Obraz** Pod kamerou v seznamu součástek je simulovaný obraz. Tlačítko Změnit, co kamera vidí otevře záložku Auto.
 - **Testy, 28. 12. 2026, Windows 11, Google Chrome** Prošlo 2584 testů Vitest, sestavení, pikit.mjs s novou zkouškou kamery, smoke.mjs, journey.mjs a carmode.mjs.
 - **Omezení** Fyzická kamera ani deska se nezkoušely. USB kamera v nabídce není. Projekt s kamerou starší verze aplikace neotevře.
-- **Příští krok** Nasadit a vyzkoušet příklad programu na Raspberry Pi 4 s kamerou.
+- **Příští krok** Vyzkoušet příklad programu na Raspberry Pi 4 s kamerou.
+- **Nasazení, 28. 12. 2026** Verze a1dab75 je na webu, běh PiPython Pages 52363460374 prošel. Na veřejné adrese prošly pikit s kamerou, smoke a journey v Chromu na Windows. Fyzická deska ani kamera se nezkoušely.
 
 ## Simulace po nasazení nové verze • nasazeno
 
