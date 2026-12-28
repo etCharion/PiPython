@@ -1,6 +1,7 @@
 import { dip } from './kit'
 import { kinds, net, rows, type Circuit, type Part } from './model'
 import { onCar } from './platform'
+import { cameraPort } from './piBoard'
 
 const rail = (row: string) => row.startsWith('+') || row.startsWith('−')
 const hole = (row: string, column: number) => row + (rail(row) ? ':' : '') + column
@@ -19,6 +20,7 @@ function grid(id: string) {
 const rowY = (row: number) => 178 + 15 * row + (row >= 2 ? 11 : 0) + (row >= 7 ? 18 : 0) + (row >= 12 ? 11 : 0)
 
 export function point(id: string): [number, number] {
+  if (id === cameraPort) return [258, 108]
   if (id.startsWith('P')) {
     const n = Number(id.slice(1))
     // Both rows of the Raspberry Pi header are next to each other, even numbers at the edge of the board.

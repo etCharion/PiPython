@@ -9,7 +9,9 @@ export const piGpio = Array.from({ length: 26 }, (_, i) => i + 2)
 export const hatPins: Record<string, number> = { D0: 17, D1: 4, D2: 27, D3: 22, D4: 23, D5: 24, D6: 25, D9: 6, D10: 12, D11: 13, D12: 19, D13: 16, D14: 26, D15: 20, D16: 21, USER: 25, LED: 26 }
 // Analogue parts need the MCP3008 converter, the Pico has one inside.
 export const analogParts = ['pot', 'ldr', 'light', 'sound', 'stick']
-export const piOnly = ['mcp3008']
+export const piOnly = ['mcp3008', 'camera']
+// The camera has a connector of its own on the board, its ribbon never touches the breadboard.
+export const cameraPort = 'CSI'
 export const piParts = ['led', 'rgb', 'res', 'button', 'buzz', 'pir', 'relay', 'servo', 'supply', 'switchDC', 'motor', 'pump', 'cap', 'diode', 'flyback', 'usb', 'npn', 'bridgeDC',
   ...piOnly, ...analogParts, 'ranger', 'climate', 'sht31', 'bh1750', 'bme280', 'lis3dh', 'vl53l0x', 'tm', 'bar', 'seven', 'shift', 'lcd', 'oled', 'stepper', 'strip', 'keypad']
 export const partFits = (type: string) => type === 'board' || (onCar() ? piParts.includes(type) : !piOnly.includes(type))

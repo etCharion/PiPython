@@ -8,6 +8,8 @@ import {gpioCommands,gpioUses,piKitNames} from './gpio'
 import {checks,imports,matchCarValue,matchLine,render} from './python'
 import {libraryNames} from './carLink'
 import {dip,dipPins} from './kit'
+import {connections} from './connections'
+import {importedParts} from './Catalog'
 import {sensors} from './sensors'
 import {carModules} from './picar'
 import {gpioSetup} from './gpioPython.js'
@@ -22,14 +24,30 @@ const chip:[string,string[]]=['mcp3008',dipPins(3,16)]
 const power:[string,string][]=[['GND','A10'],['GP8','A9'],['GP10','A8'],['GP9','A7'],['GP11','A6'],['GND','A5'],['3V3','A4'],['3V3','A3']]
 const at=(parts:[string,string[],number?][],wires:[string,string][])=>circuit([chip,...parts],[...power,...wires])
 describe('Součástky pro Raspberry Pi 4',()=>{
-  it('nabídne všechno, co má Pico, a převodník navíc',()=>{
+  it('nabídne všechno, co má Pico, a převodník s kamerou navíc',()=>{
     expect([...piParts].sort()).toEqual(Object.keys(kinds).sort())
     expect(new Set(piParts).size).toBe(piParts.length)
     setPlatform('pico')
-    expect(Object.keys(partList())).not.toContain('mcp3008')
-    expect(Object.keys(partList())).toHaveLength(piParts.length)
+    for(const id of piOnly)expect(Object.keys(partList())).not.toContain(id)
+    // The breadboard is in the list too.
+    expect(Object.keys(partList())).toHaveLength(piParts.length-piOnly.length+1)
     setPlatform('picar')
-    expect(piOnly).toEqual(['mcp3008'])
+    expect(piOnly).toEqual(['mcp3008','camera'])
+  })
+  it('kamera patří do konektoru CAMERA a je jen jedna',()=>{
+    const code='from vilib import Vilib\nVilib.camera_start(vflip=False, hflip=False)'
+    const one=circuit([['camera',['CSI']]],[]),checked=analyze(one,code)
+    expect(checked.errors).toEqual([])
+    expect(checked.links[0].valid).toBe(true)
+    expect(inputs(checked.links)).toEqual({})
+    expect(connections(one,checked.root).map(n=>[n.title,n.free])).toEqual([['CSI',false]])
+    expect(analyze(circuit([['camera',['CSI']],['camera',['CSI']]],[]),code).errors.join()).toContain('jen jeden konektor')
+    expect(analyze(circuit([['camera',['A1']]],[]),code).errors.join()).toContain('konektoru CAMERA')
+    const fits=importedParts(code)
+    expect([fits('camera'),fits('led')]).toEqual([true,false])
+    setPlatform('pico')
+    expect(analyze(one,'').errors.join()).toContain('patří k Raspberry Pi 4')
+    setPlatform('picar')
   })
   it('každý díl má popsané všechny vývody, účel a knihovnu z nabídky importů',()=>{
     for(const id of piParts){

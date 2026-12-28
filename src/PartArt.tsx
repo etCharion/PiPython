@@ -305,6 +305,15 @@ function Artwork({type, value, level, data, axis=50}: {type: string, value: numb
         </Rotor>
       </g>
     </>
+    case 'camera': return <>
+      <rect x="21" y="1" width="78" height="76" rx="5" fill="#12704f" stroke={ink} strokeWidth="2"/>
+      {[[28,8],[92,8],[28,70],[92,70]].map(([x,y])=><circle key={x+'-'+y} cx={x} cy={y} r="3" fill={ink} stroke={gold}/>)}
+      <rect x="40" y="13" width="40" height="40" rx="3" fill="#2c3238" stroke="#7b8690"/>
+      <circle cx="60" cy="33" r="15" fill="#11161c" stroke="#657078" strokeWidth="2"/>
+      <circle cx="60" cy="33" r="8" fill="#27476b"/><circle cx="57" cy="30" r="2.5" fill="#cfe4f5"/>
+      <rect x="36" y="62" width="48" height="13" rx="1" fill="#efe9dc" stroke="#a49c88"/>
+      <path d="M39 68h42" stroke="#2c3238" strokeWidth="2"/>
+    </>
     case 'usb': return <Pcb title="XFW-USB4" color="#22678c">
       <rect x="36" y="22" width="48" height="31" rx="3" fill="#bcc5c9" stroke="#f4f6f7"/>
       <rect x="42" y="25" width="36" height="18" rx="2" fill="#243340" stroke="#7a878f"/>

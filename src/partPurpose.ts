@@ -13,6 +13,7 @@ export const purpose: Record<string, string> = {
   seven: 'Sedm svítících úseček skládá číslici. Pro osmičku se rozsvítí všechny, pro jedničku jen dvě vpravo. Tečka má vlastní vývod.',
   shift: 'Posuvný registr přijímá jednotlivé bity za sebou. Po osmi posunech je můžeš najednou přenést na osm výstupů, takže vystačíš se třemi řídicími piny.',
   mcp3008: 'Raspberry Pi 4 neumí samo změřit napětí, pozná jen nulu a jedničku. Převodník napětí na svých osmi kanálech změří a pošle desce číslo po sběrnici SPI. Hodí se pro potenciometr, fotorezistor nebo joystick.',
+  camera: 'Kamera snímá obraz a po plochém kabelu ho posílá do Raspberry Pi. Program z něj uloží fotku nebo video, ukáže ho na webu nebo v něm najde tvář, barvu či QR kód.',
   lcd: 'Textový displej zobrazuje znaky v řádcích. Pico posílá jejich obsah po I²C. Převodník přizpůsobí napětí signálů oběma stranám.',
   pir: 'Čidlo sleduje změny infračerveného záření. Reaguje třeba na procházejícího člověka. Člověka, který zůstane bez pohybu, může přehlédnout.',
   switchDC: 'Modul s tranzistorem MOSFET spíná proud motoru ze samostatného zdroje. Pico dodává pouze řídicí signál. Rychlým spínáním přes PWM lze měnit výkon.',

@@ -242,7 +242,7 @@ Ikona ozubeného kola za přihlášením otevře **Nastavení**. Vybereš v něm
 
 Bloky, Python, krokování, nápověda i ukládání fungují stejně jako u Pica. Vpravo přepínáš mezi záložkami Zapojení, Auto a Ovladač, běžící simulace přitom pokračuje.
 
-**Zapojení** ukazuje všech 40 vývodů Raspberry Pi 4 a nepájivé pole. Součástky ovládají bloky z kategorií Čtení a Ovládání. Čísla v programu jsou čísla GPIO, tedy `LED(17)` je na vývodu 11. Katalog nabízí stejné součástky jako u Pica. Vývody D0 až D16 desky Robot HAT vedou na stejná GPIO.
+**Zapojení** ukazuje všech 40 vývodů Raspberry Pi 4 a nepájivé pole. Součástky ovládají bloky z kategorií Čtení a Ovládání. Čísla v programu jsou čísla GPIO, tedy `LED(17)` je na vývodu 11. Katalog nabízí stejné součástky jako u Pica a navíc převodník MCP3008 a kameru. Vývody D0 až D16 desky Robot HAT vedou na stejná GPIO.
 
 **Auto** ukazuje robota. Otevře se samo u programu, který používá knihovny auta a nemá nic na poli:
 
@@ -272,6 +272,7 @@ Program z editoru používá knihovny gpiozero a SunFounder a na Raspberry Pi b�
 ### Součástky pro Raspberry Pi 4
 
 - **Analogové díly** Raspberry Pi samo napětí nezměří. Přidej **Převodník MCP3008** a potenciometr, fotorezistor, joystick, Grove Light nebo Grove Sound připoj na jeho kanál CH0 až CH7. V programu použij blok **analogový vstup na kanálu**, měření vychází od 0 do 1. Převodník má pevné místo na GPIO8 až GPIO11 a zapnuté SPI obsadí i GPIO7.
+- **Kamera** Vyber ji přes **＋ Součástka**, připojí se rovnou do konektoru CAMERA na desce. Z **Importy knihoven** vlož knihovnu vilib, potom se v nabídce ukáže kategorie **Kamera** s bloky. V seznamu součástek pod polem je vidět simulovaný obraz, věci před kamerou měníš v záložce Auto. Skutečná kamera potřebuje knihovnu vilib, kterou nainstaluje pomocník.
 - **I²C** Čidla SHT31, BH1750, BME280, LIS3DH a VL53L0X, OLED a Grove LCD patří na GPIO2 (SDA) a GPIO3 (SCL). Může jich tam být víc najednou. Adresy připojených modulů vypíše blok **najdi adresy I²C**.
 - **LED pásek** Data jdou z GPIO10. Stejný vývod potřebuje MCP3008, proto se v jednom programu nedají použít oba.
 - **Knihovny** LED sloupec, sedmisegment a převodník ovládá gpiozero. Pro ostatní díly má aplikace vlastní knihovnu [pie_pi.py](public/pie_pi.py), kterou pošle do Raspberry Pi spolu s programem. Program uložený jako `.py` ji potřebuje ve stejné složce, spolu s [pie_i2c.py](public/pie_i2c.py) a u VL53L0X i s [pie_vl53.py](public/pie_vl53.py).

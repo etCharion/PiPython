@@ -13,6 +13,9 @@ export function PiArt() {
     <text x="171" y="111" fontSize="8" textAnchor="middle" fill="#28394a">BCM2711</text>
     <rect x="204" y="90" width="34" height="36" rx="2" fill="#123131" />
     <text x="221" y="111" fontSize="8" textAnchor="middle" fill="white">RAM</text>
+    <rect x="252" y="86" width="12" height="44" rx="1.5" fill="#efe9dc" stroke="#a49c88" />
+    <path d="M255 89v38" stroke="#2c3238" strokeWidth="3" />
+    <text x="246" y="108" fontSize="6" textAnchor="middle" fill="#fff" transform="rotate(-90 246 108)">CAMERA</text>
     <text x="334" y="113" fontSize="15" fontWeight="bold" textAnchor="middle" fill="#fff">Raspberry Pi 4</text>
     <rect x="62" y="124" width="24" height="14" rx="4" fill="#bbc9cf" stroke="#687985" />
     <text x="74" y="119" fontSize="8" textAnchor="middle" fill="#fff">USB-C</text>

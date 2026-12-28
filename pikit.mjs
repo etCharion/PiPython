@@ -53,6 +53,7 @@ const cases = {
   'úseky tm1637': [[part('tm', row('E', 10, 4), 5)], ['3V3 A10', 'GND A11', 'GP23 A12', 'GP24 A13'], 'from pie_pi import TM1637\nfrom time import sleep\nd = TM1637(clk=23, dio=24)\nd.show("12")\nd.write([63], 3)\nprint("znak")\nsleep(60)', ['znak'], 'text=12 0'],
   'adresy I²C': [[part('sht31', row('E', 3, 4), 22, { humidity: 40 })], ['3V3 A3', 'GND A4', 'GP2 A5', 'GP3 A6'], 'from pie_pi import i2c_scan\nprint(i2c_scan())', ['[68]']],
   'bzučák podle potenciometru': [[converter, part('pot', row('E', 20, 3), 50)], [...power, '3V3 A20', 'J3 A21', 'GND A22'], 'from gpiozero import MCP3008, TonalBuzzer\nfrom time import sleep\nb = TonalBuzzer(12)\nprint("a", b.value)\nb.play(880)\nprint("b", round(b.value, 2))\nb.source = MCP3008(channel=0)\nsleep(0.2)\nprint("c", round(b.value, 1))', ['a None', 'b 1.0', 'c 0.5']],
+  kamera: [[part('camera', ['CSI'])], [], 'from vilib import Vilib\nfrom time import sleep\nVilib.camera_start(vflip=False, hflip=False)\nVilib.display(local=False, web=True)\nsleep(1)\nVilib.take_photo("snimek", "/home/pi/Pictures")\nprint("vyfoceno")\nsleep(60)', ['vyfoceno'], '[data-part="camera"]'],
   'obsazené SPI': [[], [], 'from gpiozero import MCP3008, LED\nm = MCP3008(channel=0)\nl = LED(7)', ['GPIO7']],
   'chybějící čidlo': [[], [], 'from pie_pi import SHT31\na = SHT31(address=0x44)', ['na adrese 0x44 nic neodpovídá']],
 }
@@ -102,10 +103,34 @@ try {
   const page = await open()
   await page.locator('input[accept=".pipython,.py"]').setInputFiles({ name: 'p.py', mimeType: 'text/plain', buffer: Buffer.from('print("x")') })
   await page.getByRole('button', { name: '＋ Součástka' }).click()
-  assert.equal(await page.locator('.partGrid [data-kind]').count(), 41)
+  assert.equal(await page.locator('.partGrid [data-kind]').count(), 42)
   await page.locator('.partGrid [data-kind="mcp3008"]').click()
   await page.locator('[data-hole="F3"]').click()
   await page.locator('[data-part="mcp3008"]').waitFor()
+  // The camera plugs itself into the board, a second choice only marks the first one.
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole('button', { name: '＋ Součástka' }).click()
+    await page.locator('.partGrid [data-kind="camera"]').click()
+    assert.equal(await page.locator('[data-part="camera"]').count(), 1)
+  }
+  await page.locator('.cameraView .carScene').waitFor()
+  await page.locator('.zoom button[title="Zpět"]').click()
+  await page.locator('[data-part="camera"]').waitFor({ state: 'detached' })
+  await page.locator('.zoom button[title="Znovu"]').click()
+  await page.getByLabel('Technické schéma', { exact: true }).click()
+  await page.locator('.diagram [data-net="CSI"]').waitFor()
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '-schema.png') })
+  await page.getByRole('button', { name: /Zpět na pole/ }).click()
+  await page.getByLabel('Simulovat', { exact: true }).click()
+  await page.locator('.cameraView .carScene, .cameraView .padNote').first().waitFor()
+  await page.setViewportSize({ width: 1024, height: 720 })
+  await page.locator('.cameraView').scrollIntoViewIfNeeded()
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '-uzke.png') })
+  await page.getByRole('button', { name: 'Změnit, co kamera vidí' }).click()
+  await page.locator('.carPanel').waitFor()
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.getByRole('button', { name: 'Zapojení', exact: true }).click()
+  await page.locator('[data-part="camera"]').waitFor()
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
   assert.deepEqual(failed, [])
   assert.deepEqual(problems, [])

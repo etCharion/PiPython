@@ -102,6 +102,7 @@ function View({ item, world, address, code, real }: { item: PadItem, world: Worl
   if (place && !camera?.on) return <p className="padNote">{/camera_start/.test(code) ? 'Kamera je teď vypnutá.' : <>Program kameru nezapnul. Použij blok <b>spusť kameru</b>.</>}</p>
   return <Scene seen={seenBy(world, pose, camera)} detectors={camera?.detectors} vflip={camera?.vflip} hflip={camera?.hflip} tilt={pose.tilt} />
 }
+export const CameraView = (props: { world: World, address: string, code: string }) => <View item={{ type: 'camera', name: 'Kamera' } as PadItem} {...props} />
 const show = (v: unknown): string => typeof v === 'number' ? String(Math.round(v * 100) / 100) : typeof v === 'string' ? v : typeof v === 'boolean' ? v ? 'ano' : 'ne' : v == null ? '–' : Array.isArray(v) ? v.map(show).join(' · ') : JSON.stringify(v)
 const Bar = ({ share, tone = '' }: { share: number, tone?: string }) => <span className={'padMeter ' + tone}><i style={{ width: Math.max(0, Math.min(100, share)) + '%' }} /></span>
 function Data({ item, world, real }: { item: PadItem, world: World, real?: boolean }) {

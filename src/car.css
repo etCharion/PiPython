@@ -71,3 +71,5 @@
 .carSecrets li{margin:6px 0}
 .carSecrets button.wikiLink{margin:0;padding:0}
 .secretField{-webkit-text-security:disc}
+.cameraView{max-width:260px;margin:6px 0 10px}
+.cameraView button{margin-top:6px}

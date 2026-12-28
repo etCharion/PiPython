@@ -6,7 +6,7 @@ import { sensors } from './sensors'
 import { onCar } from './platform'
 import { guides } from './kit'
 // The same parts connected to a Raspberry Pi 4 and driven by gpiozero.
-type Plan = { ends?: string[], imports?: string[], kit?: boolean, extra?: string, guide?: string, purpose?: string, make?: string, use?: string[], code?: string, mistake?: string }
+type Plan = { ends?: string[], imports?: string[], kit?: boolean, from?: string, extra?: string, guide?: string, purpose?: string, make?: string, use?: string[], code?: string, mistake?: string }
 const drive = 'Samostatný jištěný zdroj 5 V, LR7843, motor a ochranná dioda dimenzovaná na jeho proud. Silové spoje veď mimo pole a Raspberry Pi.'
 const plans: Record<string, Plan> = {
   board: {}, res: { ends: ['GP17', 'anoda LED'] }, cap: {}, diode: {}, flyback: { extra: drive }, usb: {}, supply: {},
@@ -42,6 +42,10 @@ const measure = { imports: ['MCP3008'], make: 'ganalog', use: ['gread', 'gvolt']
 Object.assign(plans, {
   mcp3008: { ...measure, ends: ['signál 0 až 3,3 V', ...Array(7).fill('volný'), 'GND', 'GP8', 'GP10', 'GP9', 'GP11', 'GND', '3V3', '3V3'], extra: 'Mezi VDD a GND dej kondenzátor 100 nF.' + spi,
     code: 'mereni = MCP3008(channel=0)\nprint(mereni.value)', mistake: 'Zářez na pouzdru určuje první vývod. Na VDD i VREF patří 3V3, nikdy 5V.' },
+  camera: { from: 'vilib', imports: ['Vilib'], make: 'camStart', use: ['display', 'photo', 'face', 'qr', 'detected', 'camStop'],
+    extra: 'Kamera s plochým kabelem pro konektor CSI. Knihovnu vilib nainstaluje pomocník z okna Raspberry Pi 4. Jestli deska kameru vidí, ověříš v jejím terminálu příkazem rpicam-hello --list-cameras.',
+    code: 'Vilib.camera_start(vflip=False, hflip=False)\nVilib.display(local=False, web=True)\nsleep(2)\nVilib.take_photo("snimek", "/home/pi/Pictures")\nVilib.camera_close()',
+    mistake: 'Zkontroluj, že kabel vede do konektoru CAMERA, ne DISPLAY, a že je otočený kontakty k HDMI. Po spuštění kamery chvíli počkej, první snímky bývají tmavé.' },
   pot: { ...measure, ends: ['3V3', 'CH0 převodníku', 'GND'], extra: chip + spi, code: 'otoceni = MCP3008(channel=0)\nprint(otoceni.value)', mistake: 'Pro měření použij prostřední vývod. Vede na kanál převodníku, ne přímo na GPIO.' },
   ldr: { ...measure, ends: ['3V3', 'CH0 převodníku → 10 kΩ → GND'], extra: chip + ' K fotorezistoru patří pevný rezistor 10 kΩ.' + spi, code: 'jas = MCP3008(channel=0)\nprint(jas.value)', mistake: 'Pevný odpor a fotorezistor spoj do děliče a kanál převodníku připoj na jejich spoj.' },
   light: { ...measure, ends: ['CH0 převodníku', 'volný', '3V3', 'GND'], extra: chip + spi, guide: 'VCC na 3V3 · SIG na CH0 až CH7 převodníku MCP3008 · NC volný · GND na zem. Relativní světlo.', code: 'svetlo = MCP3008(channel=0)\nprint(svetlo.value)', mistake: 'Analogový výstup přiveď na kanál převodníku. Druhý signálový kontakt nech volný.' },
@@ -75,21 +79,22 @@ Object.assign(plans, {
     make: 'g' + id, use: s.channels.map(c => 'g' + c.method), code: `cidlo = ${s.model}(address=0x${s.addresses[0].toString(16).toUpperCase()})\nprint(cidlo.${s.channels[0].method}())`,
     mistake: 'Zkontroluj adresu modulu. Pokud se liší od ukázky, vyber ji v bloku čidla.' }])),
 } satisfies Record<string, Plan>)
-const withImports = (code: string, kit?: boolean) => {
-  const names = [...new Set([...code.matchAll(/= ([A-Z]\w*)\(/g)].map(m => m[1]))]
-  return 'from ' + (kit ? 'pie_pi' : 'gpiozero') + ' import ' + names.join(', ') + '\n' + (code.includes('sleep(') ? 'from time import sleep\n' : '') + code
+const library = (plan: Plan) => plan.from || (plan.kit ? 'pie_pi' : 'gpiozero')
+const withImports = (code: string, plan: Plan) => {
+  const names = plan.from ? plan.imports! : [...new Set([...code.matchAll(/= ([A-Z]\w*)\(/g)].map(m => m[1]))]
+  return 'from ' + library(plan) + ' import ' + names.join(', ') + '\n' + (code.includes('sleep(') ? 'from time import sleep\n' : '') + code
 }
 export const piRegistry = Object.fromEntries(['board', ...piParts].map(id => {
   const old = registry[id], plan = plans[id], names = plan.imports || []
-  return [id, { ...old, driver: plan.kit ? 'pie_pi.py' : undefined, ends: (plan.ends || old.ends).map(boardText2), needs: names.map(n => (plan.kit ? 'pie_pi.' : 'gpiozero.') + n),
-    imports: names.length ? 'from ' + (plan.kit ? 'pie_pi' : 'gpiozero') + ' import ' + (id === 'stick' ? names.join(', ') : names[0]) : old.imports, extra: boardText2(plan.extra || old.extra || ''), guide: boardText2(plan.guide || old.guide || ''),
-    category: ['button', 'pir', 'mcp3008'].includes(id) ? 'Vstupy a čidla' : old.category }]
+  return [id, { ...old, driver: plan.kit ? 'pie_pi.py' : undefined, ends: (plan.ends || old.ends).map(boardText2), needs: names.map(n => library(plan) + '.' + n),
+    imports: names.length ? 'from ' + library(plan) + ' import ' + (id === 'stick' ? names.join(', ') : names[0]) : old.imports, extra: boardText2(plan.extra || old.extra || ''), guide: boardText2(plan.guide || old.guide || ''),
+    category: ['button', 'pir', 'mcp3008', 'camera'].includes(id) ? 'Vstupy a čidla' : old.category }]
 })) as typeof registry
 // The registry is built before a project chooses the board, so the names change here for good.
 function boardText2(s: string) { return s.replace(/\bGP(\d+)\b/g, 'GPIO$1').replace(/\bVBUS\b/g, '5V').replace(/\bPic(?:o|a|u)(?![\wěščřžýáíéúůťďň])/g, 'Raspberry Pi') }
 export const piPrograms = Object.fromEntries(piParts.filter(id => plans[id].make).map(id => {
   const plan = plans[id], own = (name: string) => 'car_' + name
-  return [id, { make: own(plan.make!), use: plan.use!.map(own), example: withImports(plan.code!, plan.kit), mistake: boardText2(plan.mistake || partBlocks[id]?.mistake || '') }]
+  return [id, { make: own(plan.make!), use: plan.use!.map(own), example: withImports(plan.code!, plan), mistake: boardText2(plan.mistake || partBlocks[id]?.mistake || '') }]
 })) as typeof partBlocks
 // What the catalogue, the guide and the wiki say about a part on the open board.
 const picoRegistry = Object.fromEntries(Object.entries(registry).filter(([id]) => !piOnly.includes(id))) as typeof registry

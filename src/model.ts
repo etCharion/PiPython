@@ -1,5 +1,5 @@
 import {onCar,type Platform} from './platform'
-import {analogParts,boardText,channelPin,partFits,piGpio,piHeader,spiPins} from './piBoard'
+import {analogParts,boardText,cameraPort,channelPin,partFits,piGpio,piHeader,spiPins} from './piBoard'
 import {gpioPinsUsed,gpioUses} from './gpio'
 import type {CarSetup} from './carSetup'
 import {extensions, commonGround} from './extensions'
@@ -97,11 +97,11 @@ export function analyze(c:Circuit,code:string){
  let reverse=-1
  const err=(s:string)=>errors.push((p.label||kinds[p.type][0])+' '+p.id+' · '+s)
  if(!partFits(p.type)){
-   err(onCar()?'K Raspberry Pi 4 tuto součástku aplikace připojit neumí. Použij ji v projektu pro Pico.':'Tato součástka patří k Raspberry Pi 4. Pico má analogové vstupy vlastní.')
+   err(onCar()?'K Raspberry Pi 4 tuto součástku aplikace připojit neumí. Použij ji v projektu pro Pico.':p.type==='camera'?'Kamera patří k Raspberry Pi 4. Pico pro ni nemá konektor.':'Tato součástka patří k Raspberry Pi 4. Pico má analogové vstupy vlastní.')
    return {p,pin,reverse,transistor:false,names,gpio,divider:undefined,valid:false,xBus:-1}
  }
  if(!dip.includes(p.type)&&new Set(p.pins.map(root)).size!==p.pins.length)err('Vývody jsou ve stejné vodivé řadě.')
- if(p.type!=='res'&&p.type!=='npn'&&!passive.includes(p.type)&&!analog&&pin<0)err('Chybí signál GPIO.')
+ if(p.type!=='res'&&p.type!=='npn'&&p.type!=='camera'&&!passive.includes(p.type)&&!analog&&pin<0)err('Chybí signál GPIO.')
  if(extensions[p.type]&&p.type!=='motor'){
    const [a,b,g]=p.pins
    const signals=(indices:number[])=>{
@@ -162,6 +162,9 @@ export function analyze(c:Circuit,code:string){
      else pin=Number(find(sw.pins[0])!.slice(2))
      if(!c.parts.some(d=>d.type==='flyback'&&same(d.pins[0],b)&&same(d.pins[1],a)))err('Doplň správně orientovanou ochrannou diodu motoru.')
    }
+ }else if(p.type==='camera'){
+   if(p.pins[0]!==cameraPort)err('Kabel kamery patří do konektoru CAMERA na desce.')
+   if(p!==c.parts.find(x=>x.type==='camera'))err('Raspberry Pi 4 má jen jeden konektor pro kameru. Druhou odeber.')
  }else if(p.type==='mcp3008'){
    const labels=kinds.mcp3008[1]
    labels.forEach((label,i)=>{

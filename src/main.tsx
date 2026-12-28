@@ -21,6 +21,7 @@ import { TerminalDivider } from './TerminalDivider'
 import { Icon } from './ToolbarIcon'
 import { CloudButton, CloudPanel, useCloud, projectColors } from './CloudPanel'
 import {CarAsk,CarKeys,CarPanel} from './CarPanel'
+import {CameraView} from './PadTiles'
 import {CarConnect} from './CarConnect'
 import {carInvite} from './carLink'
 import {CarSecrets} from './CarSecrets'
@@ -1008,6 +1009,7 @@ function App() {
               if(n===course.hardware.length)panel('Výuka')
             }}/>}
             <Board
+              camera={car?<><CameraView world={setup.world} code={whole} address={driving?link.address:''}/><button onClick={()=>panel('Auto')}>Změnit, co kamera vidí</button></>:undefined}
               model={activeTarget(course?.hardware[step],circuit)?.part}
               guideTargets={course?.hardware[step]?.targets.flatMap(t=>t.part?[t.part.pins[0]]:t.wire?[t.wire.a,t.wire.b]:[])}
               guideWire={activeTarget(course?.hardware[step],circuit)?.wire}

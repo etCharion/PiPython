@@ -40,6 +40,7 @@ register('strip','strip',['pixelRGB'],'Signál veď na DIN prvního pixelu. Čí
 register('keypad','keypad',['keyRead','print'],'Rozliš čtyři řádky a čtyři sloupce. Záměna změní čtený znak.')
 register('oled','oled',['drawText','drawPoint','eraseOLED'],'Zkontroluj adresu modulu a souřadnice. Levý horní roh má polohu 0, 0.')
 partBlocks.mcp3008={make:'raw',use:['print'],example:'from gpiozero import MCP3008\nmereni = MCP3008(channel=0)\nprint(mereni.value)',mistake:'Převodník patří k Raspberry Pi 4. Pico má analogové vstupy vlastní, na GP26 až GP28.'}
+partBlocks.camera={make:'raw',use:['print'],example:'from vilib import Vilib\nVilib.camera_start()',mistake:'Kamera patří k Raspberry Pi 4. Pico pro ni nemá konektor.'}
 for(const [id,sensor] of Object.entries(sensors)){
   const use=sensor.channels.map(c=>'sense_'+c.method)
   const name=defs[id].defaults[0]

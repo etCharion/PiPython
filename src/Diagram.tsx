@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {analyze,kinds,type Circuit} from './model'
 import {connections,rowLabel} from './connections'
 import {wireEndpoint} from './wiring'
-import {boardText} from './piBoard'
+import {boardText,cameraPort} from './piBoard'
 import {onCar} from './platform'
 import {branches} from './branches'
 import './diagram.css'
@@ -127,7 +127,7 @@ export function Diagram({tutorial,circuit,analysis,initial,close}:Props){
           {analysis.errors.map((error,i)=><p key={i}>{error}</p>)}</details>}
         {(selected?[selected]:all).map(n=><div key={n.id} className="nodeInfo" style={{borderLeftColor:n.color}}>
           <button aria-pressed={selected===n} onClick={()=>select(n.id)} style={{color:n.color}}>
-            {n.pins.length?n.pins.map(wireEndpoint).join(', '):n.title+' · '+(n.free?'Volný vývod':boardText('Mimo Pico'))}
+            {n.pins.length?n.pins.map(wireEndpoint).join(', '):n.title+' · '+(n.free?'Volný vývod':n.id===cameraPort?'Konektor na desce':boardText('Mimo Pico'))}
           </button>
           {n.ends.map(({part,pin,hole},i)=><div key={i}>{part} · <b>{pin}</b> ({hole})</div>)}
           {[...n.contacts.values()].map(holes=>{

@@ -6,10 +6,10 @@ import { adjustable, modes, type Mode } from './simulation'
 import {keys} from './extensions'
 import { KitPart } from './KitPart'
 import { adapters, dip, guides } from './kit'
-import { useState, useEffect, useLayoutEffect, useRef, useId, type PointerEvent } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useId, type PointerEvent, type ReactNode } from 'react'
 import { kinds, rows, header, type Circuit, type Part, type Wire } from './model'
 import { PiArt } from './PiArt'
-import { boardName, boardText } from './piBoard'
+import { boardName, boardText, cameraPort } from './piBoard'
 import { partGuide } from './piRegistry'
 import { onCar } from './platform'
 import { holes, pitch, onBoard, localHole, boardIndex, nearestHole, placementAt, point, wirePath } from './placement'
@@ -58,7 +58,7 @@ export function wireColor(start:string,color:string){
 }
 
 export function Board({
-  model,guideWire,guideTargets,
+  model,guideWire,guideTargets,camera,
   code, automatic, toggleAuto, circuit,
   change,
   analysis,
@@ -66,6 +66,7 @@ export function Board({
   active,
 }: {
   guideTargets?:string[]
+  camera?: ReactNode
   model?: Part
   guideWire?: Circuit['wires'][number]
   code:string
@@ -199,6 +200,16 @@ export function Board({
     setNotice('')
     highlightWire(null); selectPart('')
     hoverPart('')
+  }
+
+  // The camera goes straight to its connector, there is no place to choose.
+  function plugCamera() {
+    choose('wire')
+    const plugged = parts.find(p => p.type === 'camera')
+    if (plugged) return selectPart(plugged.id)
+    const id = String(1 + Math.max(0, ...parts.map(p => Number(p.id) || 0)))
+    change({ ...circuit, wires, parts: [...parts, { id, type: 'camera', pins: [cameraPort], value: 0 }] })
+    selectPart(id)
   }
 
   function hit(id: string) {
@@ -428,7 +439,7 @@ export function Board({
       <span>
         {p.label || sensors[p.type]?.model || kinds[p.type][0]} <small>{sensors[p.type]
           ? valid ? 'SDA ' + gpio[2] + ' · SCL ' + gpio[3] : 'Zkontroluj zapojení'
-          : p.type==='motor' ? !valid?'Zkontroluj zapojení':Math.round(100*(ledIntensity(out[pin],false)-ledIntensity(out[reverse],false)))+' %' : p.type==='pump' ? !valid?'Zkontroluj zapojení':ledIntensity(out[pin],false)?'Čerpá':'Stojí' : dip.includes(p.type) ? valid ? 'zapojeno' : 'zkontroluj' : pin >= 0 ? boardText('GP' + pin) : p.pins.join('–')}</small>
+          : p.type==='motor' ? !valid?'Zkontroluj zapojení':Math.round(100*(ledIntensity(out[pin],false)-ledIntensity(out[reverse],false)))+' %' : p.type==='pump' ? !valid?'Zkontroluj zapojení':ledIntensity(out[pin],false)?'Čerpá':'Stojí' : p.type==='camera' ? valid ? 'konektor CAMERA' : 'Zkontroluj zapojení' : dip.includes(p.type) ? valid ? 'zapojeno' : 'zkontroluj' : pin >= 0 ? boardText('GP' + pin) : p.pins.join('–')}</small>
       </span>
       {p.type === 'led' && valid && <output className="ledPercent" aria-label="Jas LED" title="Jas LED" aria-live="off">
         {Math.round(level * 100)} %
@@ -479,7 +490,7 @@ export function Board({
       )}
       {valid&&['relay','switchDC'].includes(p.type)&&<small>{ledIntensity(out[pin],false)?'sepnuto':'rozepnuto'}</small>}
       {p.type === 'buzz' && <small>{out[pin]?.duty ? out[pin].hz + ' Hz' : 'Ticho'}</small>}
-      {!active && <> <button
+      {!active && <> {p.type!=='camera'&&<><button
         title="Přepojit"
         onClick={() => {
           popup(null)
@@ -496,13 +507,14 @@ export function Board({
         }
       >
         {menu?.id === p.id ? 'Otočit' : '↻'}
-      </button>
+      </button></>}
       <button title="Odebrat" onClick={() => change({ ...circuit, wires, parts: parts.filter((x) => x !== p) })}>
         {menu?.id === p.id ? 'Odebrat' : '×'}
       </button>
       </>}
     </div>
     {adjustable(p.type)&&<label className="simMode">Změny hodnot<select aria-label={'Režim '+(p.label||kinds[p.type][0])+' '+p.id} value={p.mode||'fixed'} onChange={e=>setMode(e.target.value as Mode,p.id)}>{options}</select></label>}
+    {p.type==='camera'&&valid&&<div className="cameraView">{camera}</div>}
     {p.type==='stick'&&<>
       {['X','Y'].map((axis,i)=><label className="sensorReading" key={axis}>Osa {axis}
         <input type="range" min="0" max="100" value={i?p.readings?.y??50:p.value} onChange={e=>i?setSensor(p.id,{readings:{...p.readings,y:+e.target.value}}):tweak(p.id,+e.target.value)}/>
@@ -567,7 +579,8 @@ export function Board({
             choose('wire')
             change({...circuit,boards:boards+1})
             requestAnimationFrame(()=>schematic.current?.scrollTo({top:schematic.current.scrollHeight}))
-          }else choose(id)
+          }else if(id==='camera')plugCamera()
+          else choose(id)
         }}/>
         <button className="boardButton wireTool" aria-pressed={tool==='wire'} onClick={()=>choose('wire')}>Vodič</button>
         <div className="wirePaletteInline" role="group" aria-label="Barvy vodiče">{colorButtons}</div>
@@ -747,12 +760,15 @@ export function Board({
           <g pointerEvents="none">
             {analysis.links.map(({ p, pin, names, valid, gpio, reverse, transistor }) => {
               const [x, y] = point(p.pins[0]),
-                [u, v] = point(p.pins[1]),
+                [u, v] = point(p.pins[1] || p.pins[0]),
                 spec = sensors[p.type]
               const offset=boardIndex(p.pins[0])*pitch
               let a = (x + u) / 2
               let b = (y + v) / 2
-              if (dip.includes(p.type)) {
+              if (p.type === 'camera') {
+                a = 424
+                b = 100
+              } else if (dip.includes(p.type)) {
                 a = (x + point(p.pins[p.pins.length/2])[0])/2
                 b = (y + point(p.pins[p.pins.length/2])[1])/2
               } else if (adapters[p.type]) {
@@ -782,12 +798,12 @@ export function Board({
                   data-part={p.type} data-picked={p.id===selectedId} aria-label={"V poli · "+kinds[p.type][0]}
                   data-led-brightness={p.type === 'led' ? Math.round(level * 100) : undefined}
                   pointerEvents={placing ? 'none' : 'visiblePainted'}
-                  style={{ cursor: active ? adjustable(p.type)?'pointer':'default' : tool === 'erase' ? 'pointer' : 'grab', touchAction:'none' }}
+                  style={{ cursor: active ? adjustable(p.type)?'pointer':'default' : tool === 'erase' ? 'pointer' : p.type === 'camera' ? 'default' : 'grab', touchAction:'none' }}
                   {...dragHandlers}
                   onPointerEnter={() => hoverPart(p.id)}
                   onPointerLeave={() => hoverPart('')}
                   onPointerDown={e=>{
-                    if(!active){highlightWire(null);selectPart(p.id);if(p.type!=='button'&&tool!=='erase')beginDrag(e,p.type,p);return}
+                    if(!active){highlightWire(null);selectPart(p.id);if(!['button','camera'].includes(p.type)&&tool!=='erase')beginDrag(e,p.type,p);return}
                     if(e.button!==0||!adjustable(p.type)||p.type==='button')return
                     if(['pot','ldr','light','sound'].includes(p.type)){
                       turning.current={id:p.id,x:e.clientX,y:e.clientY,value:p.value}
@@ -819,7 +835,7 @@ export function Board({
                   }}
                 >
                   {!active&&<title>{kinds[p.type][0]} · pravým tlačítkem upravíš součástku</title>}
-                  {p.pins.map((id, i) => {
+                  {p.type === 'camera' ? <path d={`M${x} ${y - 14}V82H${a}`} fill="none" stroke="#e9eef0" strokeWidth="9" strokeLinejoin="round"/> : p.pins.map((id, i) => {
                     const [px, py] = point(id)
                     return spec ? <line key={i} x1={px} y1={py} x2={a - 30 + i * 20} y2={b - 14}
                       stroke={['#cd3b45','#33465f','#137768','#6251aa'][i]} strokeWidth="2.5">
