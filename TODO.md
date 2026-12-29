@@ -1,6 +1,6 @@
 # Projektový seznam úkolů
 
-## Prázdný projekt po startu a nabídka po přihlášení • hotovo, nenasazeno
+## Prázdný projekt po startu a nabídka po přihlášení • nasazeno
 
 - **Podnět** Aplikace se otevírala s hotovou ukázkou. Po přihlášení chyběl přehled starších projektů.
 - **Start** Otevře se prázdný projekt pro naposledy zvolenou desku. Stejně tak po odhlášení a po přepnutí účtu, pokud nezůstala neuložená práce.
@@ -8,17 +8,19 @@
 - **Testy, 29. 12. 2026, Windows 11, Google Chrome** Prošlo 2589 testů Vitest, sestavení, smoke, journey, library, ownproject, hlaseni, carmode, pad, pikit a carlessons. Bez fyzické desky.
 - **Omezení** Účet se zkoušel s náhradní službou a s emulátory, ne se skutečným přihlášením. carservice.mjs nenaběhl, v Pythonu chybí websockets.
 - **Příští krok** Spustit carservice.mjs s modulem websockets.
+- **Nasazení, 29. 12. 2026** Verze 2aed322 je na webu, běh PiPython Pages 52567350692 prošel včetně pravidel Firestore. Na veřejné adrese prošly smoke, journey a kontrola prázdného startu, okna projektů a otevření formuláře hlášení v Chromu na Windows. Skutečné přihlášení ani odeslání hlášení se na webu nezkoušely.
 
-## Hlášení problémů a nápadů • hotovo, čeká na nasazení
+## Hlášení problémů a nápadů • nasazeno
 
 - **Podnět** Uživatelé neměli kde nahlásit problém nebo nápad.
 - **Výsledek** Bublina v horní liště otevře formulář. Přihlášení hlásí bez omezení, ostatní jednou za půl hodiny. Hlášení se ukládají do Firestore a správce je má v přehledu.
 - **Testy, 29. 12. 2026, Windows 11, Google Chrome** Prošlo 2589 testů Vitest, sestavení, hlaseni.mjs s náhradní databází, smoke.mjs a journey.mjs. Prohlížečové testy běžely na kopii bez souběžných úprav okna projektů.
 - **Pravidla, 29. 12. 2026** cloud.mjs s Javou 25 a emulátory Auth a Firestore prošel na oddělené kopii i na společné verzi s oknem projektů a prázdným projektem po startu.
 - **Omezení** Ostrá databáze se nezkoušela. Anonymní limit platí pro jeden prohlížeč.
-- **Příští krok** Povolit Anonymous a založit správce podle [FIREBASE.md](FIREBASE.md), potom nasadit.
+- **Příští krok** Povolit Anonymous a založit správce podle [FIREBASE.md](FIREBASE.md).
+- **Nasazení, 29. 12. 2026** Verze 2aed322 je na webu, běh PiPython Pages 52567350692 prošel včetně pravidel Firestore. Na veřejné adrese prošly smoke, journey a kontrola prázdného startu, okna projektů a otevření formuláře hlášení v Chromu na Windows. Skutečné přihlášení ani odeslání hlášení se na webu nezkoušely.
 
-## Přehlednější okno projektů • hotovo, nenasazeno
+## Přehlednější okno projektů • nasazeno
 
 - **Podnět** Horní část okna míchala nový projekt s tlačítky otevřeného projektu a okno zůstávalo úzké i na velkém monitoru.
 - **Otevřený projekt** Má vlastní pruh v barvě projektu s názvem, úpravou údajů, ukládáním, sdílením a stažením.
@@ -27,6 +29,7 @@
 - **Testy** 29. 12. 2026, Windows 11, Google Chrome. Prošlo 2584 testů Vitest, sestavení, smoke.mjs, journey.mjs, library.mjs s novou zkouškou okna, ownproject.mjs, carlessons.mjs, mylibrary.mjs a knihovnavlakno.mjs, vše na oddělené kopii bez souběžných změn. Bez fyzické desky.
 - **Společná zkouška, 29. 12. 2026** Okno projektů, prázdný projekt po startu a hlášení problémů prošly dohromady: 2589 testů Vitest, sestavení, smoke, journey, library, ownproject, hlaseni, cloud s emulátory, mylibrary, carlessons, carmode, carchoices, carinputs, pikit, pad, knihovnavlakno a rozlozeni. Test pad při souběhu šesti testů jednou nestihl čas, samostatně prošel.
 - **Příští krok** Vyzkoušet na školním Chromebooku s touchpadem.
+- **Nasazení, 29. 12. 2026** Verze 2aed322 je na webu, běh PiPython Pages 52567350692 prošel včetně pravidel Firestore. Na veřejné adrese prošly smoke, journey a kontrola prázdného startu, okna projektů a otevření formuláře hlášení v Chromu na Windows. Skutečné přihlášení ani odeslání hlášení se na webu nezkoušely.
 
 ## Kamera mezi součástkami Raspberry Pi 4 • nasazeno
 
