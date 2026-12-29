@@ -10,6 +10,56 @@ service cloud.firestore {
     function payload(data) {
       return data.source is string && data.source.toUtf8().size() <= 900000;
     }
+    // Reports are written by anyone and read only by the administrators listed in the console.
+    function guest() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+    function admin() {
+      return google() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    match /admins/{uid} {
+      allow get: if owner(uid);
+    }
+    // One report per half an hour without an account. The report and this record must be written together.
+    match /reportLimits/{uid} {
+      function mine() {
+        return guest() && request.auth.uid == uid;
+      }
+      function record(data) {
+        return mine() && data.keys().hasOnly(['last','report']) && data.last == request.time
+          && data.report is string && data.report.size() <= 40;
+      }
+      allow get: if mine();
+      allow create: if record(request.resource.data);
+      allow update: if record(request.resource.data)
+        && request.time >= resource.data.last + duration.value(30, 'm');
+    }
+    match /reports/{id} {
+      function valid(data) {
+        return data.keys().hasOnly(['kind','text','info','project','signed','solved','created'])
+          && data.kind in ['problem','idea']
+          && data.text is string && data.text.size() >= 5 && data.text.size() <= 3000
+          && data.info is string && data.info.size() <= 2000
+          && data.project is bool && data.signed == google() && data.solved == false
+          && data.created == request.time;
+      }
+      function allowed() {
+        let limit = /databases/$(database)/documents/reportLimits/$(request.auth.uid);
+        return google() || (guest() && getAfter(limit).data.report == id && getAfter(limit).data.last == request.time);
+      }
+      allow read, delete: if admin();
+      allow create: if valid(request.resource.data) && allowed();
+      allow update: if admin() && request.resource.data.solved is bool
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['solved']);
+      match /content/project {
+        allow get, delete: if admin();
+        // Only together with a new report that announces it.
+        allow create: if (google() || guest()) && request.resource.data.keys().hasOnly(['source'])
+          && payload(request.resource.data)
+          && !exists(/databases/$(database)/documents/reports/$(id))
+          && getAfter(/databases/$(database)/documents/reports/$(id)).data.project == true;
+      }
+    }
     match /users/{uid} {
       allow get: if owner(uid);
       allow create, update: if owner(uid) && request.resource.data.keys().hasOnly(['last'])

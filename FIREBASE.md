@@ -37,6 +37,14 @@ Doporučuji samostatný projekt Firebase pod školním účtem správce. Při pu
 
 Přístup používá [Workload Identity Federation](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines). Poskytovatel `pipython-github/github-main` ověřuje číselné ID repozitáře a vlastníka, větev, cestu workflow, událost a prostředí `firestore-rules`. Při přejmenování uprav i podmínku poskytovatele. Účet `pipython-rules` má vlastní roli `piPythonRules` s oprávněními `firebaserules.releases.get`, `firebaserules.releases.update`, `firebaserules.rulesets.get` a `firebaserules.rulesets.create`. GitHub získává token na deset minut. Chraň zápis do větve main, protože autor pravidel může změnit přístup k datům. Pro zastavení automatizace deaktivuj poskytovatele v Google Cloud IAM.
 
+## Hlášení problémů a nápadů
+
+1. V **Authentication → Sign-in method** povol **Anonymous**. Bez toho mohou hlásit jen přihlášení.
+2. V **Authentication → Users** zkopíruj **User UID** účtu správce.
+3. Ve **Firestore Database → Data** založ kolekci `admins` a v ní dokument, jehož ID je toto UID. Stačí jedno libovolné pole, třeba `ano` s hodnotou `true`. Přes aplikaci se správcem stát nedá.
+
+Hlášení jsou v `reports/{id}`, přiložený projekt v `content/project`. Číst, řešit a mazat je smí jen správce. Čas posledního anonymního hlášení je v `reportLimits/{uid}` a pravidla podle něj hlídají půlhodinu. Limit platí pro jeden prohlížeč. Po vymazání dat webu nebo v anonymním okně vznikne nová identita, proto nejde o ochranu před úmyslným zneužitím.
+
 ## 5. Předej konfiguraci GitHubu
 
 1. Otevři [proměnné Actions v repozitáři PiPython](https://github.com/etCharion/PiPython/settings/variables/actions). V menu je najdeš pod **Settings → Secrets and variables → Actions → Variables**.

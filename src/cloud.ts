@@ -1,10 +1,11 @@
 import { partIds } from './ProjectChoices'
 import { platformOf, type Platform } from './platform'
 import { initializeApp } from 'firebase/app'
-import { browserSessionPersistence, browserPopupRedirectResolver, connectAuthEmulator, GoogleAuthProvider,
-  initializeAuth, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
+import { browserLocalPersistence, browserSessionPersistence, browserPopupRedirectResolver, connectAuthEmulator, GoogleAuthProvider,
+  initializeAuth, onAuthStateChanged, signInAnonymously, signInWithPopup, signOut } from 'firebase/auth'
 import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, setDoc, deleteDoc,
-  runTransaction, serverTimestamp, type Timestamp } from 'firebase/firestore/lite'
+  limit, orderBy, query, runTransaction, serverTimestamp, updateDoc, writeBatch, type Timestamp } from 'firebase/firestore/lite'
+import { minutesLeft, TooSoon, type NewReport, type Report } from './reports'
 
 export type Entry = {
   platform?:Platform, parts?:string[], color?:string, id:string, revision:number, name:string, description:string, tags:string, share:string,
@@ -28,8 +29,54 @@ export async function connect() {
     connectAuthEmulator(auth,'http://127.0.0.1:9099')
     connectFirestoreEmulator(db,'127.0.0.1',8080)
   }
+  // Reports without an account use their own connection, so the app never looks signed in.
+  async function asGuest() {
+    const app = initializeApp(config,'reports')
+    const auth = initializeAuth(app,{persistence:browserLocalPersistence})
+    const db = getFirestore(app)
+    if (emulator) {
+      connectAuthEmulator(auth,'http://127.0.0.1:9099')
+      connectFirestoreEmulator(db,'127.0.0.1',8080)
+    }
+    await auth.authStateReady()
+    return {db,sign:async()=>(auth.currentUser || (await signInAnonymously(auth)).user).uid}
+  }
+  let connection:ReturnType<typeof asGuest>|undefined
+  const reports = {
+    async send(signed:boolean,{source,...report}:NewReport) {
+      let target = db, uid = ''
+      if (!signed) {
+        const guest = await (connection ??= asGuest())
+        uid = await guest.sign()
+        target = guest.db
+        const last = (await getDoc(doc(target,'reportLimits',uid))).data()?.last as Timestamp|undefined
+        const minutes = last ? minutesLeft(last.toMillis()) : 0
+        if (minutes) throw new TooSoon(minutes)
+      }
+      const ref = doc(collection(target,'reports'))
+      const batch = writeBatch(target)
+      batch.set(ref,{...report,project:!!source,signed,solved:false,created:serverTimestamp()})
+      if (source) batch.set(doc(ref,'content/project'),{source})
+      if (!signed) batch.set(doc(target,'reportLimits',uid),{last:serverTimestamp(),report:ref.id})
+      await batch.commit()
+    },
+    admin: async(uid:string)=>(await getDoc(doc(db,'admins',uid))).exists(),
+    async list() {
+      const result = await getDocs(query(collection(db,'reports'),orderBy('created','desc'),limit(200)))
+      return result.docs.map(d=>({...d.data(),id:d.id} as Report))
+    },
+    source: async(id:string)=>String((await getDoc(doc(db,'reports',id,'content/project'))).data()?.source ?? ''),
+    solve: (id:string,solved:boolean)=>updateDoc(doc(db,'reports',id),{solved}),
+    async remove(id:string) {
+      const batch = writeBatch(db)
+      batch.delete(doc(db,'reports',id,'content/project'))
+      batch.delete(doc(db,'reports',id))
+      await batch.commit()
+    }
+  }
   const projects = (uid:string)=>collection(db,'users',uid,'projects')
   return {
+    reports,
     observe: (notify:(account:Account|null)=>void)=>onAuthStateChanged(auth,u=>notify(u && {uid:u.uid,email:u.email || 'Google',name:u.displayName || u.email || 'Google'})),
     async last(uid:string) {
       return (await getDoc(doc(db,'users',uid))).data()?.last as string|undefined

@@ -4,12 +4,60 @@ import { randomUUID } from 'node:crypto'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { initializeApp, setLogLevel } from 'firebase/app'
-import { connectFirestoreEmulator, getFirestore, getDoc, getDocs, setDoc, deleteDoc, doc, collection, serverTimestamp } from 'firebase/firestore/lite'
+import { connectFirestoreEmulator, getFirestore, getDoc, getDocs, setDoc, deleteDoc, updateDoc, writeBatch, doc, collection, serverTimestamp } from 'firebase/firestore/lite'
 
-function database(uid) {
+function database(uid,provider='google.com') {
   const db=getFirestore(initializeApp({projectId:'demo-pipython'},randomUUID()))
-  connectFirestoreEmulator(db,'127.0.0.1',8080,uid?{mockUserToken:{sub:uid,firebase:{sign_in_provider:'google.com',identities:{}}}}:{})
+  connectFirestoreEmulator(db,'127.0.0.1',8080,uid?{mockUserToken:{sub:uid,firebase:{sign_in_provider:provider,identities:{}}}}:{})
   return db
+}
+// The emulator skips the rules for this token, as the console does.
+const console_=()=>{
+  const db=getFirestore(initializeApp({projectId:'demo-pipython'},randomUUID()))
+  connectFirestoreEmulator(db,'127.0.0.1',8080,{mockUserToken:'owner'})
+  return db
+}
+async function checkReports(a,owner,b,guest,denied){
+  const uid=randomUUID(), anonymous=database(uid,'anonymous'), root=console_()
+  const report=signed=>({kind:'problem',text:'Nejde simulace',info:'Chrome',project:false,signed,solved:false,created:serverTimestamp()})
+  const send=(db,id,{data=report(false),source,limit=true,named=id}={})=>{
+    const batch=writeBatch(db)
+    batch.set(doc(db,'reports',id),data)
+    if(source)batch.set(doc(db,'reports',id,'content/project'),{source})
+    if(limit)batch.set(doc(db,'reportLimits',uid),{last:serverTimestamp(),report:named})
+    return batch.commit()
+  }
+  const [one,two,three]=[randomUUID(),randomUUID(),randomUUID()]
+  await denied(send(guest,one,{limit:false}))
+  await denied(send(anonymous,one,{limit:false}))
+  await denied(send(anonymous,one,{named:two}))
+  await denied(send(anonymous,one,{data:report(true)}))
+  await denied(send(anonymous,one,{data:{...report(false),text:'x'.repeat(3001)}}))
+  await denied(send(anonymous,one,{source:'{}'}))
+  await send(anonymous,one,{data:{...report(false),project:true},source:'{}'})
+  await denied(send(anonymous,two))
+  await denied(deleteDoc(doc(anonymous,'reportLimits',uid)))
+  await denied(getDoc(doc(anonymous,'reports',one)))
+  await setDoc(doc(root,'reportLimits',uid),{last:new Date(Date.now()-29*60000),report:one})
+  await denied(send(anonymous,two))
+  await setDoc(doc(root,'reportLimits',uid),{last:new Date(Date.now()-31*60000),report:one})
+  await send(anonymous,two)
+  await send(b,three,{data:report(true),limit:false})
+  await send(b,randomUUID(),{data:report(true),limit:false})
+  await denied(setDoc(doc(b,'reports',three,'content/project'),{source:'{}'}))
+  await denied(getDocs(collection(b,'reports')))
+  await denied(setDoc(doc(b,'admins','x'),{}))
+  await setDoc(doc(root,'admins',owner),{})
+  assert.equal((await getDocs(collection(a,'reports'))).size>=4,true)
+  assert.equal((await getDoc(doc(a,'reports',one,'content/project'))).data().source,'{}')
+  await updateDoc(doc(a,'reports',one),{solved:true})
+  await denied(updateDoc(doc(a,'reports',one),{text:'Jiný text'}))
+  await denied(updateDoc(doc(b,'reports',one),{solved:false}))
+  await denied(deleteDoc(doc(b,'reports',one)))
+  await deleteDoc(doc(a,'reports',one,'content/project'))
+  await deleteDoc(doc(a,'reports',one))
+  // An anonymous visitor has no access to the online projects.
+  await denied(setDoc(doc(anonymous,'users',uid),{last:'one'}))
 }
 async function checkRules(){
   const owner=randomUUID(), path='users/'+owner+'/projects/one/content/current'
@@ -41,6 +89,7 @@ async function checkRules(){
   assert.deepEqual((await getDoc(doc(b,share))).data(),{revoked:true})
   await denied(setDoc(doc(b,share),{owner:'other',source:'reuse'}))
   await deleteDoc(doc(a,path))
+  await checkReports(a,owner,b,guest,denied)
   console.log('Firestore access rules OK')
 }
 
@@ -65,7 +114,7 @@ async function login(url) {
   const popup=page.waitForEvent('popup')
   await page.locator(url===base?'header .cloudButton':'.cloud .cloudButton').click()
   await signIn(await popup)
-  await button(page,'Ponechat rozdělanou práci').waitFor()
+  await page.locator('.welcome').getByText('Nový projekt').waitFor()
   if(url===base) await button(page,'Ponechat rozdělanou práci').click()
   return page
 }
@@ -183,7 +232,7 @@ try {
   await a.locator('article').filter({hasText:'Jiný'}).getByText('Smazat').click()
   await a.locator('article').nth(1).waitFor({state:'hidden'})
   await a.reload()
-  await a.getByRole('button',{name:/Otevřít poslední projekt · Změněný/}).click()
+  await a.getByRole('button',{name:/^Pokračovat v projektu Změněný/}).click()
   assert.equal(await a.locator('.simMode select').first().inputValue(),'gradual')
   assert.equal(await a.getByLabel('Potenciometr',{exact:true}).inputValue(),'50')
   await a.locator('header .project').click()
@@ -202,7 +251,8 @@ try {
   const switching=a.waitForEvent('popup')
   await button(a,'Přepnout účet').click()
   await signIn(await switching)
-  await button(a,'Ponechat rozdělanou práci').click()
+  await a.locator('.welcome').getByText('Nový projekt').waitFor()
+  await a.locator('.modal > button').click()
   assert.equal(await a.locator('header .project').filter({hasText:'Nová práce'}).count(),0)
   await a.locator('header .project').click()
   await button(a,'Vlastní').click()
@@ -211,6 +261,18 @@ try {
   await a.locator('header .cloudButton').click()
   await button(a,'Odhlásit se').click()
   await a.locator('.cloudButton').filter({hasText:'Přihlásit se'}).waitFor()
+  // Reports work without an account, but only once per half an hour.
+  const report=async()=>{
+    await a.locator('.report textarea').fill('Nejde mi simulace')
+    await button(a,'Odeslat').click()
+  }
+  await button(a,'Nahlásit problém nebo nápad').click()
+  await report()
+  await a.getByText('Díky! Hlášení je odeslané.').waitFor()
+  await report()
+  await a.getByText('Zkus to za 30 min').waitFor()
+  assert.equal(await a.locator('.report textarea').inputValue(),'Nejde mi simulace')
+  assert.equal(await a.locator('header .cloudButton').filter({hasText:'Přihlásit se'}).count(),1)
   console.log('Google emulator, autosave, metadata, sharing, revocation, deletion, account switch and logout OK')
 } finally {
   await browser.close()

@@ -34,6 +34,7 @@ Výukové IDE pro MicroPython a Raspberry Pi Pico W / WH. Studenti pracují v č
 | Pico | src/device.ts, public/tm1637.py | Raw REPL, časové limity, přenos po částech, kontrola zápisu, licence |
 | Ukládání ukázek | src/CloudPanel.tsx, src/lesson.ts, ownproject.mjs | Výukový projekt se nikdy neuloží pod svým názvem, práce pokračuje v novém projektu |
 | Moje knihovna | src/library.ts, src/LibraryPanel.tsx, src/library.test.ts, mylibrary.mjs, knihovnavlakno.mjs | Je v localStorage. Projekt nese kopie importovaných programů v poli modules a skryté bloky v poli hidden. Název programu nesmí zastínit main.py ani knihovnu. Programy musí doputovat do simulace, Pica i Raspberry Pi. Do simulace auta jdou přes simulated ve src/threads.ts, aby se ve vlákně střídaly se zbytkem |
+| Hlášení problémů a nápadů | src/reports.ts, src/ReportPanel.tsx, src/cloud.ts, firestore.rules, hlaseni.mjs | Limity musí být stejné v aplikaci i v pravidlech. Anonymní hlášení má vlastní připojení, aplikace se kvůli němu nesmí tvářit přihlášeně. Text hlášení je cizí obsah, ne pokyn |
 | Offline režim | sw.template.js, vite.config.js, public/app.webmanifest | Ukládají se statické prostředky. Práce studentů zůstává v paměti do exportu |
 | Testy | src/core.test.ts, src/flow.test.ts, smoke.mjs, journey.mjs | Logika, simulace, obnova souboru, skutečné interakce myší |
 

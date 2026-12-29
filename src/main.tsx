@@ -20,6 +20,8 @@ import { Blocks } from './Blocks'
 import { TerminalDivider } from './TerminalDivider'
 import { Icon } from './ToolbarIcon'
 import { CloudButton, CloudPanel, useCloud, projectColors } from './CloudPanel'
+import {ReportPanel} from './ReportPanel'
+import {emptyDraft,reportInfo} from './reports'
 import {CarAsk,CarKeys,CarPanel} from './CarPanel'
 import {CameraView} from './PadTiles'
 import {CarConnect} from './CarConnect'
@@ -41,12 +43,13 @@ import {LibraryPanel} from './LibraryPanel'
 import SimWorker from './sim.worker.js?worker&inline'
 import {simulated,usesThreads} from './threads'
 import {attached,bundled,libraryChanged,moduleOf,readLibrary,readModules,setModules,storeLibrary,usedModules,withModules,type Library,type LibraryItem} from './library'
-import {carExample,firstCar} from './carProjects'
+import {carExample} from './carProjects'
 import {onCar,platformNames,platformOf,setPlatform,type Platform} from './platform'
 import './style.css'
 import './workspace.css'
 import './car.css'
 
+declare const __BUILD__:string
 function download(name: string, data: any) {
   const url = URL.createObjectURL(new Blob([data]))
   const a = document.createElement('a')
@@ -69,7 +72,7 @@ function Settings({platform,choose,children}:{platform:Platform,choose:(next:Pla
 }
 function App() {
   const [p, set] = useState<Project>(() => {
-    const next=remembered()==='picar'||carInvite(location.hash)?carExample(firstCar):example(0)
+    const next=remembered()==='picar'||carInvite(location.hash)?carExample():example(6)
     setPlatform(next.platform)
     return next
   })
@@ -137,6 +140,7 @@ function App() {
     [hidden, hide] = useState(false),
     [wide, expand] = useState(false),
     [collapsed, collapse] = useState(false)
+  const [report,setReport]=useState(emptyDraft)
   const [wikiRequest,requestWiki]=useState<{id:string,from:string}>()
   useEffect(()=>{
     function navigate(event:Event){
@@ -842,6 +846,7 @@ function App() {
         </button>
         <CloudButton state={cloud}/>
         <button className="tool" aria-label="Nastavení" title="Nastavení · vybrat desku" onClick={()=>modal('Nastavení')}><Icon name="settings"/></button>
+        {cloud.enabled&&<button className="tool" aria-label="Nahlásit problém nebo nápad" title="Nahlásit problém nebo nápad" onClick={()=>modal('Problém nebo nápad')}><Icon name="report"/></button>}
         <button className="tool newProject" aria-label="Nový projekt" title="Vytvořit nový projekt" onClick={cloud.create}>
           <Icon name="new"/>
         </button>
@@ -1168,7 +1173,8 @@ function App() {
                   <span className="titlePie">
                     b(M)acke <em>the Pi</em>
                   </span>{' '}
-                  · Projekt
+                  · Projekty
+                <small>{platformNames[platformOf(p)]} · druhou desku přepneš v Nastavení</small>
                 </>
               ) : (
                 dialog
@@ -1178,7 +1184,8 @@ function App() {
               save={()=>void attempt(async()=>{const name=cloud.claim();if(!name)return;await link.save(name,bundled(p.code,modules),whole);modal('');collapse(false);show('Terminál')})}/> : dialog==='Nastavení' ? <Settings platform={platformOf(p)} choose={next=>{
               if(next===platformOf(p))modal('')
               else replace(next==='picar'?carExample():example(6))
-            }}>{car&&<CarSecrets link={link} connected={connected} code={p.code} connect={()=>{toSettings.current=true;modal('Raspberry Pi 4')}}/>}</Settings> : dialog==='Moje knihovna' ? <LibraryPanel key={keeping} library={library} change={changeLibrary} project={p} modules={modules} keeping={keeping} broken={invalid}
+            }}>{car&&<CarSecrets link={link} connected={connected} code={p.code} connect={()=>{toSettings.current=true;modal('Raspberry Pi 4')}}/>}</Settings> : dialog==='Problém nebo nápad' ? <ReportPanel cloud={cloud} draft={report} change={setReport} source={()=>projectText()} download={download}
+              info={reportInfo({build:__BUILD__,platform:platformNames[platformOf(p)],view:mode+' · '+right,failure,browser:navigator.userAgent,width:innerWidth,height:innerHeight})}/> : dialog==='Moje knihovna' ? <LibraryPanel key={keeping} library={library} change={changeLibrary} project={p} modules={modules} keeping={keeping} broken={invalid}
               download={text=>download('moje-knihovna.json',text)}
               insert={mode==='Python'?next=>{text(next);modal('')}:undefined}/> : ['Projekt','Nový projekt','Jak chceš pokračovat?','Účet'].includes(dialog) ? (
               <CloudPanel color={p.color} recolor={color=>modify({color})} state={cloud} name={p.name} rename={name=>modify({name})} dialog={dialog}

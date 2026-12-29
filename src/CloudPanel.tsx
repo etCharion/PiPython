@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Account, Change, Cloud, Entry } from './cloud'
 import { example, kinds, type Project } from './model'
 import {onCar,platform,platformNames,platformOf} from './platform'
-import {carChoices,carExample,firstCar} from './carProjects'
+import {carChoices,carExample} from './carProjects'
 import {isSample} from './lesson'
 import {partFits} from './piBoard'
 import { choices, Difficulty, partTypes, byName, partIds, partLabels } from './ProjectChoices'
@@ -13,6 +13,7 @@ const enabled = Boolean(import.meta.env.VITE_FIREBASE_CONFIG ||
   /\.(web\.app|firebaseapp\.com)$/.test(location.hostname))
 const tokenFromUrl = ()=>location.hash.match(/^#projekt=([a-f0-9]{32})$/)?.[1]
 const blank = ()=>({id:String(crypto.randomUUID()),revision:0,share:'',description:'',tags:'',edits:0,detailsChanged:false,ask:false,declined:false})
+const emptyProject = ()=>onCar()?carExample():example(6)
 const tagsOf = (s:string)=>s.split(',').map(t=>t.trim()).filter(Boolean)
 const format = new Intl.DateTimeFormat('cs',{dateStyle:'short',timeStyle:'short'})
 // Older records do not name their part. It is read from the project once per visit.
@@ -211,7 +212,7 @@ export function useCloud(p:Project, serialize:(name?:string)=>string, parse:(sou
   },[file])
   function create(){if(account)show("Nový projekt");else start()}
   function start(title?:string,color?:string) {
-    const next=onCar()?carExample():example(6)
+    const next=emptyProject()
     if(account) {
       const name=title?.trim()
       if (!name) return
@@ -241,17 +242,20 @@ export function useCloud(p:Project, serialize:(name?:string)=>string, parse:(sou
       if (!['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code)) throw e
     }
     if (uid===account.uid) return message(unchanged)
-    if (!dirty.current) replace(onCar()?carExample(firstCar):example(0))
+    if (!dirty.current) replace(emptyProject())
     if (current.current) current.current.ask=true
     show('Jak chceš pokračovat?')
   }
-  return {message,create,start,copyShared,switchAccount,show,refreshList:()=>bump(n=>n+1),enabled,api,account,failure,status,pending,link,file,refresh,reset,edited,save,claim,autosave,
+  // An empty desk has nothing to keep after signing in.
+  const work=dirty.current || !!p.code.trim() || !!p.circuit.parts.length || !!p.circuit.wires.length
+  return {work,message,create,start,copyShared,switchAccount,show,refreshList:()=>bump(n=>n+1),enabled,api,account,failure,status,pending,link,file,refresh,reset,edited,save,claim,autosave,
     change,perform,load,dismiss,logout:async()=>{
-      if (replace(onCar()?carExample(firstCar):example(0))) await api?.logout()
+      if (replace(emptyProject())) await api?.logout()
     }}
 }
 
 type State = ReturnType<typeof useCloud>
+export type CloudState = State
 
 export function CloudButton({state:s}:{state:State}) {
   if (!s.enabled) return null
@@ -285,7 +289,7 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
   const [title,setTitle]=useState(''), [tint,setTint]=useState(projectColors[0])
   const [entries,setEntries]=useState<Entry[]>()
   const [inbox,setInbox]=useState<Bookmark[]>([])
-  const [last,setLast]=useState('')
+  const [last,setLast]=useState<string>()
   const [listError,failed]=useState('')
   const [tab,select]=useState('Vše')
   const [query,search]=useState('')
@@ -321,7 +325,7 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
         }catch(e){fail(e)}
       }
     }).catch(fail)
-    if(welcome) api.last(account.uid).then(id=>{if(!stale)setLast(id||'')}).catch(fail)
+    if(welcome) api.last(account.uid).then(id=>{if(!stale)setLast(id||'')}).catch(e=>{if(!stale)setLast('');fail(e)})
     else api.inbox(account.uid).then(async data=>{
       if(stale)return
       const known=data.map(e=>({...e,...indexed.get(e.id)}))
@@ -397,7 +401,11 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
     <button disabled={!!pending} onClick={()=>s.perform(s.logout)}>Odhlásit se</button>
     <p>Při přepnutí vybereš jiný účet Google. Neuložená práce zůstane v editoru.</p>
     {s.status===unchanged&&<output>{s.status}</output>}</div>
-  const recent=entries?.find(e=>e.id===last)
+  // The last opened project comes first, the others in the order in which they were worked on.
+  const byWork=[...(entries||[])].sort((a,b)=>b.updated.toMillis()-a.updated.toMillis())
+  const recent=last===undefined?undefined:byWork.find(e=>e.id===last)||byWork[0]
+  const older=recent?byWork.filter(e=>e!==recent):[]
+  const about=(e:Entry)=>(platformOf(e)===platform()?'':platformNames[platformOf(e)]+' · ')+format.format(e.updated.toDate())
   const shared=link && <aside>
     <strong>Sdílený projekt</strong>
     <p>Spouštěj jen důvěryhodný kód. Před spuštěním zkontroluj Python i zapojení.</p>
@@ -407,11 +415,14 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
     <button onClick={s.dismiss}>Zahodit odkaz</button>
   </aside>
   if(welcome) return <div className="cloud welcome">{warning}{shared}
-    <button className="primary" onClick={()=>s.show('')}>Ponechat rozdělanou práci</button>
-    <p>Při prvním uložení nebo spuštění zadáš název projektu.</p>
+    {recent?<button className="primary" disabled={!!pending} onClick={()=>open(recent.id)}>Pokračovat v projektu {recent.name}<small>{about(recent)}</small></button>:
+      !alert && (!entries||last===undefined) && <button className="primary" disabled>Hledám poslední projekt…</button>}
+    {s.work && <><button onClick={()=>s.show('')}>Ponechat rozdělanou práci</button>
+      <p>Na ploše zůstane {name}. Název potvrdíš při prvním uložení nebo spuštění.</p></>}
     <button onClick={s.create}>Nový projekt</button>
-    <button disabled={!recent || !!pending} onClick={()=>open(last)}>Otevřít poslední projekt{recent?' · '+recent.name+(platformOf(recent)===platform()?'':' · '+platformNames[platformOf(recent)]):''}</button>
-    {!recent && entries && !alert && <p>Zatím nemáš žádný naposledy otevřený projekt.</p>}
+    {!!older.length && <section aria-labelledby="olderProjects"><h3 id="olderProjects">Starší projekty</h3>
+      <div className="olderProjects">{older.map(e=><button key={e.id} disabled={!!pending} style={{background:e.color}} onClick={()=>open(e.id)}>{e.name}<small>{about(e)}</small></button>)}</div>
+    </section>}
   </div>
   // Each part of the app has its own library.
   const mine=(entries||[]).filter(e=>platformOf(e)===platform())
@@ -428,12 +439,21 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
   // Received links have no tags, their own tab shows them whatever is chosen.
   const received=account && (tab==='Sdílené'||(tab==='Vše' && !part && !picked.length))
   const examples=tab==='Vše'||tab==='Ukázkové'
+  // The form takes the place of the card, so it is clear which project it belongs to.
+  const form=(e:Entry)=><fieldset key={e.id} className="cardForm" disabled={!!pending} style={{background:e.color||'#e3efff'}}>
+    <label>Upravit název<input autoFocus value={e.name} maxLength={150} onChange={v=>edit({...e,name:v.target.value})}/></label>
+    <Colors color={e.color} recolor={v=>edit({...e,color:v})}/>
+    <label>Upravit popis<textarea rows={2} value={e.description} maxLength={1500} onChange={v=>edit({...e,description:v.target.value})}/></label>
+    <label>Upravit štítky<input value={e.tags} maxLength={500} onChange={v=>edit({...e,tags:v.target.value})}/></label>
+    <div><button className="primary" disabled={!e.name.trim()} onClick={()=>manage(e,'edit')}>Uložit změny</button>
+      <button onClick={()=>edit(undefined)}>Zrušit</button></div>
+  </fieldset>
   const cards=[
     ...(own?mine:[]).filter(e=>tagged(manual(e.tags))&&
       (!part||(part==='none'?e.parts?.length===0:e.parts?.includes(part)))&&
       matches(e.name,e.description,e.tags,...partLabels(e.parts||[]))).map(e=>({
       name:e.name,updated:e.updated.toMillis(),created:e.created.toMillis(),tags:manual(e.tags),
-      view:<article className="ownProject" key={e.id} style={{background:e.color||"#e3efff"}}>
+      view:editing?.id===e.id?form(editing):<article className="ownProject" key={e.id} style={{background:e.color||"#e3efff"}}>
         <button className="tile" disabled={!!pending} onClick={()=>open(e.id)}>
           <strong className="exampleTitle">{e.name}</strong>{e.description && <small>{e.description}</small>}<small className="updated">{file?.id===e.id?'Otevřený · ':''}{e.share?'Sdílíš · ':''}{format.format(e.updated.toDate())}</small>
           <div>{[...manual(e.tags),...partLabels(e.parts||[])].map((t,i)=><span key={i}>{t}</span>)}</div>
@@ -472,52 +492,45 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
     sort==='created'?b.created-a.created:sort==='updated'?b.updated-a.updated:0)
   return <section className="cloud">
     {warning}{shared}
-    <div className="projectTop">
+    <section className="openProject" aria-label="Otevřený projekt" style={{background:color&&color!==projectColors[0]?color:undefined}}>
       <img className="photo" src="./pie.jpg" width={1408} height={768} alt="Malinový koláč s deskou Raspberry Pi Pico uprostřed"/>
-      <div>
-        <div className="nameRow"><button className="blankProject" onClick={s.create}>{account?'＋ Nový projekt':'Prázdný projekt'}</button>
-          <div className="currentTitle"><small>Otevřený projekt</small><strong>{name}</strong></div></div>
-
+      <div className="currentTitle"><small>Otevřený projekt</small><strong>{name}</strong>
+        <output>{pending?'Probíhá přenos…':s.status||(account?'Při spuštění se projekt uloží online. Do kódu nepiš hesla.':'Bez účtu si před zavřením stáhni celý projekt včetně zapojení.')}</output>
+        <details><summary>Upravit název{account?', barvu, popis a štítky':' a barvu'}</summary>
+          <label>Název projektu<input value={name} maxLength={150} onChange={e=>rename(e.target.value)}/></label>
+          <Colors color={color} recolor={recolor}/>
+          {account && file && <>
+            <label>Popis<textarea rows={2} maxLength={1500} value={file.description} onChange={e=>s.change('description',e.target.value)}/></label>
+            <label>Štítky oddělené čárkou · součástky se doplní automaticky<input placeholder="1. ročník, smyčky" maxLength={500} value={file.tags} onChange={e=>s.change('tags',e.target.value)}/></label>
+          </>}
+        </details>
+      </div>
+      <div className="openActions">
         {account && file && <>
           <button className="primary" disabled={!!pending} onClick={()=>s.save()}>Uložit online</button>
+          {!!file.revision && <button disabled={!!pending} onClick={()=>s.save('save',true)}>Uložit jako kopii</button>}
           <button disabled={!!pending} onClick={()=>{
             if(confirm('Každý přihlášený s odkazem získá kopii včetně odložených bloků. Zkontroluj hesla a osobní údaje. Vytvořit odkaz a zrušit případný předchozí?')) s.save('publish')
           }}>{file.share?'Nahradit odkaz':'Sdílet odkazem'}</button>
-          {!!file.revision && <button disabled={!!pending} onClick={()=>s.save('save',true)}>Uložit jako kopii</button>}
         </>}
         <button className={account?'':'primary'} onClick={downloadProject}>Stáhnout projekt</button>
-        <button onClick={python}>Stáhnout .py</button><button onClick={upload}>Otevřít z PC</button><button onClick={library}>Moje knihovna</button>
-        <p>{account?'Při spuštění se projekt uloží online. Do kódu nepiš hesla.':'Bez účtu si před zavřením stáhni celý projekt včetně zapojení.'}</p>
+        <button onClick={python}>Stáhnout .py</button>
       </div>
-    </div>
-    <details><summary>Upravit otevřený projekt</summary>
-      <label>Název projektu<input value={name} maxLength={150} onChange={e=>rename(e.target.value)}/></label>
-      <Colors color={color} recolor={recolor}/>
-      {account && file && <>
-        <label>Popis<textarea rows={2} maxLength={1500} value={file.description} onChange={e=>s.change('description',e.target.value)}/></label>
-        <label>Štítky oddělené čárkou · součástky se doplní automaticky<input placeholder="1. ročník, smyčky" maxLength={500} value={file.tags} onChange={e=>s.change('tags',e.target.value)}/></label>
-      </>}
-    </details>
-    {account && file && <>
-      {file.share && <aside>Odkaz předává verzi z okamžiku sdílení.
+      {account && file?.share && <aside>Odkaz předává verzi z okamžiku sdílení.
         <input readOnly aria-label="Odkaz na kopii" value={url} onFocus={e=>e.target.select()}/>
         <button onClick={()=>s.perform(async()=>{await navigator.clipboard.writeText(url);mark(url)})}>{copied===url?'Zkopírováno':'Kopírovat odkaz'}</button>
         <button disabled={!!pending} onClick={()=>s.save('revoke')}>Zrušit odkaz</button>
       </aside>}
-      <output>{pending?'Probíhá přenos…':s.status}</output>
-      <p>Knihovna pro {platformNames[platform()]}. Projekty druhé části uvidíš po přepnutí v Nastavení.</p>
-      <div className="tabs">{['Vše','Vlastní','Ukázkové','Sdílené'].map(t=><button key={t} aria-pressed={tab===t}
-        onClick={()=>{select(t);setPart('');search('');order(t==='Ukázkové'?'difficulty':'updated')}}>{t}</button>)}
-        <button onClick={s.refreshList}>Obnovit</button></div>
-    </>}
-    {editing && <fieldset disabled={!!pending} ref={el=>{el?.scrollIntoView({block:'nearest'})}}>
-      <label>Upravit název<input value={editing.name} maxLength={150} onChange={e=>edit({...editing,name:e.target.value})}/></label>
-      <Colors color={editing.color} recolor={v=>edit({...editing,color:v})}/>
-      <label>Upravit popis<textarea value={editing.description} maxLength={1500} onChange={e=>edit({...editing,description:e.target.value})}/></label>
-      <label>Upravit štítky<input value={editing.tags} maxLength={500} onChange={e=>edit({...editing,tags:e.target.value})}/></label>
-      <button className="primary" disabled={!editing.name.trim()} onClick={()=>manage(editing,'edit')}>Uložit změny</button>
-      <button onClick={()=>edit(undefined)}>Zrušit</button>
-    </fieldset>}
+    </section>
+    <div className="libraryBar">
+    <div className="tabs">
+      {account?['Vše','Vlastní','Ukázkové','Sdílené'].map(t=><button key={t} aria-pressed={tab===t}
+        onClick={()=>{select(t);setPart('');search('');order(t==='Ukázkové'?'difficulty':'updated')}}>{t}</button>):<h3>Ukázkové projekty</h3>}
+    </div>
+    <div className="libraryTools">
+      {account && <button aria-label="Obnovit" title="Obnovit seznam projektů" onClick={s.refreshList}>↻</button>}
+      <button title="Uložené programy a funkce, které vložíš do kteréhokoli projektu" onClick={library}>Moje knihovna</button>
+    </div>
     <div className="projectFilters">
       <label>Hledat<input type="search" placeholder="Název, popis…" value={query} onChange={e=>search(e.target.value)}/></label>
       {tab!=='Sdílené' && <TagPicker tags={tags} picked={picked} pick={filter}/>}
@@ -530,7 +543,15 @@ export function CloudPanel({color,recolor,state:s,name,rename,dialog,downloadPro
         <option value="name">Podle názvu (A–Ž)</option>{tab!=='Sdílené' && <option value="tags">Podle štítků</option>}
       </select></label>
     </div>
-    <div className="projectChoices">{cards.map(c=>c.view)}</div>
+    </div>
+    <div className="projectChoices">
+      <div className="startTile">
+        <button className="blankProject" aria-label={account?'Nový projekt':'Prázdný projekt'} onClick={s.create}>
+          <b>+ {account?'Nový projekt':'Prázdný projekt'}</b><small>Začni s prázdnou plochou</small></button>
+        <button onClick={upload}>Otevřít z PC</button>
+      </div>
+      {cards.map(c=>c.view)}
+    </div>
     {!cards.length && <p>{tab==='Vlastní' && !mine.length?(entries?.length?'V této části zatím nemáš uložený žádný projekt.':'Zatím nemáš uložený žádný projekt.'):tab==='Sdílené' && !links.length?'Tady najdeš odkazy, které ti někdo poslal.':'Nic neodpovídá výběru.'}</p>}
   </section>
 }

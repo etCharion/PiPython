@@ -13,17 +13,8 @@
 header .cloudButton {max-width:145px;flex-shrink:0}
 .cloudButton svg {vertical-align:middle;margin-right:6px}
 .cloudButton span {display:block;overflow:hidden;text-overflow:ellipsis}
-section.modal.cloudModal {width:min(920px,95vw)}
-.cloud .projectTop {display:grid;grid-template-columns:24% 1fr;gap:18px;align-items:center;margin-bottom:10px}
-.cloudModal .projectTop .photo {width:100%;height:135px;object-fit:cover;margin:0}
-.cloud .nameRow,.cloud .tabs,.cloud .actions {display:flex;align-items:center;gap:5px}
-.cloud .nameRow {margin:0 3px 4px}
-.cloud .nameRow input {margin:0;font-weight:600}
-.cloud .nameRow .blankProject {width:auto;flex:none}
-.cloud .tabs {margin-top:12px;border-top:var(--border);padding-top:12px;flex-wrap:wrap}
-.cloud .tabs button:last-child {margin-left:auto}
+.cloud .tabs,.cloud .actions {display:flex;align-items:center;gap:5px}
 .cloud button[aria-pressed=true] {background:#790b2d;color:white}
-.cloud .projectFilters {grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .cloud .projectFilters label {margin:0}
 .cloud .projectFilters input {margin-top:4px;padding:7px}
 .tagPicker {position:relative;min-width:0}
@@ -43,11 +34,15 @@ section.modal.cloudModal {width:min(920px,95vw)}
 .cloud .tile small {font-weight:400;color:#62586c;white-space:pre-line}
 .cloud .actions {padding:0 8px 8px;gap:0;flex-wrap:wrap}
 .cloud .actions button {padding:4px 7px;font-size:12px}
-.cloud .received button.tile {background:#e5f6ef}
 .cloud summary {font-size:13px;font-weight:600;color:#790b2d}
-.welcome>button {display:block;width:100%;margin:8px 0;white-space:normal}
+.welcome>button,.olderProjects button {display:block;width:100%;margin:8px 0;white-space:normal;overflow-wrap:anywhere}
+.welcome button small {display:block;margin-top:2px;font-size:12px;font-weight:400;color:#62586c}
+.welcome button.primary small {color:inherit}
+.welcome>p {margin:0 3px 12px;font-size:13px;color:#62586c}
+.welcome h3 {margin:18px 0 6px;font-size:15px}
+.olderProjects {max-height:max(130px,36vh);overflow:auto;scrollbar-gutter:stable}
+.olderProjects button {margin:0 0 6px;text-align:left}
 @media(max-width:1100px){header .cloudButton{max-width:115px}header:has(.cloudButton) .brand strong{display:none}}
-@media(max-width:680px){.cloud .projectTop{grid-template-columns:1fr}.cloudModal .projectTop .photo{display:none}}
 
 .cloud button.lesson:hover{background:#f9e1b8;box-shadow:inset 0 0 0 1px #b37b23}
 .cloud .lesson span{background:#fff8e9;color:#73460e}
@@ -58,16 +53,13 @@ section.modal.cloudModal {width:min(920px,95vw)}
 .difficulty .dots,.cloud .tile .difficulty .dots{display:inline-flex;gap:3px;margin:0;padding:0;background:none;color:inherit}
 .difficulty i,.cloud .tile .difficulty i{flex:none;margin:0;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.25}
 .difficulty i.on,.cloud .tile .difficulty i.on{opacity:1}
-.cloud .projectChoices article:not(.received) .tile{background:transparent}
+.cloud .projectChoices article .tile{background:transparent}
 .projectColors{display:flex;align-items:center;gap:6px;margin:6px 0;font-size:12px}
 .cloud .projectColors button,.projectDot{width:19px;height:19px;border:1px solid #44546a55;border-radius:50%;padding:0;margin:0;display:inline-block;vertical-align:middle}
 .cloud .projectColors button[aria-pressed=true]{outline:2px solid #08745e;outline-offset:1px}
 .projectDot{margin-right:5px;width:13px;height:13px}
 
-.currentTitle{padding-left:12px;min-width:0}
-.currentTitle small,.currentTitle strong{display:block}
-.currentTitle small,.cloud .ownProject .updated{font-size:12px;color:#62586c}
-.cloud details{margin:8px 0}
+.currentTitle small,.currentTitle output,.cloud .ownProject .updated{font-size:12px;color:#62586c}
 .cloud details summary{cursor:pointer;margin-bottom:8px}
 .cloud .projectChoices .ownProject{overflow:hidden;border-color:#485b792e}
 .cloud .ownProject button.tile{flex:1;width:100%;border:0;border-radius:0}
@@ -79,3 +71,53 @@ section.modal.cloudModal {width:min(920px,95vw)}
 /* The open button covers only part of the card, the highlight belongs to all of it. */
 .cloud .projectChoices article:has(button.tile:hover),.cloud .projectChoices article:has(button.tile:focus-visible){border-color:#be5e76;box-shadow:0 0 0 1px #be5e76}
 .cloud .projectChoices article button.tile:hover,.cloud .projectChoices article button.tile:focus-visible{box-shadow:none;outline:none}
+
+/* The project window grows with the screen. Its height is fixed, so filtering does not make it jump. */
+section.modal.cloudModal{width:min(2200px,94vw);height:94vh;max-height:94vh;padding-top:0;scroll-padding-top:170px}
+section.cloudModal>h2{position:sticky;top:0;z-index:7;margin:0 -25px;padding:12px 25px 10px;background:#fff;line-height:32px}
+.cloudModal>h2 small{margin-left:10px;font-size:12px;font-weight:400;color:#62586c}
+.cloudModal>button{position:sticky;top:9px;z-index:8}
+.openProject{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px;border:var(--border);border-radius:12px;background:#faf6f1}
+.cloudModal .openProject .photo{flex:none;width:150px;height:88px;object-fit:cover;margin:0}
+.openProject .currentTitle{flex:1 1 260px;min-width:0}
+.openProject:has(details[open]) .currentTitle{flex-basis:60%}
+.openProject:has(details[open]) .photo{align-self:flex-start}
+.currentTitle small,.currentTitle strong{display:block}
+.currentTitle strong{font-size:19px;line-height:1.3}
+.cloud .currentTitle output{margin-top:2px}
+.cloud details{margin-top:4px}
+.cloud details[open]{max-width:760px}
+.openActions{display:flex;flex-wrap:wrap;gap:6px;flex:0 1 auto;max-width:100%}
+.cloud .openActions button,.cloud .libraryTools button{margin:0}
+@media(max-width:1399px){.openActions{flex-basis:340px}}
+.openProject aside{flex:1 0 100%;margin:0}
+.libraryBar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 24px;position:sticky;top:54px;z-index:6;margin:0 -25px;padding:12px 25px 10px;background:#fff}
+.cloud .tabs{flex-wrap:wrap}
+.cloud .tabs button{margin:0}
+.cloud .tabs h3{margin:0;font-size:16px}
+.libraryTools{display:flex;gap:5px;margin-left:auto}
+.cloud details summary{margin-bottom:0}
+.cloud details[open] summary{margin-bottom:8px}
+.cloud .projectFilters{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0;flex:1 0 100%}
+.cloud .projectFilters .tagPicker>button{margin-inline:0}
+.startTile{display:flex;flex-direction:column;overflow:hidden;min-height:96px;border:2px dashed #d98ba0;border-radius:10px;background:#fae6ea}
+.startTile button{border:0;border-radius:0;background:transparent;color:#790b2d;font-weight:600}
+.startTile .blankProject{flex:1;width:100%;padding:12px;justify-content:center}
+.startTile .blankProject b{font-size:16px}
+.startTile button:last-child{padding:7px 12px;border-top:1px dashed #d98ba0;background:#ffffff70}
+.startTile button:hover{background:#f6d5de}
+.cardForm.cardForm{margin:0;padding:12px;border:1px solid #be5e76;border-radius:10px}
+.cloud .projectChoices .cardForm button{display:inline-block}
+.cloud .projectChoices .received{background:#e5f6ef}
+.cloud .received button.tile{flex:1;border:0}
+@media(min-width:1400px){
+  .libraryBar{flex-wrap:nowrap}
+  .libraryBar .projectFilters{flex:1}
+  .libraryTools{order:1;margin:0}
+  .cloud .projectChoices{grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:12px}
+}
+@media(max-width:680px){
+  .cloudModal .openProject .photo,.cloudModal>h2 small{display:none}
+  .libraryBar{position:static}
+  section.modal.cloudModal{scroll-padding-top:60px}
+}

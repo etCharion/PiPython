@@ -125,7 +125,6 @@ const jobs = {
     await tab(page, 'Ovladač')
     await layout(page, /Dvě páčky/)
     await page.getByRole('button', { name: 'Vložit program k tomuto ovladači' }).click()
-    await page.getByRole('button', { name: 'Nahradit' }).click()
     await page.getByLabel('Ovladač na celou obrazovku').click()
     await page.getByLabel('Spustit simulaci').click()
     await page.getByText('Simulace běží').waitFor()

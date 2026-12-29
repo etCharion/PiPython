@@ -3,7 +3,7 @@ import {readFileSync,readdirSync} from 'node:fs'
 const root='node_modules/@micropython/micropython-webassembly-browser/'
 const files=['micropython.mjs','micropython.wasm']
 // Long tests of all blocks also have to fit on a busy computer.
-export default defineConfig({base:'./',test:{testTimeout:30000},plugins:[{
+export default defineConfig({base:'./',define:{__BUILD__:JSON.stringify(new Date().toISOString().slice(0,10)+' · '+(process.env.GITHUB_SHA?.slice(0,7)||'místní'))},test:{testTimeout:30000},plugins:[{
  name:'micro-runtime',
  configureServer(s){for(const name of files)s.middlewares.use('/'+name,(_,res)=>{
  res.setHeader('Content-Type',name.endsWith('wasm')?'application/wasm':'text/javascript');res.end(readFileSync(root+name))})},

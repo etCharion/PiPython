@@ -6,7 +6,7 @@ Pro spuštění online verze použij [návod k Firebase krok za krokem](FIREBASE
 
 ## Začínáme
 
-1. Zvol **+** pro čistou plochu. Pod logem nebo názvem projektu najdeš ukázky a otevření souboru z PC.
+1. Aplikace se otevře s prázdným projektem. Další založíš přes **+**. Pod logem nebo názvem projektu najdeš ukázky a otevření souboru z PC.
 2. Přetáhni příkaz do příslušné části. Program se vykonává shora dolů přes importy, připojení komponent, počáteční proměnné a definice funkcí až do **Program · main**. Znaménko u nadpisu část sbalí nebo rozbalí. Sbalení nemění běh programu. Kliknutí na blok ukáže jeho Python. Odpojené bloky zůstanou v projektu, ale nevykonají se.
 3. Do bílého pole napiš hodnotu nebo přetáhni výraz. V **Proměnné a seznamy › Moje názvy** jsou pojmenované objekty. Proměnnou můžeš přetáhnout i na jméno vlevo v přiřazení nebo do prvního pole bloku **zvyš o**. Tlačítko je vstup, pro zjištění jeho stavu použij value(). Výstupní pin lze přepínat pomocí toggle().
 4. V nabídce **Funkce** vytvoř definici funkce, pojmenuj ji a přidej parametry oddělené čárkou. Do jejího těla přetáhni **vrať**. V **Moje funkce** pod Funkcemi najdeš volání jako příkaz i jako hodnotu do jiného bloku. Zapoj definici do programu před použitím.
@@ -49,7 +49,7 @@ Simulace vyžaduje stejné importy jako Pico. Příkaz `input` nemá kam přijmo
 
 V seznamu **Součástky** vyber pro každý vstup stálou hodnotu, postupné změny nebo zcela náhodné změny. **Nastavit všem** sjednotí režimy. **Spustit změny** je spustí společně. Při pozastavení změn program dál čte poslední hodnoty. Do projektu se uloží režimy a ruční nastavení, náhodné vzorky se neukládají.
 
-Okrové dlaždice v knihovně označují ukázky se štítkem obtížnosti. Název a barvu měníš v nabídce **Upravit otevřený projekt** nebo tužkou na kartě. Štítky popisují téma a obtížnost. Filtr součástek vychází z osazení uložených projektů i ukázek.
+Okrové dlaždice v knihovně označují ukázky se štítkem obtížnosti. Název a barvu otevřeného projektu měníš v horním pruhu okna, u ostatních projektů tužkou na dlaždici. Štítky popisují téma a obtížnost. Filtr součástek vychází z osazení uložených projektů i ukázek.
 
 ## Pohyb, ovládání a displeje
 
@@ -224,9 +224,11 @@ Otevři **Události · Měření a tlačítko** a spusť simulaci. Podrž tlač�
 
 Bez účtu si před zavřením stáhni celý soubor `.pipython`. Obsahuje i zapojení. Soubor `.py` obsahuje samotný kód. Spouštěj jen důvěryhodné projekty. Simulátor běží ve webovém workeru s MicroPythonem a jeho JavaScriptovým rozhraním.
 
-Tlačítko **Přihlásit se** otevře Google. Po přihlášení můžeš ponechat rozdělanou práci, založit nový projekt nebo otevřít poslední vlastní projekt. U ponechané práce potvrď název při prvním uložení nebo spuštění. Přes své jméno v horní liště se odhlásíš nebo zvolíš **Přepnout účet**. Dokud se nepřihlásíš jiným účtem, zůstává ten původní. Neuložená práce zůstane v editoru, uložený projekt předchozího účtu se zavře.
+Tlačítko **Přihlásit se** otevře Google. Po přihlášení nabídne zvýrazněné tlačítko pokračování v posledním projektu. Můžeš také ponechat rozdělanou práci, pokud na ploše nějaká je, založit nový projekt nebo otevřít některý ze starších. Ty jsou seřazené od naposledy upraveného a patří k nim projekty pro obě desky. U ponechané práce potvrď název při prvním uložení nebo spuštění. Přes své jméno v horní liště se odhlásíš nebo zvolíš **Přepnout účet**. Dokud se nepřihlásíš jiným účtem, zůstává ten původní. Neuložená práce zůstane v editoru, uložený projekt předchozího účtu se zavře.
 
-Pod názvem projektu najdeš knihovnu. Pico a PiCar-X mají každý vlastní ukázky, uložené projekty i přijaté odkazy. Druhou knihovnu uvidíš po přepnutí v **Nastavení**. Přepínej mezi vlastními projekty, ukázkami a přijatými odkazy. Hledej podle názvu, popisu i štítků. V nabídce **Štítky** můžeš zaškrtnout víc štítků, zobrazí se projekty s kterýmkoli z nich. Výběr si prohlížeč pamatuje zvlášť pro Pico a PiCar-X. Tužkou na dlaždici upravíš údaje. Duplikování vytvoří kopii uložené verze. V části **Sdílené** si můžeš projekt zkopírovat do vlastních nebo odebrat odkaz ze svého seznamu.
+Pod názvem projektu najdeš okno **Projekty**. Horní pruh patří otevřenému projektu, uložíš ho, nasdílíš, stáhneš nebo přejmenuješ. Pod ním je knihovna. Její první dlaždice založí nový projekt nebo otevře soubor z počítače. Na větším monitoru se okno roztáhne a ukáže víc projektů. Pico a PiCar-X mají každý vlastní ukázky, uložené projekty i přijaté odkazy. Druhou knihovnu uvidíš po přepnutí v **Nastavení**. Přepínej mezi vlastními projekty, ukázkami a přijatými odkazy. Hledej podle názvu, popisu i štítků. V nabídce **Štítky** můžeš zaškrtnout víc štítků, zobrazí se projekty s kterýmkoli z nich. Výběr si prohlížeč pamatuje zvlášť pro Pico a PiCar-X. Tužkou na dlaždici upravíš údaje. Duplikování vytvoří kopii uložené verze. V části **Sdílené** si můžeš projekt zkopírovat do vlastních nebo odebrat odkaz ze svého seznamu.
+
+Bublinou v horní liště pošleš problém nebo nápad. Aplikace přidá verzi, desku, prohlížeč, velikost okna a případnou chybu, před odesláním si je můžeš prohlédnout. Projekt se přiloží jen po zaškrtnutí. Jméno ani e-mail se neukládají. S přihlášením pošleš hlášení kdykoli, bez něj jedno za půl hodiny. Správce tam najde i **Přehled hlášení**.
 
 Výukový projekt se nikdy nepřepíše. Když ho upravíš a uložíš, aplikace si řekne o název nového projektu a dál ukládá do něj. S účtem to nabídne i při prvním spuštění upravené ukázky. Když nabídku zrušíš, program se spustí bez uložení.
 

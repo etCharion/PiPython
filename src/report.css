@@ -1,0 +1,14 @@
+.report label{display:block;margin:10px 0;font-size:13px;font-weight:600}
+.report textarea{display:block;width:100%;margin-top:4px;padding:8px 10px;border:var(--border);border-radius:7px;font:inherit;font-weight:400;resize:vertical}
+.modal .report .reportCheck{display:flex;align-items:center;gap:8px;cursor:pointer}
+.modal .report .reportCheck input{width:auto;margin:0}
+.report p,.report summary,.report output{font-size:13px}
+.report summary{cursor:pointer}
+.report pre{margin:6px 0;padding:8px;background:#f5f3f7;border-radius:7px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.report [role=alert],.report .danger{color:#ad172b}
+.report output{display:block;color:#086c60;font-weight:600}
+.report button:disabled{opacity:.6}
+.reportKinds{display:flex;margin:8px 0}
+.reportKinds button[aria-pressed=true]{background:#790b2d;color:white}
+.reportOverview article{border:var(--border);border-radius:9px;padding:10px;margin:10px 0}
+.reportText{white-space:pre-wrap;overflow-wrap:anywhere}
